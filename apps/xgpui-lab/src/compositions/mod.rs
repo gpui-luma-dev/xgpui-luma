@@ -84,6 +84,15 @@ impl ColorCompositions {
     }
 }
 
+impl crate::mini_app::MiniApp for ColorCompositions {
+    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
+        self.activate_page(page, cx);
+    }
+
+    /// Every example is retained as it was left; nothing animates or runs in the background.
+    fn leave(&mut self, _cx: &mut Context<Self>) {}
+}
+
 impl Render for ColorCompositions {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let chrome = self.look.chrome();

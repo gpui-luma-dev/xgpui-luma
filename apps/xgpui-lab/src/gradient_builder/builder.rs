@@ -1429,3 +1429,13 @@ mod tests {
         });
     }
 }
+
+impl crate::mini_app::MiniApp for GradientBuilder {
+    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
+        self.activate_page(page, cx);
+    }
+
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.suspend(cx);
+    }
+}

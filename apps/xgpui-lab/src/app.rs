@@ -214,18 +214,17 @@ impl Route {
         self.page
     }
 
-    /// Build the mini app that owns this route's workspace, or `None` for the pages the shell
-    /// still hosts itself. The single factory for interactive navigation and `--demo-check`.
-    pub(crate) fn mount(
-        self,
-        look: &Arc<Look>,
-        p3_error: Option<String>,
-        cx: &mut gpui::App,
-    ) -> Option<Box<dyn Mounted>> {
+    /// Build the mini app that owns this route's workspace. The single factory for interactive
+    /// navigation and `--demo-check`.
+    pub(crate) fn mount(self, look: &Arc<Look>, p3_error: Option<String>, cx: &mut gpui::App) -> Box<dyn Mounted> {
         // Workspaces not yet converted to their own mini app share the `ExtensionPane` adapter.
         let pane_id = match self.workspace {
-            Workspace::Gradients | Workspace::Compositions | Workspace::ColorGamut => return None,
-            Workspace::Shader => return Some(Box::new(cx.new(|_| ShaderLab::new(look.clone())))),
+            Workspace::Gradients => return Box::new(cx.new(|cx| GradientBuilder::new(look.clone(), cx))),
+            Workspace::Compositions => return Box::new(cx.new(|cx| ColorCompositions::new(look.clone(), cx))),
+            Workspace::ColorGamut => {
+                return Box::new(cx.new(|cx| crate::color_gamut_page::Page::new(look.clone(), cx)));
+            }
+            Workspace::Shader => return Box::new(cx.new(|_| ShaderLab::new(look.clone()))),
             Workspace::Color => "xgpui-color-tabs",
             Workspace::Gamut => "xgpui-gamut-tabs",
             Workspace::GpuInterop => "xgpui-gpu-interop-tabs",
@@ -236,7 +235,7 @@ impl Route {
             Workspace::Standalone => "standalone-benchmark-tabs",
             Workspace::Shell => "xgpui-shell-tabs",
         };
-        Some(Box::new(cx.new(|cx| ExtensionPane::new(pane_id, look.clone(), p3_error, cx))))
+        Box::new(cx.new(|cx| ExtensionPane::new(pane_id, look.clone(), p3_error, cx)))
     }
 
     /// Every page as `section/page`, in navigation order.
@@ -253,6 +252,15 @@ struct NavigationEntry {
     page: &'static str,
     button: Entity<xgpui_luma::controls::button::Button>,
     selected: Arc<AtomicBool>,
+}
+
+/// Stands in for the content area until the first page is mounted.
+struct Blank;
+
+impl Render for Blank {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
 }
 
 /// The Workshop's sidebar rows, shared with the explorer panel so it can show them once built.
@@ -274,9 +282,6 @@ pub struct XgpuiLabApp {
     focus_scope: FocusHandle,
     look: Arc<Look>,
     nav_look: Arc<Look>,
-    gradient_builder: Entity<GradientBuilder>,
-    compositions: Option<Entity<ColorCompositions>>,
-    color_gamut: Option<Entity<crate::color_gamut_page::Page>>,
     navigation: Vec<NavigationEntry>,
     panels: Entity<ResizablePanels>,
     rail: Entity<xgpui_luma::controls::frame::FrameControl>,
@@ -317,7 +322,6 @@ impl XgpuiLabApp {
         let start_workspace = start.workspace;
         let nav_look = look.clone();
         sync_color_control_theme(&look);
-        let gradient_builder = cx.new(|cx| GradientBuilder::new(look.clone(), cx));
         let mut navigation = Vec::new();
         let mut items = Vec::new();
         for &(workspace, label, entries) in SECTIONS {
@@ -390,7 +394,7 @@ impl XgpuiLabApp {
         let sidebar_destination = destination.clone();
         let workshop_sidebars = Rc::new(RefCell::new(WorkshopSidebars::default()));
         let panel_sidebars = workshop_sidebars.clone();
-        let content: Rc<RefCell<gpui::AnyView>> = Rc::new(RefCell::new(gradient_builder.clone().into()));
+        let content: Rc<RefCell<gpui::AnyView>> = Rc::new(RefCell::new(cx.new(|_| Blank).into()));
         let content_view = content.clone();
         let sidebar_look = nav_look.clone();
         let content_look = look.clone();
@@ -482,9 +486,6 @@ impl XgpuiLabApp {
             focus_scope,
             look,
             nav_look,
-            gradient_builder,
-            compositions: None,
-            color_gamut: None,
             navigation,
             mounted: HashMap::new(),
             p3_error,
@@ -519,9 +520,6 @@ impl XgpuiLabApp {
     /// The index always stops the previous page before replacing its view,
     /// including navigation between pages within the same workspace.
     fn leave_active_demo(&mut self, cx: &mut Context<Self>) {
-        if self.active == Workspace::Gradients {
-            self.gradient_builder.update(cx, |builder, cx| builder.suspend(cx));
-        }
         if let Some(app) = self.mounted.get(&self.active) {
             app.leave(cx);
         }
@@ -571,10 +569,7 @@ impl XgpuiLabApp {
     fn mounted_app(&mut self, workspace: Workspace, page: &'static str, cx: &mut Context<Self>) -> &dyn Mounted {
         let route = Route { workspace, page };
         let (look, p3_error) = (&self.look, &self.p3_error);
-        let app = self
-            .mounted
-            .entry(workspace)
-            .or_insert_with(|| route.mount(look, p3_error.clone(), cx).expect("workspace is hosted by a mini app"));
+        let app = self.mounted.entry(workspace).or_insert_with(|| route.mount(look, p3_error.clone(), cx));
         &**app
     }
 
@@ -586,28 +581,9 @@ impl XgpuiLabApp {
         self.rail_navigation.update(cx, |rail, cx| rail.set_selected_id("home", cx));
         self.active = workspace;
         self.active_page = page;
-        let view: gpui::AnyView = match workspace {
-            Workspace::ColorGamut => self
-                .color_gamut
-                .as_ref()
-                .map(|view| view.clone().into())
-                .unwrap_or_else(|| self.content.borrow().clone()),
-            Workspace::Gradients => {
-                self.gradient_builder.update(cx, |view, cx| view.activate_page(page, cx));
-                self.gradient_builder.clone().into()
-            }
-            Workspace::Compositions => {
-                let view =
-                    self.compositions.get_or_insert_with(|| cx.new(|cx| ColorCompositions::new(self.look.clone(), cx)));
-                view.update(cx, |view, cx| view.activate_page(page, cx));
-                view.clone().into()
-            }
-            _ => {
-                let app = self.mounted_app(workspace, page, cx);
-                app.enter(page, cx);
-                app.view()
-            }
-        };
+        let app = self.mounted_app(workspace, page, cx);
+        app.enter(page, cx);
+        let view = app.view();
         *self.content.borrow_mut() = view;
         for entry in &self.navigation {
             entry.selected.store(entry.workspace == workspace && entry.page == page, Ordering::Relaxed);
@@ -682,15 +658,6 @@ fn sync_color_control_theme(look: &Look) {
 
 impl Render for XgpuiLabApp {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        if self.destination.get() == Destination::Explorer
-            && self.active == Workspace::ColorGamut
-            && self.color_gamut.is_none()
-        {
-            let page = _cx.new(|cx| crate::color_gamut_page::Page::new(self.look.clone(), cx));
-            *self.content.borrow_mut() = page.clone().into();
-            self.color_gamut = Some(page);
-            self.panels.update(_cx, |_, cx| cx.notify());
-        }
         // The shell is the only code that changes the window's colour mode: it applies the visible
         // mini app's requirement and restores the user's negotiated mode when none applies.
         let requirement = match self.mounted.get(&self.active) {
@@ -872,9 +839,7 @@ mod tests {
                 ]
             );
         });
-        let gradients = cx.update(|_, cx| view.read(cx).gradient_builder.clone());
-        let mut compositions = None;
-        let mut color_gamut = None;
+        let mut retained = std::collections::HashMap::new();
         for (workspace, page) in [
             (Workspace::Compositions, "harmonies"),
             (Workspace::Gradients, "mesh"),
@@ -914,22 +879,9 @@ mod tests {
             cx.update(|_, cx| {
                 let shell = view.read(cx);
                 assert_eq!((shell.active, shell.active_page), (workspace, page));
-                assert_eq!(shell.gradient_builder, gradients);
-                if workspace == Workspace::ColorGamut {
-                    let retained = shell.color_gamut.as_ref().expect("color workspace loaded");
-                    if let Some(first) = &color_gamut {
-                        assert_eq!(retained, first);
-                    } else {
-                        color_gamut = Some(retained.clone());
-                    }
-                }
+                let mounted = shell.mounted[&workspace].view().entity_id();
+                assert_eq!(*retained.entry(workspace).or_insert(mounted), mounted, "{workspace:?} keeps its mini app");
                 assert_eq!(shell.navigation.iter().filter(|entry| entry.selected.load(Ordering::Relaxed)).count(), 1);
-                let retained = shell.compositions.as_ref().unwrap();
-                if let Some(first) = &compositions {
-                    assert_eq!(retained, first);
-                } else {
-                    compositions = Some(retained.clone());
-                }
             });
         }
     }
@@ -1233,7 +1185,11 @@ mod tests {
                 }
                 let shell = view.read(cx);
                 assert_eq!((shell.active, shell.active_page), (Workspace::ColorGamut, "Chromaticity & Gamut"));
-                assert!(shell.compositions.is_none());
+                assert_eq!(
+                    shell.mounted.keys().collect::<Vec<_>>(),
+                    [&Workspace::ColorGamut],
+                    "launch mounts only Chromaticity"
+                );
             });
         }
     }
@@ -1244,17 +1200,39 @@ mod tests {
     }
 
     #[test]
+    fn opening_a_page_at_launch_mounts_only_its_workspace() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| {
+            xgpui_luma::init(cx).unwrap();
+            let args = ["xgpui-lab", "--open", "Typography"].map(String::from);
+            cx.set_global(crate::launch::LaunchOptions::parse(&args).unwrap().unwrap());
+        });
+        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let shell = view.read(cx);
+            assert_eq!(shell.mounted.keys().copied().collect::<Vec<_>>(), [Workspace::Shader]);
+            assert!(shell.workshop.is_none());
+            let shader = shell.mounted_as::<ShaderLab>(Workspace::Shader).unwrap();
+            let built = super::super::shader::PAGES.iter().filter(|(id, _)| shader.read(cx).is_built(id));
+            assert_eq!(built.map(|(id, _)| *id).collect::<Vec<_>>(), ["Typography"]);
+        });
+    }
+    #[test]
     fn mini_apps_mount_on_first_visit_and_are_retained() {
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).unwrap());
         let (view, cx) = app.add_window_view(XgpuiLabApp::new);
         cx.run_until_parked();
-        cx.update(|_, cx| assert!(view.read(cx).mounted.is_empty(), "the default route mounts no mini app"));
+        cx.update(|_, cx| {
+            let mounted = view.read(cx).mounted.keys().copied().collect::<Vec<_>>();
+            assert_eq!(mounted, [Workspace::ColorGamut], "the default route mounts only Chromaticity");
+        });
 
         go(&view, "xgpui-shader/Typography", cx);
         let shader = cx.update(|_, cx| {
             let shell = view.read(cx);
-            assert_eq!(shell.mounted.len(), 1, "only the visited workspace is built");
+            assert_eq!(shell.mounted.len(), 2, "only Chromaticity and the visited workspace are built");
             let shader = shell.mounted_as::<ShaderLab>(Workspace::Shader).unwrap();
             assert!(shader.read(cx).is_built("Typography"));
             assert!(!shader.read(cx).is_built("Pastel Waves"), "pages wait for their own visit");
@@ -1265,7 +1243,7 @@ mod tests {
         go(&view, "xgpui-shader/Pastel Waves", cx);
         cx.update(|_, cx| {
             let shell = view.read(cx);
-            assert_eq!(shell.mounted.len(), 2);
+            assert_eq!(shell.mounted.len(), 3);
             let revisited = shell.mounted_as::<ShaderLab>(Workspace::Shader).unwrap();
             assert_eq!(revisited.entity_id(), shader, "revisiting reuses the mini app");
             assert!(revisited.read(cx).is_built("Pastel Waves"));

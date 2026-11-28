@@ -570,6 +570,13 @@ impl ChromaticityLab {
     }
 }
 
+impl crate::mini_app::MiniApp for ChromaticityLab {
+    /// A single page with nothing to start or stop.
+    fn enter(&mut self, _page: &'static str, _cx: &mut Context<Self>) {}
+
+    fn leave(&mut self, _cx: &mut Context<Self>) {}
+}
+
 impl Render for ChromaticityLab {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The pixel selector stays in the model (tests drive it); presets replace it on screen.

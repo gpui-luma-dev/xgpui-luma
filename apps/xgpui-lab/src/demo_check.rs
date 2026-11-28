@@ -37,7 +37,7 @@ impl Probe {
     /// Mount and enter the current stage's page.
     fn begin_stage(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let route = Route::resolve(PAGES[self.stage]).expect("demo-check page exists");
-        let app = route.mount(&crate::theme::default_look(), None, cx).expect("demo-check page has a mini app");
+        let app = route.mount(&crate::theme::default_look(), None, cx);
         app.enter(route.page(), cx);
         let color = match app.presentation(cx).color {
             ColorRequirement::Sdr => WindowColorMode::Default,
