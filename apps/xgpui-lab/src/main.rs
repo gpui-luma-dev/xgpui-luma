@@ -17,6 +17,7 @@ mod app_shell;
 mod shell_lab;
 mod compositions;
 mod extension_pane;
+mod mini_app;
 mod gamut;
 mod gpu_interop;
 mod color_lab;

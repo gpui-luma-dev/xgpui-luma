@@ -1,5 +1,6 @@
 //! Headless regressions for the first shader LabScreen conversions.
-use super::{Action, Parameter, ShaderPage};
+use super::{Action, Parameter, ShaderLab, ShaderPage};
+use crate::mini_app::MiniApp as _;
 use gpui::{TestAppContext, px, size};
 use xgpui_luma::{
     controls::{button::ButtonEvent, switch::SwitchEvent, textfield::TextFieldEvent},
@@ -178,7 +179,7 @@ fn remaining_shader_screens_render_in_both_themes_and_fit_narrow_windows() {
         app.update(|cx| xgpui_luma::init(cx).unwrap());
         let look = crate::theme::default_look();
         look.set_mode(mode);
-        let (page, cx) = app.add_window_view(|_, cx| ShaderPage::new(look, cx));
+        let (page, cx) = app.add_window_view(|_, _| ShaderLab::new(look));
         for (tab, slots) in [
             (
                 "Mesh Editor",
@@ -251,7 +252,10 @@ fn remaining_shader_screens_render_in_both_themes_and_fit_narrow_windows() {
                 ],
             ),
         ] {
-            page.update(cx, |page, cx| page.activate(tab.into(), cx));
+            page.update(cx, |lab, cx| {
+                lab.leave(cx);
+                lab.enter(tab, cx);
+            });
             for width in [1280., 720.] {
                 cx.simulate_resize(size(px(width), px(2200.)));
                 cx.run_until_parked();
