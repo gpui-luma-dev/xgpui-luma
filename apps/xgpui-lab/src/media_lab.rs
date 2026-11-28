@@ -917,3 +917,22 @@ mod tests {
         });
     }
 }
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("xgpui-media"),
+    label: "xgpui-media",
+    group: crate::mini_app::Group::Extension,
+    pages: &[
+        ("Images", "Images"),
+        ("Textures & Mipmaps", "Textures & Mipmaps"),
+        ("Image Filters", "Image Filters"),
+        ("Linear Adjustments", "Linear Adjustments"),
+        ("Float / P3", "Float / P3"),
+        ("Tiled Canvas", "Tiled Canvas"),
+        ("Photo Viewer", "Photo Viewer"),
+        ("Video Frames", "Video Frames"),
+        ("Resource Limits", "Resource Limits"),
+        ("Benchmarks", "Benchmarks"),
+    ],
+    mount: |services, cx| crate::extension_pane::ExtensionPane::mount("xgpui-media-tabs", services, cx),
+};

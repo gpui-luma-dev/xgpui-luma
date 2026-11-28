@@ -1074,3 +1074,11 @@ mod tests {
         });
     }
 }
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("xgpui-gpu-interop"),
+    label: "xgpui-gpu-interop",
+    group: crate::mini_app::Group::Extension,
+    pages: PAGES,
+    mount: |services, cx| crate::extension_pane::ExtensionPane::mount("xgpui-gpu-interop-tabs", services, cx),
+};

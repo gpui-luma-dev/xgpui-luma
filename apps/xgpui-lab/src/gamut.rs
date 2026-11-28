@@ -424,3 +424,18 @@ mod tests {
         });
     }
 }
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("xgpui-gamut"),
+    label: "xgpui-gamut",
+    group: crate::mini_app::Group::Extension,
+    pages: &[
+        ("Wide Color Fills", "Wide Color Fills"),
+        ("Wide Gradients", "Wide Gradients"),
+        ("Hidden Wide-Gamut Symbol", "Hidden Wide-Gamut Symbol"),
+        ("Gamut Mapping", "Gamut Mapping"),
+        ("Overlays", "Overlays"),
+        ("Benchmarks", "Benchmarks"),
+    ],
+    mount: |services, cx| crate::extension_pane::ExtensionPane::mount("xgpui-gamut-tabs", services, cx),
+};

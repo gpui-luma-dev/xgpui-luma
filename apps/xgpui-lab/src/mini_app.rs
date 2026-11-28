@@ -16,7 +16,10 @@
 #[cfg(all(test, feature = "test-support"))]
 use std::any::Any;
 
+use std::sync::Arc;
+
 use gpui::{AnyView, App, Context, Entity, Render, Window, WindowColorMode};
+use xgpui_luma_look_radix::Look;
 
 /// What a mini app needs from the window's colour pipeline while it is visible.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -90,6 +93,47 @@ impl ColorOverride {
     }
 }
 
+/// Identifies a registered mini app. Created only by a mini app's own [`Definition`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Workspace(&'static str);
+
+impl Workspace {
+    pub(crate) const fn new(id: &'static str) -> Self {
+        Self(id)
+    }
+}
+
+/// Which navigation list a mini app appears in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Group {
+    /// The lab's own screens.
+    Lab,
+    /// Screens that exercise an XGPUI extension crate.
+    Extension,
+}
+
+/// What the shell hands a mini app when it mounts it.
+pub(crate) struct Services {
+    pub look: Arc<Look>,
+    /// Why wide-gamut presentation could not be negotiated at startup, if it could not.
+    pub p3_error: Option<String>,
+}
+
+/// A mini app's registration: its identity, the pages it serves and how to build it.
+///
+/// The mini app declares this next to its own code. The shell lists every definition once, in
+/// `app::REGISTRY`, and derives the sidebar, `--open`, `--list-pages` and `--demo-check` from it,
+/// so adding a page touches only the mini app and adding a mini app adds one line to the registry.
+pub(crate) struct Definition {
+    pub id: Workspace,
+    /// The section heading in the sidebar, and the prefix in `section/page` specs.
+    pub label: &'static str,
+    pub group: Group,
+    /// `(id, title)` of each page, in navigation order. Ids are what `enter` receives.
+    pub pages: &'static [(&'static str, &'static str)],
+    /// Build the mini app. Called at most once per window, on the first visit to one of its pages.
+    pub mount: fn(&Services, &mut App) -> Box<dyn Mounted>,
+}
 /// A self-contained workspace the shell can mount.
 pub(crate) trait MiniApp: Render + Sized + 'static {
     /// Show `page`. The previously shown page has already been left.

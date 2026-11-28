@@ -207,7 +207,7 @@ pub(crate) fn open_shell_test_window(cx: &mut App, fixed_size: bool) -> anyhow::
     use std::sync::atomic::{AtomicUsize, Ordering};
     static NEXT_WINDOW: AtomicUsize = AtomicUsize::new(1);
     let (handle, app) = open_configured_shell_window(cx, fixed_size)?;
-    app.update(cx, |app, cx| app.activate(super::Workspace::Shell, "Shell Lab", cx));
+    app.update(cx, |app, cx| app.activate(crate::shell_lab::APP.id, "Shell Lab", cx));
     let number = NEXT_WINDOW.fetch_add(1, Ordering::Relaxed);
     let kind = if fixed_size { "Fixed-size" } else { "Resizable" };
     handle.update(cx, |_, window, _| {

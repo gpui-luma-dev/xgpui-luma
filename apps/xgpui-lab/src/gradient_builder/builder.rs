@@ -1439,3 +1439,14 @@ impl crate::mini_app::MiniApp for GradientBuilder {
         self.suspend(cx);
     }
 }
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("gradients"),
+    label: "Gradients",
+    group: crate::mini_app::Group::Lab,
+    pages: &[("gradients", "Linear"), ("mesh", "Mesh"), ("freeform", "Freeform")],
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|cx| GradientBuilder::new(services.look.clone(), cx)))
+    },
+};

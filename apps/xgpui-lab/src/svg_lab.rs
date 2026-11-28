@@ -775,3 +775,17 @@ mod tests {
 
 #[cfg(all(test, feature = "test-support"))]
 mod screen_tests;
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("xgpui-svg"),
+    label: "xgpui-svg",
+    group: crate::mini_app::Group::Extension,
+    pages: &[
+        ("Rendering", "Rendering"),
+        ("Scaling", "Scaling"),
+        ("Path Effects", "Path Effects"),
+        ("Scheduling & Cache", "Scheduling & Cache"),
+        ("Benchmarks", "Benchmarks"),
+    ],
+    mount: |services, cx| crate::extension_pane::ExtensionPane::mount("xgpui-svg-tabs", services, cx),
+};

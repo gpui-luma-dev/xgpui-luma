@@ -450,3 +450,21 @@ mod tests {
 
 #[cfg(all(test, feature = "test-support"))]
 mod screen_tests;
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("xgpui-parley"),
+    label: "xgpui-parley",
+    group: crate::mini_app::Group::Extension,
+    pages: &[
+        ("Text Shaping", "Text Shaping"),
+        ("Line Layout", "Line Layout"),
+        ("Paragraphs", "Paragraphs"),
+        ("Paragraph API", "Paragraph API"),
+        ("Text Field", "Text Field"),
+        ("Fonts & Fallback", "Fonts & Fallback"),
+        ("Rasterization", "Rasterization"),
+        ("Scrolling", "Scrolling"),
+        ("Benchmarks", "Benchmarks"),
+    ],
+    mount: |services, cx| crate::extension_pane::ExtensionPane::mount("xgpui-parley-tabs", services, cx),
+};

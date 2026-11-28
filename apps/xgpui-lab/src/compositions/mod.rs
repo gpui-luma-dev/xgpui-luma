@@ -109,3 +109,22 @@ impl Render for ColorCompositions {
             ))
     }
 }
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("compositions"),
+    label: "Compositions",
+    group: crate::mini_app::Group::Lab,
+    pages: &[
+        ("picker", "Color Picker"),
+        ("hsv-plane", "HSV Plane"),
+        ("hsv-wheel", "HSV Wheel"),
+        ("sv-triangle", "SV Triangle"),
+        ("split-ring", "Split Ring"),
+        ("harmonies", "Color Harmonies"),
+        ("color-stops", "Color Stop List"),
+    ],
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|cx| ColorCompositions::new(services.look.clone(), cx)))
+    },
+};

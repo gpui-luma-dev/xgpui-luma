@@ -506,3 +506,18 @@ mod saturation_tests {
         });
     }
 }
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("xgpui-color"),
+    label: "xgpui-color",
+    group: crate::mini_app::Group::Extension,
+    pages: &[
+        ("Color Spaces", "Color Spaces"),
+        ("Conversions", "Conversions"),
+        ("Interpolation", "Interpolation"),
+        ("Gamut Mapping", "Gamut Mapping"),
+        ("CPU Gradients", "CPU Gradients"),
+        ("Italy Photo Comparison", "Italy Photo Comparison"),
+    ],
+    mount: |services, cx| crate::extension_pane::ExtensionPane::mount("xgpui-color-tabs", services, cx),
+};

@@ -606,3 +606,11 @@ mod tests {
         });
     }
 }
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("xgpui-shell"),
+    label: "xgpui-shell",
+    group: crate::mini_app::Group::Extension,
+    pages: PAGES,
+    mount: |services, cx| crate::extension_pane::ExtensionPane::mount("xgpui-shell-tabs", services, cx),
+};

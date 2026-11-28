@@ -8,8 +8,6 @@ use crate::mini_app::{MiniApp, Presentation};
 /// An extension's navigation and lab content, independent of the original demos.
 pub struct ExtensionPane {
     look: Arc<Look>,
-    canvas: Option<Entity<crate::canvas_lab::Lab>>,
-    canvas_enabled: bool,
     standalone: Option<Entity<crate::standalone_benchmarks::Page>>,
     interactive_spaces: Option<Entity<crate::color_demos::InteractiveSpaces>>,
     italy: Option<Entity<crate::color_demos::ItalyLab>>,
@@ -29,8 +27,15 @@ pub struct ExtensionPane {
 }
 
 impl ExtensionPane {
-    pub(crate) fn ready_for_capture(&self, cx: &gpui::App) -> bool {
-        self.canvas.as_ref().is_none_or(|view| view.read(cx).ready_for_capture())
+    /// Mount the extension workspace `id`. Used by the registrations of workspaces that are still
+    /// served by this adapter.
+    pub(crate) fn mount(
+        id: &'static str,
+        services: &crate::mini_app::Services,
+        cx: &mut gpui::App,
+    ) -> Box<dyn crate::mini_app::Mounted> {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|cx| Self::new(id, services.look.clone(), services.p3_error.clone(), cx)))
     }
 
     pub fn requires_sdr(&self, cx: &gpui::App) -> bool {
@@ -43,9 +48,6 @@ impl ExtensionPane {
         }
         if let Some(parley) = &self.parley {
             parley.update(cx, |page, cx| page.suspend(cx));
-        }
-        if let Some(canvas) = &self.canvas {
-            canvas.update(cx, |page, _| page.suspend());
         }
         if let Some(standalone) = &self.standalone {
             standalone.update(cx, |page, _| page.suspend());
@@ -77,12 +79,6 @@ impl ExtensionPane {
                 };
                 view.update(cx, |view, _| view.activate());
                 Some(view.into())
-            }
-            "Spatial Canvas" | "Mandelbrot" if self.canvas_enabled => {
-                let view =
-                    self.canvas.get_or_insert_with(|| cx.new(|cx| crate::canvas_lab::Lab::new(self.look.clone(), cx)));
-                view.update(cx, |view, cx| view.activate(page == "Mandelbrot", cx));
-                Some(view.clone().into())
             }
             "Quad Benchmark" | "Color Field Benchmark" | "Dense Metal Producers" if self.standalone.is_some() => {
                 let view = self.standalone.as_ref().unwrap();
@@ -172,14 +168,11 @@ impl ExtensionPane {
         };
         let benchmarks = suite.map(|suite| cx.new(|cx| crate::benchmarks::Page::new(suite, look.clone(), cx)));
         let shell = (id == "xgpui-shell-tabs").then(|| cx.new(|cx| crate::shell_lab::ShellPage::new(look.clone(), cx)));
-        let canvas = None;
         let standalone = (id == "standalone-benchmark-tabs")
             .then(|| cx.new(|cx| crate::standalone_benchmarks::Page::new(look.clone(), cx)));
         Self {
             interop_enabled: id == "xgpui-gpu-interop-tabs",
             interop: Vec::new(),
-            canvas,
-            canvas_enabled: id == "xgpui-canvas-tabs",
             standalone,
             look,
             interactive_spaces: None,
@@ -214,10 +207,6 @@ impl MiniApp for ExtensionPane {
         } else {
             Presentation::default()
         }
-    }
-
-    fn ready_for_capture(&self, cx: &gpui::App) -> bool {
-        ExtensionPane::ready_for_capture(self, cx)
     }
 }
 

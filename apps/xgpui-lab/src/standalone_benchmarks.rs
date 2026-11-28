@@ -531,3 +531,15 @@ mod tests {
         });
     }
 }
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("standalone"),
+    label: "Standalone Benchmarks",
+    group: crate::mini_app::Group::Lab,
+    pages: &[
+        ("Quad Benchmark", "Quad Composition"),
+        ("Color Field Benchmark", "Color Field"),
+        ("Dense Metal Producers", "Dense Metal Producers"),
+    ],
+    mount: |services, cx| crate::extension_pane::ExtensionPane::mount("standalone-benchmark-tabs", services, cx),
+};

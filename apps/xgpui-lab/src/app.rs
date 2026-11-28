@@ -24,10 +24,8 @@ use xgpui_luma::controls::{
 use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma::controls::resizable_panels::ResizablePanelsEventExt;
 
-use crate::gradient_builder::GradientBuilder;
-use crate::compositions::ColorCompositions;
-use crate::extension_pane::ExtensionPane;
-use crate::mini_app::{ColorOverride, ColorRequirement, Mounted};
+use crate::mini_app::{ColorOverride, ColorRequirement, Definition, Group, Mounted, Services, Workspace};
+#[cfg(all(test, feature = "test-support"))]
 use crate::shader::ShaderLab;
 
 pub(crate) mod nav_accordion;
@@ -42,129 +40,27 @@ enum Destination {
     Workshop,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-enum Workspace {
-    Gradients,
-    Compositions,
-    ColorGamut,
-    Color,
-    Gamut,
-    GpuInterop,
-    Media,
-    Parley,
-    Shader,
-    Svg,
-    Canvas,
-    Standalone,
-    Shell,
-}
-
-type Section = (Workspace, &'static str, &'static [(&'static str, &'static str)]);
-
-const SECTIONS: &[Section] = &[
-    (Workspace::ColorGamut, "Color & Gamut", &[("Chromaticity & Gamut", "Chromaticity & Gamut")]),
-    (
-        Workspace::Compositions,
-        "Compositions",
-        &[
-            ("picker", "Color Picker"),
-            ("hsv-plane", "HSV Plane"),
-            ("hsv-wheel", "HSV Wheel"),
-            ("sv-triangle", "SV Triangle"),
-            ("split-ring", "Split Ring"),
-            ("harmonies", "Color Harmonies"),
-            ("color-stops", "Color Stop List"),
-        ],
-    ),
-    (
-        Workspace::Gradients,
-        "Gradients",
-        &[("gradients", "Linear"), ("mesh", "Mesh"), ("freeform", "Freeform")],
-    ),
-    (
-        Workspace::Standalone,
-        "Standalone Benchmarks",
-        &[
-            ("Quad Benchmark", "Quad Composition"),
-            ("Color Field Benchmark", "Color Field"),
-            ("Dense Metal Producers", "Dense Metal Producers"),
-        ],
-    ),
-    (
-        Workspace::Canvas,
-        "xgpui-canvas",
-        &[("Spatial Canvas", "Spatial Canvas"), ("Mandelbrot", "Mandelbrot")],
-    ),
-    (
-        Workspace::Color,
-        "xgpui-color",
-        &[
-            ("Color Spaces", "Color Spaces"),
-            ("Conversions", "Conversions"),
-            ("Interpolation", "Interpolation"),
-            ("Gamut Mapping", "Gamut Mapping"),
-            ("CPU Gradients", "CPU Gradients"),
-            ("Italy Photo Comparison", "Italy Photo Comparison"),
-        ],
-    ),
-    (
-        Workspace::Gamut,
-        "xgpui-gamut",
-        &[
-            ("Wide Color Fills", "Wide Color Fills"),
-            ("Wide Gradients", "Wide Gradients"),
-            ("Hidden Wide-Gamut Symbol", "Hidden Wide-Gamut Symbol"),
-            ("Gamut Mapping", "Gamut Mapping"),
-            ("Overlays", "Overlays"),
-            ("Benchmarks", "Benchmarks"),
-        ],
-    ),
-    (Workspace::GpuInterop, "xgpui-gpu-interop", crate::gpu_interop::PAGES),
-    (
-        Workspace::Media,
-        "xgpui-media",
-        &[
-            ("Images", "Images"),
-            ("Textures & Mipmaps", "Textures & Mipmaps"),
-            ("Image Filters", "Image Filters"),
-            ("Linear Adjustments", "Linear Adjustments"),
-            ("Float / P3", "Float / P3"),
-            ("Tiled Canvas", "Tiled Canvas"),
-            ("Photo Viewer", "Photo Viewer"),
-            ("Video Frames", "Video Frames"),
-            ("Resource Limits", "Resource Limits"),
-            ("Benchmarks", "Benchmarks"),
-        ],
-    ),
-    (
-        Workspace::Parley,
-        "xgpui-parley",
-        &[
-            ("Text Shaping", "Text Shaping"),
-            ("Line Layout", "Line Layout"),
-            ("Paragraphs", "Paragraphs"),
-            ("Paragraph API", "Paragraph API"),
-            ("Text Field", "Text Field"),
-            ("Fonts & Fallback", "Fonts & Fallback"),
-            ("Rasterization", "Rasterization"),
-            ("Scrolling", "Scrolling"),
-            ("Benchmarks", "Benchmarks"),
-        ],
-    ),
-    (Workspace::Shader, "xgpui-shader", crate::shader::PAGES),
-    (Workspace::Shell, "xgpui-shell", crate::shell_lab::PAGES),
-    (
-        Workspace::Svg,
-        "xgpui-svg",
-        &[
-            ("Rendering", "Rendering"),
-            ("Scaling", "Scaling"),
-            ("Path Effects", "Path Effects"),
-            ("Scheduling & Cache", "Scheduling & Cache"),
-            ("Benchmarks", "Benchmarks"),
-        ],
-    ),
+/// Every mini app the shell hosts, in navigation order. Adding a mini app is one line here; its
+/// pages, label and factory live in the `Definition` it declares.
+const REGISTRY: &[&Definition] = &[
+    &crate::color_gamut_page::APP,
+    &crate::compositions::APP,
+    &crate::gradient_builder::APP,
+    &crate::standalone_benchmarks::APP,
+    &crate::canvas_lab::APP,
+    &crate::color_lab::APP,
+    &crate::gamut::APP,
+    &crate::gpu_interop::APP,
+    &crate::media_lab::APP,
+    &crate::parley_lab::APP,
+    &crate::shader::APP,
+    &crate::shell_lab::APP,
+    &crate::svg_lab::APP,
 ];
+
+fn definition(workspace: Workspace) -> &'static Definition {
+    REGISTRY.iter().copied().find(|app| app.id == workspace).expect("every workspace is registered")
+}
 
 /// A page in the lab's navigation: a section's workspace and one of its page ids.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -180,21 +76,19 @@ impl Route {
         let spec = spec.trim();
         // Section names contain no '/', but page names may ("Float / P3"), so split at the first one.
         let (section, page) = match spec.split_once('/') {
-            Some((section, page))
-                if SECTIONS.iter().any(|(_, label, _)| label.eq_ignore_ascii_case(section.trim())) =>
-            {
+            Some((section, page)) if REGISTRY.iter().any(|app| app.label.eq_ignore_ascii_case(section.trim())) => {
                 (Some(section.trim()), page.trim())
             }
             _ => (None, spec),
         };
-        let matches: Vec<_> = SECTIONS
+        let matches: Vec<_> = REGISTRY
             .iter()
-            .filter(|(_, label, _)| section.is_none_or(|section| label.eq_ignore_ascii_case(section)))
-            .flat_map(|(workspace, label, pages)| {
-                pages
+            .filter(|app| section.is_none_or(|section| app.label.eq_ignore_ascii_case(section)))
+            .flat_map(|app| {
+                app.pages
                     .iter()
                     .filter(|(id, name)| id.eq_ignore_ascii_case(page) || name.eq_ignore_ascii_case(page))
-                    .map(move |(id, _)| (Route { workspace: *workspace, page: id }, *label))
+                    .map(move |(id, _)| (Route { workspace: app.id, page: id }, app.label))
             })
             .collect();
         match matches.as_slice() {
@@ -216,33 +110,15 @@ impl Route {
 
     /// Build the mini app that owns this route's workspace. The single factory for interactive
     /// navigation and `--demo-check`.
-    pub(crate) fn mount(self, look: &Arc<Look>, p3_error: Option<String>, cx: &mut gpui::App) -> Box<dyn Mounted> {
-        // Workspaces not yet converted to their own mini app share the `ExtensionPane` adapter.
-        let pane_id = match self.workspace {
-            Workspace::Gradients => return Box::new(cx.new(|cx| GradientBuilder::new(look.clone(), cx))),
-            Workspace::Compositions => return Box::new(cx.new(|cx| ColorCompositions::new(look.clone(), cx))),
-            Workspace::ColorGamut => {
-                return Box::new(cx.new(|cx| crate::color_gamut_page::Page::new(look.clone(), cx)));
-            }
-            Workspace::Shader => return Box::new(cx.new(|_| ShaderLab::new(look.clone()))),
-            Workspace::Color => "xgpui-color-tabs",
-            Workspace::Gamut => "xgpui-gamut-tabs",
-            Workspace::GpuInterop => "xgpui-gpu-interop-tabs",
-            Workspace::Media => "xgpui-media-tabs",
-            Workspace::Parley => "xgpui-parley-tabs",
-            Workspace::Svg => "xgpui-svg-tabs",
-            Workspace::Canvas => "xgpui-canvas-tabs",
-            Workspace::Standalone => "standalone-benchmark-tabs",
-            Workspace::Shell => "xgpui-shell-tabs",
-        };
-        Box::new(cx.new(|cx| ExtensionPane::new(pane_id, look.clone(), p3_error, cx)))
+    pub(crate) fn mount(self, services: &Services, cx: &mut gpui::App) -> Box<dyn Mounted> {
+        (definition(self.workspace).mount)(services, cx)
     }
 
     /// Every page as `section/page`, in navigation order.
     pub(crate) fn all() -> Vec<String> {
-        SECTIONS
+        REGISTRY
             .iter()
-            .flat_map(|(_, section, pages)| pages.iter().map(move |(id, _)| format!("{section}/{id}")))
+            .flat_map(|app| app.pages.iter().map(move |(id, _)| format!("{}/{id}", app.label)))
             .collect()
     }
 }
@@ -314,7 +190,7 @@ impl XgpuiLabApp {
         let launch = cx.try_global::<crate::launch::LaunchOptions>();
         let start = launch
             .and_then(|launch| launch.route)
-            .unwrap_or(Route { workspace: Workspace::ColorGamut, page: "Chromaticity & Gamut" });
+            .unwrap_or(Route { workspace: crate::color_gamut_page::APP.id, page: "Chromaticity & Gamut" });
         let hide_nav = launch.is_some_and(|launch| launch.hide_nav);
         if let Some(theme) = launch.and_then(|launch| launch.theme) {
             look.set_mode(theme);
@@ -324,7 +200,9 @@ impl XgpuiLabApp {
         sync_color_control_theme(&look);
         let mut navigation = Vec::new();
         let mut items = Vec::new();
-        for &(workspace, label, entries) in SECTIONS {
+        let mut extension_items = Vec::new();
+        for app in REGISTRY {
+            let (workspace, label, entries) = (app.id, app.label, app.pages);
             let mut rows = Vec::new();
             for &(page, title) in entries {
                 let selected = Arc::new(AtomicBool::new(workspace == start.workspace && page == start.page));
@@ -362,7 +240,11 @@ impl XgpuiLabApp {
                 rows.push(button.clone());
                 navigation.push(NavigationEntry { workspace, page, button, selected });
             }
-            items.push(
+            let section = match app.group {
+                Group::Lab => &mut items,
+                Group::Extension => &mut extension_items,
+            };
+            section.push(
                 AccordionItem::new(
                     label,
                     AccordionTrigger::new(label),
@@ -373,9 +255,6 @@ impl XgpuiLabApp {
                 .expanded(workspace == start_workspace),
             );
         }
-        let split =
-            SECTIONS.iter().position(|(workspace, _, _)| *workspace == Workspace::Canvas).unwrap_or(items.len());
-        let extension_items = items.split_off(split);
         // Radix size 1 is the compact navigation size.
         let nav_size_look = nav_look.with_size(xgpui_luma_look_radix::RadixSize::One);
         let make_accordion = |id, items, cx: &mut Context<Self>| -> Accordion {
@@ -489,7 +368,7 @@ impl XgpuiLabApp {
             navigation,
             mounted: HashMap::new(),
             p3_error,
-            active: Workspace::Gradients,
+            active: crate::gradient_builder::APP.id,
             color: ColorOverride::default(),
             presentation_pending: false,
             hide_nav_pending: hide_nav,
@@ -569,7 +448,10 @@ impl XgpuiLabApp {
     fn mounted_app(&mut self, workspace: Workspace, page: &'static str, cx: &mut Context<Self>) -> &dyn Mounted {
         let route = Route { workspace, page };
         let (look, p3_error) = (&self.look, &self.p3_error);
-        let app = self.mounted.entry(workspace).or_insert_with(|| route.mount(look, p3_error.clone(), cx));
+        let app = self
+            .mounted
+            .entry(workspace)
+            .or_insert_with(|| route.mount(&Services { look: look.clone(), p3_error: p3_error.clone() }, cx));
         &**app
     }
 
@@ -782,7 +664,7 @@ mod tests {
             window.activate_window();
             XgpuiLabApp::new(window, cx)
         });
-        view.update(cx, |shell, cx| shell.activate(Workspace::Compositions, "harmonies", cx));
+        view.update(cx, |shell, cx| shell.activate(crate::compositions::APP.id, "harmonies", cx));
         cx.run_until_parked();
         cx.update(|_, cx| assert!(view.read(cx).workshop.is_none(), "launch does not build the Workshop"));
         let (rail, explorer, panels) = cx.update(|_, cx| {
@@ -824,7 +706,7 @@ mod tests {
             let color_pages: Vec<_> = shell
                 .navigation
                 .iter()
-                .filter(|entry| entry.workspace == Workspace::Color)
+                .filter(|entry| entry.workspace == crate::color_lab::APP.id)
                 .map(|entry| entry.page)
                 .collect();
             assert_eq!(
@@ -841,29 +723,29 @@ mod tests {
         });
         let mut retained = std::collections::HashMap::new();
         for (workspace, page) in [
-            (Workspace::Compositions, "harmonies"),
-            (Workspace::Gradients, "mesh"),
-            (Workspace::Canvas, "Spatial Canvas"),
-            (Workspace::Shell, "Shell Lab"),
-            (Workspace::Shell, "Desktop Preferences"),
-            (Workspace::Shader, "Pastel Waves"),
-            (Workspace::Standalone, "Quad Benchmark"),
-            (Workspace::Standalone, "Color Field Benchmark"),
-            (Workspace::Standalone, "Dense Metal Producers"),
-            (Workspace::GpuInterop, "GPU Interop Lab"),
-            (Workspace::GpuInterop, "Interop Boids"),
-            (Workspace::GpuInterop, "GPU Canvas Workbench"),
-            (Workspace::GpuInterop, "GPU Interop Lab"),
-            (Workspace::Color, "Gamut Mapping"),
-            (Workspace::Color, "Italy Photo Comparison"),
-            (Workspace::Color, "Color Spaces"),
-            (Workspace::Gamut, "Gamut Mapping"),
-            (Workspace::Gamut, "Hidden Wide-Gamut Symbol"),
-            (Workspace::Compositions, "picker"),
-            (Workspace::Gradients, "freeform"),
-            (Workspace::ColorGamut, "Chromaticity & Gamut"),
-            (Workspace::Gradients, "mesh"),
-            (Workspace::ColorGamut, "Chromaticity & Gamut"),
+            (crate::compositions::APP.id, "harmonies"),
+            (crate::gradient_builder::APP.id, "mesh"),
+            (crate::canvas_lab::APP.id, "Spatial Canvas"),
+            (crate::shell_lab::APP.id, "Shell Lab"),
+            (crate::shell_lab::APP.id, "Desktop Preferences"),
+            (crate::shader::APP.id, "Pastel Waves"),
+            (crate::standalone_benchmarks::APP.id, "Quad Benchmark"),
+            (crate::standalone_benchmarks::APP.id, "Color Field Benchmark"),
+            (crate::standalone_benchmarks::APP.id, "Dense Metal Producers"),
+            (crate::gpu_interop::APP.id, "GPU Interop Lab"),
+            (crate::gpu_interop::APP.id, "Interop Boids"),
+            (crate::gpu_interop::APP.id, "GPU Canvas Workbench"),
+            (crate::gpu_interop::APP.id, "GPU Interop Lab"),
+            (crate::color_lab::APP.id, "Gamut Mapping"),
+            (crate::color_lab::APP.id, "Italy Photo Comparison"),
+            (crate::color_lab::APP.id, "Color Spaces"),
+            (crate::gamut::APP.id, "Gamut Mapping"),
+            (crate::gamut::APP.id, "Hidden Wide-Gamut Symbol"),
+            (crate::compositions::APP.id, "picker"),
+            (crate::gradient_builder::APP.id, "freeform"),
+            (crate::color_gamut_page::APP.id, "Chromaticity & Gamut"),
+            (crate::gradient_builder::APP.id, "mesh"),
+            (crate::color_gamut_page::APP.id, "Chromaticity & Gamut"),
         ] {
             let button = cx.update(|_, cx| {
                 view.read(cx)
@@ -1017,7 +899,9 @@ mod tests {
             view.read(cx)
                 .navigation
                 .iter()
-                .find(|entry| entry.workspace == Workspace::ColorGamut && entry.page == "Chromaticity & Gamut")
+                .find(|entry| {
+                    entry.workspace == crate::color_gamut_page::APP.id && entry.page == "Chromaticity & Gamut"
+                })
                 .unwrap()
                 .button
                 .clone()
@@ -1048,7 +932,7 @@ mod tests {
         assert!(cx.debug_bounds("nav-folder-Color & Gamut-open").is_some());
         cx.update(|_, cx| {
             let shell = view.read(cx);
-            assert_eq!((shell.active, shell.active_page), (Workspace::ColorGamut, "Chromaticity & Gamut"));
+            assert_eq!((shell.active, shell.active_page), (crate::color_gamut_page::APP.id, "Chromaticity & Gamut"));
         });
     }
 
@@ -1064,7 +948,10 @@ mod tests {
             cx.update(|_, cx| {
                 let shell = view.read(cx);
                 assert_eq!(shell.look.mode(), mode);
-                assert_eq!((shell.active, shell.active_page), (Workspace::ColorGamut, "Chromaticity & Gamut"));
+                assert_eq!(
+                    (shell.active, shell.active_page),
+                    (crate::color_gamut_page::APP.id, "Chromaticity & Gamut")
+                );
             });
         }
     }
@@ -1184,10 +1071,13 @@ mod tests {
                     assert!((split.read(cx).panel_sizes_px()[0] - width).abs() < 1.);
                 }
                 let shell = view.read(cx);
-                assert_eq!((shell.active, shell.active_page), (Workspace::ColorGamut, "Chromaticity & Gamut"));
+                assert_eq!(
+                    (shell.active, shell.active_page),
+                    (crate::color_gamut_page::APP.id, "Chromaticity & Gamut")
+                );
                 assert_eq!(
                     shell.mounted.keys().collect::<Vec<_>>(),
-                    [&Workspace::ColorGamut],
+                    [&crate::color_gamut_page::APP.id],
                     "launch mounts only Chromaticity"
                 );
             });
@@ -1200,6 +1090,24 @@ mod tests {
     }
 
     #[test]
+    fn the_registry_is_well_formed_and_resolves_every_page_to_its_owner() {
+        use std::collections::HashSet;
+        let ids: HashSet<_> = REGISTRY.iter().map(|app| app.id).collect();
+        let labels: HashSet<_> = REGISTRY.iter().map(|app| app.label.to_ascii_lowercase()).collect();
+        assert_eq!((ids.len(), labels.len()), (REGISTRY.len(), REGISTRY.len()), "ids and labels are unique");
+        for app in REGISTRY {
+            assert!(!app.pages.is_empty(), "{} serves no page", app.label);
+            let pages: HashSet<_> = app.pages.iter().map(|(id, _)| id).collect();
+            assert_eq!(pages.len(), app.pages.len(), "{} repeats a page id", app.label);
+            for (id, _) in app.pages {
+                // `section/page` is unambiguous and round-trips to the owning mini app.
+                let route = Route::resolve(&format!("{}/{id}", app.label)).unwrap();
+                assert_eq!((route.workspace, route.page), (app.id, *id));
+            }
+        }
+        assert_eq!(Route::all().len(), REGISTRY.iter().map(|app| app.pages.len()).sum::<usize>());
+    }
+    #[test]
     fn opening_a_page_at_launch_mounts_only_its_workspace() {
         let mut app = TestAppContext::single();
         app.update(|cx| {
@@ -1211,9 +1119,9 @@ mod tests {
         cx.run_until_parked();
         cx.update(|_, cx| {
             let shell = view.read(cx);
-            assert_eq!(shell.mounted.keys().copied().collect::<Vec<_>>(), [Workspace::Shader]);
+            assert_eq!(shell.mounted.keys().copied().collect::<Vec<_>>(), [crate::shader::APP.id]);
             assert!(shell.workshop.is_none());
-            let shader = shell.mounted_as::<ShaderLab>(Workspace::Shader).unwrap();
+            let shader = shell.mounted_as::<ShaderLab>(crate::shader::APP.id).unwrap();
             let built = super::super::shader::PAGES.iter().filter(|(id, _)| shader.read(cx).is_built(id));
             assert_eq!(built.map(|(id, _)| *id).collect::<Vec<_>>(), ["Typography"]);
         });
@@ -1226,14 +1134,14 @@ mod tests {
         cx.run_until_parked();
         cx.update(|_, cx| {
             let mounted = view.read(cx).mounted.keys().copied().collect::<Vec<_>>();
-            assert_eq!(mounted, [Workspace::ColorGamut], "the default route mounts only Chromaticity");
+            assert_eq!(mounted, [crate::color_gamut_page::APP.id], "the default route mounts only Chromaticity");
         });
 
         go(&view, "xgpui-shader/Typography", cx);
         let shader = cx.update(|_, cx| {
             let shell = view.read(cx);
             assert_eq!(shell.mounted.len(), 2, "only Chromaticity and the visited workspace are built");
-            let shader = shell.mounted_as::<ShaderLab>(Workspace::Shader).unwrap();
+            let shader = shell.mounted_as::<ShaderLab>(crate::shader::APP.id).unwrap();
             assert!(shader.read(cx).is_built("Typography"));
             assert!(!shader.read(cx).is_built("Pastel Waves"), "pages wait for their own visit");
             shader.entity_id()
@@ -1244,7 +1152,7 @@ mod tests {
         cx.update(|_, cx| {
             let shell = view.read(cx);
             assert_eq!(shell.mounted.len(), 3);
-            let revisited = shell.mounted_as::<ShaderLab>(Workspace::Shader).unwrap();
+            let revisited = shell.mounted_as::<ShaderLab>(crate::shader::APP.id).unwrap();
             assert_eq!(revisited.entity_id(), shader, "revisiting reuses the mini app");
             assert!(revisited.read(cx).is_built("Pastel Waves"));
         });
@@ -1296,7 +1204,7 @@ mod tests {
         let events = Rc::new(RefCell::new(Vec::new()));
         view.update(cx, |shell, cx| {
             let recorder = cx.new(|_| Recorder(events.clone()));
-            shell.mounted.insert(Workspace::Svg, Box::new(recorder));
+            shell.mounted.insert(crate::svg_lab::APP.id, Box::new(recorder));
         });
         for page in [
             "xgpui-svg/Rendering",
@@ -1331,7 +1239,7 @@ mod tests {
         cx.run_until_parked();
         cx.update(|_, cx| {
             let shell = view.read(cx);
-            assert_eq!(shell.mounted.keys().copied().collect::<Vec<_>>(), [Workspace::Shader]);
+            assert_eq!(shell.mounted.keys().copied().collect::<Vec<_>>(), [crate::shader::APP.id]);
         });
     }
 
@@ -1354,14 +1262,16 @@ mod tests {
             button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
         };
         let mut retained = None;
-        for (workspace, page) in
-            [(Workspace::Shader, "Typography"), (Workspace::Color, "Conversions"), (Workspace::Gradients, "mesh")]
-        {
-            select(Workspace::Shader, "Pastel Waves", cx);
+        for (workspace, page) in [
+            (crate::shader::APP.id, "Typography"),
+            (crate::color_lab::APP.id, "Conversions"),
+            (crate::gradient_builder::APP.id, "mesh"),
+        ] {
+            select(crate::shader::APP.id, "Pastel Waves", cx);
             cx.run_until_parked();
             let waves = cx.update(|_, cx| {
                 view.read(cx)
-                    .mounted_as::<ShaderLab>(Workspace::Shader)
+                    .mounted_as::<ShaderLab>(crate::shader::APP.id)
                     .unwrap()
                     .read(cx)
                     .page_as::<crate::pastel_waves::PastelWaves>("Pastel Waves")

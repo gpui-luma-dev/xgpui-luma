@@ -795,3 +795,14 @@ mod tests {
 fn initial_mesh_grid() -> anyhow::Result<MeshGrid> {
     MeshGrid::new(3, 3, initial_mesh()?)
 }
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("xgpui-shader"),
+    label: "xgpui-shader",
+    group: crate::mini_app::Group::Extension,
+    pages: PAGES,
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|_| ShaderLab::new(services.look.clone())))
+    },
+};
