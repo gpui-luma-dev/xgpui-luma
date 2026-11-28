@@ -607,10 +607,36 @@ mod tests {
     }
 }
 
+/// The single page entity behind this workspace.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Only;
+
+impl crate::mini_app::PageSet for Only {
+    fn for_page(_: &'static str) -> Self {
+        Self
+    }
+
+    fn build(self, services: &crate::mini_app::Services, cx: &mut gpui::App) -> Box<dyn crate::mini_app::Mounted> {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|cx| ShellPage::new(services.look.clone(), cx)))
+    }
+}
+
+impl crate::mini_app::MiniApp for ShellPage {
+    fn enter(&mut self, page: &'static str, cx: &mut gpui::Context<Self>) {
+        self.activate(page.into(), cx);
+    }
+
+    fn leave(&mut self, _cx: &mut gpui::Context<Self>) {}
+}
+
 pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
     id: crate::mini_app::Workspace::new("xgpui-shell"),
     label: "xgpui-shell",
     group: crate::mini_app::Group::Extension,
     pages: PAGES,
-    mount: |services, cx| crate::extension_pane::ExtensionPane::mount("xgpui-shell-tabs", services, cx),
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|_| crate::mini_app::Router::<Only>::new(services.clone())))
+    },
 };

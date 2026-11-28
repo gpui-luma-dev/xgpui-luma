@@ -803,6 +803,6 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
     pages: PAGES,
     mount: |services, cx| {
         use gpui::AppContext as _;
-        Box::new(cx.new(|_| ShaderLab::new(services.look.clone())))
+        Box::new(cx.new(|_| ShaderLab::new(services.clone())))
     },
 };

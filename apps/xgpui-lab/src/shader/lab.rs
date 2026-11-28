@@ -1,23 +1,20 @@
-//! The Shader workspace as a mini app: a router over lazily built pages.
+//! The Shader workspace as a mini app: a [`Router`] over lazily built pages.
 //!
-//! Every page owns its own state, animation and lifecycle through [`MiniApp`]; this type only maps
-//! a page id to the page that serves it, builds that page on first visit and forwards `enter`,
-//! `leave` and `presentation` to the page being shown. Pages that share an entity (Shadows and
-//! Borders; the paint workbench's tabs) share a [`Slot`].
-use std::{collections::HashMap, sync::Arc};
+//! Every page owns its own state, animation and lifecycle through [`MiniApp`]; the router maps a
+//! page id to the page that serves it and builds that page on first visit. Pages that share an
+//! entity (Shadows and Borders; the paint workbench's tabs) share a [`Slot`].
 
-use gpui::{App, Context, Render, Window, div, prelude::*};
-use xgpui_luma_look_radix::Look;
+use gpui::{App, AppContext as _};
 
 use super::{ShaderPage, grid::GridPane, mesh::MeshPane, seascape::SeaPane, shadows::ShadowPane};
 use super::typography::TypographyDemo;
 use crate::benchmarks::{self, Suite};
-use crate::mini_app::{MiniApp, Mounted, Presentation};
+use crate::mini_app::{Mounted, PageSet, Router, Services};
 use crate::pastel_waves::PastelWaves;
 
 /// The page entity that serves a page id.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-enum Slot {
+pub(crate) enum Slot {
     /// Gradients, Gradient Paints, WGSL Paints, Instancing, Brushes and Layer Effects.
     Workbench,
     Mesh,
@@ -30,9 +27,9 @@ enum Slot {
     Benchmarks,
 }
 
-impl Slot {
+impl PageSet for Slot {
     /// The slot that serves `page`, one of the ids in [`super::PAGES`].
-    fn for_page(page: &str) -> Self {
+    fn for_page(page: &'static str) -> Self {
         match page {
             "Gradients" | "Gradient Paints" | "WGSL Paints" | "Instancing" | "Brushes" | "Layer Effects" => {
                 Self::Workbench
@@ -49,8 +46,8 @@ impl Slot {
     }
 
     /// Construct the page. Called at most once per slot.
-    fn build(self, look: &Arc<Look>, cx: &mut App) -> Box<dyn Mounted> {
-        let look = look.clone();
+    fn build(self, services: &Services, cx: &mut App) -> Box<dyn Mounted> {
+        let look = services.look.clone();
         match self {
             Self::Workbench => Box::new(cx.new(|cx| ShaderPage::new(look, cx))),
             Self::Mesh => Box::new(cx.new(|cx| MeshPane::new(look, cx))),
@@ -64,76 +61,19 @@ impl Slot {
     }
 }
 
-pub(crate) struct ShaderLab {
-    look: Arc<Look>,
-    pages: HashMap<Slot, Box<dyn Mounted>>,
-    current: Option<Slot>,
-}
-
-impl ShaderLab {
-    pub(crate) fn new(look: Arc<Look>) -> Self {
-        Self { look, pages: HashMap::new(), current: None }
-    }
-
-    fn current_page(&self) -> Option<&dyn Mounted> {
-        self.pages.get(&self.current?).map(|page| &**page)
-    }
-
-    #[cfg(all(test, feature = "test-support"))]
-    pub(crate) fn is_built(&self, page: &str) -> bool {
-        self.pages.contains_key(&Slot::for_page(page))
-    }
-
-    #[cfg(all(test, feature = "test-support"))]
-    pub(crate) fn page_as<T: MiniApp>(&self, page: &str) -> Option<gpui::Entity<T>> {
-        self.pages.get(&Slot::for_page(page))?.as_any().downcast_ref::<gpui::Entity<T>>().cloned()
-    }
-}
-
-impl MiniApp for ShaderLab {
-    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
-        let slot = Slot::for_page(page);
-        let look = &self.look;
-        self.pages.entry(slot).or_insert_with(|| slot.build(look, cx)).enter(page, cx);
-        self.current = Some(slot);
-        cx.notify();
-    }
-
-    fn leave(&mut self, cx: &mut Context<Self>) {
-        if let Some(page) = self.current_page() {
-            page.leave(cx);
-        }
-    }
-
-    fn presentation(&self, cx: &App) -> Presentation {
-        self.current_page().map(|page| page.presentation(cx)).unwrap_or_default()
-    }
-
-    fn ready_for_capture(&self, cx: &App) -> bool {
-        self.current_page().is_none_or(|page| page.ready_for_capture(cx))
-    }
-}
-
-impl Render for ShaderLab {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().min_w_0().flex().flex_col().child(
-            div()
-                .flex_1()
-                .min_h_0()
-                .children(self.current_page().map(|page| div().size_full().child(page.view()))),
-        )
-    }
-}
+/// The Shader workspace: a [`Router`] over its pages.
+pub(crate) type ShaderLab = Router<Slot>;
 
 #[cfg(all(test, feature = "test-support"))]
 mod tests {
     use super::*;
-    use crate::mini_app::ColorRequirement;
+    use crate::mini_app::{ColorRequirement, MiniApp as _};
     use gpui::TestAppContext;
 
     fn lab(app: &mut TestAppContext) -> (gpui::Entity<ShaderLab>, &mut gpui::VisualTestContext) {
         app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
-        let (lab, cx) = app.add_window_view(|_, _| ShaderLab::new(crate::theme::default_look()));
+        let (lab, cx) =
+            app.add_window_view(|_, _| ShaderLab::new(Services { look: crate::theme::default_look(), p3_error: None }));
         cx.run_until_parked();
         (lab, cx)
     }

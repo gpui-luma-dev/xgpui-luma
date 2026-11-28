@@ -776,6 +776,43 @@ mod tests {
 #[cfg(all(test, feature = "test-support"))]
 mod screen_tests;
 
+/// The page entity that serves an SVG page: the tabbed lab, or the benchmark suite.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Slot {
+    Tabs,
+    Benchmarks,
+}
+
+impl crate::mini_app::PageSet for Slot {
+    fn for_page(page: &'static str) -> Self {
+        match page {
+            "Benchmarks" => Self::Benchmarks,
+            _ => Self::Tabs,
+        }
+    }
+
+    fn build(self, services: &crate::mini_app::Services, cx: &mut gpui::App) -> Box<dyn crate::mini_app::Mounted> {
+        use gpui::AppContext as _;
+        let look = services.look.clone();
+        match self {
+            Self::Tabs => Box::new(cx.new(|cx| SvgPage::new(look, cx))),
+            Self::Benchmarks => {
+                Box::new(cx.new(|cx| crate::benchmarks::Page::new(crate::benchmarks::Suite::Svg, look, cx)))
+            }
+        }
+    }
+}
+
+impl crate::mini_app::MiniApp for SvgPage {
+    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
+        self.activate(page.into(), cx);
+    }
+
+    fn leave(&mut self, _cx: &mut Context<Self>) {
+        self.suspend();
+    }
+}
+
 pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
     id: crate::mini_app::Workspace::new("xgpui-svg"),
     label: "xgpui-svg",
@@ -787,5 +824,8 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Scheduling & Cache", "Scheduling & Cache"),
         ("Benchmarks", "Benchmarks"),
     ],
-    mount: |services, cx| crate::extension_pane::ExtensionPane::mount("xgpui-svg-tabs", services, cx),
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|_| crate::mini_app::Router::<Slot>::new(services.clone())))
+    },
 };

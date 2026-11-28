@@ -532,6 +532,31 @@ mod tests {
     }
 }
 
+/// The single page entity behind this workspace.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Only;
+
+impl crate::mini_app::PageSet for Only {
+    fn for_page(_: &'static str) -> Self {
+        Self
+    }
+
+    fn build(self, services: &crate::mini_app::Services, cx: &mut gpui::App) -> Box<dyn crate::mini_app::Mounted> {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|cx| Page::new(services.look.clone(), cx)))
+    }
+}
+
+impl crate::mini_app::MiniApp for Page {
+    fn enter(&mut self, page: &'static str, cx: &mut gpui::Context<Self>) {
+        self.activate(page, cx);
+    }
+
+    fn leave(&mut self, _cx: &mut gpui::Context<Self>) {
+        self.suspend();
+    }
+}
+
 pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
     id: crate::mini_app::Workspace::new("standalone"),
     label: "Standalone Benchmarks",
@@ -541,5 +566,8 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Color Field Benchmark", "Color Field"),
         ("Dense Metal Producers", "Dense Metal Producers"),
     ],
-    mount: |services, cx| crate::extension_pane::ExtensionPane::mount("standalone-benchmark-tabs", services, cx),
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|_| crate::mini_app::Router::<Only>::new(services.clone())))
+    },
 };

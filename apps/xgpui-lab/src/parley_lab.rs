@@ -451,6 +451,43 @@ mod tests {
 #[cfg(all(test, feature = "test-support"))]
 mod screen_tests;
 
+/// The page entity that serves a Parley page: the tabbed lab, or the benchmark suite.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Slot {
+    Tabs,
+    Benchmarks,
+}
+
+impl crate::mini_app::PageSet for Slot {
+    fn for_page(page: &'static str) -> Self {
+        match page {
+            "Benchmarks" => Self::Benchmarks,
+            _ => Self::Tabs,
+        }
+    }
+
+    fn build(self, services: &crate::mini_app::Services, cx: &mut gpui::App) -> Box<dyn crate::mini_app::Mounted> {
+        use gpui::AppContext as _;
+        let look = services.look.clone();
+        match self {
+            Self::Tabs => Box::new(cx.new(|cx| ParleyPage::new(look, cx))),
+            Self::Benchmarks => {
+                Box::new(cx.new(|cx| crate::benchmarks::Page::new(crate::benchmarks::Suite::Parley, look, cx)))
+            }
+        }
+    }
+}
+
+impl crate::mini_app::MiniApp for ParleyPage {
+    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
+        self.activate(page.into(), cx);
+    }
+
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.suspend(cx);
+    }
+}
+
 pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
     id: crate::mini_app::Workspace::new("xgpui-parley"),
     label: "xgpui-parley",
@@ -466,5 +503,8 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Scrolling", "Scrolling"),
         ("Benchmarks", "Benchmarks"),
     ],
-    mount: |services, cx| crate::extension_pane::ExtensionPane::mount("xgpui-parley-tabs", services, cx),
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|_| crate::mini_app::Router::<Slot>::new(services.clone())))
+    },
 };

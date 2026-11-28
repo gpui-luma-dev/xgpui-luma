@@ -18,7 +18,9 @@ use std::any::Any;
 
 use std::sync::Arc;
 
-use gpui::{AnyView, App, Context, Entity, Render, Window, WindowColorMode};
+use std::{collections::HashMap, hash::Hash};
+
+use gpui::{AnyView, App, Context, Entity, IntoElement, Render, Window, WindowColorMode, div, prelude::*};
 use xgpui_luma_look_radix::Look;
 
 /// What a mini app needs from the window's colour pipeline while it is visible.
@@ -113,6 +115,7 @@ pub(crate) enum Group {
 }
 
 /// What the shell hands a mini app when it mounts it.
+#[derive(Clone)]
 pub(crate) struct Services {
     pub look: Arc<Look>,
     /// Why wide-gamut presentation could not be negotiated at startup, if it could not.
@@ -192,6 +195,82 @@ impl<T: MiniApp> Mounted for Entity<T> {
     }
 }
 
+/// How a workspace maps its page ids to the page entities that serve them.
+///
+/// Several page ids may share one entity (the tabs of one control, say), and a few pages are
+/// entities of their own. A `PageSet` is the key that tells them apart.
+pub(crate) trait PageSet: Copy + Eq + Hash + 'static {
+    /// The entity that serves `page`, one of the ids the workspace's [`Definition`] declares.
+    fn for_page(page: &'static str) -> Self;
+
+    /// Construct the page. Called at most once per key.
+    fn build(self, services: &Services, cx: &mut App) -> Box<dyn Mounted>;
+}
+
+/// A mini app made of lazily built pages, each a mini app of its own.
+///
+/// The router builds a page on the first visit to it and forwards `enter`, `leave`, `presentation`
+/// and `ready_for_capture` to the page being shown, so every page owns its state and lifecycle.
+pub(crate) struct Router<S: PageSet> {
+    services: Services,
+    pages: HashMap<S, Box<dyn Mounted>>,
+    current: Option<S>,
+}
+
+impl<S: PageSet> Router<S> {
+    pub(crate) fn new(services: Services) -> Self {
+        Self { services, pages: HashMap::new(), current: None }
+    }
+
+    fn current_page(&self) -> Option<&dyn Mounted> {
+        self.pages.get(&self.current?).map(|page| &**page)
+    }
+
+    #[cfg(all(test, feature = "test-support"))]
+    pub(crate) fn is_built(&self, page: &'static str) -> bool {
+        self.pages.contains_key(&S::for_page(page))
+    }
+
+    #[cfg(all(test, feature = "test-support"))]
+    pub(crate) fn page_as<T: MiniApp>(&self, page: &'static str) -> Option<Entity<T>> {
+        self.pages.get(&S::for_page(page))?.as_any().downcast_ref::<Entity<T>>().cloned()
+    }
+}
+
+impl<S: PageSet> MiniApp for Router<S> {
+    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
+        let slot = S::for_page(page);
+        let services = &self.services;
+        self.pages.entry(slot).or_insert_with(|| slot.build(services, cx)).enter(page, cx);
+        self.current = Some(slot);
+        cx.notify();
+    }
+
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        if let Some(page) = self.current_page() {
+            page.leave(cx);
+        }
+    }
+
+    fn presentation(&self, cx: &App) -> Presentation {
+        self.current_page().map(|page| page.presentation(cx)).unwrap_or_default()
+    }
+
+    fn ready_for_capture(&self, cx: &App) -> bool {
+        self.current_page().is_none_or(|page| page.ready_for_capture(cx))
+    }
+}
+
+impl<S: PageSet> Render for Router<S> {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().min_w_0().flex().flex_col().child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .children(self.current_page().map(|page| div().size_full().child(page.view()))),
+        )
+    }
+}
 /// Defers a page's expensive first paint by one frame.
 ///
 /// Some pages pay a one-time cost inside their first paint that the page cannot avoid or move off
@@ -246,7 +325,7 @@ impl FirstPaint {
 #[cfg(all(test, feature = "test-support"))]
 mod tests {
     use super::*;
-    use gpui::{TestAppContext, Window, div, prelude::*};
+    use gpui::TestAppContext;
 
     struct Probe {
         gate: FirstPaint,

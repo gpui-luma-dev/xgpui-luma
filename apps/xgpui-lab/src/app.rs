@@ -1090,6 +1090,21 @@ mod tests {
     }
 
     #[test]
+    fn every_registered_page_can_be_opened_through_the_shell() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
+        cx.run_until_parked();
+        for spec in Route::all() {
+            go(&view, &spec, cx);
+            cx.update(|_, cx| {
+                let route = view.read(cx).route();
+                assert_eq!(format!("{}/{}", definition(route.workspace).label, route.page), spec);
+            });
+        }
+        cx.update(|_, cx| assert_eq!(view.read(cx).mounted.len(), REGISTRY.len(), "every mini app mounted"));
+    }
+    #[test]
     fn the_registry_is_well_formed_and_resolves_every_page_to_its_owner() {
         use std::collections::HashSet;
         let ids: HashSet<_> = REGISTRY.iter().map(|app| app.id).collect();

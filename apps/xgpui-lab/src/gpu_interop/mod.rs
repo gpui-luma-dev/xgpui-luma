@@ -1075,10 +1075,38 @@ mod tests {
     }
 }
 
+/// Each GPU interop page is its own entity, keyed by its page id.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+struct Slot(&'static str);
+
+impl crate::mini_app::PageSet for Slot {
+    fn for_page(page: &'static str) -> Self {
+        Self(page)
+    }
+
+    fn build(self, services: &crate::mini_app::Services, cx: &mut gpui::App) -> Box<dyn crate::mini_app::Mounted> {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|cx| Page::new(services.look.clone(), self.0, cx)))
+    }
+}
+
+impl crate::mini_app::MiniApp for Page {
+    fn enter(&mut self, _page: &'static str, _cx: &mut Context<Self>) {
+        self.activate();
+    }
+
+    fn leave(&mut self, _cx: &mut Context<Self>) {
+        self.suspend();
+    }
+}
+
 pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
     id: crate::mini_app::Workspace::new("xgpui-gpu-interop"),
     label: "xgpui-gpu-interop",
     group: crate::mini_app::Group::Extension,
     pages: PAGES,
-    mount: |services, cx| crate::extension_pane::ExtensionPane::mount("xgpui-gpu-interop-tabs", services, cx),
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|_| crate::mini_app::Router::<Slot>::new(services.clone())))
+    },
 };
