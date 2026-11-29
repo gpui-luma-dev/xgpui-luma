@@ -95,7 +95,12 @@ impl Render for HiddenSymbolLab {
                 let desired = WindowColorMode::WideGamutSdr;
                 this.presentation_error = match window.set_color_mode(desired) {
                     Ok(status) if status.effective() == desired => None,
-                    Ok(_) => Some("Wide-gamut output is unavailable; showing an sRGB preview.".into()),
+                    // A queued change (Windows, mid-draw) leaves `effective` stale; only an
+                    // explicit fallback reason is a real fallback.
+                    Ok(status) if status.fallback().is_some() => {
+                        Some("Wide-gamut output is unavailable; showing an sRGB preview.".into())
+                    }
+                    Ok(_) => None,
                     Err(error) => Some(format!("Window output unavailable: {error}")),
                 };
                 this.presentation_pending = false;
@@ -108,7 +113,8 @@ impl Render for HiddenSymbolLab {
         } else {
             false
         };
-        let wide = window.color_status().effective() == WindowColorMode::WideGamutSdr;
+        let status = window.color_status();
+        let wide = status.effective() == WindowColorMode::WideGamutSdr;
         if images_changed || self.thumbnail_wide != wide {
             self.thumbnail_wide = wide;
             for thumbnail in &self.thumbnails {
@@ -124,7 +130,7 @@ impl Render for HiddenSymbolLab {
             }
             Err(error) => Some(error.clone()),
         };
-        let display = match window.color_status().display_wide_gamut() {
+        let display = match status.display_wide_gamut() {
             Some(true) => "Display reports wide gamut",
             Some(false) => "Display reports sRGB / SDR",
             None => "Display gamut unknown",
@@ -147,6 +153,9 @@ impl Render for HiddenSymbolLab {
             .control(self.attribution.clone())
             .notice(self.presentation_error.clone())
             .notice(error)
+            .notice(crate::display_output::clamp_warning(&status))
+            .notice(crate::display_output::depth_warning(&status))
+            .section(crate::display_output::panel(&self.look, &status))
             .note("The background is P3 red; the symbol is sRGB red converted into P3 coordinates. Clipping both to sRGB hides the symbol. The mask marks out-of-sRGB colors in magenta and in-gamut colors in red.")
             .credits("Original generated ring/X motif, inspired by WebKit’s wide-gamut examples. Native output and a wide-gamut display are needed to reveal the difference. Display profiles and panel capabilities determine visible contrast; screenshots do not establish physical wide-gamut delivery. This is SDR, not HDR.")
     }

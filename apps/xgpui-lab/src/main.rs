@@ -25,6 +25,7 @@ mod color_lab;
 mod color_stop;
 mod color_stop_list;
 mod color_demos;
+mod display_output;
 mod media_lab;
 mod photo_viewport;
 mod parley_lab;
