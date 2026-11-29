@@ -53,11 +53,16 @@ impl ColorRequirement {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Presentation {
     pub color: ColorRequirement,
+    /// Opt the window into macOS three-finger vertical-drag zoom (delivered as pinch events, with
+    /// pinch itself suppressed). Other platforms ignore it. Like the colour mode, only the shell
+    /// changes it, and it is switched off again when the page is left.
+    pub three_finger_zoom: bool,
 }
 
 impl Presentation {
-    pub(crate) const SDR: Self = Self { color: ColorRequirement::Sdr };
-    pub(crate) const WIDE_GAMUT: Self = Self { color: ColorRequirement::WideGamut };
+    pub(crate) const SDR: Self = Self { color: ColorRequirement::Sdr, three_finger_zoom: false };
+    pub(crate) const WIDE_GAMUT: Self = Self { color: ColorRequirement::WideGamut, three_finger_zoom: false };
+    pub(crate) const THREE_FINGER_ZOOM: Self = Self { color: ColorRequirement::Any, three_finger_zoom: true };
 }
 
 /// Applies mini apps' colour requirements to one window and restores the user's negotiated mode.

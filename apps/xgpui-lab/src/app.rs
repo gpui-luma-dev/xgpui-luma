@@ -23,7 +23,7 @@ use xgpui_luma::controls::{
 };
 use xgpui_luma::controls::resizable_panels::ResizablePanelsEventExt;
 
-use crate::mini_app::{ColorOverride, ColorRequirement, Definition, Group, Mounted, Services, Workspace};
+use crate::mini_app::{ColorOverride, Definition, Group, Mounted, Presentation, Services, Workspace};
 #[cfg(all(test, feature = "test-support"))]
 use crate::shader::ShaderLab;
 
@@ -50,6 +50,7 @@ const REGISTRY: &[&Definition] = &[
     &crate::standalone_benchmarks::APP,
     &crate::canvas_lab::APP,
     &crate::color_lab::APP,
+    &crate::curve_lab::APP,
     &crate::gamut::APP,
     &crate::gpu_interop::APP,
     &crate::media_lab::APP,
@@ -173,6 +174,8 @@ pub struct XgpuiLabApp {
     p3_error: Option<String>,
     active: Workspace,
     color: ColorOverride,
+    /// Whether the window is opted into three-finger zoom (see `Presentation::three_finger_zoom`).
+    three_finger_zoom: bool,
     presentation_pending: bool,
     hide_nav_pending: bool,
 }
@@ -350,6 +353,7 @@ impl XgpuiLabApp {
             p3_error,
             active: crate::gradient_builder::APP.id,
             color: ColorOverride::default(),
+            three_finger_zoom: false,
             presentation_pending: false,
             hide_nav_pending: hide_nav,
             panels,
@@ -524,10 +528,15 @@ impl Render for XgpuiLabApp {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         // The shell is the only code that changes the window's colour mode: it applies the visible
         // mini app's requirement and restores the user's negotiated mode when none applies.
-        let requirement = match self.mounted.get(&self.active) {
-            Some(app) if self.destination.get() == Destination::Explorer => app.presentation(_cx).color,
-            _ => ColorRequirement::Any,
+        let presentation = match self.mounted.get(&self.active) {
+            Some(app) if self.destination.get() == Destination::Explorer => app.presentation(_cx),
+            _ => Presentation::default(),
         };
+        let requirement = presentation.color;
+        if presentation.three_finger_zoom != self.three_finger_zoom {
+            self.three_finger_zoom = presentation.three_finger_zoom;
+            _window.set_three_finger_zoom(presentation.three_finger_zoom);
+        }
         if !self.presentation_pending && !self.color.is_settled(requirement) {
             self.presentation_pending = true;
             _cx.defer_in(_window, move |this, window, cx| {
@@ -1238,6 +1247,28 @@ mod tests {
         assert_eq!(*events.borrow(), ["leave", "enter Rendering"], "the Workshop round trip");
     }
 
+    #[test]
+    fn three_finger_zoom_is_on_only_while_the_zeta_page_is_shown() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
+        cx.run_until_parked();
+        let zoom = |cx: &mut gpui::VisualTestContext| cx.update(|_, cx| view.read(cx).three_finger_zoom);
+        assert!(!zoom(cx), "a plain start does not opt in");
+        let (curve, other) = (crate::curve_lab::APP.id, crate::shader::APP.id);
+        // Rapid switching ends in the state of the page that is shown.
+        for (workspace, page, expected) in [
+            (curve, "Zeta Mapping", true),
+            (other, "Typography", false),
+            (curve, "Zeta Mapping", true),
+            (curve, "Zeta Mapping", true),
+            (other, "Pastel Waves", false),
+        ] {
+            view.update(cx, |shell, cx| shell.activate(workspace, page, cx));
+            cx.run_until_parked();
+            assert_eq!(zoom(cx), expected, "{workspace:?} {page}");
+        }
+    }
     #[test]
     fn opening_a_page_mounts_only_its_mini_app() {
         let mut app = TestAppContext::single();
