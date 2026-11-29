@@ -21,7 +21,6 @@ use xgpui_luma::controls::{
     },
     accordion::{Accordion, AccordionContent, AccordionItem, AccordionTrigger},
 };
-use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma::controls::resizable_panels::ResizablePanelsEventExt;
 
 use crate::mini_app::{ColorOverride, ColorRequirement, Definition, Group, Mounted, Services, Workspace};
@@ -29,6 +28,8 @@ use crate::mini_app::{ColorOverride, ColorRequirement, Definition, Group, Mounte
 use crate::shader::ShaderLab;
 
 pub(crate) mod nav_accordion;
+mod nav_section;
+use nav_section::{NavSection, NavigationEntry};
 mod shell_style;
 mod titlebar;
 use shell_style::*;
@@ -123,13 +124,6 @@ impl Route {
     }
 }
 
-struct NavigationEntry {
-    workspace: Workspace,
-    page: &'static str,
-    button: Entity<xgpui_luma::controls::button::Button>,
-    selected: Arc<AtomicBool>,
-}
-
 /// Stands in for the content area until the first page is mounted.
 struct Blank;
 
@@ -159,6 +153,9 @@ pub struct XgpuiLabApp {
     look: Arc<Look>,
     nav_look: Arc<Look>,
     navigation: Vec<NavigationEntry>,
+    /// Each section's lazily built buttons, so tests and the shell can force them.
+    #[cfg_attr(not(test), allow(dead_code))]
+    sections: Vec<(Workspace, Entity<NavSection>)>,
     panels: Entity<ResizablePanels>,
     rail: Entity<xgpui_luma::controls::frame::FrameControl>,
     sidebar_width: gpui::Pixels,
@@ -203,58 +200,34 @@ impl XgpuiLabApp {
         let nav_look = look.clone();
         sync_color_control_theme(&look);
         let mut navigation = Vec::new();
+        let mut sections = Vec::new();
         let mut items = Vec::new();
         let mut extension_items = Vec::new();
         for app in REGISTRY {
             let (workspace, label, entries) = (app.id, app.label, app.pages);
-            let mut rows = Vec::new();
-            for &(page, title) in entries {
-                let selected = Arc::new(AtomicBool::new(workspace == start.workspace && page == start.page));
-                let paint_selected = selected.clone();
-                let entry_look = nav_look.clone();
-                let label_look = nav_look.clone();
-                let label_selected = selected.clone();
-                let button = xgpui_luma_look_radix::Button::new(format!("index-{label}-{page}"))
-                    .look(nav_look.as_ref())
-                    .ghost()
-                    .gray()
-                    .size(xgpui_luma_look_radix::ButtonSize::One)
-                    .content(move |_, _| {
-                        let step = if label_selected.load(Ordering::Relaxed) { 12 } else { 11 };
-                        div()
-                            .text_color(label_look.resolve_step(xgpui_luma_look_radix::ScaleFamily::Gray, step).hsla())
-                            .child(title)
-                    })
-                    .with_template_modifier(|row, _| row.w_full())
-                    .on_click(cx, move |this: &mut Self, cx| this.activate(workspace, page, cx))
-                    .spawn(cx);
-                let template = xgpui_luma_look_radix::button_template_for::<()>(
-                    &nav_look,
-                    xgpui_luma_look_radix::ButtonVariant::Ghost,
-                    xgpui_luma_look_radix::Paint::gray(),
-                )
-                .with_modifier(move |row, model| {
-                    let colors = entry_look.interaction_colors();
-                    row.w_full().justify_start().text_align(gpui::TextAlign::Left).when_some(
-                        colors.background(paint_selected.load(Ordering::Relaxed), model.state),
-                        |row, color| row.bg(color),
-                    )
-                });
-                button.update(cx, |button, cx| button.set_template(Arc::new(template), cx));
-                rows.push(button.clone());
-                navigation.push(NavigationEntry { workspace, page, button, selected });
-            }
-            let section = match app.group {
+            let rows: Vec<NavigationEntry> = entries
+                .iter()
+                .map(|&(page, _)| NavigationEntry {
+                    workspace,
+                    page,
+                    selected: Arc::new(AtomicBool::new(workspace == start.workspace && page == start.page)),
+                    button: Rc::default(),
+                })
+                .collect();
+            // The section builds its buttons when it is first shown, not at launch.
+            let shell = cx.weak_entity();
+            let section = cx.new(|_| NavSection::new(workspace, label, entries, &rows, shell, nav_look.clone()));
+            navigation.extend(rows);
+            sections.push((workspace, section.clone()));
+            let list = match app.group {
                 Group::Lab => &mut items,
                 Group::Extension => &mut extension_items,
             };
-            section.push(
+            list.push(
                 AccordionItem::new(
                     label,
                     AccordionTrigger::new(label),
-                    AccordionContent::custom(move |_, _| {
-                        div().w_full().flex().flex_col().pl(px(20.)).gap_1().children(rows.clone()).into_any_element()
-                    }),
+                    AccordionContent::custom(move |_, _| section.clone().into_any_element()),
                 )
                 .expanded(workspace == start_workspace),
             );
@@ -370,6 +343,7 @@ impl XgpuiLabApp {
             look,
             nav_look,
             navigation,
+            sections,
             mounted: HashMap::new(),
             p3_error,
             active: crate::gradient_builder::APP.id,
@@ -473,7 +447,9 @@ impl XgpuiLabApp {
         *self.content.borrow_mut() = view;
         for entry in &self.navigation {
             entry.selected.store(entry.workspace == workspace && entry.page == page, Ordering::Relaxed);
-            entry.button.update(cx, |_, cx| cx.notify());
+            if let Some(button) = entry.button.get() {
+                button.update(cx, |_, cx| cx.notify());
+            }
         }
         self.panels.update(cx, |_, cx| cx.notify());
         cx.notify();
@@ -700,6 +676,28 @@ mod tests {
     }
 
     #[test]
+    fn sidebar_buttons_are_built_only_for_sections_that_are_shown() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
+        cx.run_until_parked();
+        let built = |workspace: Workspace, cx: &mut gpui::VisualTestContext| {
+            cx.update(|_, cx| {
+                let shell = view.read(cx);
+                let entries: Vec<_> = shell.navigation.iter().filter(|entry| entry.workspace == workspace).collect();
+                (entries.iter().filter(|entry| entry.button.get().is_some()).count(), entries.len())
+            })
+        };
+        let start = crate::color_gamut_page::APP.id;
+        let (built_start, total_start) = built(start, cx);
+        assert_eq!(built_start, total_start, "the section holding the start page is expanded and built");
+        let other = crate::shader::APP.id;
+        assert_eq!(built(other, cx).0, 0, "a collapsed section builds nothing at launch");
+        cx.update(|_, cx| drop(nav_button(&view, other, "Typography", cx)));
+        let (built_other, total_other) = built(other, cx);
+        assert_eq!(built_other, total_other, "opening a section builds all of its rows");
+    }
+    #[test]
     fn sidebar_routes_duplicate_labels_and_retains_workspaces() {
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
@@ -751,15 +749,7 @@ mod tests {
             (crate::gradient_builder::APP.id, "mesh"),
             (crate::color_gamut_page::APP.id, "Chromaticity & Gamut"),
         ] {
-            let button = cx.update(|_, cx| {
-                view.read(cx)
-                    .navigation
-                    .iter()
-                    .find(|entry| entry.workspace == workspace && entry.page == page)
-                    .unwrap()
-                    .button
-                    .clone()
-            });
+            let button = cx.update(|_, cx| nav_button(&view, workspace, page, cx));
             button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
             cx.run_until_parked();
             cx.update(|_, cx| {
@@ -906,17 +896,7 @@ mod tests {
         let (view, cx) = app.add_window_view(XgpuiLabApp::new);
         cx.run_until_parked();
         let bounds = cx.debug_bounds("accordion-trigger-Compositions").unwrap();
-        let button = cx.update(|_, cx| {
-            view.read(cx)
-                .navigation
-                .iter()
-                .find(|entry| {
-                    entry.workspace == crate::color_gamut_page::APP.id && entry.page == "Chromaticity & Gamut"
-                })
-                .unwrap()
-                .button
-                .clone()
-        });
+        let button = cx.update(|_, cx| nav_button(&view, crate::color_gamut_page::APP.id, "Chromaticity & Gamut", cx));
         cx.update(|window, cx| button.read(cx).focus_handle(cx).focus(window, cx));
         cx.run_until_parked();
         assert_eq!(cx.debug_bounds("accordion-trigger-Compositions").unwrap(), bounds);
@@ -1269,15 +1249,7 @@ mod tests {
         let (view, cx) = app.add_window_view(XgpuiLabApp::new);
         cx.run_until_parked();
         let select = |workspace, page, cx: &mut gpui::VisualTestContext| {
-            let button = cx.update(|_, cx| {
-                view.read(cx)
-                    .navigation
-                    .iter()
-                    .find(|entry| entry.workspace == workspace && entry.page == page)
-                    .unwrap()
-                    .button
-                    .clone()
-            });
+            let button = cx.update(|_, cx| nav_button(&view, workspace, page, cx));
             button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
         };
         let mut retained = None;
@@ -1314,4 +1286,23 @@ mod tests {
             cx.run_until_parked();
         }
     }
+}
+
+/// A page's sidebar button, building its section's buttons first if they do not exist yet.
+#[cfg(all(test, feature = "test-support"))]
+pub(crate) fn nav_button(
+    view: &Entity<XgpuiLabApp>,
+    workspace: Workspace,
+    page: &'static str,
+    cx: &mut gpui::App,
+) -> Entity<xgpui_luma::controls::button::Button> {
+    let section = view.read(cx).sections.iter().find(|(id, _)| *id == workspace).unwrap().1.clone();
+    section.update(cx, |section, cx| section.ensure_built(cx));
+    let shell = view.read(cx);
+    shell
+        .navigation
+        .iter()
+        .find(|entry| entry.workspace == workspace && entry.page == page)
+        .and_then(|entry| entry.button.get().cloned())
+        .expect("page has a button")
 }

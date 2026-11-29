@@ -73,15 +73,7 @@ mod tests {
         cx.simulate_resize(size(px(1400.), px(2200.)));
         for _ in 0..3 {
             for &page in PAGES {
-                let button = cx.update(|_, cx| {
-                    view.read(cx)
-                        .navigation
-                        .iter()
-                        .find(|entry| entry.workspace == crate::gamut::APP.id && entry.page == page)
-                        .unwrap()
-                        .button
-                        .clone()
-                });
+                let button = cx.update(|_, cx| crate::app::nav_button(&view, crate::gamut::APP.id, page, cx));
                 button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
                 cx.run_until_parked();
                 cx.update(|_, cx| {
