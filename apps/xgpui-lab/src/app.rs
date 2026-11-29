@@ -693,7 +693,7 @@ mod tests {
         assert_eq!(built_start, total_start, "the section holding the start page is expanded and built");
         let other = crate::shader::APP.id;
         assert_eq!(built(other, cx).0, 0, "a collapsed section builds nothing at launch");
-        cx.update(|_, cx| drop(nav_button(&view, other, "Typography", cx)));
+        cx.update(|_, cx| drop(lazy_nav_button(&view, other, "Typography", cx)));
         let (built_other, total_other) = built(other, cx);
         assert_eq!(built_other, total_other, "opening a section builds all of its rows");
     }
@@ -749,7 +749,7 @@ mod tests {
             (crate::gradient_builder::APP.id, "mesh"),
             (crate::color_gamut_page::APP.id, "Chromaticity & Gamut"),
         ] {
-            let button = cx.update(|_, cx| nav_button(&view, workspace, page, cx));
+            let button = cx.update(|_, cx| lazy_nav_button(&view, workspace, page, cx));
             button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
             cx.run_until_parked();
             cx.update(|_, cx| {
@@ -896,7 +896,8 @@ mod tests {
         let (view, cx) = app.add_window_view(XgpuiLabApp::new);
         cx.run_until_parked();
         let bounds = cx.debug_bounds("accordion-trigger-Compositions").unwrap();
-        let button = cx.update(|_, cx| nav_button(&view, crate::color_gamut_page::APP.id, "Chromaticity & Gamut", cx));
+        let button =
+            cx.update(|_, cx| lazy_nav_button(&view, crate::color_gamut_page::APP.id, "Chromaticity & Gamut", cx));
         cx.update(|window, cx| button.read(cx).focus_handle(cx).focus(window, cx));
         cx.run_until_parked();
         assert_eq!(cx.debug_bounds("accordion-trigger-Compositions").unwrap(), bounds);
@@ -1249,7 +1250,7 @@ mod tests {
         let (view, cx) = app.add_window_view(XgpuiLabApp::new);
         cx.run_until_parked();
         let select = |workspace, page, cx: &mut gpui::VisualTestContext| {
-            let button = cx.update(|_, cx| nav_button(&view, workspace, page, cx));
+            let button = cx.update(|_, cx| lazy_nav_button(&view, workspace, page, cx));
             button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
         };
         let mut retained = None;
@@ -1290,7 +1291,7 @@ mod tests {
 
 /// A page's sidebar button, building its section's buttons first if they do not exist yet.
 #[cfg(all(test, feature = "test-support"))]
-pub(crate) fn nav_button(
+pub(crate) fn lazy_nav_button(
     view: &Entity<XgpuiLabApp>,
     workspace: Workspace,
     page: &'static str,
