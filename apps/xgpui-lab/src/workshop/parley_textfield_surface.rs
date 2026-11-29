@@ -19,6 +19,9 @@ use crate::parley_lab::text_field::{ParleyTextField, ParleyTextFieldEvent};
 use crate::theme::Look;
 
 const PLACEHOLDER: &str = "Type a quick reply…";
+/// The width the stage gives the field at actual size. The field fills the width it is given and sizes
+/// itself from its placeholder only while empty, so without a width it shrank to a character once typed in.
+const STAGE_WIDTH: f32 = 280.0;
 
 pub(super) struct ParleyTextFieldSurface {
     field: Entity<ParleyTextField>,
@@ -56,6 +59,10 @@ impl SurfaceControl for ParleyTextFieldSurface {
         let template =
             PinnedTextFieldTemplate { base: ThemedTextFieldTemplate::new(theme.clone()), pinned: pinned.cloned() };
         self.field.update(cx, |field, cx| field.bind_style(theme, Arc::new(template), cx));
+    }
+
+    fn stage_width(&self) -> Option<f32> {
+        Some(STAGE_WIDTH)
     }
 
     fn set_enabled(&self, enabled: bool, cx: &mut App) {
@@ -119,12 +126,20 @@ mod tests {
         let field = cx
             .update(|_, cx| side.read(cx).control_as::<ParleyTextFieldSurface>().expect("a Parley text field").field());
 
+        // The field keeps its width as text is typed (it once shrank to a character).
+        let width = |cx: &mut gpui::VisualTestContext| {
+            cx.debug_bounds("workshop-surface-control").expect("the control").size.width
+        };
+        let empty_width = width(cx);
+        assert!(empty_width > gpui::px(100.0), "the empty field has a usable width: {empty_width:?}");
+
         // Test: typing a digit makes the field invalid, and the key follows.
         cx.update(|window, cx| field.read(cx).focus_handle(cx).focus(window, cx));
         cx.run_until_parked();
         cx.simulate_input("Jumpy 4");
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(field.read(cx).value(), "Jumpy 4"));
+        assert_eq!(width(cx), empty_width, "typing does not change the field's width");
         let text = cx.update(|_, cx| side.read(cx).events_text(cx));
         assert!(text.contains("Change"), "edits are logged: {text}");
         assert!(cx.update(|_, cx| side.read(cx).state_on("invalid")), "the key follows :invalid");
