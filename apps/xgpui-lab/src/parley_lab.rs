@@ -9,6 +9,7 @@ mod workload;
 mod line;
 mod screens;
 mod palette;
+pub(crate) mod field_proto;
 pub(crate) mod text_field;
 
 use std::{rc::Rc, sync::Arc};
@@ -65,6 +66,8 @@ pub struct ParleyPage {
     line: Option<Entity<line::LinePage>>,
     /// The Parley text field and text area, in the application's active look.
     text_field: Entity<text_field::page::TextFieldPage>,
+    /// The Field prototype (#482).
+    field: Entity<field_proto::page::FieldPage>,
     scroll: Entity<workload::ScrollLab>,
     children: Vec<std::process::Child>,
     child_error: Option<String>,
@@ -94,6 +97,7 @@ impl ParleyPage {
             .ok()
             .map(|engine| cx.new(|cx| line::LinePage::new(engine.clone(), look.clone(), cx)));
         let text_field = cx.new(|cx| text_field::page::TextFieldPage::new(look.clone(), false, true, cx));
+        let field = cx.new(|cx| field_proto::page::FieldPage::new(look.clone(), cx));
         let paragraph_api = cx.new(|cx| paragraph_api::ParagraphApiPage::new(look.clone(), cx));
         let scroll = cx.new(|cx| {
             let mut page = workload::ScrollLab::new(
@@ -194,6 +198,7 @@ impl ParleyPage {
             paragraph,
             line,
             text_field,
+            field,
             paragraph_api,
             scroll,
             children: vec![],
@@ -390,6 +395,9 @@ impl Render for ParleyPage {
         if self.active_tab == "Text Field" {
             return div().size_full().child(self.text_field.clone()).into_any_element();
         }
+        if self.active_tab == "Field" {
+            return div().size_full().child(self.field.clone()).into_any_element();
+        }
         if self.active_tab == "Paragraph API" {
             return div().size_full().child(self.paragraph_api.clone()).into_any_element();
         }
@@ -498,6 +506,7 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Paragraphs", "Paragraphs"),
         ("Paragraph API", "Paragraph API"),
         ("Text Field", "Text Field"),
+        ("Field", "Field"),
         ("Fonts & Fallback", "Fonts & Fallback"),
         ("Rasterization", "Rasterization"),
         ("Scrolling", "Scrolling"),

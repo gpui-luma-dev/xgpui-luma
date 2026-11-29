@@ -26,6 +26,8 @@ use gpui::{
     UTF16Selection, VisualDirection, Window, canvas, div, fill, point, prelude::*, px, size,
 };
 use unicode_segmentation::UnicodeSegmentation;
+
+use super::field_proto::{FieldLook, HasStatus, Status, Validity};
 use xgpui_luma::{
     controls::{
         button::ControlIcon,
@@ -156,7 +158,10 @@ pub struct ParleyTextField {
     honors_direction: bool,
     enabled: bool,
     options: Options,
-    invalid: bool,
+    /// What validation says about the value (#482); the validator and `set_invalid` set `Invalid`.
+    status: Status,
+    /// Paints `status` and focus when set; `None` keeps the SDK's look (an invalid field shows no ring).
+    field_look: Option<FieldLook>,
     validator: Option<Validator>,
     aria_label: Option<SharedString>,
     undo_stack: Vec<Snapshot>,
@@ -283,7 +288,8 @@ impl ParleyTextField {
             honors_direction: false,
             enabled: builder.enabled,
             options: builder.options.clone(),
-            invalid: false,
+            status: Status::default(),
+            field_look: None,
             validator: builder.validator.clone(),
             aria_label: builder.aria_label.clone(),
             undo_stack: Vec::new(),
@@ -323,20 +329,39 @@ impl ParleyTextField {
     /// The validator's verdict on the current text, if there is a validator.
     fn recompute_invalid(&mut self) {
         if let Some(validator) = &self.validator {
-            self.invalid = !validator(&self.value());
+            self.status.validity = if validator(&self.value()) {
+                Validity::Valid
+            } else {
+                Validity::Invalid
+            };
         }
     }
 
     /// Mark the text invalid (or valid) until the validator next runs.
     pub fn set_invalid(&mut self, invalid: bool, cx: &mut Context<Self>) {
-        if self.invalid != invalid {
-            self.invalid = invalid;
+        let validity = if invalid {
+            Validity::Invalid
+        } else if self.status.validity == Validity::Invalid {
+            Validity::Valid
+        } else {
+            self.status.validity
+        };
+        if self.status.validity != validity {
+            self.status.validity = validity;
             cx.notify();
         }
     }
 
     pub fn is_invalid(&self) -> bool {
-        self.invalid
+        self.status.validity == Validity::Invalid
+    }
+
+    /// Paint `status` and focus in `look`, or return to the SDK's look with `None`.
+    pub fn set_field_look(&mut self, look: Option<FieldLook>, cx: &mut Context<Self>) {
+        if self.field_look != look {
+            self.field_look = look;
+            cx.notify();
+        }
     }
 
     pub fn set_validator(&mut self, validator: Option<Validator>, cx: &mut Context<Self>) {
@@ -495,7 +520,9 @@ impl ParleyTextField {
                 .set(PartId::ROOT, Prop::<f32>::new("padding_y"), geometry.compact_textfield_padding_y)
                 .set(PartId::ROOT, Prop::<f32>::new("height"), geometry.compact_textfield_height);
         }
-        if !self.enabled || self.invalid {
+        if let Some(look) = self.field_look {
+            overrides = overrides.merge(&look.overrides(PartId::ROOT, self.status, self.focused, self.enabled));
+        } else if !self.enabled || self.is_invalid() {
             overrides = overrides.set(
                 PartId::ROOT,
                 Prop::<xgpui_luma::style::lss::Color>::new("focus_border"),
@@ -530,7 +557,7 @@ impl ParleyTextField {
     }
 
     fn look(&self, _window: &Window) -> Face {
-        let state = TextFieldState { hovered: self.hovered, invalid: self.invalid, ..TextFieldState::default() };
+        let state = TextFieldState { hovered: self.hovered, invalid: self.is_invalid(), ..TextFieldState::default() };
         Face::read(&self.style_in(state))
     }
 
@@ -1285,6 +1312,15 @@ fn paint_visible(
     Ok(())
 }
 
+impl HasStatus for ParleyTextField {
+    fn set_status(&mut self, status: Status, cx: &mut Context<Self>) {
+        if self.status != status {
+            self.status = status;
+            cx.notify();
+        }
+    }
+}
+
 impl Focusable for ParleyTextField {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus.clone()
@@ -1498,7 +1534,7 @@ impl ParleyTextField {
             hovered: self.hovered,
             focused: self.focused,
             focus_visible: self.focused,
-            invalid: self.invalid,
+            invalid: self.is_invalid(),
             ..TextFieldState::default()
         };
         let style = self.style_in(state);
