@@ -122,6 +122,18 @@ small surface.
 - **Looks.** Design surface pages use the app's Radix look and follow its light/dark; the older
   samples keep their own light page look (`SampleLooks`). `Sample::uses_shell_look` records which.
 
+## Benchmarks while hidden
+
+Every benchmark has one of two policies, chosen by where its measurement runs:
+
+| Policy | Benchmarks | Why |
+|---|---|---|
+| **Cancelled on `leave`** | The embedded benchmark pages (Parley, Shader and SVG suites, `benchmarks::Page`) and Standalone Benchmarks (Quad, Color Field, Dense Metal) | They measure while the shell is drawing, or start worker processes (`run_self`). Timings taken while the user is elsewhere would be skewed, and workers must not outlive the page. The run reports `benchmark cancelled`. |
+| **Continues while hidden** | Media Benchmarks, Gamut Benchmarks, and the SVG lab's "Run 5 CPU samples" | They measure in their own hidden or separate window (Media cadence and scrolling, Gamut captures) or on a background thread (CPU samples), so the shell's page being hidden does not affect them. Results are kept and shown when the user returns. Media has a cancel button and stops on `Drop`; Gamut runs five frames per case and finishes on its own. |
+
+A new benchmark picks the first policy unless it measures in a window or thread of its own, and
+documents the choice here.
+
 ## Checking a change
 
 ```powershell
