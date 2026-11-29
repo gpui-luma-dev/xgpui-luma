@@ -7,6 +7,7 @@ mod popover_surface;
 mod radio_group_surface;
 mod table_surface;
 mod tree_view_surface;
+mod parley_textfield_surface;
 mod textfield_surface;
 mod textarea_surface;
 mod slider_surface;

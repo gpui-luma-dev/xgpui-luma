@@ -328,6 +328,18 @@ impl ParleyTextField {
     }
 
     /// Mark the text invalid (or valid) until the validator next runs.
+    /// Draw from `theme` and `template` (the Workshop binds the picked theme and pinned states this way).
+    pub(crate) fn bind_style(
+        &mut self,
+        theme: Arc<dyn TextFieldTheme>,
+        template: Arc<dyn TextFieldTemplate>,
+        cx: &mut Context<Self>,
+    ) {
+        self.theme = theme;
+        self.template = template;
+        cx.notify();
+    }
+
     pub fn set_invalid(&mut self, invalid: bool, cx: &mut Context<Self>) {
         if self.invalid != invalid {
             self.invalid = invalid;

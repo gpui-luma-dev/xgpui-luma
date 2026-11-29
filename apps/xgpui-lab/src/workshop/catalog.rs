@@ -20,7 +20,8 @@ use super::{
     layout_surface, listbox_surface, menu_surface, pager_surface, popover_surface, progress_surface,
     radio_button_surface, radio_group_surface, scrollbar_surface, selection_surface, shadow_button, sidebar_surface,
     slide_panel_surface, slider_surface, stepper_surface, surface_control, surface_page, switch_surface, table_surface,
-    tabs_surface, textarea_surface, textfield_surface, toggle_surface, toolbar_surface, tree_view_surface,
+    parley_textfield_surface, tabs_surface, textarea_surface, textfield_surface, toggle_surface, toolbar_surface,
+    tree_view_surface,
 };
 use crate::theme::Look;
 
@@ -145,6 +146,12 @@ const COLLECTION_ENTRIES: &[ComponentCatalogEntry] = &[
 ];
 
 const INPUT_ENTRIES: &[ComponentCatalogEntry] = &[
+    ComponentCatalogEntry::surface(
+        "parley-textfield",
+        "Parley Text Field",
+        "textfield",
+        parley_textfield_surface::ParleyTextFieldSurface::make,
+    ),
     ComponentCatalogEntry::surface("scrollbar", "Scrollbar", "scrollbar", scrollbar_surface::ScrollbarSurface::make),
     ComponentCatalogEntry::surface("slider", "Slider", "slider", slider_surface::SliderSurface::make),
     ComponentCatalogEntry::surface("textarea", "Text Area", "textarea", textarea_surface::TextAreaSurface::make),

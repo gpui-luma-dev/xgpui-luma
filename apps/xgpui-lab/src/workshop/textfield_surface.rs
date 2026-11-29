@@ -128,6 +128,37 @@ fn inert_handlers() -> TextFieldTemplateHandlers {
     }
 }
 
+/// One State matrix cell: the text-field template from `theme`, drawn bare for `states` with the sample text.
+pub(super) fn matrix_cell(
+    theme: &Theme,
+    id: SharedString,
+    states: &StateSet,
+    window: &mut Window,
+    cx: &mut App,
+) -> AnyElement {
+    let template = template(theme.clone());
+    let enabled = !states.has("disabled");
+    let state = pinned_state(TextFieldState::default(), states);
+    let style = template.resolve_style(state, enabled, &xgpui_luma::style::lss::Overrides::new());
+    // The placeholder sizes the field; the sample text is drawn over it.
+    let (placeholder, value) = (SharedString::from(SAMPLE), SharedString::from(SAMPLE));
+    let model = TextFieldRenderModel {
+        id: &id,
+        placeholder: &placeholder,
+        value: &value,
+        prefix_icon: None,
+        enabled,
+        full_width: false,
+        state,
+        marked_range: None,
+        caret_visible: false,
+        horizontal_scroll: 0.,
+        character_offsets: Vec::new(),
+        style,
+    };
+    template.render(&model, inert_handlers(), window, cx).into_any_element()
+}
+
 impl SurfaceControl for TextFieldSurface {
     fn title(&self) -> &'static str {
         "Text Field"
@@ -178,27 +209,7 @@ impl SurfaceControl for TextFieldSurface {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
-        let template = template(theme.clone());
-        let enabled = !states.has("disabled");
-        let state = pinned_state(TextFieldState::default(), states);
-        let style = template.resolve_style(state, enabled, &xgpui_luma::style::lss::Overrides::new());
-        // The placeholder sizes the field; the sample text is drawn over it.
-        let (placeholder, value) = (SharedString::from(SAMPLE), SharedString::from(SAMPLE));
-        let model = TextFieldRenderModel {
-            id: &id,
-            placeholder: &placeholder,
-            value: &value,
-            prefix_icon: None,
-            enabled,
-            full_width: false,
-            state,
-            marked_range: None,
-            caret_visible: false,
-            horizontal_scroll: 0.,
-            character_offsets: Vec::new(),
-            style,
-        };
-        template.render(&model, inert_handlers(), window, cx).into_any_element()
+        matrix_cell(theme, id, states, window, cx)
     }
 
     #[cfg(all(test, feature = "test-support"))]
