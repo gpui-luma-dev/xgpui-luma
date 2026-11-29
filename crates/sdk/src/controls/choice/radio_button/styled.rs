@@ -66,3 +66,35 @@ pub fn default_template() -> std::sync::Arc<dyn ButtonTemplate<RadioButtonData>>
         std::sync::OnceLock::new();
     TEMPLATE.get_or_init(|| std::sync::Arc::new(StyledRadioButtonTemplate::sdk())).clone()
 }
+
+#[cfg(all(test, feature = "test-support"))]
+mod tests {
+    use xgpui_luma_style::PartId;
+
+    use super::*;
+    use crate::style::PartRead;
+
+    /// The dot is drawn in the selected colour all through the select animation, not blended from the
+    /// unselected colour (the text colour), which drew it dark at the start of selecting.
+    #[test]
+    fn the_dot_keeps_the_selected_colour_while_the_selection_animates() {
+        let template = StyledRadioButtonTemplate::sdk();
+        let dot = |selected: bool| {
+            let model = ButtonRenderModel { data: RadioButtonData::new(selected), ..Default::default() };
+            let key = template.key(&model, selected, 1.0);
+            template
+                .theme()
+                .resolve_with(&key, &Default::default())
+                .part(PartId::new("dot"))
+                .color("foreground")
+        };
+        let (off, on) = (dot(false), dot(true));
+        assert_ne!(off, on, "the two states differ, or there is nothing to blend");
+        for progress in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            for selected in [true, false] {
+                let model = ButtonRenderModel { data: RadioButtonData { selected, progress }, ..Default::default() };
+                assert_eq!(template.mark_color(&model, 1.0), on, "selected={selected} progress={progress}");
+            }
+        }
+    }
+}

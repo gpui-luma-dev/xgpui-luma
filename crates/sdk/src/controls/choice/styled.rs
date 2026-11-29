@@ -217,6 +217,17 @@ impl<D: ChoiceData> StyledChoiceTemplate<D> {
     }
 }
 
+impl<D: IndicatorChoice> StyledChoiceTemplate<D> {
+    /// The colour the mark is drawn in: always the control's on-state colour, whatever the animation's
+    /// progress. The mark fades in and out by opacity; blending its colour as well would draw it dark at
+    /// the start of checking and at the end of unchecking, because the off state's mark colour is the text
+    /// colour. Hover, press and disabled still apply, as the on-state key carries them.
+    pub(crate) fn mark_color(&self, model: &ButtonRenderModel<D>, scale: f32) -> Hsla {
+        let on = self.theme().resolve_with(&self.key(model, true, scale), &self.overrides);
+        hsl(on.part(PartId::new(D::MARK_PART)).foreground()).unwrap_or_else(transparent)
+    }
+}
+
 /// A length property on a part (`0` when unset).
 pub(crate) fn length(part: PartView<'_>, name: &'static str) -> f32 {
     part.get(Prop::<f32>::new(name))
@@ -320,7 +331,7 @@ pub(crate) fn render_indicator<D: IndicatorChoice>(
     let focused = model.state.focused && !model.state.disabled;
 
     let animated_indicator = animated.part(PartId::new("indicator"));
-    let mark_color = hsl(animated.part(PartId::new(D::MARK_PART)).foreground()).unwrap_or_else(transparent);
+    let mark_color = template.mark_color(model, window.scale_factor());
     let mut indicator = div()
         .flex()
         .items_center()

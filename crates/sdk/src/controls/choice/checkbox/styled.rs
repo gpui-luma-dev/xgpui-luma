@@ -81,6 +81,44 @@ mod tests {
         ButtonRenderModel { data: CheckboxData::new(checked), state, role, ..Default::default() }
     }
 
+    /// The checkmark is drawn in the checked colour all through the check animation, not blended from the
+    /// unchecked colour (which is the text colour, so the mark started dark and ended light).
+    #[test]
+    fn the_mark_keeps_the_checked_colour_while_the_check_animates() {
+        use crate::style::PartRead;
+        use xgpui_luma_style::PartId;
+
+        let template = StyledCheckboxTemplate::sdk();
+        let glyph = |checked: bool| {
+            let key = template.key(&model(InteractionState::default(), checked, ButtonFamilyRole::Text), checked, 1.0);
+            template
+                .theme()
+                .resolve_with(&key, &Default::default())
+                .part(PartId::new("glyph"))
+                .color("foreground")
+        };
+        let (off, on) = (glyph(false), glyph(true));
+        assert_ne!(off, on, "the two states differ, or there is nothing to blend");
+        for progress in [0.0, 0.25, 0.5, 0.75, 1.0] {
+            for checked in [true, false] {
+                let data = CheckboxData { checked, progress, icons: Default::default() };
+                let model = ButtonRenderModel { data, ..Default::default() };
+                assert_eq!(
+                    template.mark_color(&model, 1.0),
+                    on,
+                    "checked={checked} progress={progress}: the mark is drawn in the checked colour"
+                );
+            }
+        }
+        // The blend this replaces: halfway, the animated glyph was neither colour.
+        let halfway = ButtonRenderModel {
+            data: CheckboxData { checked: true, progress: 0.5, icons: Default::default() },
+            ..Default::default()
+        };
+        let (animated, _) = template.resolve_pair(&halfway, 1.0);
+        assert_ne!(animated.part(PartId::new("glyph")).color("foreground"), on, "the old path blended the colour");
+    }
+
     /// Each name `style_states` reports is a state the key sets, and the key sets no other.
     #[test]
     fn style_states_are_exactly_the_states_the_key_sets() {
