@@ -84,6 +84,15 @@ impl ColorCompositions {
     }
 }
 
+impl crate::mini_app::MiniApp for ColorCompositions {
+    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
+        self.activate_page(page, cx);
+    }
+
+    /// Every example is retained as it was left; nothing animates or runs in the background.
+    fn leave(&mut self, _cx: &mut Context<Self>) {}
+}
+
 impl Render for ColorCompositions {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let chrome = self.look.chrome();
@@ -100,3 +109,23 @@ impl Render for ColorCompositions {
             ))
     }
 }
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("compositions"),
+    label: "Compositions",
+    group: crate::mini_app::Group::Lab,
+    pages: &[
+        ("picker", "Color Picker"),
+        ("hsv-plane", "HSV Plane"),
+        ("hsv-wheel", "HSV Wheel"),
+        ("sv-triangle", "SV Triangle"),
+        ("split-ring", "Split Ring"),
+        ("harmonies", "Color Harmonies"),
+        ("color-stops", "Color Stop List"),
+    ],
+    warm: None,
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|cx| ColorCompositions::new(services.look.clone(), cx)))
+    },
+};

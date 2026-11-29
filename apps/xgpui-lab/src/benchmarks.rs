@@ -916,6 +916,19 @@ impl Page {
         cx.notify();
     }
 }
+impl crate::mini_app::MiniApp for Page {
+    fn enter(&mut self, _page: &'static str, cx: &mut Context<Self>) {
+        cx.notify();
+    }
+
+    /// A run is cancelled when the page is left: timings taken while the user is elsewhere would
+    /// be skewed by the shell's other pages, and the workers (child processes) should not outlive
+    /// the page that started them. Does nothing when no run is active.
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.stop(cx);
+    }
+}
+
 impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         use crate::theme::ColorVizLookExt;
@@ -1101,6 +1114,27 @@ mod tests {
         assert!(cx.update(|_, cx| page.read(cx).svg_raster_merged));
         assert!(cx.debug_bounds("svg-raster-merged").is_some(), "one merged chart");
         assert!(cx.debug_bounds("svg-raster-facet-0").is_none());
+    }
+    #[cfg(feature = "test-support")]
+    #[::core::prelude::v1::test]
+    fn leaving_the_page_cancels_a_running_benchmark_and_is_harmless_when_idle() {
+        use crate::mini_app::MiniApp as _;
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (page, cx) = app.add_window_view(|_, cx| Page::new(Suite::Svg, crate::theme::default_look(), cx));
+        page.update(cx, |page, cx| {
+            page.leave(cx);
+            assert!(!page.cancel.load(Ordering::Relaxed), "nothing to cancel while idle");
+            page.start(Some(Job::SvgBuiltin), None, cx);
+            page.leave(cx);
+            assert!(page.cancel.load(Ordering::Relaxed), "leaving cancels the active run");
+        });
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let page = page.read(cx);
+            assert!(!page.busy);
+            assert!(page.status.starts_with("Cancelled"), "{}", page.status);
+        });
     }
     #[cfg(feature = "test-support")]
     #[::core::prelude::v1::test]

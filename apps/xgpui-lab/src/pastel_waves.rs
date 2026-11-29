@@ -1,4 +1,5 @@
 //! Upstream silk-ribbon composition, with retained Luma controls.
+use crate::theme::ColorVizLookExt as _;
 use gpui::{prelude::*, *};
 use std::{sync::Arc, time::Instant, rc::Rc, cell::RefCell};
 use xgpui_luma::{
@@ -68,6 +69,7 @@ pub struct PastelWaves {
     phase: f32,
     direction: f32,
     updated: Instant,
+    first_paint: crate::mini_app::FirstPaint,
 }
 impl PastelWaves {
     pub fn new(look: Arc<Look>, cx: &mut Context<Self>) -> Self {
@@ -203,6 +205,7 @@ impl PastelWaves {
             phase: 0.,
             direction: 1.,
             updated: Instant::now(),
+            first_paint: Default::default(),
         }
     }
     #[cfg(all(test, feature = "test-support"))]
@@ -230,6 +233,28 @@ impl PastelWaves {
         self.updated = Instant::now();
     }
 }
+impl crate::mini_app::MiniApp for PastelWaves {
+    fn enter(&mut self, _page: &'static str, cx: &mut Context<Self>) {
+        self.first_paint.reset();
+        self.activate(cx);
+    }
+
+    /// Pauses playback; the animation stays paused when the page is shown again.
+    fn leave(&mut self, _cx: &mut Context<Self>) {
+        self.suspend();
+    }
+
+    /// The ribbon's captured effects require SDR.
+    fn presentation(&self, _cx: &gpui::App) -> crate::mini_app::Presentation {
+        crate::mini_app::Presentation::SDR
+    }
+
+    /// Not before the renderer's first, expensive paint has been allowed.
+    fn ready_for_capture(&self, _cx: &gpui::App) -> bool {
+        self.first_paint.is_open()
+    }
+}
+
 impl Render for PastelWaves {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let now = Instant::now();
@@ -270,7 +295,9 @@ impl Render for PastelWaves {
             }
         }
         let status = self.status.lock().ok().map(|status| status.clone()).unwrap_or_default();
-        let visual = div().relative().w_full().aspect_ratio(16. / 9.).flex_shrink_0().overflow_hidden().child(
+        // The first WGSL paint compiles the GPU pipeline, which blocks the render thread for seconds.
+        // Present a placeholder first so navigation feels immediate.
+        let surface = if self.first_paint.ready(window) {
             composition(
                 std::f32::consts::PI * 0.5 * (1. - self.phase.cos()),
                 self.grain,
@@ -279,8 +306,20 @@ impl Render for PastelWaves {
                 self.status.clone(),
             )
             .absolute()
-            .size_full(),
-        );
+            .size_full()
+            .into_any_element()
+        } else {
+            div()
+                .absolute()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_color(self.look.chrome().muted_text)
+                .child("Preparing renderer…")
+                .into_any_element()
+        };
+        let visual = div().relative().w_full().aspect_ratio(16. / 9.).flex_shrink_0().overflow_hidden().child(surface);
         let mut screen = LabScreen::new("shader-waves", self.look.clone())
             .crumb("xgpui-shader", "Pastel Waves")
             .title("Pastel Waves")

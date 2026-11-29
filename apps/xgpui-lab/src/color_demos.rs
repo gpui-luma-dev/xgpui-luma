@@ -16,3 +16,6 @@ pub(crate) use chromaticity::ChromaticityLab;
 pub(crate) use interactive_spaces::InteractiveSpaces;
 pub(crate) use italy::ItalyLab;
 pub(crate) use hidden_symbol::HiddenSymbolLab;
+pub(crate) fn warm_chromaticity() {
+    let _ = chromaticity_shader::programs();
+}

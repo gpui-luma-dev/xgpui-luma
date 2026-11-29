@@ -896,3 +896,11 @@ mod tests {
         assert!(cx.debug_bounds("color-space-sRGB-enabled").is_some());
     }
 }
+
+impl crate::mini_app::MiniApp for InteractiveSpaces {
+    fn enter(&mut self, _page: &'static str, _cx: &mut Context<Self>) {}
+
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.deactivate(cx);
+    }
+}

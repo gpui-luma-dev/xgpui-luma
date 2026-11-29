@@ -652,3 +652,31 @@ mod luma_tests {
         assert!(cx.debug_bounds("spatial-canvas-hero").is_none());
     }
 }
+
+/// Spatial Canvas and Mandelbrot share one `Lab`, so their camera, selection and capture readiness
+/// stay within Canvas.
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("xgpui-canvas"),
+    label: "xgpui-canvas",
+    group: crate::mini_app::Group::Extension,
+    pages: &[("Spatial Canvas", "Spatial Canvas"), ("Mandelbrot", "Mandelbrot")],
+    warm: None,
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|cx| Lab::new(services.look.clone(), cx)))
+    },
+};
+
+impl crate::mini_app::MiniApp for Lab {
+    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
+        self.activate(page == "Mandelbrot", cx);
+    }
+
+    fn leave(&mut self, _cx: &mut Context<Self>) {
+        self.suspend();
+    }
+
+    fn ready_for_capture(&self, _cx: &App) -> bool {
+        Lab::ready_for_capture(self)
+    }
+}

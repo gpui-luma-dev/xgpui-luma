@@ -90,9 +90,8 @@ const SCOPE: &str = "Read-only text field with the full source, a text run and s
 pub struct TypographyDemo {
     focus_scope: FocusHandle,
     presentation_buttons: Vec<Entity<Button>>,
-    window_handle: Option<AnyWindowHandle>,
-    previous_color_mode: Option<WindowColorMode>,
-    presentation_error: Option<String>,
+    /// The colour mode the user picked on this page; the shell applies it through `presentation`.
+    requested: WindowColorMode,
     look: Arc<Look>,
     buttons: Vec<(Action, String, Entity<Button>)>,
     choices: Vec<(Action, Choice)>,
@@ -145,13 +144,11 @@ impl TypographyDemo {
                     .look(look.as_ref())
                     .outline()
                     .label(label)
-                    .on_click(cx, move |this: &mut Self, cx| this.set_presentation(mode, cx))
+                    .on_click(cx, move |this: &mut Self, cx| this.request_presentation(mode, cx))
                     .spawn(cx)
             })
             .collect(),
-            window_handle: None,
-            previous_color_mode: None,
-            presentation_error: None,
+            requested: WindowColorMode::Default,
             buttons: Self::make_buttons(&look, cx),
             choices: Self::make_choices(&look, cx),
             motion_buttons: MOTIONS
@@ -219,23 +216,10 @@ impl TypographyDemo {
         demo.apply_style(cx);
         demo
     }
-    fn set_presentation(&mut self, mode: WindowColorMode, cx: &mut Context<Self>) {
-        if let Some(handle) = self.window_handle {
-            let result = handle
-                .update(cx, |_, window, _| {
-                    let previous = window.color_status().requested();
-                    window.set_color_mode(mode).map(|_| previous)
-                })
-                .and_then(|result| result);
-            match result {
-                Ok(previous) => {
-                    self.previous_color_mode.get_or_insert(previous);
-                    self.presentation_error = None;
-                }
-                Err(error) => self.presentation_error = Some(error.to_string()),
-            }
-            cx.notify();
-        }
+    /// Record the colour mode the user picked; the shell applies it via [`MiniApp::presentation`].
+    fn request_presentation(&mut self, mode: WindowColorMode, cx: &mut Context<Self>) {
+        self.requested = mode;
+        cx.notify();
     }
 
     fn apply_style(&mut self, cx: &mut Context<Self>) {
@@ -337,9 +321,28 @@ fn motion_line(motion: MotionMode, reduced: bool, progress: f32, seed: u64, fram
     }
 }
 
+impl crate::mini_app::MiniApp for TypographyDemo {
+    fn enter(&mut self, _page: &'static str, cx: &mut Context<Self>) {
+        cx.notify();
+    }
+
+    /// Stops motion. The shell restores the window's colour mode once this page stops asking.
+    fn leave(&mut self, _cx: &mut Context<Self>) {
+        self.suspend();
+    }
+
+    /// Glyph shadows are captured effects, which only render in SDR, so the page defaults to SDR.
+    /// The user can compare wide-gamut SDR with the page's own buttons.
+    fn presentation(&self, _cx: &gpui::App) -> crate::mini_app::Presentation {
+        match self.requested {
+            WindowColorMode::WideGamutSdr => crate::mini_app::Presentation::WIDE_GAMUT,
+            _ => crate::mini_app::Presentation::SDR,
+        }
+    }
+}
+
 impl Render for TypographyDemo {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.window_handle = Some(window.window_handle());
         if self.focus_pending {
             self.focus_pending = false;
             window.focus(&self.samples[self.active].focus_handle(cx), cx);
@@ -418,15 +421,13 @@ impl Render for TypographyDemo {
             color_status.display_wide_gamut(),
             window.scale_factor()
         );
-        let presentation_note = self.presentation_error.clone().unwrap_or_else(|| {
-            if color_status.requested() == WindowColorMode::WideGamutSdr
-                && color_status.effective() != WindowColorMode::WideGamutSdr
-            {
-                "Wide gamut is not effective; this run does not validate wide-gamut text rendering.".into()
-            } else {
-                "Compare both presentation modes; wide-gamut validation requires Effective: WideGamutSdr.".into()
-            }
-        });
+        let presentation_note = if self.requested == WindowColorMode::WideGamutSdr
+            && color_status.effective() != WindowColorMode::WideGamutSdr
+        {
+            "Wide gamut is not effective; this run does not validate wide-gamut text rendering."
+        } else {
+            "Compare both presentation modes; wide-gamut validation requires Effective: WideGamutSdr."
+        };
         let screen = screen.control(div().id("typography-presentation-status").role(Role::Status).child(text(
             &self.look,
             TextRole::Caption,
@@ -810,8 +811,7 @@ impl TypographyDemo {
         cx.notify();
     }
     fn reset(&mut self, cx: &mut Context<Self>) {
-        self.presentation_error = None;
-        self.suspend(cx);
+        self.suspend();
         self.choose(0, cx);
         self.focus_pending = false;
         self.narrow = false;
@@ -824,6 +824,7 @@ impl TypographyDemo {
         self.fill = 1;
         self.shadow = 1;
         self.softness = 1;
+        self.requested = WindowColorMode::Default;
         self.status = "Select a phrase to inspect its authentic source.".into();
         for sample in &self.samples {
             sample.update(cx, |text, cx| {
@@ -837,16 +838,7 @@ impl TypographyDemo {
         self.apply_style(cx);
     }
 
-    pub(super) fn suspend(&mut self, cx: &mut Context<Self>) {
-        if let Some(previous) = self.previous_color_mode.take()
-            && let Some(handle) = self.window_handle
-        {
-            self.presentation_error = handle
-                .update(cx, |_, window, _| window.set_color_mode(previous))
-                .and_then(|result| result)
-                .err()
-                .map(|error| error.to_string());
-        }
+    pub(super) fn suspend(&mut self) {
         self.playing = false;
         self.focus_pending = false;
         self.last_tick = Instant::now();
@@ -861,35 +853,31 @@ mod tests {
     use xgpui_shader::typography::KineticEffect;
 
     #[test]
-    fn presentation_buttons_report_unsupported_wide_output_and_restore_on_exit() {
+    fn presentation_buttons_request_a_mode_and_reset_returns_to_sdr() {
+        use crate::mini_app::{ColorRequirement, MiniApp as _};
         use gpui::WindowColorMode;
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).unwrap());
         let (page, cx) = app.add_window_view(|_, cx| TypographyDemo::new(crate::theme::default_look(), cx));
         cx.run_until_parked();
         let buttons = cx.update(|_, cx| page.read(cx).presentation_buttons.clone());
+        let requirement = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|window, cx| {
+                // The page only asks; it never changes the window itself.
+                assert_eq!(window.color_status().requested(), WindowColorMode::Default);
+                page.read(cx).presentation(cx).color
+            })
+        };
+        assert_eq!(requirement(cx), ColorRequirement::Sdr, "SDR by default");
         buttons[1].update(cx, |_, cx| cx.emit(ButtonEvent::Click));
         cx.run_until_parked();
-        cx.update(|window, cx| {
-            let demo = page.read(cx);
-            assert!(demo.presentation_error.as_ref().unwrap().contains("unsupported"));
-            assert_eq!(window.color_status().requested(), WindowColorMode::Default);
-            assert_eq!(demo.previous_color_mode, None);
-        });
+        assert_eq!(requirement(cx), ColorRequirement::WideGamut);
         buttons[0].update(cx, |_, cx| cx.emit(ButtonEvent::Click));
         cx.run_until_parked();
-        cx.update(|_, cx| {
-            let demo = page.read(cx);
-            assert!(demo.presentation_error.is_none());
-            assert_eq!(demo.previous_color_mode, Some(WindowColorMode::Default));
-        });
-        page.update(cx, |demo, cx| demo.suspend(cx));
-        cx.run_until_parked();
-        cx.update(|_, cx| {
-            let demo = page.read(cx);
-            assert_eq!(demo.previous_color_mode, None);
-            assert!(demo.presentation_error.is_none());
-        });
+        assert_eq!(requirement(cx), ColorRequirement::Sdr);
+        buttons[1].update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        page.update(cx, |demo, cx| demo.reset(cx));
+        assert_eq!(requirement(cx), ColorRequirement::Sdr, "Reset returns to the default");
     }
 
     #[test]
@@ -901,7 +889,6 @@ mod tests {
         cx.run_until_parked();
         page.update(cx, |demo, cx| {
             demo.choose(2, cx);
-            demo.presentation_error = Some("previous failed request".into());
             demo.select_all(cx);
             demo.motion = MotionMode::Wave;
             demo.playing = true;
@@ -930,7 +917,6 @@ mod tests {
         cx.update(|_, cx| {
             let demo = page.read(cx);
             assert_eq!(demo.active, 0);
-            assert!(demo.presentation_error.is_none());
             assert_eq!(demo.motion, MotionMode::Static);
             assert!(!demo.playing && !demo.narrow && !demo.large && !demo.reduced);
             assert_eq!((demo.progress, demo.phase, demo.seed), (0.45, 0., 42));
@@ -1050,7 +1036,7 @@ mod tests {
         page.update(cx, |page, cx| {
             page.action(Action::Motion(MotionMode::Wave), cx);
             assert!(page.playing);
-            page.suspend(cx);
+            page.suspend();
             assert!(!page.playing);
         });
         cx.run_until_parked();

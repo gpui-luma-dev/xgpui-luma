@@ -11,6 +11,7 @@ use std::sync::{
 };
 use std::{
     cell::{Cell, RefCell},
+    collections::HashMap,
     rc::Rc,
 };
 use xgpui_luma::controls::{
@@ -20,14 +21,15 @@ use xgpui_luma::controls::{
     },
     accordion::{Accordion, AccordionContent, AccordionItem, AccordionTrigger},
 };
-use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma::controls::resizable_panels::ResizablePanelsEventExt;
 
-use crate::gradient_builder::GradientBuilder;
-use crate::compositions::ColorCompositions;
-use crate::extension_pane::ExtensionPane;
+use crate::mini_app::{ColorOverride, Definition, Group, Mounted, Presentation, Services, Workspace};
+#[cfg(all(test, feature = "test-support"))]
+use crate::shader::ShaderLab;
 
 pub(crate) mod nav_accordion;
+mod nav_section;
+use nav_section::{NavSection, NavigationEntry};
 mod shell_style;
 mod titlebar;
 use shell_style::*;
@@ -39,148 +41,28 @@ enum Destination {
     Workshop,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Workspace {
-    Gradients,
-    Compositions,
-    ColorGamut,
-    Color,
-    Gamut,
-    GpuInterop,
-    Media,
-    Parley,
-    Shader,
-    Svg,
-    Canvas,
-    Standalone,
-    Shell,
-}
-
-type Section = (Workspace, &'static str, &'static [(&'static str, &'static str)]);
-
-const SECTIONS: &[Section] = &[
-    (Workspace::ColorGamut, "Color & Gamut", &[("Chromaticity & Gamut", "Chromaticity & Gamut")]),
-    (
-        Workspace::Compositions,
-        "Compositions",
-        &[
-            ("picker", "Color Picker"),
-            ("hsv-plane", "HSV Plane"),
-            ("hsv-wheel", "HSV Wheel"),
-            ("sv-triangle", "SV Triangle"),
-            ("split-ring", "Split Ring"),
-            ("harmonies", "Color Harmonies"),
-            ("color-stops", "Color Stop List"),
-        ],
-    ),
-    (
-        Workspace::Gradients,
-        "Gradients",
-        &[("gradients", "Linear"), ("mesh", "Mesh"), ("freeform", "Freeform")],
-    ),
-    (
-        Workspace::Standalone,
-        "Standalone Benchmarks",
-        &[
-            ("Quad Benchmark", "Quad Composition"),
-            ("Color Field Benchmark", "Color Field"),
-            ("Dense Metal Producers", "Dense Metal Producers"),
-        ],
-    ),
-    (
-        Workspace::Canvas,
-        "xgpui-canvas",
-        &[("Spatial Canvas", "Spatial Canvas"), ("Mandelbrot", "Mandelbrot")],
-    ),
-    (
-        Workspace::Color,
-        "xgpui-color",
-        &[
-            ("Color Spaces", "Color Spaces"),
-            ("Conversions", "Conversions"),
-            ("Interpolation", "Interpolation"),
-            ("Gamut Mapping", "Gamut Mapping"),
-            ("CPU Gradients", "CPU Gradients"),
-            ("Italy Photo Comparison", "Italy Photo Comparison"),
-        ],
-    ),
-    (
-        Workspace::Gamut,
-        "xgpui-gamut",
-        &[
-            ("Wide Color Fills", "Wide Color Fills"),
-            ("Wide Gradients", "Wide Gradients"),
-            ("Hidden Wide-Gamut Symbol", "Hidden Wide-Gamut Symbol"),
-            ("Gamut Mapping", "Gamut Mapping"),
-            ("Overlays", "Overlays"),
-            ("Benchmarks", "Benchmarks"),
-        ],
-    ),
-    (Workspace::GpuInterop, "xgpui-gpu-interop", crate::gpu_interop::PAGES),
-    (
-        Workspace::Media,
-        "xgpui-media",
-        &[
-            ("Images", "Images"),
-            ("Textures & Mipmaps", "Textures & Mipmaps"),
-            ("Image Filters", "Image Filters"),
-            ("Linear Adjustments", "Linear Adjustments"),
-            ("Float / P3", "Float / P3"),
-            ("Tiled Canvas", "Tiled Canvas"),
-            ("Photo Viewer", "Photo Viewer"),
-            ("Video Frames", "Video Frames"),
-            ("Resource Limits", "Resource Limits"),
-            ("Benchmarks", "Benchmarks"),
-        ],
-    ),
-    (
-        Workspace::Parley,
-        "xgpui-parley",
-        &[
-            ("Text Shaping", "Text Shaping"),
-            ("Line Layout", "Line Layout"),
-            ("Paragraphs", "Paragraphs"),
-            ("Paragraph API", "Paragraph API"),
-            ("Text Field", "Text Field"),
-            ("Fonts & Fallback", "Fonts & Fallback"),
-            ("Rasterization", "Rasterization"),
-            ("Scrolling", "Scrolling"),
-            ("Benchmarks", "Benchmarks"),
-        ],
-    ),
-    (
-        Workspace::Shader,
-        "xgpui-shader",
-        &[
-            ("Gradients", "Gradients"),
-            ("Mesh Editor", "Mesh Editor"),
-            ("Gradient Paints", "Gradient Paints"),
-            ("WGSL Paints", "WGSL Paints"),
-            ("Shader Depot: Grid", "Shader Depot: Grid"),
-            ("Shadertoy: Seascape", "Shadertoy: Seascape"),
-            ("Pastel Waves", "Pastel Waves"),
-            ("Instancing", "Instancing"),
-            ("Typography", "Typography"),
-            ("Brushes", "Brushes"),
-            ("Layer Effects", "Layer Effects"),
-            ("Shadows", "Shadows"),
-            ("Borders", "Borders"),
-            ("Benchmarks", "Benchmarks"),
-        ],
-    ),
-    (Workspace::Shell, "xgpui-shell", crate::shell_lab::PAGES),
-    (
-        Workspace::Svg,
-        "xgpui-svg",
-        &[
-            ("Rendering", "Rendering"),
-            ("Scaling", "Scaling"),
-            ("Path Effects", "Path Effects"),
-            ("Scheduling & Cache", "Scheduling & Cache"),
-            ("Benchmarks", "Benchmarks"),
-        ],
-    ),
+/// Every mini app the shell hosts, in navigation order. Adding a mini app is one line here; its
+/// pages, label and factory live in the `Definition` it declares.
+const REGISTRY: &[&Definition] = &[
+    &crate::color_gamut_page::APP,
+    &crate::compositions::APP,
+    &crate::gradient_builder::APP,
+    &crate::standalone_benchmarks::APP,
+    &crate::canvas_lab::APP,
+    &crate::color_lab::APP,
+    &crate::curve_lab::APP,
+    &crate::gamut::APP,
+    &crate::gpu_interop::APP,
+    &crate::media_lab::APP,
+    &crate::parley_lab::APP,
+    &crate::shader::APP,
+    &crate::shell_lab::APP,
+    &crate::svg_lab::APP,
 ];
+
+fn definition(workspace: Workspace) -> &'static Definition {
+    REGISTRY.iter().copied().find(|app| app.id == workspace).expect("every workspace is registered")
+}
 
 /// A page in the lab's navigation: a section's workspace and one of its page ids.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -190,27 +72,29 @@ pub(crate) struct Route {
 }
 
 impl Route {
+    /// Where a plain start opens.
+    pub(crate) const DEFAULT_START: Route =
+        Route { workspace: crate::color_gamut_page::APP.id, page: "Chromaticity & Gamut" };
+
     /// Resolve `section/page` (e.g. `xgpui-media/Image Filters`) or a page name that is unique
     /// across sections. Matching ignores case and accepts a page's id or its label.
     pub(crate) fn resolve(spec: &str) -> Result<Self, String> {
         let spec = spec.trim();
         // Section names contain no '/', but page names may ("Float / P3"), so split at the first one.
         let (section, page) = match spec.split_once('/') {
-            Some((section, page))
-                if SECTIONS.iter().any(|(_, label, _)| label.eq_ignore_ascii_case(section.trim())) =>
-            {
+            Some((section, page)) if REGISTRY.iter().any(|app| app.label.eq_ignore_ascii_case(section.trim())) => {
                 (Some(section.trim()), page.trim())
             }
             _ => (None, spec),
         };
-        let matches: Vec<_> = SECTIONS
+        let matches: Vec<_> = REGISTRY
             .iter()
-            .filter(|(_, label, _)| section.is_none_or(|section| label.eq_ignore_ascii_case(section)))
-            .flat_map(|(workspace, label, pages)| {
-                pages
+            .filter(|app| section.is_none_or(|section| app.label.eq_ignore_ascii_case(section)))
+            .flat_map(|app| {
+                app.pages
                     .iter()
                     .filter(|(id, name)| id.eq_ignore_ascii_case(page) || name.eq_ignore_ascii_case(page))
-                    .map(move |(id, _)| (Route { workspace: *workspace, page: id }, *label))
+                    .map(move |(id, _)| (Route { workspace: app.id, page: id }, app.label))
             })
             .collect();
         match matches.as_slice() {
@@ -226,33 +110,57 @@ impl Route {
         }
     }
 
+    pub(crate) fn page(self) -> &'static str {
+        self.page
+    }
+
+    /// Build the mini app that owns this route's workspace. The single factory for interactive
+    /// navigation and `--demo-check`.
+    pub(crate) fn mount(self, services: &Services, cx: &mut gpui::App) -> Box<dyn Mounted> {
+        (definition(self.workspace).mount)(services, cx)
+    }
+
     /// Every page as `section/page`, in navigation order.
     pub(crate) fn all() -> Vec<String> {
-        SECTIONS
+        REGISTRY
             .iter()
-            .flat_map(|(_, section, pages)| pages.iter().map(move |(id, _)| format!("{section}/{id}")))
+            .flat_map(|app| app.pages.iter().map(move |(id, _)| format!("{}/{id}", app.label)))
             .collect()
     }
 }
 
-struct NavigationEntry {
-    workspace: Workspace,
-    page: &'static str,
-    button: Entity<xgpui_luma::controls::button::Button>,
-    selected: Arc<AtomicBool>,
+/// Stands in for the content area until the first page is mounted.
+struct Blank;
+
+impl Render for Blank {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+    }
+}
+
+/// The Workshop's sidebar rows, shared with the explorer panel so it can show them once built.
+#[derive(Default)]
+struct WorkshopSidebars {
+    controls: Vec<Entity<xgpui_luma::controls::button::Button>>,
+    other: Vec<Entity<xgpui_luma::controls::button::Button>>,
+    color: Vec<Entity<xgpui_luma::controls::button::Button>>,
 }
 
 pub struct XgpuiLabApp {
     destination: Rc<Cell<Destination>>,
-    workshop: Entity<crate::workshop::Workshop>,
+    /// The Control Workshop, built the first time it is opened: its three control lists take about
+    /// 60 ms to construct, which launch should not pay for a screen that is not shown.
+    workshop: Option<Entity<crate::workshop::Workshop>>,
+    workshop_sidebars: Rc<RefCell<WorkshopSidebars>>,
+    sidebar_hidden: bool,
     rail_navigation: Entity<xgpui_luma::controls::sidebar::SidebarControl>,
     focus_scope: FocusHandle,
     look: Arc<Look>,
     nav_look: Arc<Look>,
-    gradient_builder: Entity<GradientBuilder>,
-    compositions: Option<Entity<ColorCompositions>>,
-    color_gamut: Option<Entity<crate::color_gamut_page::Page>>,
     navigation: Vec<NavigationEntry>,
+    /// Each section's lazily built buttons, so tests and the shell can force them.
+    #[cfg_attr(not(test), allow(dead_code))]
+    sections: Vec<(Workspace, Entity<NavSection>)>,
     panels: Entity<ResizablePanels>,
     rail: Entity<xgpui_luma::controls::frame::FrameControl>,
     sidebar_width: gpui::Pixels,
@@ -260,9 +168,14 @@ pub struct XgpuiLabApp {
     _activation_subscription: gpui::Subscription,
     content: Rc<RefCell<gpui::AnyView>>,
     active_page: &'static str,
-    extensions: Vec<(Workspace, Entity<ExtensionPane>)>,
+    /// Mini apps built so far, keyed by workspace. A workspace is built on its first visit and
+    /// then retained, with its state, for the life of the window.
+    mounted: HashMap<Workspace, Box<dyn Mounted>>,
+    p3_error: Option<String>,
     active: Workspace,
-    captured_color_mode: Option<gpui::WindowColorMode>,
+    color: ColorOverride,
+    /// Whether the window is opted into three-finger zoom (see `Presentation::three_finger_zoom`).
+    three_finger_zoom: bool,
     presentation_pending: bool,
     hide_nav_pending: bool,
 }
@@ -272,97 +185,58 @@ fn explorer_heading(label: &'static str, look: &Look) -> impl IntoElement {
 }
 
 impl XgpuiLabApp {
+    /// A plain start: the default page, theme and navigation.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::with_launch(&crate::launch::LaunchOptions::default(), window, cx)
+    }
+
+    /// Start on the page, theme and navigation state the command line asked for (see `launch.rs`).
+    pub fn with_launch(launch: &crate::launch::LaunchOptions, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let p3_error = window.set_color_mode(gpui::WindowColorMode::WideGamutSdr).err().map(|error| error.to_string());
         let focus_scope = cx.focus_handle();
         let activation_subscription = cx.observe_window_activation(window, |_, _, cx| cx.notify());
         let look = crate::theme::default_look();
-        // Command-line launch options pick the starting page and theme (see `launch.rs`).
-        let launch = cx.try_global::<crate::launch::LaunchOptions>();
-        let start = launch
-            .and_then(|launch| launch.route)
-            .unwrap_or(Route { workspace: Workspace::ColorGamut, page: "Chromaticity & Gamut" });
-        let hide_nav = launch.is_some_and(|launch| launch.hide_nav);
-        if let Some(theme) = launch.and_then(|launch| launch.theme) {
+        let start = launch.start();
+        let hide_nav = launch.hide_nav;
+        if let Some(theme) = launch.theme {
             look.set_mode(theme);
         }
         let start_workspace = start.workspace;
         let nav_look = look.clone();
         sync_color_control_theme(&look);
-        let gradient_builder = cx.new(|cx| GradientBuilder::new(look.clone(), cx));
-        let extensions = SECTIONS
-            .iter()
-            .filter_map(|&(workspace, _, _)| {
-                let id = match workspace {
-                    Workspace::Gradients | Workspace::Compositions | Workspace::ColorGamut => return None,
-                    Workspace::Color => "xgpui-color-tabs",
-                    Workspace::Gamut => "xgpui-gamut-tabs",
-                    Workspace::GpuInterop => "xgpui-gpu-interop-tabs",
-                    Workspace::Media => "xgpui-media-tabs",
-                    Workspace::Parley => "xgpui-parley-tabs",
-                    Workspace::Shader => "xgpui-shader-tabs",
-                    Workspace::Svg => "xgpui-svg-tabs",
-                    Workspace::Canvas => "xgpui-canvas-tabs",
-                    Workspace::Standalone => "standalone-benchmark-tabs",
-                    Workspace::Shell => "xgpui-shell-tabs",
-                };
-                Some((workspace, cx.new(|cx| ExtensionPane::new(id, look.clone(), p3_error.clone(), cx))))
-            })
-            .collect::<Vec<_>>();
         let mut navigation = Vec::new();
+        let mut sections = Vec::new();
         let mut items = Vec::new();
-        for &(workspace, label, entries) in SECTIONS {
-            let mut rows = Vec::new();
-            for &(page, title) in entries {
-                let selected = Arc::new(AtomicBool::new(workspace == start.workspace && page == start.page));
-                let paint_selected = selected.clone();
-                let entry_look = nav_look.clone();
-                let label_look = nav_look.clone();
-                let label_selected = selected.clone();
-                let button = xgpui_luma_look_radix::Button::new(format!("index-{label}-{page}"))
-                    .look(nav_look.as_ref())
-                    .ghost()
-                    .gray()
-                    .size(xgpui_luma_look_radix::ButtonSize::One)
-                    .content(move |_, _| {
-                        let step = if label_selected.load(Ordering::Relaxed) { 12 } else { 11 };
-                        div()
-                            .text_color(label_look.resolve_step(xgpui_luma_look_radix::ScaleFamily::Gray, step).hsla())
-                            .child(title)
-                    })
-                    .with_template_modifier(|row, _| row.w_full())
-                    .on_click(cx, move |this: &mut Self, cx| this.activate(workspace, page, cx))
-                    .spawn(cx);
-                let template = xgpui_luma_look_radix::button_template_for::<()>(
-                    &nav_look,
-                    xgpui_luma_look_radix::ButtonVariant::Ghost,
-                    xgpui_luma_look_radix::Paint::gray(),
-                )
-                .with_modifier(move |row, model| {
-                    let colors = entry_look.interaction_colors();
-                    row.w_full().justify_start().text_align(gpui::TextAlign::Left).when_some(
-                        colors.background(paint_selected.load(Ordering::Relaxed), model.state),
-                        |row, color| row.bg(color),
-                    )
-                });
-                button.update(cx, |button, cx| button.set_template(Arc::new(template), cx));
-                rows.push(button.clone());
-                navigation.push(NavigationEntry { workspace, page, button, selected });
-            }
-            items.push(
+        let mut extension_items = Vec::new();
+        for app in REGISTRY {
+            let (workspace, label, entries) = (app.id, app.label, app.pages);
+            let rows: Vec<NavigationEntry> = entries
+                .iter()
+                .map(|&(page, _)| NavigationEntry {
+                    workspace,
+                    page,
+                    selected: Arc::new(AtomicBool::new(workspace == start.workspace && page == start.page)),
+                    button: Rc::default(),
+                })
+                .collect();
+            // The section builds its buttons when it is first shown, not at launch.
+            let shell = cx.weak_entity();
+            let section = cx.new(|_| NavSection::new(workspace, label, entries, &rows, shell, nav_look.clone()));
+            navigation.extend(rows);
+            sections.push((workspace, section.clone()));
+            let list = match app.group {
+                Group::Lab => &mut items,
+                Group::Extension => &mut extension_items,
+            };
+            list.push(
                 AccordionItem::new(
                     label,
                     AccordionTrigger::new(label),
-                    AccordionContent::custom(move |_, _| {
-                        div().w_full().flex().flex_col().pl(px(20.)).gap_1().children(rows.clone()).into_any_element()
-                    }),
+                    AccordionContent::custom(move |_, _| section.clone().into_any_element()),
                 )
                 .expanded(workspace == start_workspace),
             );
         }
-        let split =
-            SECTIONS.iter().position(|(workspace, _, _)| *workspace == Workspace::Canvas).unwrap_or(items.len());
-        let extension_items = items.split_off(split);
         // Radix size 1 is the compact navigation size.
         let nav_size_look = nav_look.with_size(xgpui_luma_look_radix::RadixSize::One);
         let make_accordion = |id, items, cx: &mut Context<Self>| -> Accordion {
@@ -379,11 +253,9 @@ impl XgpuiLabApp {
         let extension_accordion = make_accordion("xgpui-lab-explorer", extension_items, cx);
         let destination = Rc::new(Cell::new(Destination::Explorer));
         let sidebar_destination = destination.clone();
-        let workshop = cx.new(|cx| crate::workshop::Workshop::new(look.clone(), cx));
-        let workshop_controls_sidebar = workshop.read(cx).controls_sidebar.clone();
-        let workshop_other_sidebar = workshop.read(cx).other_sidebar.clone();
-        let workshop_color_sidebar = workshop.read(cx).color_sidebar.clone();
-        let content: Rc<RefCell<gpui::AnyView>> = Rc::new(RefCell::new(gradient_builder.clone().into()));
+        let workshop_sidebars = Rc::new(RefCell::new(WorkshopSidebars::default()));
+        let panel_sidebars = workshop_sidebars.clone();
+        let content: Rc<RefCell<gpui::AnyView>> = Rc::new(RefCell::new(cx.new(|_| Blank).into()));
         let content_view = content.clone();
         let sidebar_look = nav_look.clone();
         let content_look = look.clone();
@@ -409,11 +281,11 @@ impl XgpuiLabApp {
                         .p(px(8.))
                         .text_color(sidebar_look.chrome().body_text)
                         .child(explorer_heading("LUMA CONTROLS", &sidebar_look))
-                        .child(div().flex().flex_col().gap_1().children(workshop_controls_sidebar.clone()))
+                        .child(div().flex().flex_col().gap_1().children(panel_sidebars.borrow().controls.clone()))
                         .child(explorer_heading("OTHER CONTROLS", &sidebar_look))
-                        .child(div().flex().flex_col().gap_1().children(workshop_other_sidebar.clone()))
+                        .child(div().flex().flex_col().gap_1().children(panel_sidebars.borrow().other.clone()))
                         .child(explorer_heading("LUMA COLOR CONTROLS", &sidebar_look))
-                        .child(div().flex().flex_col().gap_1().children(workshop_color_sidebar.clone()))
+                        .child(div().flex().flex_col().gap_1().children(panel_sidebars.borrow().color.clone()))
                         .into_any_element();
                 }
                 div()
@@ -449,7 +321,10 @@ impl XgpuiLabApp {
         panels.clone().on_event(cx, |this: &mut Self, event, cx| {
             if let ResizablePanelsEvent::PanelHiddenChanged { panel_index: 0, hidden } = event {
                 let hidden = *hidden;
-                this.workshop.update(cx, |workshop, cx| workshop.set_sidebar_hidden(hidden, cx));
+                this.sidebar_hidden = hidden;
+                if let Some(workshop) = &this.workshop {
+                    workshop.update(cx, |workshop, cx| workshop.set_sidebar_hidden(hidden, cx));
+                }
             }
             if let ResizablePanelsEvent::SizesChanged { sizes_px } = event
                 && let Some(width) = sizes_px.first()
@@ -465,18 +340,20 @@ impl XgpuiLabApp {
         });
         let mut this = Self {
             destination,
-            workshop,
+            workshop: None,
+            workshop_sidebars,
+            sidebar_hidden: false,
             rail_navigation,
             focus_scope,
             look,
             nav_look,
-            gradient_builder,
-            compositions: None,
-            color_gamut: None,
             navigation,
-            extensions,
-            active: Workspace::Gradients,
-            captured_color_mode: None,
+            sections,
+            mounted: HashMap::new(),
+            p3_error,
+            active: crate::gradient_builder::APP.id,
+            color: ColorOverride::default(),
+            three_finger_zoom: false,
             presentation_pending: false,
             hide_nav_pending: hide_nav,
             panels,
@@ -498,16 +375,39 @@ impl XgpuiLabApp {
     pub(crate) fn look_mode(&self) -> ThemeMode {
         self.look.mode()
     }
+    #[cfg(all(test, feature = "test-support"))]
+    fn mounted_as<T: crate::mini_app::MiniApp>(&self, workspace: Workspace) -> Option<Entity<T>> {
+        self.mounted.get(&workspace)?.as_any().downcast_ref::<Entity<T>>().cloned()
+    }
 
     /// The index always stops the previous page before replacing its view,
     /// including navigation between pages within the same workspace.
     fn leave_active_demo(&mut self, cx: &mut Context<Self>) {
-        if self.active == Workspace::Gradients {
-            self.gradient_builder.update(cx, |builder, cx| builder.suspend(cx));
+        if let Some(app) = self.mounted.get(&self.active) {
+            app.leave(cx);
         }
-        if let Some((_, pane)) = self.extensions.iter().find(|(id, _)| *id == self.active) {
-            pane.update(cx, |pane, cx| pane.deactivate(cx));
+    }
+
+    /// The Control Workshop, built on first use and then retained.
+    fn workshop(&mut self, cx: &mut Context<Self>) -> Entity<crate::workshop::Workshop> {
+        if let Some(workshop) = &self.workshop {
+            return workshop.clone();
         }
+        let workshop = cx.new(|cx| crate::workshop::Workshop::new(self.look.clone(), cx));
+        // It was not around for the theme and sidebar changes made before its first visit.
+        let (mode, hidden) = (self.look.mode(), self.sidebar_hidden);
+        workshop.update(cx, |workshop, cx| {
+            workshop.sync_theme(mode, cx);
+            workshop.set_sidebar_hidden(hidden, cx);
+        });
+        let built = workshop.read(cx);
+        *self.workshop_sidebars.borrow_mut() = WorkshopSidebars {
+            controls: built.controls_sidebar.clone(),
+            other: built.other_sidebar.clone(),
+            color: built.color_sidebar.clone(),
+        };
+        self.workshop = Some(workshop.clone());
+        workshop
     }
 
     fn switch_destination(&mut self, destination: Destination, cx: &mut Context<Self>) {
@@ -519,12 +419,24 @@ impl XgpuiLabApp {
             Destination::Workshop => {
                 self.leave_active_demo(cx);
                 self.destination.set(destination);
-                *self.content.borrow_mut() = self.workshop.clone().into();
+                let workshop = self.workshop(cx);
+                *self.content.borrow_mut() = workshop.into();
                 self.rail_navigation.update(cx, |rail, cx| rail.set_selected_id("control-workshop", cx));
                 self.panels.update(cx, |_, cx| cx.notify());
                 cx.notify();
             }
         }
+    }
+
+    /// The workspace's mini app, built on first use.
+    fn mounted_app(&mut self, workspace: Workspace, page: &'static str, cx: &mut Context<Self>) -> &dyn Mounted {
+        let route = Route { workspace, page };
+        let (look, p3_error) = (&self.look, &self.p3_error);
+        let app = self
+            .mounted
+            .entry(workspace)
+            .or_insert_with(|| route.mount(&Services { look: look.clone(), p3_error: p3_error.clone() }, cx));
+        &**app
     }
 
     fn activate(&mut self, workspace: Workspace, page: &'static str, cx: &mut Context<Self>) {
@@ -535,32 +447,15 @@ impl XgpuiLabApp {
         self.rail_navigation.update(cx, |rail, cx| rail.set_selected_id("home", cx));
         self.active = workspace;
         self.active_page = page;
-        let view: gpui::AnyView = match workspace {
-            Workspace::ColorGamut => self
-                .color_gamut
-                .as_ref()
-                .map(|view| view.clone().into())
-                .unwrap_or_else(|| self.content.borrow().clone()),
-            Workspace::Gradients => {
-                self.gradient_builder.update(cx, |view, cx| view.activate_page(page, cx));
-                self.gradient_builder.clone().into()
-            }
-            Workspace::Compositions => {
-                let view =
-                    self.compositions.get_or_insert_with(|| cx.new(|cx| ColorCompositions::new(self.look.clone(), cx)));
-                view.update(cx, |view, cx| view.activate_page(page, cx));
-                view.clone().into()
-            }
-            _ => {
-                let (_, pane) = self.extensions.iter().find(|(id, _)| *id == workspace).expect("registered workspace");
-                pane.update(cx, |pane, cx| pane.activate_page(page, cx));
-                pane.clone().into()
-            }
-        };
+        let app = self.mounted_app(workspace, page, cx);
+        app.enter(page, cx);
+        let view = app.view();
         *self.content.borrow_mut() = view;
         for entry in &self.navigation {
             entry.selected.store(entry.workspace == workspace && entry.page == page, Ordering::Relaxed);
-            entry.button.update(cx, |_, cx| cx.notify());
+            if let Some(button) = entry.button.get() {
+                button.update(cx, |_, cx| cx.notify());
+            }
         }
         self.panels.update(cx, |_, cx| cx.notify());
         cx.notify();
@@ -631,33 +526,21 @@ fn sync_color_control_theme(look: &Look) {
 
 impl Render for XgpuiLabApp {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        if self.destination.get() == Destination::Explorer
-            && self.active == Workspace::ColorGamut
-            && self.color_gamut.is_none()
-        {
-            let page = _cx.new(|cx| crate::color_gamut_page::Page::new(self.look.clone(), cx));
-            *self.content.borrow_mut() = page.clone().into();
-            self.color_gamut = Some(page);
-            self.panels.update(_cx, |_, cx| cx.notify());
+        // The shell is the only code that changes the window's colour mode: it applies the visible
+        // mini app's requirement and restores the user's negotiated mode when none applies.
+        let presentation = match self.mounted.get(&self.active) {
+            Some(app) if self.destination.get() == Destination::Explorer => app.presentation(_cx),
+            _ => Presentation::default(),
+        };
+        let requirement = presentation.color;
+        if presentation.three_finger_zoom != self.three_finger_zoom {
+            self.three_finger_zoom = presentation.three_finger_zoom;
+            _window.set_three_finger_zoom(presentation.three_finger_zoom);
         }
-        // Captured effects currently require SDR. Save the user's negotiated
-        // request once and restore it when leaving a capture-dependent view.
-        let needs_sdr = self.destination.get() == Destination::Explorer
-            && self
-                .extensions
-                .iter()
-                .any(|(workspace, pane)| *workspace == self.active && pane.read(_cx).requires_sdr(_cx));
-        if !self.presentation_pending && needs_sdr == self.captured_color_mode.is_none() {
+        if !self.presentation_pending && !self.color.is_settled(requirement) {
             self.presentation_pending = true;
             _cx.defer_in(_window, move |this, window, cx| {
-                if needs_sdr {
-                    let previous = window.color_status().requested();
-                    if window.set_color_mode(gpui::WindowColorMode::Default).is_ok() {
-                        this.captured_color_mode = Some(previous);
-                    }
-                } else if let Some(previous) = this.captured_color_mode.take() {
-                    let _ = window.set_color_mode(previous);
-                }
+                this.color.apply(requirement, window);
                 this.presentation_pending = false;
                 cx.notify();
             });
@@ -772,24 +655,23 @@ mod tests {
             window.activate_window();
             XgpuiLabApp::new(window, cx)
         });
-        view.update(cx, |shell, cx| shell.activate(Workspace::Compositions, "harmonies", cx));
+        view.update(cx, |shell, cx| shell.activate(crate::compositions::APP.id, "harmonies", cx));
         cx.run_until_parked();
-        let (rail, explorer, panels, workshop) = cx.update(|_, cx| {
+        cx.update(|_, cx| assert!(view.read(cx).workshop.is_none(), "launch does not build the Workshop"));
+        let (rail, explorer, panels) = cx.update(|_, cx| {
             let shell = view.read(cx);
-            (
-                shell.rail_navigation.clone(),
-                shell.content.borrow().entity_id(),
-                shell.panels.clone(),
-                shell.workshop.clone(),
-            )
+            (shell.rail_navigation.clone(), shell.content.borrow().entity_id(), shell.panels.clone())
         });
+        let mut workshop = None;
         for _ in 0..3 {
             rail.update(cx, |_, cx| cx.emit(SidebarEvent::Select { id: "control-workshop".into() }));
             cx.run_until_parked();
             cx.update(|_, cx| {
                 let shell = view.read(cx);
                 assert_eq!(shell.destination.get(), Destination::Workshop);
-                assert_eq!(shell.content.borrow().entity_id(), workshop.entity_id());
+                let built = shell.workshop.as_ref().expect("opened, so built").entity_id();
+                assert_eq!(*workshop.get_or_insert(built), built, "the same Workshop every visit");
+                assert_eq!(shell.content.borrow().entity_id(), built);
                 assert_eq!(shell.panels, panels);
                 assert_eq!(shell.active_page, "harmonies");
             });
@@ -805,6 +687,28 @@ mod tests {
     }
 
     #[test]
+    fn sidebar_buttons_are_built_only_for_sections_that_are_shown() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
+        cx.run_until_parked();
+        let built = |workspace: Workspace, cx: &mut gpui::VisualTestContext| {
+            cx.update(|_, cx| {
+                let shell = view.read(cx);
+                let entries: Vec<_> = shell.navigation.iter().filter(|entry| entry.workspace == workspace).collect();
+                (entries.iter().filter(|entry| entry.button.get().is_some()).count(), entries.len())
+            })
+        };
+        let start = crate::color_gamut_page::APP.id;
+        let (built_start, total_start) = built(start, cx);
+        assert_eq!(built_start, total_start, "the section holding the start page is expanded and built");
+        let other = crate::shader::APP.id;
+        assert_eq!(built(other, cx).0, 0, "a collapsed section builds nothing at launch");
+        cx.update(|_, cx| drop(lazy_nav_button(&view, other, "Typography", cx)));
+        let (built_other, total_other) = built(other, cx);
+        assert_eq!(built_other, total_other, "opening a section builds all of its rows");
+    }
+    #[test]
     fn sidebar_routes_duplicate_labels_and_retains_workspaces() {
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
@@ -815,7 +719,7 @@ mod tests {
             let color_pages: Vec<_> = shell
                 .navigation
                 .iter()
-                .filter(|entry| entry.workspace == Workspace::Color)
+                .filter(|entry| entry.workspace == crate::color_lab::APP.id)
                 .map(|entry| entry.page)
                 .collect();
             assert_eq!(
@@ -830,64 +734,41 @@ mod tests {
                 ]
             );
         });
-        let gradients = cx.update(|_, cx| view.read(cx).gradient_builder.clone());
-        let mut compositions = None;
-        let mut color_gamut = None;
+        let mut retained = std::collections::HashMap::new();
         for (workspace, page) in [
-            (Workspace::Compositions, "harmonies"),
-            (Workspace::Gradients, "mesh"),
-            (Workspace::Canvas, "Spatial Canvas"),
-            (Workspace::Shell, "Shell Lab"),
-            (Workspace::Shell, "Desktop Preferences"),
-            (Workspace::Shader, "Pastel Waves"),
-            (Workspace::Standalone, "Quad Benchmark"),
-            (Workspace::Standalone, "Color Field Benchmark"),
-            (Workspace::Standalone, "Dense Metal Producers"),
-            (Workspace::GpuInterop, "GPU Interop Lab"),
-            (Workspace::GpuInterop, "Interop Boids"),
-            (Workspace::GpuInterop, "GPU Canvas Workbench"),
-            (Workspace::GpuInterop, "GPU Interop Lab"),
-            (Workspace::Color, "Gamut Mapping"),
-            (Workspace::Color, "Italy Photo Comparison"),
-            (Workspace::Color, "Color Spaces"),
-            (Workspace::Gamut, "Gamut Mapping"),
-            (Workspace::Gamut, "Hidden Wide-Gamut Symbol"),
-            (Workspace::Compositions, "picker"),
-            (Workspace::Gradients, "freeform"),
-            (Workspace::ColorGamut, "Chromaticity & Gamut"),
-            (Workspace::Gradients, "mesh"),
-            (Workspace::ColorGamut, "Chromaticity & Gamut"),
+            (crate::compositions::APP.id, "harmonies"),
+            (crate::gradient_builder::APP.id, "mesh"),
+            (crate::canvas_lab::APP.id, "Spatial Canvas"),
+            (crate::shell_lab::APP.id, "Shell Lab"),
+            (crate::shell_lab::APP.id, "Desktop Preferences"),
+            (crate::shader::APP.id, "Pastel Waves"),
+            (crate::standalone_benchmarks::APP.id, "Quad Benchmark"),
+            (crate::standalone_benchmarks::APP.id, "Color Field Benchmark"),
+            (crate::standalone_benchmarks::APP.id, "Dense Metal Producers"),
+            (crate::gpu_interop::APP.id, "GPU Interop Lab"),
+            (crate::gpu_interop::APP.id, "Interop Boids"),
+            (crate::gpu_interop::APP.id, "GPU Canvas Workbench"),
+            (crate::gpu_interop::APP.id, "GPU Interop Lab"),
+            (crate::color_lab::APP.id, "Gamut Mapping"),
+            (crate::color_lab::APP.id, "Italy Photo Comparison"),
+            (crate::color_lab::APP.id, "Color Spaces"),
+            (crate::gamut::APP.id, "Gamut Mapping"),
+            (crate::gamut::APP.id, "Hidden Wide-Gamut Symbol"),
+            (crate::compositions::APP.id, "picker"),
+            (crate::gradient_builder::APP.id, "freeform"),
+            (crate::color_gamut_page::APP.id, "Chromaticity & Gamut"),
+            (crate::gradient_builder::APP.id, "mesh"),
+            (crate::color_gamut_page::APP.id, "Chromaticity & Gamut"),
         ] {
-            let button = cx.update(|_, cx| {
-                view.read(cx)
-                    .navigation
-                    .iter()
-                    .find(|entry| entry.workspace == workspace && entry.page == page)
-                    .unwrap()
-                    .button
-                    .clone()
-            });
+            let button = cx.update(|_, cx| lazy_nav_button(&view, workspace, page, cx));
             button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
             cx.run_until_parked();
             cx.update(|_, cx| {
                 let shell = view.read(cx);
                 assert_eq!((shell.active, shell.active_page), (workspace, page));
-                assert_eq!(shell.gradient_builder, gradients);
-                if workspace == Workspace::ColorGamut {
-                    let retained = shell.color_gamut.as_ref().expect("color workspace loaded");
-                    if let Some(first) = &color_gamut {
-                        assert_eq!(retained, first);
-                    } else {
-                        color_gamut = Some(retained.clone());
-                    }
-                }
+                let mounted = shell.mounted[&workspace].view().entity_id();
+                assert_eq!(*retained.entry(workspace).or_insert(mounted), mounted, "{workspace:?} keeps its mini app");
                 assert_eq!(shell.navigation.iter().filter(|entry| entry.selected.load(Ordering::Relaxed)).count(), 1);
-                let retained = shell.compositions.as_ref().unwrap();
-                if let Some(first) = &compositions {
-                    assert_eq!(retained, first);
-                } else {
-                    compositions = Some(retained.clone());
-                }
             });
         }
     }
@@ -896,9 +777,16 @@ mod tests {
     use gpui::{MouseButton, MouseDownEvent, VisualTestContext, point};
 
     fn shell_test_window(app: &TestAppContext) -> (Entity<XgpuiLabApp>, VisualTestContext) {
+        shell_test_window_with(app, &crate::launch::LaunchOptions::default())
+    }
+
+    fn shell_test_window_with(
+        app: &TestAppContext,
+        launch: &crate::launch::LaunchOptions,
+    ) -> (Entity<XgpuiLabApp>, VisualTestContext) {
         let (window, view) = app.update(|cx| {
             xgpui_luma::init(cx).unwrap();
-            super::titlebar::open_shell_window(cx).unwrap()
+            super::titlebar::open_shell_window(cx, launch).unwrap()
         });
         let visual = VisualTestContext::from_window(window.into(), app);
         visual.run_until_parked();
@@ -1019,15 +907,8 @@ mod tests {
         let (view, cx) = app.add_window_view(XgpuiLabApp::new);
         cx.run_until_parked();
         let bounds = cx.debug_bounds("accordion-trigger-Compositions").unwrap();
-        let button = cx.update(|_, cx| {
-            view.read(cx)
-                .navigation
-                .iter()
-                .find(|entry| entry.workspace == Workspace::ColorGamut && entry.page == "Chromaticity & Gamut")
-                .unwrap()
-                .button
-                .clone()
-        });
+        let button =
+            cx.update(|_, cx| lazy_nav_button(&view, crate::color_gamut_page::APP.id, "Chromaticity & Gamut", cx));
         cx.update(|window, cx| button.read(cx).focus_handle(cx).focus(window, cx));
         cx.run_until_parked();
         assert_eq!(cx.debug_bounds("accordion-trigger-Compositions").unwrap(), bounds);
@@ -1054,7 +935,7 @@ mod tests {
         assert!(cx.debug_bounds("nav-folder-Color & Gamut-open").is_some());
         cx.update(|_, cx| {
             let shell = view.read(cx);
-            assert_eq!((shell.active, shell.active_page), (Workspace::ColorGamut, "Chromaticity & Gamut"));
+            assert_eq!((shell.active, shell.active_page), (crate::color_gamut_page::APP.id, "Chromaticity & Gamut"));
         });
     }
 
@@ -1070,7 +951,10 @@ mod tests {
             cx.update(|_, cx| {
                 let shell = view.read(cx);
                 assert_eq!(shell.look.mode(), mode);
-                assert_eq!((shell.active, shell.active_page), (Workspace::ColorGamut, "Chromaticity & Gamut"));
+                assert_eq!(
+                    (shell.active, shell.active_page),
+                    (crate::color_gamut_page::APP.id, "Chromaticity & Gamut")
+                );
             });
         }
     }
@@ -1156,11 +1040,8 @@ mod tests {
     #[test]
     fn hide_nav_launch_starts_closed_and_the_toggle_reopens_it() {
         let app = TestAppContext::single();
-        app.update(|cx| {
-            let args = ["xgpui-lab", "--open", "Typography", "--hide-nav"].map(str::to_owned);
-            cx.set_global(crate::launch::LaunchOptions::parse(&args).unwrap().unwrap());
-        });
-        let (view, mut visual) = shell_test_window(&app);
+        let args = ["xgpui-lab", "--open", "Typography", "--hide-nav"].map(str::to_owned);
+        let (view, mut visual) = shell_test_window_with(&app, &crate::launch::LaunchOptions::parse(&args).unwrap());
         let cx = &mut visual;
         let split = cx.update(|_, cx| view.read(cx).panels.clone());
         cx.update(|_, cx| assert!(split.read(cx).is_panel_hidden(0), "--hide-nav starts closed"));
@@ -1190,11 +1071,218 @@ mod tests {
                     assert!((split.read(cx).panel_sizes_px()[0] - width).abs() < 1.);
                 }
                 let shell = view.read(cx);
-                assert_eq!((shell.active, shell.active_page), (Workspace::ColorGamut, "Chromaticity & Gamut"));
-                assert!(shell.compositions.is_none());
+                assert_eq!(
+                    (shell.active, shell.active_page),
+                    (crate::color_gamut_page::APP.id, "Chromaticity & Gamut")
+                );
+                assert_eq!(
+                    shell.mounted.keys().collect::<Vec<_>>(),
+                    [&crate::color_gamut_page::APP.id],
+                    "launch mounts only Chromaticity"
+                );
             });
         }
     }
+    fn go(view: &Entity<XgpuiLabApp>, spec: &str, cx: &mut gpui::VisualTestContext) {
+        let route = Route::resolve(spec).unwrap();
+        view.update(cx, |shell, cx| shell.activate(route.workspace, route.page, cx));
+        cx.run_until_parked();
+    }
+
+    #[test]
+    fn every_registered_page_can_be_opened_through_the_shell() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
+        cx.run_until_parked();
+        for spec in Route::all() {
+            go(&view, &spec, cx);
+            cx.update(|_, cx| {
+                let route = view.read(cx).route();
+                assert_eq!(format!("{}/{}", definition(route.workspace).label, route.page), spec);
+            });
+        }
+        cx.update(|_, cx| assert_eq!(view.read(cx).mounted.len(), REGISTRY.len(), "every mini app mounted"));
+    }
+    #[test]
+    fn every_warm_hook_runs_without_a_window() {
+        let warmed = REGISTRY.iter().filter_map(|app| app.warm).inspect(|warm| warm()).count();
+        assert_eq!(warmed, 1, "only the Chromaticity start page warms anything today");
+        super::warm_start(Route::DEFAULT_START);
+    }
+
+    #[test]
+    fn the_registry_is_well_formed_and_resolves_every_page_to_its_owner() {
+        use std::collections::HashSet;
+        let ids: HashSet<_> = REGISTRY.iter().map(|app| app.id).collect();
+        let labels: HashSet<_> = REGISTRY.iter().map(|app| app.label.to_ascii_lowercase()).collect();
+        assert_eq!((ids.len(), labels.len()), (REGISTRY.len(), REGISTRY.len()), "ids and labels are unique");
+        for app in REGISTRY {
+            assert!(!app.pages.is_empty(), "{} serves no page", app.label);
+            let pages: HashSet<_> = app.pages.iter().map(|(id, _)| id).collect();
+            assert_eq!(pages.len(), app.pages.len(), "{} repeats a page id", app.label);
+            for (id, _) in app.pages {
+                // `section/page` is unambiguous and round-trips to the owning mini app.
+                let route = Route::resolve(&format!("{}/{id}", app.label)).unwrap();
+                assert_eq!((route.workspace, route.page), (app.id, *id));
+            }
+        }
+        assert_eq!(Route::all().len(), REGISTRY.iter().map(|app| app.pages.len()).sum::<usize>());
+    }
+    #[test]
+    fn opening_a_page_at_launch_mounts_only_its_workspace() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let args = ["xgpui-lab", "--open", "Typography"].map(String::from);
+        let launch = crate::launch::LaunchOptions::parse(&args).unwrap();
+        let (view, cx) = app.add_window_view(|window, cx| XgpuiLabApp::with_launch(&launch, window, cx));
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let shell = view.read(cx);
+            assert_eq!(shell.mounted.keys().copied().collect::<Vec<_>>(), [crate::shader::APP.id]);
+            assert!(shell.workshop.is_none());
+            let shader = shell.mounted_as::<ShaderLab>(crate::shader::APP.id).unwrap();
+            let built = super::super::shader::PAGES.iter().filter(|(id, _)| shader.read(cx).is_built(id));
+            assert_eq!(built.map(|(id, _)| *id).collect::<Vec<_>>(), ["Typography"]);
+        });
+    }
+    #[test]
+    fn mini_apps_mount_on_first_visit_and_are_retained() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let mounted = view.read(cx).mounted.keys().copied().collect::<Vec<_>>();
+            assert_eq!(mounted, [crate::color_gamut_page::APP.id], "the default route mounts only Chromaticity");
+        });
+
+        go(&view, "xgpui-shader/Typography", cx);
+        let shader = cx.update(|_, cx| {
+            let shell = view.read(cx);
+            assert_eq!(shell.mounted.len(), 2, "only Chromaticity and the visited workspace are built");
+            let shader = shell.mounted_as::<ShaderLab>(crate::shader::APP.id).unwrap();
+            assert!(shader.read(cx).is_built("Typography"));
+            assert!(!shader.read(cx).is_built("Pastel Waves"), "pages wait for their own visit");
+            shader.entity_id()
+        });
+
+        go(&view, "xgpui-color/Conversions", cx);
+        go(&view, "xgpui-shader/Pastel Waves", cx);
+        cx.update(|_, cx| {
+            let shell = view.read(cx);
+            assert_eq!(shell.mounted.len(), 3);
+            let revisited = shell.mounted_as::<ShaderLab>(crate::shader::APP.id).unwrap();
+            assert_eq!(revisited.entity_id(), shader, "revisiting reuses the mini app");
+            assert!(revisited.read(cx).is_built("Pastel Waves"));
+        });
+    }
+
+    #[test]
+    fn every_shader_page_is_reachable_from_every_other() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
+        cx.run_until_parked();
+        let pages: Vec<_> = crate::shader::PAGES.iter().map(|(id, _)| *id).collect();
+        for from in &pages {
+            for to in &pages {
+                go(&view, &format!("xgpui-shader/{from}"), cx);
+                go(&view, &format!("xgpui-shader/{to}"), cx);
+                cx.update(|_, cx| {
+                    let shell = view.read(cx);
+                    assert_eq!(shell.route(), Route::resolve(&format!("xgpui-shader/{to}")).unwrap(), "{from} -> {to}");
+                });
+            }
+        }
+    }
+
+    /// A mini app that records the lifecycle calls the shell makes.
+    struct Recorder(Rc<RefCell<Vec<String>>>);
+
+    impl Render for Recorder {
+        fn render(&mut self, _: &mut gpui::Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+        }
+    }
+
+    impl crate::mini_app::MiniApp for Recorder {
+        fn enter(&mut self, page: &'static str, _: &mut Context<Self>) {
+            self.0.borrow_mut().push(format!("enter {page}"));
+        }
+        fn leave(&mut self, _: &mut Context<Self>) {
+            self.0.borrow_mut().push("leave".into());
+        }
+    }
+
+    #[test]
+    fn each_navigation_leaves_the_old_page_once_and_enters_the_new_page_once() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
+        cx.run_until_parked();
+        let events = Rc::new(RefCell::new(Vec::new()));
+        view.update(cx, |shell, cx| {
+            let recorder = cx.new(|_| Recorder(events.clone()));
+            shell.mounted.insert(crate::svg_lab::APP.id, Box::new(recorder));
+        });
+        for page in [
+            "xgpui-svg/Rendering",
+            "xgpui-svg/Scaling",       // within the same mini app
+            "xgpui-color/Conversions", // away
+            "xgpui-svg/Rendering",     // and back
+        ] {
+            go(&view, page, cx);
+        }
+        assert_eq!(
+            *events.borrow(),
+            ["enter Rendering", "leave", "enter Scaling", "leave", "enter Rendering"],
+            "no double leave, no missing leave"
+        );
+
+        events.borrow_mut().clear();
+        view.update(cx, |shell, cx| shell.switch_destination(Destination::Workshop, cx));
+        view.update(cx, |shell, cx| shell.switch_destination(Destination::Explorer, cx));
+        cx.run_until_parked();
+        assert_eq!(*events.borrow(), ["leave", "enter Rendering"], "the Workshop round trip");
+    }
+
+    #[test]
+    fn three_finger_zoom_is_on_only_while_the_zeta_page_is_shown() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
+        cx.run_until_parked();
+        let zoom = |cx: &mut gpui::VisualTestContext| cx.update(|_, cx| view.read(cx).three_finger_zoom);
+        assert!(!zoom(cx), "a plain start does not opt in");
+        let (curve, other) = (crate::curve_lab::APP.id, crate::shader::APP.id);
+        // Rapid switching ends in the state of the page that is shown.
+        for (workspace, page, expected) in [
+            (curve, "Zeta Mapping", true),
+            (other, "Typography", false),
+            (curve, "Zeta Mapping", true),
+            (curve, "Zeta Mapping", true),
+            (other, "Pastel Waves", false),
+        ] {
+            view.update(cx, |shell, cx| shell.activate(workspace, page, cx));
+            cx.run_until_parked();
+            assert_eq!(zoom(cx), expected, "{workspace:?} {page}");
+        }
+    }
+    #[test]
+    fn opening_a_page_mounts_only_its_mini_app() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let args = ["xgpui-lab", "--open", "Typography"].map(str::to_owned);
+        let launch = crate::launch::LaunchOptions::parse(&args).unwrap();
+        let (view, cx) = app.add_window_view(|window, cx| XgpuiLabApp::with_launch(&launch, window, cx));
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let shell = view.read(cx);
+            assert_eq!(shell.mounted.keys().copied().collect::<Vec<_>>(), [crate::shader::APP.id]);
+        });
+    }
+
     #[test]
     fn index_stops_waves_before_switching_pages_and_never_resumes_on_return() {
         let mut app = TestAppContext::single();
@@ -1202,32 +1290,23 @@ mod tests {
         let (view, cx) = app.add_window_view(XgpuiLabApp::new);
         cx.run_until_parked();
         let select = |workspace, page, cx: &mut gpui::VisualTestContext| {
-            let button = cx.update(|_, cx| {
-                view.read(cx)
-                    .navigation
-                    .iter()
-                    .find(|entry| entry.workspace == workspace && entry.page == page)
-                    .unwrap()
-                    .button
-                    .clone()
-            });
+            let button = cx.update(|_, cx| lazy_nav_button(&view, workspace, page, cx));
             button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
         };
         let mut retained = None;
-        for (workspace, page) in
-            [(Workspace::Shader, "Typography"), (Workspace::Color, "Conversions"), (Workspace::Gradients, "mesh")]
-        {
-            select(Workspace::Shader, "Pastel Waves", cx);
+        for (workspace, page) in [
+            (crate::shader::APP.id, "Typography"),
+            (crate::color_lab::APP.id, "Conversions"),
+            (crate::gradient_builder::APP.id, "mesh"),
+        ] {
+            select(crate::shader::APP.id, "Pastel Waves", cx);
             cx.run_until_parked();
             let waves = cx.update(|_, cx| {
                 view.read(cx)
-                    .extensions
-                    .iter()
-                    .find(|(id, _)| *id == Workspace::Shader)
+                    .mounted_as::<ShaderLab>(crate::shader::APP.id)
                     .unwrap()
-                    .1
                     .read(cx)
-                    .waves()
+                    .page_as::<crate::pastel_waves::PastelWaves>("Pastel Waves")
                     .unwrap()
             });
             cx.update(|_, cx| {
@@ -1247,5 +1326,32 @@ mod tests {
             });
             cx.run_until_parked();
         }
+    }
+}
+
+/// A page's sidebar button, building its section's buttons first if they do not exist yet.
+#[cfg(all(test, feature = "test-support"))]
+pub(crate) fn lazy_nav_button(
+    view: &Entity<XgpuiLabApp>,
+    workspace: Workspace,
+    page: &'static str,
+    cx: &mut gpui::App,
+) -> Entity<xgpui_luma::controls::button::Button> {
+    let section = view.read(cx).sections.iter().find(|(id, _)| *id == workspace).unwrap().1.clone();
+    section.update(cx, |section, cx| section.ensure_built(cx));
+    let shell = view.read(cx);
+    shell
+        .navigation
+        .iter()
+        .find(|entry| entry.workspace == workspace && entry.page == page)
+        .and_then(|entry| entry.button.get().cloned())
+        .expect("page has a button")
+}
+
+/// Start the start page's warm-up work (see [`Definition::warm`]) on a spare thread, so it overlaps
+/// with platform startup instead of delaying the first frame.
+pub(crate) fn warm_start(start: Route) {
+    if let Some(warm) = definition(start.workspace).warm {
+        std::thread::spawn(warm);
     }
 }

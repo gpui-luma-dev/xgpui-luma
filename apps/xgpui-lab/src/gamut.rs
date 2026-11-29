@@ -424,3 +424,91 @@ mod tests {
         });
     }
 }
+
+/// The page entity that serves a gamut page: the tabbed lab, or the hidden-symbol demo.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Slot {
+    Tabs,
+    HiddenSymbol,
+}
+
+impl crate::mini_app::PageSet for Slot {
+    fn for_page(page: &'static str) -> Self {
+        match page {
+            "Hidden Wide-Gamut Symbol" => Self::HiddenSymbol,
+            _ => Self::Tabs,
+        }
+    }
+
+    fn build(self, services: &crate::mini_app::Services, cx: &mut gpui::App) -> Box<dyn crate::mini_app::Mounted> {
+        use gpui::AppContext as _;
+        let look = services.look.clone();
+        match self {
+            Self::Tabs => {
+                let p3_error = services.p3_error.clone();
+                Box::new(cx.new(|cx| GamutPage::new(look, p3_error, cx)))
+            }
+            Self::HiddenSymbol => Box::new(cx.new(|cx| crate::color_demos::HiddenSymbolLab::new(look, cx))),
+        }
+    }
+}
+
+impl crate::mini_app::MiniApp for GamutPage {
+    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
+        self.activate(page.into(), cx);
+    }
+
+    fn leave(&mut self, _cx: &mut Context<Self>) {}
+}
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("xgpui-gamut"),
+    label: "xgpui-gamut",
+    group: crate::mini_app::Group::Extension,
+    pages: &[
+        ("Wide Color Fills", "Wide Color Fills"),
+        ("Wide Gradients", "Wide Gradients"),
+        ("Hidden Wide-Gamut Symbol", "Hidden Wide-Gamut Symbol"),
+        ("Gamut Mapping", "Gamut Mapping"),
+        ("Overlays", "Overlays"),
+        ("Benchmarks", "Benchmarks"),
+    ],
+    warm: None,
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|_| crate::mini_app::Router::<Slot>::new(services.clone())))
+    },
+};
+
+#[cfg(all(test, feature = "test-support"))]
+mod slot_tests {
+    use super::*;
+    use crate::mini_app::{MiniApp as _, Router, Services};
+    use gpui::TestAppContext;
+
+    #[test]
+    fn hidden_symbol_is_built_on_first_visit_and_retained() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
+        let (router, cx) = app.add_window_view(|_, _| {
+            Router::<Slot>::new(Services { look: crate::theme::default_look(), p3_error: None })
+        });
+        let go = |page: &'static str, cx: &mut gpui::VisualTestContext| {
+            router.update(cx, |router, cx| {
+                router.leave(cx);
+                router.enter(page, cx);
+            });
+            cx.run_until_parked();
+        };
+        go("Wide Color Fills", cx);
+        cx.update(|_, cx| assert!(!router.read(cx).is_built("Hidden Wide-Gamut Symbol")));
+        go("Hidden Wide-Gamut Symbol", cx);
+        let first = cx
+            .update(|_, cx| router.read(cx).page_as::<crate::color_demos::HiddenSymbolLab>("Hidden Wide-Gamut Symbol"));
+        go("Wide Color Fills", cx);
+        go("Hidden Wide-Gamut Symbol", cx);
+        let again = cx
+            .update(|_, cx| router.read(cx).page_as::<crate::color_demos::HiddenSymbolLab>("Hidden Wide-Gamut Symbol"));
+        assert_eq!(first.unwrap().entity_id(), again.unwrap().entity_id());
+    }
+}

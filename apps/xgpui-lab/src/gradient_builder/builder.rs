@@ -1429,3 +1429,25 @@ mod tests {
         });
     }
 }
+
+impl crate::mini_app::MiniApp for GradientBuilder {
+    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
+        self.activate_page(page, cx);
+    }
+
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.suspend(cx);
+    }
+}
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("gradients"),
+    label: "Gradients",
+    group: crate::mini_app::Group::Lab,
+    pages: &[("gradients", "Linear"), ("mesh", "Mesh"), ("freeform", "Freeform")],
+    warm: None,
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|cx| GradientBuilder::new(services.look.clone(), cx)))
+    },
+};

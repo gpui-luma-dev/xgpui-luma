@@ -191,3 +191,11 @@ mod tests {
         }
     }
 }
+
+impl crate::mini_app::MiniApp for HiddenSymbolLab {
+    fn enter(&mut self, _page: &'static str, cx: &mut Context<Self>) {
+        self.activate(cx);
+    }
+
+    fn leave(&mut self, _cx: &mut Context<Self>) {}
+}
