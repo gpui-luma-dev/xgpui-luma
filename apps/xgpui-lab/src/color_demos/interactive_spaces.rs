@@ -334,7 +334,13 @@ impl InteractiveSpaces {
                 let desired = this.field_settings.window_mode();
                 this.presentation_error = match window.set_color_mode(desired) {
                     Ok(status) if status.effective() == desired => None,
-                    Ok(_) => Some("Native presentation unavailable: the backend negotiated an SDR fallback".into()),
+                    // A backend may queue the change for the next frame (Windows does when
+                    // called during a draw), leaving `effective` stale. Only an explicit
+                    // fallback reason is a real SDR fallback.
+                    Ok(status) if status.fallback().is_some() => {
+                        Some("Native presentation unavailable: the backend negotiated an SDR fallback".into())
+                    }
+                    Ok(_) => None,
                     Err(error) => Some(format!("Native presentation unavailable: {error}")),
                 };
                 this.presentation_pending = false;
@@ -553,6 +559,9 @@ impl Render for InteractiveSpaces {
             .notice(self.gpu_error.as_ref().or(self.presentation_error.as_ref()).map(|error| format!("Native color rendering unavailable: {error}")))
             .notice(if self.renderer == 1 { self.interop.read(cx).error.clone() } else { None })
             .notice(conversion_error)
+            .notice(crate::display_output::clamp_warning(&status))
+            .notice(crate::display_output::depth_warning(&status))
+            .section(crate::display_output::panel(&self.look, &status))
             .cards(cards.into_iter().flatten())
             .panels(self.parameters(), self.preview(preview))
             .note("Changing source space preserves the selected color and converts its RGB coordinates. The field and color sliders explore the selected space; display capabilities determine the visible gamut.")
