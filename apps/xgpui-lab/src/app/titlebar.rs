@@ -9,6 +9,7 @@ use xgpui_luma_look_radix::Look;
 use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma::theme::{LumaThemeSyncExt, ThemeMode};
 use xgpui_luma::controls::resizable_panels::PanelHideMode;
+use crate::launch::LaunchOptions;
 use crate::theme::ColorVizLookExt;
 use lucide_svg_static::Icon;
 use super::{XgpuiLabApp, shell_style::*};
@@ -19,25 +20,26 @@ const NAVIGATION_LEADING_INSET: f32 = 4.0;
 pub(super) const CLOSED_TITLEBAR_WIDTH: Pixels =
     px(BUTTON_SIZE * 4.0 + BUTTON_GAP * 3.0 + NAVIGATION_LEADING_INSET + 12.0);
 
-pub(crate) fn open_shell(cx: &mut App) -> anyhow::Result<()> {
-    open_shell_window(cx)?;
+pub(crate) fn open_shell(cx: &mut App, launch: &LaunchOptions) -> anyhow::Result<()> {
+    open_shell_window(cx, launch)?;
     cx.activate(true);
     Ok(())
 }
 
 /// The production composition is also used by headless shell interaction tests.
-pub(super) fn open_shell_window(cx: &mut App) -> anyhow::Result<(WindowHandle<ShellWindow>, Entity<XgpuiLabApp>)> {
-    open_configured_shell_window(cx, false)
+pub(super) fn open_shell_window(
+    cx: &mut App,
+    launch: &LaunchOptions,
+) -> anyhow::Result<(WindowHandle<ShellWindow>, Entity<XgpuiLabApp>)> {
+    open_configured_shell_window(cx, launch, false)
 }
 
 fn open_configured_shell_window(
     cx: &mut App,
+    launch: &LaunchOptions,
     fixed_size: bool,
 ) -> anyhow::Result<(WindowHandle<ShellWindow>, Entity<XgpuiLabApp>)> {
-    let window_size = cx
-        .try_global::<crate::launch::LaunchOptions>()
-        .and_then(|launch| launch.size)
-        .unwrap_or(size(px(1400.0), px(1000.0)));
+    let window_size = launch.size.unwrap_or(size(px(1400.0), px(1000.0)));
     let bounds = Bounds::centered(None, window_size, cx);
     let mut content = None;
     let window = cx.open_shell_window_with_titlebar(
@@ -52,7 +54,7 @@ fn open_configured_shell_window(
         ShellOptions::default(),
         |window, cx| {
             window.set_shell_title("XGPUI Lab");
-            let app = cx.new(|cx| XgpuiLabApp::new(window, cx));
+            let app = cx.new(|cx| XgpuiLabApp::with_launch(launch, window, cx));
             content = Some(app.clone());
             let titlebar = cx.new(|cx| {
                 LabTitlebar::new(&app, window, cx, |titlebar, app, window, cx| {
@@ -206,7 +208,7 @@ fn open_configured_shell_window(
 pub(crate) fn open_shell_test_window(cx: &mut App, fixed_size: bool) -> anyhow::Result<()> {
     use std::sync::atomic::{AtomicUsize, Ordering};
     static NEXT_WINDOW: AtomicUsize = AtomicUsize::new(1);
-    let (handle, app) = open_configured_shell_window(cx, fixed_size)?;
+    let (handle, app) = open_configured_shell_window(cx, &LaunchOptions::default(), fixed_size)?;
     app.update(cx, |app, cx| app.activate(crate::shell_lab::APP.id, "Shell Lab", cx));
     let number = NEXT_WINDOW.fetch_add(1, Ordering::Relaxed);
     let kind = if fixed_size { "Fixed-size" } else { "Resizable" };

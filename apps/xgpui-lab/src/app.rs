@@ -181,18 +181,22 @@ fn explorer_heading(label: &'static str, look: &Look) -> impl IntoElement {
 }
 
 impl XgpuiLabApp {
+    /// A plain start: the default page, theme and navigation.
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        Self::with_launch(&crate::launch::LaunchOptions::default(), window, cx)
+    }
+
+    /// Start on the page, theme and navigation state the command line asked for (see `launch.rs`).
+    pub fn with_launch(launch: &crate::launch::LaunchOptions, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let p3_error = window.set_color_mode(gpui::WindowColorMode::WideGamutSdr).err().map(|error| error.to_string());
         let focus_scope = cx.focus_handle();
         let activation_subscription = cx.observe_window_activation(window, |_, _, cx| cx.notify());
         let look = crate::theme::default_look();
-        // Command-line launch options pick the starting page and theme (see `launch.rs`).
-        let launch = cx.try_global::<crate::launch::LaunchOptions>();
         let start = launch
-            .and_then(|launch| launch.route)
+            .route
             .unwrap_or(Route { workspace: crate::color_gamut_page::APP.id, page: "Chromaticity & Gamut" });
-        let hide_nav = launch.is_some_and(|launch| launch.hide_nav);
-        if let Some(theme) = launch.and_then(|launch| launch.theme) {
+        let hide_nav = launch.hide_nav;
+        if let Some(theme) = launch.theme {
             look.set_mode(theme);
         }
         let start_workspace = start.workspace;
@@ -772,9 +776,16 @@ mod tests {
     use gpui::{MouseButton, MouseDownEvent, VisualTestContext, point};
 
     fn shell_test_window(app: &TestAppContext) -> (Entity<XgpuiLabApp>, VisualTestContext) {
+        shell_test_window_with(app, &crate::launch::LaunchOptions::default())
+    }
+
+    fn shell_test_window_with(
+        app: &TestAppContext,
+        launch: &crate::launch::LaunchOptions,
+    ) -> (Entity<XgpuiLabApp>, VisualTestContext) {
         let (window, view) = app.update(|cx| {
             xgpui_luma::init(cx).unwrap();
-            super::titlebar::open_shell_window(cx).unwrap()
+            super::titlebar::open_shell_window(cx, launch).unwrap()
         });
         let visual = VisualTestContext::from_window(window.into(), app);
         visual.run_until_parked();
@@ -1037,11 +1048,8 @@ mod tests {
     #[test]
     fn hide_nav_launch_starts_closed_and_the_toggle_reopens_it() {
         let app = TestAppContext::single();
-        app.update(|cx| {
-            let args = ["xgpui-lab", "--open", "Typography", "--hide-nav"].map(str::to_owned);
-            cx.set_global(crate::launch::LaunchOptions::parse(&args).unwrap().unwrap());
-        });
-        let (view, mut visual) = shell_test_window(&app);
+        let args = ["xgpui-lab", "--open", "Typography", "--hide-nav"].map(str::to_owned);
+        let (view, mut visual) = shell_test_window_with(&app, &crate::launch::LaunchOptions::parse(&args).unwrap());
         let cx = &mut visual;
         let split = cx.update(|_, cx| view.read(cx).panels.clone());
         cx.update(|_, cx| assert!(split.read(cx).is_panel_hidden(0), "--hide-nav starts closed"));
@@ -1125,12 +1133,10 @@ mod tests {
     #[test]
     fn opening_a_page_at_launch_mounts_only_its_workspace() {
         let mut app = TestAppContext::single();
-        app.update(|cx| {
-            xgpui_luma::init(cx).unwrap();
-            let args = ["xgpui-lab", "--open", "Typography"].map(String::from);
-            cx.set_global(crate::launch::LaunchOptions::parse(&args).unwrap().unwrap());
-        });
-        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let args = ["xgpui-lab", "--open", "Typography"].map(String::from);
+        let launch = crate::launch::LaunchOptions::parse(&args).unwrap();
+        let (view, cx) = app.add_window_view(|window, cx| XgpuiLabApp::with_launch(&launch, window, cx));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let shell = view.read(cx);
@@ -1245,12 +1251,10 @@ mod tests {
     #[test]
     fn opening_a_page_mounts_only_its_mini_app() {
         let mut app = TestAppContext::single();
-        app.update(|cx| {
-            xgpui_luma::init(cx).unwrap();
-            let args = ["xgpui-lab", "--open", "Typography"].map(str::to_owned);
-            cx.set_global(crate::launch::LaunchOptions::parse(&args).unwrap().unwrap());
-        });
-        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let args = ["xgpui-lab", "--open", "Typography"].map(str::to_owned);
+        let launch = crate::launch::LaunchOptions::parse(&args).unwrap();
+        let (view, cx) = app.add_window_view(|window, cx| XgpuiLabApp::with_launch(&launch, window, cx));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let shell = view.read(cx);
