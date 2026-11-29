@@ -243,8 +243,7 @@ impl ChromaticityLab {
             cells: Arc::new(Vec::new()),
             error: None,
             choices,
-            shaders: (|| Ok([chromaticity_shader::program(false)?, chromaticity_shader::program(true)?]))()
-                .map_err(|error: anyhow::Error| error.to_string()),
+            shaders: chromaticity_shader::programs().clone(),
         };
         this.rebuild();
         this

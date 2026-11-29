@@ -660,6 +660,7 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
     label: "xgpui-canvas",
     group: crate::mini_app::Group::Extension,
     pages: &[("Spatial Canvas", "Spatial Canvas"), ("Mandelbrot", "Mandelbrot")],
+    warm: None,
     mount: |services, cx| {
         use gpui::AppContext as _;
         Box::new(cx.new(|cx| Lab::new(services.look.clone(), cx)))

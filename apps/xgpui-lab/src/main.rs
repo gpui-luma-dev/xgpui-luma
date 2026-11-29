@@ -112,6 +112,7 @@ fn run_lab(launch: launch::LaunchOptions, text_system: cli::TextSystem) {
     // The first `Look` built in a process pays about 15 ms of one-time setup (shared stylesheet and
     // palette tables). Do it on a spare thread while the platform starts, so the window finds it done.
     std::thread::spawn(|| drop(theme::default_look()));
+    app::warm_start(launch.start());
     // Use Parley throughout the lab by default; native remains available for
     // backend comparisons (`--text-system=native`).
     let parley_text_system = (text_system == cli::TextSystem::Parley)

@@ -635,6 +635,7 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
     label: "xgpui-shell",
     group: crate::mini_app::Group::Extension,
     pages: PAGES,
+    warm: None,
     mount: |services, cx| {
         use gpui::AppContext as _;
         Box::new(cx.new(|_| crate::mini_app::Router::<Only>::new(services.clone())))

@@ -801,6 +801,7 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
     label: "xgpui-shader",
     group: crate::mini_app::Group::Extension,
     pages: PAGES,
+    warm: None,
     mount: |services, cx| {
         use gpui::AppContext as _;
         Box::new(cx.new(|_| ShaderLab::new(services.clone())))

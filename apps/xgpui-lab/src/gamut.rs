@@ -473,6 +473,7 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Overlays", "Overlays"),
         ("Benchmarks", "Benchmarks"),
     ],
+    warm: None,
     mount: |services, cx| {
         use gpui::AppContext as _;
         Box::new(cx.new(|_| crate::mini_app::Router::<Slot>::new(services.clone())))

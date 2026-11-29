@@ -1445,6 +1445,7 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
     label: "Gradients",
     group: crate::mini_app::Group::Lab,
     pages: &[("gradients", "Linear"), ("mesh", "Mesh"), ("freeform", "Freeform")],
+    warm: None,
     mount: |services, cx| {
         use gpui::AppContext as _;
         Box::new(cx.new(|cx| GradientBuilder::new(services.look.clone(), cx)))

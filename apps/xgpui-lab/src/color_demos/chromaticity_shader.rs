@@ -139,6 +139,14 @@ fn source(wide: bool) -> anyhow::Result<String> {
     writeln!(source, ");\n{}", include_str!("chromaticity.wgsl"))?;
     Ok(source)
 }
+/// Both programs, built once per process. Compiling them takes about 11 ms, so launch warms this on a
+/// spare thread (see `Definition::warm`) and the page finds it done.
+pub(super) fn programs() -> &'static Result<[ShaderProgram<Parameters>; 2], String> {
+    static PROGRAMS: std::sync::OnceLock<Result<[ShaderProgram<Parameters>; 2], String>> = std::sync::OnceLock::new();
+    PROGRAMS
+        .get_or_init(|| (|| Ok([program(false)?, program(true)?]))().map_err(|error: anyhow::Error| error.to_string()))
+}
+
 pub(super) fn program(wide: bool) -> anyhow::Result<ShaderProgram<Parameters>> {
     let code = source(wide)?;
     if wide {

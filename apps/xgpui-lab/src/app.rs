@@ -71,6 +71,10 @@ pub(crate) struct Route {
 }
 
 impl Route {
+    /// Where a plain start opens.
+    pub(crate) const DEFAULT_START: Route =
+        Route { workspace: crate::color_gamut_page::APP.id, page: "Chromaticity & Gamut" };
+
     /// Resolve `section/page` (e.g. `xgpui-media/Image Filters`) or a page name that is unique
     /// across sections. Matching ignores case and accepts a page's id or its label.
     pub(crate) fn resolve(spec: &str) -> Result<Self, String> {
@@ -189,9 +193,7 @@ impl XgpuiLabApp {
         let focus_scope = cx.focus_handle();
         let activation_subscription = cx.observe_window_activation(window, |_, _, cx| cx.notify());
         let look = crate::theme::default_look();
-        let start = launch
-            .route
-            .unwrap_or(Route { workspace: crate::color_gamut_page::APP.id, page: "Chromaticity & Gamut" });
+        let start = launch.start();
         let hide_nav = launch.hide_nav;
         if let Some(theme) = launch.theme {
             look.set_mode(theme);
@@ -1094,6 +1096,13 @@ mod tests {
         cx.update(|_, cx| assert_eq!(view.read(cx).mounted.len(), REGISTRY.len(), "every mini app mounted"));
     }
     #[test]
+    fn every_warm_hook_runs_without_a_window() {
+        let warmed = REGISTRY.iter().filter_map(|app| app.warm).inspect(|warm| warm()).count();
+        assert_eq!(warmed, 1, "only the Chromaticity start page warms anything today");
+        super::warm_start(Route::DEFAULT_START);
+    }
+
+    #[test]
     fn the_registry_is_well_formed_and_resolves_every_page_to_its_owner() {
         use std::collections::HashSet;
         let ids: HashSet<_> = REGISTRY.iter().map(|app| app.id).collect();
@@ -1306,4 +1315,12 @@ pub(crate) fn lazy_nav_button(
         .find(|entry| entry.workspace == workspace && entry.page == page)
         .and_then(|entry| entry.button.get().cloned())
         .expect("page has a button")
+}
+
+/// Start the start page's warm-up work (see [`Definition::warm`]) on a spare thread, so it overlaps
+/// with platform startup instead of delaying the first frame.
+pub(crate) fn warm_start(start: Route) {
+    if let Some(warm) = definition(start.workspace).warm {
+        std::thread::spawn(warm);
+    }
 }

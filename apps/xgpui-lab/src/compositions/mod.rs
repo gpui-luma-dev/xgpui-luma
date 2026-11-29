@@ -123,6 +123,7 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("harmonies", "Color Harmonies"),
         ("color-stops", "Color Stop List"),
     ],
+    warm: None,
     mount: |services, cx| {
         use gpui::AppContext as _;
         Box::new(cx.new(|cx| ColorCompositions::new(services.look.clone(), cx)))

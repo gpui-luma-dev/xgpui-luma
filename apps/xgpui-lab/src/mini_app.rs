@@ -134,6 +134,10 @@ pub(crate) struct Definition {
     pub group: Group,
     /// `(id, title)` of each page, in navigation order. Ids are what `enter` receives.
     pub pages: &'static [(&'static str, &'static str)],
+    /// Work that can run before the window exists, started when this mini app holds the start page:
+    /// building shader programs or tables its first frame needs. Runs on a spare thread, so it must
+    /// not touch GPUI state.
+    pub warm: Option<fn()>,
     /// Build the mini app. Called at most once per window, on the first visit to one of its pages.
     pub mount: fn(&Services, &mut App) -> Box<dyn Mounted>,
 }

@@ -50,6 +50,11 @@ impl Default for LaunchOptions {
 }
 
 impl LaunchOptions {
+    /// The page the window opens on.
+    pub(crate) fn start(&self) -> Route {
+        self.route.unwrap_or(Route::DEFAULT_START)
+    }
+
     /// A plain start when no launch option is present.
     pub(crate) fn parse(args: &[String]) -> Result<Self> {
         let route = value(args, "--open")?.map(Route::resolve).transpose().map_err(|error| anyhow!(error))?;
