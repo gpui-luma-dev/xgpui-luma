@@ -3,112 +3,271 @@
 
 /// Entries the Lab has and Studio doesn’t: SDK controls that get their own design surface page.
 #[cfg(test)]
-pub const LAB_ONLY: &[&str] = &["icon-button", "dialog", "avatar", "callout", "card", "popover", "tooltip"];
+pub(super) const LAB_ONLY: &[&str] = &["icon-button", "dialog", "avatar", "callout", "card", "popover", "tooltip"];
 
 /// Studio entries the Lab folds into one page: the four Dialog entries differ only in behavior, so the Lab
 /// has one Dialog page.
 #[cfg(test)]
-pub const STUDIO_ONLY: &[&str] = &["dialog-modal", "dialog-modeless", "dialog-positioning", "dialog-draggable"];
+pub(super) const STUDIO_ONLY: &[&str] = &["dialog-modal", "dialog-modeless", "dialog-positioning", "dialog-draggable"];
 
-#[derive(Clone, Copy, Debug)]
-pub struct ComponentCatalogEntry {
-    pub id: &'static str,
-    pub label: &'static str,
+use std::sync::Arc;
+
+use gpui::{AppContext as _, Context};
+
+use super::{
+    Sample, Workshop, badge_surface, button_surface, checkbox_surface, color_arc, color_field, color_multi_mixer,
+    color_ring, color_slider, color_slider_revealed, custom_button, accordion_surface, dialog_surface, display_surface,
+    layout_surface, listbox_surface, menu_surface, pager_surface, popover_surface, progress_surface,
+    radio_button_surface, radio_group_surface, scrollbar_surface, selection_surface, shadow_button, sidebar_surface,
+    slide_panel_surface, slider_surface, stepper_surface, surface_control, surface_page, switch_surface, table_surface,
+    tabs_surface, textarea_surface, textfield_surface, toggle_surface, toolbar_surface, tree_view_surface,
+};
+use crate::theme::Look;
+
+/// The looks a sample is built with: design surface pages follow the shell's, the older samples use
+/// the Workshop's light page look.
+pub(super) struct SampleLooks {
+    pub(super) page: Arc<Look>,
+    pub(super) shell: Arc<Look>,
 }
 
-#[derive(Clone, Copy, Debug)]
-pub struct ComponentCatalogGroup {
-    pub id: &'static str,
-    pub label: &'static str,
-    pub entries: &'static [ComponentCatalogEntry],
+/// How a catalog entry's page is built. Every entry names one, so adding a control to the catalog
+/// without saying how to demonstrate it does not compile.
+#[derive(Clone, Copy)]
+pub(super) enum SampleSource {
+    /// A design surface page for an SDK control: its `.lss` control name and its surface factory.
+    Surface { control: &'static str, make: surface_control::MakeSurfaceControl },
+    /// A hand-built sample.
+    Custom(fn(&SampleLooks, &mut Context<Workshop>) -> Sample),
+    /// The SDK has no such control; the reason is shown on the page instead.
+    Unavailable(&'static str),
+}
+
+impl SampleSource {
+    /// Build the page, or `None` when there is nothing to show.
+    pub(super) fn build(self, looks: &SampleLooks, cx: &mut Context<Workshop>) -> Option<Sample> {
+        match self {
+            Self::Surface { control, make } => {
+                let (look, theme) = (looks.shell.clone(), xgpui_luma::style::default_theme());
+                theme.stylesheet().control(control).map(|control| {
+                    Sample::Surface(cx.new(|cx| surface_page::SurfacePage::new(look, theme.clone(), control, make, cx)))
+                })
+            }
+            Self::Custom(build) => Some(build(looks, cx)),
+            Self::Unavailable(_) => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ComponentCatalogEntry {
+    pub(super) id: &'static str,
+    pub(super) label: &'static str,
+    pub(super) sample: SampleSource,
+}
+
+impl ComponentCatalogEntry {
+    const fn surface(
+        id: &'static str,
+        label: &'static str,
+        control: &'static str,
+        make: surface_control::MakeSurfaceControl,
+    ) -> Self {
+        Self { id, label, sample: SampleSource::Surface { control, make } }
+    }
+
+    const fn custom(
+        id: &'static str,
+        label: &'static str,
+        build: fn(&SampleLooks, &mut Context<Workshop>) -> Sample,
+    ) -> Self {
+        Self { id, label, sample: SampleSource::Custom(build) }
+    }
+
+    const fn unavailable(id: &'static str, label: &'static str, reason: &'static str) -> Self {
+        Self { id, label, sample: SampleSource::Unavailable(reason) }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ComponentCatalogGroup {
+    pub(super) id: &'static str,
+    pub(super) label: &'static str,
+    pub(super) entries: &'static [ComponentCatalogEntry],
+}
+
+/// The catalog entry for `id` and the group that holds it.
+pub(super) fn entry(id: &str) -> Option<(&'static ComponentCatalogGroup, &'static ComponentCatalogEntry)> {
+    COMPONENT_CATALOG
+        .iter()
+        .find_map(|group| group.entries.iter().find(|entry| entry.id == id).map(|e| (group, e)))
 }
 
 const COMMAND_ENTRIES: &[ComponentCatalogEntry] = &[
-    ComponentCatalogEntry { id: "button", label: "Button" },
-    ComponentCatalogEntry { id: "custom-button", label: "Custom Button" },
-    ComponentCatalogEntry { id: "icon-button", label: "Icon Button" },
-    ComponentCatalogEntry { id: "toolbar", label: "Toolbar" },
+    ComponentCatalogEntry::surface("button", "Button", "button", button_surface::ButtonSurface::make),
+    ComponentCatalogEntry::custom("custom-button", "Custom Button", |looks, cx| {
+        Sample::CustomButton(cx.new(|cx| custom_button::CustomButtonControlExposition::new(cx, looks.shell.clone())))
+    }),
+    ComponentCatalogEntry::surface("icon-button", "Icon Button", "button", button_surface::ButtonSurface::make_icon),
+    ComponentCatalogEntry::surface("toolbar", "Toolbar", "toolbar", toolbar_surface::ToolbarSurface::make),
 ];
 
 const CHOICE_ENTRIES: &[ComponentCatalogEntry] = &[
-    ComponentCatalogEntry { id: "accordion", label: "Accordion" },
-    ComponentCatalogEntry { id: "checkbox", label: "Checkbox" },
-    ComponentCatalogEntry { id: "pager", label: "Pager" },
-    ComponentCatalogEntry { id: "radio-button", label: "Radio Button" },
-    ComponentCatalogEntry { id: "radio-group", label: "Radio Group" },
-    ComponentCatalogEntry { id: "switch", label: "Switch" },
-    ComponentCatalogEntry { id: "toggle", label: "Toggle" },
-    ComponentCatalogEntry { id: "toggle-group", label: "Toggle Group" },
+    ComponentCatalogEntry::surface("accordion", "Accordion", "accordion", accordion_surface::AccordionSurface::make),
+    ComponentCatalogEntry::surface("checkbox", "Checkbox", "checkbox", checkbox_surface::CheckboxSurface::make),
+    ComponentCatalogEntry::surface("pager", "Pager", "pager", pager_surface::PagerSurface::make),
+    ComponentCatalogEntry::surface(
+        "radio-button",
+        "Radio Button",
+        "radio",
+        radio_button_surface::RadioButtonSurface::make,
+    ),
+    ComponentCatalogEntry::surface("radio-group", "Radio Group", "radio", radio_group_surface::RadioGroupSurface::make),
+    ComponentCatalogEntry::surface("switch", "Switch", "switch", switch_surface::SwitchSurface::make),
+    ComponentCatalogEntry::surface("toggle", "Toggle", "toggle", toggle_surface::ToggleSurface::make),
+    ComponentCatalogEntry::unavailable(
+        "toggle-group",
+        "Toggle Group",
+        "The SDK does not provide a dedicated Toggle Group control.",
+    ),
 ];
 
 const COLLECTION_ENTRIES: &[ComponentCatalogEntry] = &[
-    ComponentCatalogEntry { id: "listbox", label: "ListBox" },
-    ComponentCatalogEntry { id: "paging-table", label: "Paging Table" },
-    ComponentCatalogEntry { id: "scrolling-table", label: "Scrolling Table" },
-    ComponentCatalogEntry { id: "tree-view", label: "Tree View" },
+    ComponentCatalogEntry::surface("listbox", "ListBox", "listbox", listbox_surface::ListBoxSurface::make),
+    ComponentCatalogEntry::surface("paging-table", "Paging Table", "table", table_surface::TableSurface::make_paging),
+    ComponentCatalogEntry::surface(
+        "scrolling-table",
+        "Scrolling Table",
+        "table",
+        table_surface::TableSurface::make_scrolling,
+    ),
+    ComponentCatalogEntry::surface("tree-view", "Tree View", "tree_view", tree_view_surface::TreeViewSurface::make),
 ];
 
 const INPUT_ENTRIES: &[ComponentCatalogEntry] = &[
-    ComponentCatalogEntry { id: "scrollbar", label: "Scrollbar" },
-    ComponentCatalogEntry { id: "slider", label: "Slider" },
-    ComponentCatalogEntry { id: "textarea", label: "Text Area" },
-    ComponentCatalogEntry { id: "textfield", label: "Text Field" },
+    ComponentCatalogEntry::surface("scrollbar", "Scrollbar", "scrollbar", scrollbar_surface::ScrollbarSurface::make),
+    ComponentCatalogEntry::surface("slider", "Slider", "slider", slider_surface::SliderSurface::make),
+    ComponentCatalogEntry::surface("textarea", "Text Area", "textarea", textarea_surface::TextAreaSurface::make),
+    ComponentCatalogEntry::surface("textfield", "Text Field", "textfield", textfield_surface::TextFieldSurface::make),
 ];
 
 const COLOR_ENTRIES: &[ComponentCatalogEntry] = &[
-    ComponentCatalogEntry { id: "color-arc", label: "Color Arc" },
-    ComponentCatalogEntry { id: "color-field", label: "Color Field" },
-    ComponentCatalogEntry { id: "color-ring", label: "Color Ring" },
-    ComponentCatalogEntry { id: "color-slider", label: "Color Slider" },
-    ComponentCatalogEntry { id: "color-slider-revealed", label: "Color Slider Revealed" },
-    ComponentCatalogEntry { id: "color-multi-mixer", label: "Multi Mixer" },
+    ComponentCatalogEntry::custom("color-arc", "Color Arc", |looks, cx| {
+        Sample::Arc(cx.new(|cx| color_arc::ColorArcExpositionLeftPane::new(cx, looks.page.clone())))
+    }),
+    ComponentCatalogEntry::custom("color-field", "Color Field", |looks, cx| {
+        Sample::Field(cx.new(|cx| color_field::ColorFieldExpositionLeftPane::new(cx, looks.page.clone())))
+    }),
+    ComponentCatalogEntry::custom("color-ring", "Color Ring", |looks, cx| {
+        Sample::Ring(cx.new(|cx| color_ring::ColorRingExpositionLeftPane::new(cx, looks.page.clone())))
+    }),
+    ComponentCatalogEntry::custom("color-slider", "Color Slider", |looks, cx| {
+        Sample::Slider(cx.new(|cx| color_slider::ColorSliderExpositionLeftPane::new(cx, looks.page.clone())))
+    }),
+    ComponentCatalogEntry::custom("color-slider-revealed", "Color Slider Revealed", |looks, cx| {
+        Sample::Revealed(cx.new(|cx| color_slider_revealed::ColorSliderRevealedPane::new(cx, looks.page.clone())))
+    }),
+    ComponentCatalogEntry::custom("color-multi-mixer", "Multi Mixer", |looks, cx| {
+        Sample::Mixer(cx.new(|cx| color_multi_mixer::ColorMultiMixerControlExposition::new(cx, looks.page.clone())))
+    }),
 ];
 
 const MENU_ENTRIES: &[ComponentCatalogEntry] = &[
-    ComponentCatalogEntry { id: "context-menu", label: "Context Menu" },
-    ComponentCatalogEntry { id: "floating-menu", label: "Floating Menu" },
-    ComponentCatalogEntry { id: "popup-menu", label: "Popup Menu" },
+    ComponentCatalogEntry::surface(
+        "context-menu",
+        "Context Menu",
+        "context_menu",
+        menu_surface::ContextMenuSurface::make,
+    ),
+    ComponentCatalogEntry::surface(
+        "floating-menu",
+        "Floating Menu",
+        "floating_menu",
+        menu_surface::FloatingMenuSurface::make,
+    ),
+    ComponentCatalogEntry::surface("popup-menu", "Popup Menu", "popup_menu", menu_surface::PopupMenuSurface::make),
 ];
 
 const LAYOUT_ENTRIES: &[ComponentCatalogEntry] = &[
-    ComponentCatalogEntry { id: "dock-panel", label: "DockPanel" },
-    ComponentCatalogEntry { id: "resizable-panels", label: "Resizable Panels" },
-    ComponentCatalogEntry { id: "split-view-inset", label: "Split View: Inset" },
-    ComponentCatalogEntry { id: "split-view-unified", label: "Split View: Unified" },
-    ComponentCatalogEntry { id: "slide-panel", label: "Slide Panel" },
+    ComponentCatalogEntry::surface("dock-panel", "DockPanel", "dock_splitter", layout_surface::DockPanelSurface::make),
+    ComponentCatalogEntry::surface(
+        "resizable-panels",
+        "Resizable Panels",
+        "resizable_panels",
+        layout_surface::ResizablePanelsSurface::make,
+    ),
+    ComponentCatalogEntry::unavailable(
+        "split-view-inset",
+        "Split View: Inset",
+        "The SDK provides one SplitView control with no Inset variant. Its default template is demonstrated on the Split View: Unified screen.",
+    ),
+    ComponentCatalogEntry::surface(
+        "split-view-unified",
+        "Split View: Unified",
+        "split_view",
+        layout_surface::SplitViewSurface::make,
+    ),
+    ComponentCatalogEntry::surface(
+        "slide-panel",
+        "Slide Panel",
+        "slide_panel",
+        slide_panel_surface::SlidePanelSurface::make,
+    ),
 ];
 
 const NAVIGATION_ENTRIES: &[ComponentCatalogEntry] = &[
-    ComponentCatalogEntry { id: "sidebar", label: "Sidebar" },
-    ComponentCatalogEntry { id: "tabs-navigation", label: "Tabs Navigation" },
+    ComponentCatalogEntry::surface("sidebar", "Sidebar", "sidebar", sidebar_surface::SidebarSurface::make),
+    ComponentCatalogEntry::surface("tabs-navigation", "Tabs Navigation", "tabs", tabs_surface::TabsSurface::make),
 ];
 
 const FEEDBACK_ENTRIES: &[ComponentCatalogEntry] = &[
-    ComponentCatalogEntry { id: "avatar", label: "Avatar" },
-    ComponentCatalogEntry { id: "badge", label: "Badge" },
-    ComponentCatalogEntry { id: "callout", label: "Callout" },
-    ComponentCatalogEntry { id: "card", label: "Card" },
-    ComponentCatalogEntry { id: "popover", label: "Popover" },
-    ComponentCatalogEntry { id: "tooltip", label: "Tooltip" },
-    ComponentCatalogEntry { id: "progress", label: "Progress" },
-    ComponentCatalogEntry { id: "stepper", label: "Stepper" },
-    ComponentCatalogEntry { id: "dialog", label: "Dialog" },
+    ComponentCatalogEntry::surface("avatar", "Avatar", "avatar", display_surface::DecorationSurface::make_avatar),
+    ComponentCatalogEntry::surface("badge", "Badge", "badge", badge_surface::BadgeSurface::make),
+    ComponentCatalogEntry::surface("callout", "Callout", "callout", display_surface::DecorationSurface::make_callout),
+    ComponentCatalogEntry::surface("card", "Card", "card", display_surface::DecorationSurface::make_card),
+    ComponentCatalogEntry::surface("popover", "Popover", "popover", popover_surface::PopoverSurface::make),
+    ComponentCatalogEntry::surface("tooltip", "Tooltip", "tooltip", display_surface::DecorationSurface::make_tooltip),
+    ComponentCatalogEntry::surface("progress", "Progress", "progress", progress_surface::ProgressSurface::make),
+    ComponentCatalogEntry::surface("stepper", "Stepper", "stepper", stepper_surface::StepperSurface::make),
+    ComponentCatalogEntry::surface("dialog", "Dialog", "overlay_window", dialog_surface::DialogSurface::make),
 ];
 
 const SELECTION_ENTRIES: &[ComponentCatalogEntry] = &[
-    ComponentCatalogEntry { id: "autocomplete-textfield", label: "Autocomplete TextBox" },
-    ComponentCatalogEntry { id: "combobox", label: "ComboBox" },
-    ComponentCatalogEntry { id: "search-selector", label: "SearchSelector" },
-    ComponentCatalogEntry { id: "popup-selector", label: "Selector" },
-    ComponentCatalogEntry { id: "selection-panel", label: "Selection Panel" },
-    ComponentCatalogEntry { id: "split-button", label: "Split Button" },
+    ComponentCatalogEntry::surface(
+        "autocomplete-textfield",
+        "Autocomplete TextBox",
+        "autocomplete",
+        selection_surface::AutocompleteSurface::make,
+    ),
+    ComponentCatalogEntry::surface("combobox", "ComboBox", "combobox", selection_surface::ComboBoxSurface::make),
+    ComponentCatalogEntry::surface(
+        "search-selector",
+        "SearchSelector",
+        "search_selector",
+        selection_surface::SearchSelectorSurface::make,
+    ),
+    ComponentCatalogEntry::surface("popup-selector", "Selector", "selector", selection_surface::SelectorSurface::make),
+    ComponentCatalogEntry::surface(
+        "selection-panel",
+        "Selection Panel",
+        "selection_panel",
+        selection_surface::SelectionPanelSurface::make,
+    ),
+    ComponentCatalogEntry::surface(
+        "split-button",
+        "Split Button",
+        "popup_menu",
+        selection_surface::SplitButtonSurface::make,
+    ),
 ];
 
 const PROTOTYPES_ENTRIES: &[ComponentCatalogEntry] =
-    &[ComponentCatalogEntry { id: "shadow-button", label: "Shadow Button" }];
+    &[ComponentCatalogEntry::custom("shadow-button", "Shadow Button", |looks, cx| {
+        Sample::ShadowButton(cx.new(|cx| shadow_button::ShadowButtonSample::new(looks.page.clone(), cx)))
+    })];
 
 /// Control catalog for the Controls tab (grouped SDK families and exposition ids).
-pub const COMPONENT_CATALOG: &[ComponentCatalogGroup] = &[
+pub(super) const COMPONENT_CATALOG: &[ComponentCatalogGroup] = &[
     ComponentCatalogGroup { id: "command", label: "Command", entries: COMMAND_ENTRIES },
     ComponentCatalogGroup { id: "choice", label: "Choice", entries: CHOICE_ENTRIES },
     ComponentCatalogGroup { id: "collection", label: "Collection", entries: COLLECTION_ENTRIES },

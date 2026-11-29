@@ -112,16 +112,15 @@ small surface.
 - **Catalog.** [`workshop/catalog.rs`](../src/workshop/catalog.rs) lists the controls
   (`COMPONENT_CATALOG`), matching Luma Studio's ids and order apart from `LAB_ONLY` and
   `STUDIO_ONLY`, which a test checks.
-- **Samples are built per page, once.** `Workshop::select(id)` builds the page for `id` on first
-  selection and keeps it in `samples`. SDK controls go through `surface_control(id)`, which maps a
-  catalog id to its `.lss` control and its surface type; the colour and custom-button pages are
-  separate sample types. Two catalog ids with no SDK control (`split-view-inset`, `toggle-group`) show an explanatory note instead.
+- **Each catalog entry carries its sample.** An entry in `COMPONENT_CATALOG` is `id`, `label` and a
+  `SampleSource`: `Surface` (an SDK control's `.lss` name and its surface factory), `Custom` (a
+  hand-built sample such as the colour controls) or `Unavailable(reason)` for the two ids with no SDK
+  control (`split-view-inset`, `toggle-group`), whose reason is shown on the page. An entry cannot be
+  added without one, so a control that shows in the sidebar always has a page or a stated reason.
+- **Samples are built per page, once.** `Workshop::select(id)` builds the page from the entry's
+  `SampleSource` on first selection and keeps it in `samples`.
 - **Looks.** Design surface pages use the app's Radix look and follow its light/dark; the older
-  samples keep their own light page look. `Sample::uses_shell_look` records which.
-
-Known gap: the catalog entry and its sample factory are paired by two parallel `match`es in
-`select` and `surface_control` rather than declared together, so a new control touches the catalog
-and a match arm. Pairing them in one table is tracked in the #435 checklist.
+  samples keep their own light page look (`SampleLooks`). `Sample::uses_shell_look` records which.
 
 ## Checking a change
 
