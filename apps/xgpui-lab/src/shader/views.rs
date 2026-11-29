@@ -5,14 +5,6 @@ use crate::screen::{ComparePane, Hero, TextRole, text};
 impl Render for ShaderPage {
     fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_choices(_cx);
-        if self.active_tab == "Shadertoy: Seascape" {
-            self.sea_pane.update(_cx, |pane, _| pane.activate());
-            return div().size_full().child(self.sea_pane.clone()).into_any_element();
-        }
-        if self.active_tab == "Shader Depot: Grid" {
-            self.grid_pane.update(_cx, |pane, _| pane.activate());
-            return div().size_full().child(self.grid_pane.clone()).into_any_element();
-        }
         if self.requires_sdr() && window.color_status().effective() != gpui::WindowColorMode::Default {
             return div().p_4().child("Preparing SDR presentation for captured effects…").into_any_element();
         }
@@ -21,22 +13,6 @@ impl Render for ShaderPage {
         }
         if self.active_tab == "Layer Effects" {
             return gallery::layers(self, _cx).into_any_element();
-        }
-        if self.active_tab == "Mesh Editor" {
-            return div().size_full().child(self.mesh_pane.clone()).into_any_element();
-        }
-        if matches!(self.active_tab.as_ref(), "Shadows" | "Borders") {
-            self.shadow_pane.update(_cx, |page, cx| {
-                let borders = self.active_tab == "Borders";
-                if page.borders != borders {
-                    page.borders = borders;
-                    cx.notify();
-                }
-            });
-            return div().size_full().child(self.shadow_pane.clone()).into_any_element();
-        }
-        if self.active_tab == "Typography" {
-            return div().size_full().child(self.typography.clone()).into_any_element();
         }
         let now = Instant::now();
         if self.animated && _cx.reduce_motion() {

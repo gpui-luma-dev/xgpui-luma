@@ -274,6 +274,19 @@ impl ShadowPane {
         pane
     }
 }
+/// One pane serves both the Shadows and Borders pages.
+impl crate::mini_app::MiniApp for ShadowPane {
+    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
+        self.borders = page == "Borders";
+        cx.notify();
+    }
+
+    /// Stops the animated border; the pane keeps its settings.
+    fn leave(&mut self, _cx: &mut Context<Self>) {
+        self.animated = false;
+    }
+}
+
 impl Render for ShadowPane {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let now = std::time::Instant::now();

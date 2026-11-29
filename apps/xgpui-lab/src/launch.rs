@@ -14,11 +14,13 @@
 use std::{path::PathBuf, time::Duration};
 
 use anyhow::{Context as _, Result, anyhow, bail, ensure};
-use gpui::{App, AppContext, Global, Pixels, Size, px, size};
+use gpui::{App, AppContext as _, Pixels, Size, px, size};
 use xgpui_luma::theme::ThemeMode;
 
 use crate::app::Route;
 
+/// Startup settings for the Lab window, parsed once from the command line and passed to the window.
+#[derive(Clone, Debug)]
 pub(crate) struct LaunchOptions {
     pub route: Option<Route>,
     pub theme: Option<ThemeMode>,
@@ -28,8 +30,6 @@ pub(crate) struct LaunchOptions {
     pub capture: Option<PathBuf>,
     pub settle: Duration,
 }
-
-impl Global for LaunchOptions {}
 
 const DEFAULT_SETTLE: Duration = Duration::from_millis(3000);
 
@@ -42,9 +42,21 @@ fn value<'a>(args: &'a [String], flag: &str) -> Result<Option<&'a str>> {
     }
 }
 
+impl Default for LaunchOptions {
+    /// A plain start: the default page, theme and size, no capture.
+    fn default() -> Self {
+        Self { route: None, theme: None, size: None, hide_nav: false, capture: None, settle: DEFAULT_SETTLE }
+    }
+}
+
 impl LaunchOptions {
-    /// `None` when no launch option is present, so a plain start is unchanged.
-    pub(crate) fn parse(args: &[String]) -> Result<Option<Self>> {
+    /// The page the window opens on.
+    pub(crate) fn start(&self) -> Route {
+        self.route.unwrap_or(Route::DEFAULT_START)
+    }
+
+    /// A plain start when no launch option is present.
+    pub(crate) fn parse(args: &[String]) -> Result<Self> {
         let route = value(args, "--open")?.map(Route::resolve).transpose().map_err(|error| anyhow!(error))?;
         let theme = value(args, "--theme")?
             .map(|theme| match theme.to_ascii_lowercase().as_str() {
@@ -72,27 +84,16 @@ impl LaunchOptions {
         if capture.is_some() && route.is_none() {
             bail!("--capture needs --open <page>");
         }
-        Ok(
-            (route.is_some() || theme.is_some() || size.is_some() || capture.is_some() || hide_nav).then_some(Self {
-                route,
-                theme,
-                size,
-                hide_nav,
-                capture,
-                settle,
-            }),
-        )
+        Ok(Self { route, theme, size, hide_nav, capture, settle })
     }
 }
 
 /// After the window opens: wait for the page to settle, save its frame, quit.
-pub(crate) fn schedule_capture(cx: &mut App) {
-    let Some((path, settle)) = cx
-        .try_global::<LaunchOptions>()
-        .and_then(|launch| launch.capture.clone().map(|path| (path, launch.settle)))
-    else {
+pub(crate) fn schedule_capture(launch: &LaunchOptions, cx: &mut App) {
+    let Some(path) = launch.capture.clone() else {
         return;
     };
+    let settle = launch.settle;
     cx.spawn(async move |cx| {
         cx.background_executor().timer(settle).await;
         let result = cx.update(|cx| capture(cx, &path));
@@ -151,7 +152,9 @@ mod tests {
 
     #[test]
     fn launch_options_parse_and_validate() {
-        assert!(LaunchOptions::parse(&args(&[])).unwrap().is_none(), "a plain start is unchanged");
+        let plain = LaunchOptions::parse(&args(&[])).unwrap();
+        assert!(plain.route.is_none() && plain.theme.is_none() && plain.size.is_none() && plain.capture.is_none());
+        assert!(!plain.hide_nav && plain.settle == DEFAULT_SETTLE, "a plain start is unchanged");
         let launch = LaunchOptions::parse(&args(&[
             "--open",
             "Color Spaces",
@@ -165,14 +168,13 @@ mod tests {
             "500",
             "--hide-nav",
         ]))
-        .unwrap()
         .unwrap();
         assert_eq!(launch.theme, Some(ThemeMode::Light));
         assert_eq!(launch.size, Some(size(px(1280.), px(900.))));
         assert_eq!(launch.capture, Some(PathBuf::from("out.png")));
         assert_eq!(launch.settle, Duration::from_millis(500));
         assert!(launch.hide_nav);
-        assert!(LaunchOptions::parse(&args(&["--hide-nav"])).unwrap().unwrap().hide_nav, "works alone");
+        assert!(LaunchOptions::parse(&args(&["--hide-nav"])).unwrap().hide_nav, "works alone");
         for bad in [&["--capture", "out.png"][..], &["--theme", "sepia"], &["--size", "100x100"], &["--open"]] {
             assert!(LaunchOptions::parse(&args(bad)).is_err(), "{bad:?} is rejected");
         }
@@ -182,11 +184,9 @@ mod tests {
     #[test]
     fn the_lab_opens_on_the_requested_page_and_theme() {
         let mut app = gpui::TestAppContext::single();
-        app.update(|cx| {
-            xgpui_luma::init(cx).unwrap();
-            cx.set_global(LaunchOptions::parse(&args(&["--open", "Typography", "--theme", "light"])).unwrap().unwrap());
-        });
-        let (view, cx) = app.add_window_view(crate::app::XgpuiLabApp::new);
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let launch = LaunchOptions::parse(&args(&["--open", "Typography", "--theme", "light"])).unwrap();
+        let (view, cx) = app.add_window_view(|window, cx| crate::app::XgpuiLabApp::with_launch(&launch, window, cx));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let lab = view.read(cx);

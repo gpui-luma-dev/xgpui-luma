@@ -4,7 +4,8 @@ Status: **migration complete** (steps 1–6): Color Spaces, Chromaticity, Italy,
 Later sections are still proposals; *Implemented so far* below records where
 the code differs from them.
 
-Related: [XGPUI-LAB-DESIGN.md](XGPUI-LAB-DESIGN.md) (the rules),
+Related: [mini-apps.md](mini-apps.md) (how a page is mounted and left; Canvas is the reference),
+[XGPUI-LAB-DESIGN.md](XGPUI-LAB-DESIGN.md) (the rules),
 [lab-ui.md](lab-ui.md) (the current helpers and their history).
 
 ## Implemented so far

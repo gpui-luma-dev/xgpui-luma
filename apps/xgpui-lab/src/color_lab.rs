@@ -506,3 +506,99 @@ mod saturation_tests {
         });
     }
 }
+
+/// The page entity that serves a colour page: the tabbed lab, or one of two standalone demos.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Slot {
+    Tabs,
+    Spaces,
+    Italy,
+}
+
+impl crate::mini_app::PageSet for Slot {
+    fn for_page(page: &'static str) -> Self {
+        match page {
+            "Color Spaces" => Self::Spaces,
+            "Italy Photo Comparison" => Self::Italy,
+            _ => Self::Tabs,
+        }
+    }
+
+    fn build(self, services: &crate::mini_app::Services, cx: &mut gpui::App) -> Box<dyn crate::mini_app::Mounted> {
+        use gpui::AppContext as _;
+        let look = services.look.clone();
+        match self {
+            Self::Tabs => Box::new(cx.new(|cx| ColorPage::new(look, cx))),
+            Self::Spaces => Box::new(cx.new(|cx| crate::color_demos::InteractiveSpaces::new(look, cx))),
+            Self::Italy => Box::new(cx.new(|cx| crate::color_demos::ItalyLab::new(look, cx))),
+        }
+    }
+}
+
+impl crate::mini_app::MiniApp for ColorPage {
+    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
+        self.active_tab = page.into();
+        cx.notify();
+    }
+
+    fn leave(&mut self, _cx: &mut Context<Self>) {}
+}
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("xgpui-color"),
+    label: "xgpui-color",
+    group: crate::mini_app::Group::Extension,
+    pages: &[
+        ("Color Spaces", "Color Spaces"),
+        ("Conversions", "Conversions"),
+        ("Interpolation", "Interpolation"),
+        ("Gamut Mapping", "Gamut Mapping"),
+        ("CPU Gradients", "CPU Gradients"),
+        ("Italy Photo Comparison", "Italy Photo Comparison"),
+    ],
+    warm: None,
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|_| crate::mini_app::Router::<Slot>::new(services.clone())))
+    },
+};
+
+#[cfg(all(test, feature = "test-support"))]
+mod slot_tests {
+    use super::*;
+    use crate::mini_app::{MiniApp as _, Router, Services};
+    use gpui::TestAppContext;
+
+    #[test]
+    fn standalone_demos_are_built_on_first_visit_and_retained() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
+        let (router, cx) = app.add_window_view(|_, _| {
+            Router::<Slot>::new(Services { look: crate::theme::default_look(), p3_error: None })
+        });
+        let go = |page: &'static str, cx: &mut gpui::VisualTestContext| {
+            router.update(cx, |router, cx| {
+                router.leave(cx);
+                router.enter(page, cx);
+            });
+            cx.run_until_parked();
+        };
+        let built = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|_, cx| {
+                let router = router.read(cx);
+                ["Conversions", "Color Spaces", "Italy Photo Comparison"].map(|page| router.is_built(page))
+            })
+        };
+        go("Conversions", cx);
+        assert_eq!(built(cx), [true, false, false], "demos wait for their own visit");
+        go("Italy Photo Comparison", cx);
+        let italy =
+            cx.update(|_, cx| router.read(cx).page_as::<crate::color_demos::ItalyLab>("Italy Photo Comparison"));
+        go("Conversions", cx);
+        go("Italy Photo Comparison", cx);
+        let again =
+            cx.update(|_, cx| router.read(cx).page_as::<crate::color_demos::ItalyLab>("Italy Photo Comparison"));
+        assert_eq!(italy.unwrap().entity_id(), again.unwrap().entity_id(), "revisiting reuses the demo");
+        assert_eq!(built(cx), [true, false, true]);
+    }
+}

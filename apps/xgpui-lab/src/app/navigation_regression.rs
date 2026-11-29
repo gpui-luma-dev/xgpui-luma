@@ -33,7 +33,7 @@ pub(crate) fn run(cx: &mut gpui::App, output: &std::path::Path) -> Result<Value>
         for cycle in 0..3 {
             for &page in PAGES {
                 handle.update(cx, |app, window, cx| -> Result<()> {
-                    app.activate(Workspace::Gamut, page, cx);
+                    app.activate(crate::gamut::APP.id, page, cx);
                     window.set_color_mode(WindowColorMode::WideGamutSdr)?;
                     ensure!(
                         window.color_status().effective() == WindowColorMode::WideGamutSdr,
@@ -73,20 +73,12 @@ mod tests {
         cx.simulate_resize(size(px(1400.), px(2200.)));
         for _ in 0..3 {
             for &page in PAGES {
-                let button = cx.update(|_, cx| {
-                    view.read(cx)
-                        .navigation
-                        .iter()
-                        .find(|entry| entry.workspace == Workspace::Gamut && entry.page == page)
-                        .unwrap()
-                        .button
-                        .clone()
-                });
+                let button = cx.update(|_, cx| crate::app::lazy_nav_button(&view, crate::gamut::APP.id, page, cx));
                 button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
                 cx.run_until_parked();
                 cx.update(|_, cx| {
                     let shell = view.read(cx);
-                    assert_eq!((shell.active, shell.active_page), (Workspace::Gamut, page));
+                    assert_eq!((shell.active, shell.active_page), (crate::gamut::APP.id, page));
                 });
             }
         }

@@ -243,8 +243,7 @@ impl ChromaticityLab {
             cells: Arc::new(Vec::new()),
             error: None,
             choices,
-            shaders: (|| Ok([chromaticity_shader::program(false)?, chromaticity_shader::program(true)?]))()
-                .map_err(|error: anyhow::Error| error.to_string()),
+            shaders: chromaticity_shader::programs().clone(),
         };
         this.rebuild();
         this
@@ -568,6 +567,13 @@ impl ChromaticityLab {
             ],
         )
     }
+}
+
+impl crate::mini_app::MiniApp for ChromaticityLab {
+    /// A single page with nothing to start or stop.
+    fn enter(&mut self, _page: &'static str, _cx: &mut Context<Self>) {}
+
+    fn leave(&mut self, _cx: &mut Context<Self>) {}
 }
 
 impl Render for ChromaticityLab {

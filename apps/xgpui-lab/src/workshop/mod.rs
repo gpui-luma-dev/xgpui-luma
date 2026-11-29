@@ -115,56 +115,6 @@ impl Sample {
     }
 }
 
-/// The Workshop pages shown on the design surface page: each page's `.lss` control and its
-/// [`surface_control::SurfaceControl`].
-fn surface_control(id: &str) -> Option<(&'static str, surface_control::MakeSurfaceControl)> {
-    match id {
-        "checkbox" => Some(("checkbox", checkbox_surface::CheckboxSurface::make)),
-        "switch" => Some(("switch", switch_surface::SwitchSurface::make)),
-        "radio-button" => Some(("radio", radio_button_surface::RadioButtonSurface::make)),
-        "button" => Some(("button", button_surface::ButtonSurface::make)),
-        "icon-button" => Some(("button", button_surface::ButtonSurface::make_icon)),
-        "toolbar" => Some(("toolbar", toolbar_surface::ToolbarSurface::make)),
-        "toggle" => Some(("toggle", toggle_surface::ToggleSurface::make)),
-        "textfield" => Some(("textfield", textfield_surface::TextFieldSurface::make)),
-        "textarea" => Some(("textarea", textarea_surface::TextAreaSurface::make)),
-        "slider" => Some(("slider", slider_surface::SliderSurface::make)),
-        "scrollbar" => Some(("scrollbar", scrollbar_surface::ScrollbarSurface::make)),
-        "accordion" => Some(("accordion", accordion_surface::AccordionSurface::make)),
-        "pager" => Some(("pager", pager_surface::PagerSurface::make)),
-        "radio-group" => Some(("radio", radio_group_surface::RadioGroupSurface::make)),
-        "sidebar" => Some(("sidebar", sidebar_surface::SidebarSurface::make)),
-        "tabs-navigation" => Some(("tabs", tabs_surface::TabsSurface::make)),
-        "paging-table" => Some(("table", table_surface::TableSurface::make_paging)),
-        "scrolling-table" => Some(("table", table_surface::TableSurface::make_scrolling)),
-        "tree-view" => Some(("tree_view", tree_view_surface::TreeViewSurface::make)),
-        "listbox" => Some(("listbox", listbox_surface::ListBoxSurface::make)),
-        "dock-panel" => Some(("dock_splitter", layout_surface::DockPanelSurface::make)),
-        "resizable-panels" => Some(("resizable_panels", layout_surface::ResizablePanelsSurface::make)),
-        "split-view-unified" => Some(("split_view", layout_surface::SplitViewSurface::make)),
-        "slide-panel" => Some(("slide_panel", slide_panel_surface::SlidePanelSurface::make)),
-        "popup-selector" => Some(("selector", selection_surface::SelectorSurface::make)),
-        "split-button" => Some(("popup_menu", selection_surface::SplitButtonSurface::make)),
-        "selection-panel" => Some(("selection_panel", selection_surface::SelectionPanelSurface::make)),
-        "autocomplete-textfield" => Some(("autocomplete", selection_surface::AutocompleteSurface::make)),
-        "combobox" => Some(("combobox", selection_surface::ComboBoxSurface::make)),
-        "search-selector" => Some(("search_selector", selection_surface::SearchSelectorSurface::make)),
-        "context-menu" => Some(("context_menu", menu_surface::ContextMenuSurface::make)),
-        "floating-menu" => Some(("floating_menu", menu_surface::FloatingMenuSurface::make)),
-        "popup-menu" => Some(("popup_menu", menu_surface::PopupMenuSurface::make)),
-        "badge" => Some(("badge", badge_surface::BadgeSurface::make)),
-        "avatar" => Some(("avatar", display_surface::DecorationSurface::make_avatar)),
-        "callout" => Some(("callout", display_surface::DecorationSurface::make_callout)),
-        "card" => Some(("card", display_surface::DecorationSurface::make_card)),
-        "tooltip" => Some(("tooltip", display_surface::DecorationSurface::make_tooltip)),
-        "popover" => Some(("popover", popover_surface::PopoverSurface::make)),
-        "progress" => Some(("progress", progress_surface::ProgressSurface::make)),
-        "stepper" => Some(("stepper", stepper_surface::StepperSurface::make)),
-        "dialog" => Some(("overlay_window", dialog_surface::DialogSurface::make)),
-        _ => None,
-    }
-}
-
 struct NavigationEntry {
     id: &'static str,
     selected: Arc<AtomicBool>,
@@ -279,53 +229,18 @@ impl Workshop {
     }
 
     fn select(&mut self, id: &'static str, cx: &mut Context<Self>) {
-        if !COMPONENT_CATALOG.iter().any(|g| g.entries.iter().any(|e| e.id == id)) {
+        let Some((_, entry)) = catalog::entry(id) else {
             return;
-        }
+        };
         self.selected = id;
         if !self.samples.contains_key(id) {
-            let look = self.page_look.clone();
-            let surface = surface_control(id);
-            let sample = sdk_sample::with_sdk_defaults(|| match id {
-                // A design surface page's own chrome (Radix) follows the app's light/dark; only its control
-                // and State matrix render with the SDK theme.
-                _ if surface.is_some() => surface.and_then(|(name, make_control)| {
-                    let (look, theme) = (self.shell_look.clone(), xgpui_luma::style::default_theme());
-                    theme.stylesheet().control(name).map(|control| {
-                        Sample::Surface(
-                            cx.new(|cx| surface_page::SurfacePage::new(look, theme.clone(), control, make_control, cx)),
-                        )
-                    })
-                }),
-                "shadow-button" => {
-                    Some(Sample::ShadowButton(cx.new(|cx| shadow_button::ShadowButtonSample::new(look, cx))))
-                }
-                "custom-button" => Some(Sample::CustomButton(
-                    cx.new(|cx| custom_button::CustomButtonControlExposition::new(cx, self.shell_look.clone())),
-                )),
-                "color-arc" => Some(Sample::Arc(cx.new(|cx| color_arc::ColorArcExpositionLeftPane::new(cx, look)))),
-                "color-field" => {
-                    Some(Sample::Field(cx.new(|cx| color_field::ColorFieldExpositionLeftPane::new(cx, look))))
-                }
-                "color-ring" => Some(Sample::Ring(cx.new(|cx| color_ring::ColorRingExpositionLeftPane::new(cx, look)))),
-                "color-slider" => {
-                    Some(Sample::Slider(cx.new(|cx| color_slider::ColorSliderExpositionLeftPane::new(cx, look))))
-                }
-                "color-slider-revealed" => {
-                    Some(Sample::Revealed(cx.new(|cx| color_slider_revealed::ColorSliderRevealedPane::new(cx, look))))
-                }
-                "color-multi-mixer" => {
-                    Some(Sample::Mixer(cx.new(|cx| color_multi_mixer::ColorMultiMixerControlExposition::new(cx, look))))
-                }
-                _ => None,
-            });
-            if let Some(sample) = sample {
-                match &sample {
-                    Sample::Surface(v) => {
-                        let hidden = self.sidebar_hidden;
-                        v.update(cx, |page, cx| page.set_left_rounded(hidden, cx));
-                    }
-                    _ => {}
+            let looks = catalog::SampleLooks { page: self.page_look.clone(), shell: self.shell_look.clone() };
+            // A design surface page's own chrome (Radix) follows the app's light/dark; only its control
+            // and State matrix render with the SDK theme.
+            if let Some(sample) = sdk_sample::with_sdk_defaults(|| entry.sample.build(&looks, cx)) {
+                if let Sample::Surface(page) = &sample {
+                    let hidden = self.sidebar_hidden;
+                    page.update(cx, |page, cx| page.set_left_rounded(hidden, cx));
                 }
                 self.samples.insert(id, sample);
             }
@@ -371,11 +286,10 @@ impl Render for Workshop {
         } else {
             self.page_look.chrome()
         };
-        let unavailable_reason = match self.selected {
-            "split-view-inset" => Some(
-                "The SDK provides one SplitView control with no Inset variant. Its default template is demonstrated on the Split View: Unified screen.",
-            ),
-            "toggle-group" => Some("The SDK does not provide a dedicated Toggle Group control."),
+        let unavailable_reason = match catalog::entry(self.selected) {
+            Some((_, catalog::ComponentCatalogEntry { sample: catalog::SampleSource::Unavailable(reason), .. })) => {
+                Some(*reason)
+            }
             _ => None,
         };
         let mut root = div()
@@ -400,10 +314,7 @@ impl Render for Workshop {
                 sdk_sample::isolated(sample.view()).into_any_element()
             };
             root = root.child(content);
-        } else if let Some((group, entry)) = COMPONENT_CATALOG
-            .iter()
-            .find_map(|g| g.entries.iter().find(|e| e.id == self.selected).map(|e| (g, e)))
-        {
+        } else if let Some((group, entry)) = catalog::entry(self.selected) {
             root = root.child(
                 div()
                     .text_color(gpui::rgb(0x202020))
@@ -511,20 +422,9 @@ mod tests {
                     assert_eq!(workshop.selected, entry.id);
                     assert_eq!(
                         workshop.samples.contains_key(entry.id),
-                        matches!(
-                            group.id,
-                            "color"
-                                | "command"
-                                | "choice"
-                                | "collection"
-                                | "input"
-                                | "menu"
-                                | "layout"
-                                | "navigation"
-                                | "feedback"
-                                | "selection"
-                                | "prototypes"
-                        ) && !matches!(entry.id, "toggle-group" | "split-view-inset")
+                        !matches!(entry.sample, catalog::SampleSource::Unavailable(_)),
+                        "{} has a sample unless the SDK lacks the control",
+                        entry.id
                     );
                     assert_eq!(workshop.navigation.iter().filter(|n| n.selected.load(Ordering::Relaxed)).count(), 1);
                 });
@@ -552,7 +452,7 @@ mod tests {
         let theme = xgpui_luma::style::default_theme();
         for group in COMPONENT_CATALOG {
             for entry in group.entries {
-                let Some((name, _)) = surface_control(entry.id) else {
+                let catalog::SampleSource::Surface { control: name, .. } = entry.sample else {
                     continue;
                 };
                 assert!(theme.stylesheet().control(name).is_some(), "{name} is an SDK .lss control");

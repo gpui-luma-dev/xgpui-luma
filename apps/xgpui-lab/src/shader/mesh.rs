@@ -183,6 +183,15 @@ impl MeshPane {
         }
     }
 }
+impl crate::mini_app::MiniApp for MeshPane {
+    fn enter(&mut self, _page: &'static str, cx: &mut Context<Self>) {
+        cx.notify();
+    }
+
+    /// The editor is interaction-driven and runs nothing while hidden.
+    fn leave(&mut self, _cx: &mut Context<Self>) {}
+}
+
 impl Render for MeshPane {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         use xgpui_shader::{painted, Paint};

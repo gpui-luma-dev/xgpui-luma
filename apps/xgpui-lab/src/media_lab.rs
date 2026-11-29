@@ -917,3 +917,71 @@ mod tests {
         });
     }
 }
+
+/// The page entity that serves a media page: the tabbed lab, or the photo viewer.
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Slot {
+    Tabs,
+    Photo,
+}
+
+impl crate::mini_app::PageSet for Slot {
+    fn for_page(page: &'static str) -> Self {
+        match page {
+            "Photo Viewer" => Self::Photo,
+            _ => Self::Tabs,
+        }
+    }
+
+    fn build(self, services: &crate::mini_app::Services, cx: &mut gpui::App) -> Box<dyn crate::mini_app::Mounted> {
+        use gpui::AppContext as _;
+        let look = services.look.clone();
+        match self {
+            Self::Tabs => Box::new(cx.new(|cx| MediaPage::new(look, cx))),
+            Self::Photo => Box::new(cx.new(|cx| crate::photo_viewport::PhotoViewport::new(look, cx))),
+        }
+    }
+}
+
+impl crate::mini_app::MiniApp for MediaPage {
+    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
+        self.activate(page.into(), cx);
+    }
+
+    /// Releases video sources and stops playback.
+    fn leave(&mut self, _cx: &mut Context<Self>) {
+        self.suspend();
+    }
+
+    /// Some media pages capture the frame, which only works in SDR.
+    fn presentation(&self, cx: &gpui::App) -> crate::mini_app::Presentation {
+        if self.requires_sdr(cx) {
+            crate::mini_app::Presentation::SDR
+        } else {
+            crate::mini_app::Presentation::default()
+        }
+    }
+}
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("xgpui-media"),
+    label: "xgpui-media",
+    group: crate::mini_app::Group::Extension,
+    pages: &[
+        ("Images", "Images"),
+        ("Textures & Mipmaps", "Textures & Mipmaps"),
+        ("Image Filters", "Image Filters"),
+        ("Linear Adjustments", "Linear Adjustments"),
+        ("Float / P3", "Float / P3"),
+        ("Tiled Canvas", "Tiled Canvas"),
+        ("Photo Viewer", "Photo Viewer"),
+        ("Video Frames", "Video Frames"),
+        ("Resource Limits", "Resource Limits"),
+        ("Benchmarks", "Benchmarks"),
+    ],
+    warm: None,
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|_| crate::mini_app::Router::<Slot>::new(services.clone())))
+    },
+};

@@ -28,4 +28,4 @@ mod color;
 mod encode;
 mod paint;
 
-pub use builder::GradientBuilder;
+pub(crate) use builder::APP;

@@ -14,6 +14,47 @@ mod hermite;
 mod mesh_tangent;
 mod shadows;
 pub(crate) mod benchmarks;
+mod lab;
+
+pub(crate) use lab::ShaderLab;
+
+/// The paint workbench pages (gradients, WGSL, instancing, brushes, layers) share one page entity.
+impl crate::mini_app::MiniApp for ShaderPage {
+    fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
+        self.activate(page.into(), cx);
+    }
+
+    fn leave(&mut self, _cx: &mut Context<Self>) {
+        self.suspend();
+    }
+
+    /// Brushes and Layer Effects capture the frame, which requires SDR.
+    fn presentation(&self, _cx: &App) -> crate::mini_app::Presentation {
+        if self.requires_sdr() {
+            crate::mini_app::Presentation::SDR
+        } else {
+            crate::mini_app::Presentation::default()
+        }
+    }
+}
+
+/// The workspace's pages as `(id, label)`, in navigation order.
+pub(crate) const PAGES: &[(&str, &str)] = &[
+    ("Gradients", "Gradients"),
+    ("Mesh Editor", "Mesh Editor"),
+    ("Gradient Paints", "Gradient Paints"),
+    ("WGSL Paints", "WGSL Paints"),
+    ("Shader Depot: Grid", "Shader Depot: Grid"),
+    ("Shadertoy: Seascape", "Shadertoy: Seascape"),
+    ("Pastel Waves", "Pastel Waves"),
+    ("Instancing", "Instancing"),
+    ("Typography", "Typography"),
+    ("Brushes", "Brushes"),
+    ("Layer Effects", "Layer Effects"),
+    ("Shadows", "Shadows"),
+    ("Borders", "Borders"),
+    ("Benchmarks", "Benchmarks"),
+];
 
 use std::{sync::Arc, time::Instant};
 use gpui::{prelude::*, *};
@@ -155,11 +196,6 @@ impl Programs {
 
 pub struct ShaderPage {
     look: Arc<Look>,
-    typography: Entity<typography::TypographyDemo>,
-    mesh_pane: Entity<mesh::MeshPane>,
-    shadow_pane: Entity<shadows::ShadowPane>,
-    grid_pane: Entity<grid::GridPane>,
-    sea_pane: Entity<seascape::SeaPane>,
     gallery_buttons: Vec<(&'static str, Entity<Button>)>,
     gallery_switches: Vec<(&'static str, Switch)>,
     gallery_choices: Vec<(&'static str, crate::lab_controls::Choice)>,
@@ -324,7 +360,6 @@ impl ShaderPage {
             (parameter, slider)
         })
         .to_vec();
-        let typography = cx.new(|cx| typography::TypographyDemo::new(look.clone(), cx));
         let gallery_buttons = [
             ("backdrop-source", "Swap stripe colors"),
             ("backdrop-foreground", "Move marker"),
@@ -445,15 +480,7 @@ impl ShaderPage {
             (id, switch)
         })
         .to_vec();
-        let mesh_pane = cx.new(|cx| mesh::MeshPane::new(look.clone(), cx));
-        let sea_pane = cx.new(|cx| seascape::SeaPane::new(look.clone(), cx));
-        let grid_pane = cx.new(|cx| grid::GridPane::new(look.clone(), cx));
-        let shadow_pane = cx.new(|cx| shadows::ShadowPane::new(look.clone(), cx));
         let mut page = Self {
-            mesh_pane,
-            shadow_pane,
-            grid_pane,
-            sea_pane,
             gallery_buttons,
             gallery_switches,
             gallery_choices,
@@ -467,7 +494,6 @@ impl ShaderPage {
             layer_blur_step: 0,
             layer_blur_full_resolution: false,
             layer_filter_step: 0,
-            typography,
             look,
             active_tab: "Gradients".into(),
             effect_index: 1,
@@ -499,18 +525,6 @@ impl ShaderPage {
     }
 
     pub fn activate(&mut self, tab: SharedString, cx: &mut Context<Self>) {
-        if self.active_tab != tab {
-            self.grid_pane.update(cx, |pane, _| pane.suspend());
-            self.sea_pane.update(cx, |pane, _| pane.suspend());
-            self.typography.update(cx, |demo, cx| demo.suspend(cx));
-            self.shadow_pane.update(cx, |page, _| page.animated = false);
-        }
-        if tab == "Shader Depot: Grid" {
-            self.grid_pane.update(cx, |pane, _| pane.activate());
-        }
-        if tab == "Shadertoy: Seascape" {
-            self.sea_pane.update(cx, |pane, _| pane.activate());
-        }
         self.active_tab = tab;
         self.animated = false;
         self.last_frame = Instant::now();
@@ -519,16 +533,12 @@ impl ShaderPage {
         cx.notify();
     }
 
-    pub fn requires_sdr(&self) -> bool {
+    fn requires_sdr(&self) -> bool {
         matches!(self.active_tab.as_ref(), "Brushes" | "Layer Effects")
     }
 
-    pub fn suspend(&mut self, cx: &mut Context<Self>) {
+    pub fn suspend(&mut self) {
         self.animated = false;
-        self.grid_pane.update(cx, |pane, _| pane.suspend());
-        self.sea_pane.update(cx, |pane, _| pane.suspend());
-        self.typography.update(cx, |demo, cx| demo.suspend(cx));
-        self.shadow_pane.update(cx, |page, _| page.animated = false);
     }
 
     fn gallery_button(&self, id: &'static str, label: impl Into<String>, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -785,3 +795,15 @@ mod tests {
 fn initial_mesh_grid() -> anyhow::Result<MeshGrid> {
     MeshGrid::new(3, 3, initial_mesh()?)
 }
+
+pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
+    id: crate::mini_app::Workspace::new("xgpui-shader"),
+    label: "xgpui-shader",
+    group: crate::mini_app::Group::Extension,
+    pages: PAGES,
+    warm: None,
+    mount: |services, cx| {
+        use gpui::AppContext as _;
+        Box::new(cx.new(|_| ShaderLab::new(services.clone())))
+    },
+};
