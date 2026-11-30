@@ -3,7 +3,8 @@
 
 /// Entries the Lab has and Studio doesn’t: SDK controls that get their own design surface page.
 #[cfg(test)]
-pub(super) const LAB_ONLY: &[&str] = &["icon-button", "dialog", "avatar", "callout", "card", "popover", "tooltip"];
+pub(super) const LAB_ONLY: &[&str] =
+    &["icon-button", "dialog", "avatar", "callout", "card", "popover", "tooltip", "parley-textfield"];
 
 /// Studio entries the Lab folds into one page: the four Dialog entries differ only in behavior, so the Lab
 /// has one Dialog page.
