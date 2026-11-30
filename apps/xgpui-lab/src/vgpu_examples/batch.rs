@@ -4,7 +4,7 @@
 //! pyramids, octahedra and icosahedra, chosen by `(x + 2y + 3z) % 4`) are packed into one vertex
 //! buffer as four contiguous ranges, each drawn by its own draw call. The draws are recorded into a
 //! render bundle once; per frame only the camera uniform changes.
-use super::{Core, DEPTH_FORMAT, Pipe, SAMPLES, Scene, bytes, group_digits, normalize, cross, view_projection};
+use super::{Core, DEPTH_FORMAT, Pipe, Scene, bytes, group_digits, normalize, cross, view_projection};
 use anyhow::Result;
 use xgpui_gpu_interop::wgpu;
 
@@ -216,7 +216,7 @@ impl Batch {
                 depth_read_only: false,
                 stencil_read_only: false,
             }),
-            sample_count: SAMPLES,
+            sample_count: core.samples,
             multiview: None,
         });
         encoder.set_pipeline(&pipe.pipeline);

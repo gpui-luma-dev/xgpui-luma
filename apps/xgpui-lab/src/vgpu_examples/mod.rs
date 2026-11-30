@@ -49,7 +49,8 @@ const MAX_WIDTH: u32 = 3840;
 const MIN_WIDTH: u32 = 640;
 /// A resize is applied once the requested size has been stable this long.
 const RESIZE_SETTLE: Duration = Duration::from_millis(150);
-const SAMPLES: u32 = 4;
+/// MSAA sample count for pages that do not offer a choice.
+const DEFAULT_SAMPLES: u32 = 4;
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 const CLEAR: [f64; 4] = [0.008, 0.014, 0.035, 1.];
 const LIGHT: [f32; 3] = [-0.45, -0.75, -0.35];
@@ -335,8 +336,10 @@ struct Core {
     format: wgpu::TextureFormat,
     size: (u32, u32),
     depth: wgpu::TextureView,
-    /// Multisampled color, resolved into the presented slot each frame.
-    msaa: wgpu::TextureView,
+    /// Multisampled color, resolved into the presented slot each frame; `None` renders straight
+    /// into the slot (1 sample).
+    msaa: Option<wgpu::TextureView>,
+    samples: u32,
     mode: Mode,
     /// GPU timing, where the adapter supports timestamp queries.
     timing: Option<Timing>,
@@ -346,7 +349,7 @@ struct Core {
     start: Instant,
 }
 impl Core {
-    fn new(mode: Mode) -> Result<Self> {
+    fn new(mode: Mode, samples: u32) -> Result<Self> {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
             backends: BACKEND.0,
             // Debug builds would otherwise enable the D3D12/Vulkan validation layers, which slow
@@ -381,7 +384,7 @@ impl Core {
         };
         let target = Self::target(&device, &queue, INITIAL_SIZE, mode)?;
         let format = target.format();
-        let (depth, msaa) = Self::attachments(&device, format, INITIAL_SIZE);
+        let (depth, msaa) = Self::attachments(&device, format, INITIAL_SIZE, samples);
         let timing = timestamps.then(|| Timing::new(&device, &queue));
         Ok(Self {
             device,
@@ -391,6 +394,7 @@ impl Core {
             size: INITIAL_SIZE,
             depth,
             msaa,
+            samples,
             mode,
             timing,
             decode: match mode {
@@ -415,14 +419,15 @@ impl Core {
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
         (width, height): (u32, u32),
-    ) -> (wgpu::TextureView, wgpu::TextureView) {
+        samples: u32,
+    ) -> (wgpu::TextureView, Option<wgpu::TextureView>) {
         let make = |label, format| {
             device
                 .create_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
                     size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
                     mip_level_count: 1,
-                    sample_count: SAMPLES,
+                    sample_count: samples,
                     dimension: wgpu::TextureDimension::D2,
                     format,
                     usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
@@ -430,14 +435,14 @@ impl Core {
                 })
                 .create_view(&Default::default())
         };
-        (make("vgpu-depth", DEPTH_FORMAT), make("vgpu-msaa", format))
+        (make("vgpu-depth", DEPTH_FORMAT), (samples > 1).then(|| make("vgpu-msaa", format)))
     }
 
     /// Present at a new pixel size: a new surface (the caller re-subscribes to it) and new
     /// attachments. The old surface is dropped with the old target.
     fn resize(&mut self, size: (u32, u32)) -> Result<()> {
         self.target = Self::target(&self.device, &self.queue, size, self.mode)?;
-        (self.depth, self.msaa) = Self::attachments(&self.device, self.format, size);
+        (self.depth, self.msaa) = Self::attachments(&self.device, self.format, size, self.samples);
         self.size = size;
         Ok(())
     }
@@ -480,9 +485,9 @@ impl Core {
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("vgpu-scene"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &self.msaa,
+                    view: self.msaa.as_ref().unwrap_or(&view),
                     depth_slice: None,
-                    resolve_target: Some(&view),
+                    resolve_target: self.msaa.as_ref().map(|_| &view),
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear({
                             // The clear color goes through the same transfer as the shaders.
@@ -492,8 +497,12 @@ impl Core {
                             });
                             wgpu::Color { r, g, b, a: CLEAR[3] }
                         }),
-                        // Only the resolved image is kept.
-                        store: wgpu::StoreOp::Discard,
+                        // With MSAA only the resolved image is kept.
+                        store: if self.msaa.is_some() {
+                            wgpu::StoreOp::Discard
+                        } else {
+                            wgpu::StoreOp::Store
+                        },
                     },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
@@ -587,7 +596,7 @@ impl Pipe {
                 stencil: Default::default(),
                 bias: Default::default(),
             }),
-            multisample: wgpu::MultisampleState { count: SAMPLES, mask: !0, alpha_to_coverage_enabled: false },
+            multisample: wgpu::MultisampleState { count: core.samples, mask: !0, alpha_to_coverage_enabled: false },
             multiview_mask: None,
             cache: None,
         });
@@ -626,6 +635,7 @@ struct Snapshot {
     /// The scene's facts as (label, value).
     facts: Vec<(&'static str, String)>,
     size: (u32, u32),
+    samples: u32,
     fps: f32,
     /// GPU time of the last measured frame, where timestamp queries are supported.
     gpu_ms: Option<f32>,
@@ -642,6 +652,16 @@ enum Command {
     Interval(Duration),
 }
 
+/// Everything the worker needs to build its engine and scene.
+#[derive(Clone, Copy)]
+struct Setup {
+    kind: Kind,
+    option: u32,
+    mode: Mode,
+    optimized: bool,
+    samples: u32,
+}
+
 /// Owns the worker. Dropping it disconnects the command channel, which ends the thread and drops
 /// the engine (and its GPU buffers) off the UI thread.
 struct Runtime {
@@ -649,18 +669,13 @@ struct Runtime {
     shared: Arc<Mutex<Snapshot>>,
 }
 impl Runtime {
-    fn start(
-        kind: Kind,
-        option: u32,
-        mode: Mode,
-        optimized: bool,
-    ) -> Result<(Self, futures::channel::mpsc::UnboundedReceiver<()>)> {
+    fn start(setup: Setup) -> Result<(Self, futures::channel::mpsc::UnboundedReceiver<()>)> {
         let (commands, receiver) = mpsc::channel();
         let (wake, updates) = unbounded();
         let shared = Arc::new(Mutex::new(Snapshot::default()));
         let output = shared.clone();
         std::thread::Builder::new().name("lab-vgpu-examples".into()).spawn(move || {
-            if let Err(error) = run(kind, option, mode, optimized, receiver, &output, &wake) {
+            if let Err(error) = run(setup, receiver, &output, &wake) {
                 output.lock().unwrap_or_else(|e| e.into_inner()).error = Some(format!("{error:#}"));
                 let _ = wake.unbounded_send(());
             }
@@ -676,16 +691,13 @@ impl Runtime {
 }
 
 fn run(
-    kind: Kind,
-    option: u32,
-    mode: Mode,
-    optimized: bool,
+    setup: Setup,
     commands: mpsc::Receiver<Command>,
     output: &Mutex<Snapshot>,
     wake: &UnboundedSender<()>,
 ) -> Result<()> {
-    let mut core = Core::new(mode)?;
-    let mut scene = kind.build(&core, option, optimized)?;
+    let mut core = Core::new(setup.mode, setup.samples)?;
+    let mut scene = setup.kind.build(&core, setup.option, setup.optimized)?;
     let notify = wake.clone();
     core.target.surface().on_present(move || {
         let _ = notify.unbounded_send(());
@@ -738,6 +750,7 @@ fn run(
         snapshot.surface = Some(core.target.surface().clone());
         snapshot.facts = scene.facts();
         snapshot.size = core.size;
+        snapshot.samples = core.samples;
         snapshot.fps = fps;
         snapshot.gpu_ms = core.gpu_ms();
         snapshot.hz = 1. / interval.as_secs_f32();
@@ -770,6 +783,9 @@ pub struct Page {
     count: Choice,
     colors: Choice,
     rendering: Choice,
+    msaa: Choice,
+    /// MSAA samples for the Instanced page; Batch always uses `DEFAULT_SAMPLES`.
+    samples: u32,
     side_index: usize,
     mode: Mode,
     optimized: bool,
@@ -832,12 +848,23 @@ impl Page {
                 cx.notify();
             },
         );
+        let msaa = Choice::new("vgpu-msaa", "MSAA", &look, labels(&["Off", "4×"]), 1, cx, |this: &mut Self, i, cx| {
+            this.samples = if i == 1 { 4 } else { 1 };
+            // Every pipeline and attachment depends on the sample count: restart the engine.
+            if this.runtime.is_some() {
+                this.stop();
+                this.start(cx);
+            }
+            cx.notify();
+        });
         Self {
             look,
             kind: Kind::Instanced,
             count,
             colors,
             rendering,
+            msaa,
+            samples: DEFAULT_SAMPLES,
             optimized: false,
             side_index: 0,
             mode: Mode::Srgb,
@@ -853,7 +880,17 @@ impl Page {
         if self.runtime.is_some() {
             return;
         }
-        match Runtime::start(self.kind, self.kind.option(self.side_index), self.mode, self.optimized) {
+        match Runtime::start(Setup {
+            kind: self.kind,
+            option: self.kind.option(self.side_index),
+            mode: self.mode,
+            optimized: self.optimized,
+            samples: if self.kind == Kind::Instanced {
+                self.samples
+            } else {
+                DEFAULT_SAMPLES
+            },
+        }) {
             Ok((runtime, mut updates)) => {
                 self.error = None;
                 self.runtime = Some(runtime);
@@ -922,13 +959,25 @@ impl Render for Page {
         .w_full();
 
         let starting = snapshot.facts.is_empty();
-        let samples = format!("{SAMPLES}×");
+        let samples = if snapshot.samples > 1 {
+            format!("{}×", snapshot.samples)
+        } else {
+            "Off".to_string()
+        };
         let size = format!("{}×{}", snapshot.size.0, snapshot.size.1);
         let mut caption: Vec<String> = snapshot.facts.iter().map(|(label, value)| format!("{value} {label}")).collect();
         if starting {
             caption.push("Starting the GPU engine…".into());
         } else {
-            caption.extend([format!("{size} px"), format!("{samples} MSAA"), format!("{:.0} frames/s", snapshot.fps)]);
+            caption.extend([
+                format!("{size} px"),
+                if snapshot.samples > 1 {
+                    format!("{samples} MSAA")
+                } else {
+                    "MSAA off".to_string()
+                },
+                format!("{:.0} frames/s", snapshot.fps),
+            ]);
             if let Some(ms) = snapshot.gpu_ms {
                 caption.push(format!("GPU {ms:.2} ms"));
             }
@@ -950,7 +999,7 @@ impl Render for Page {
         );
         if kind == Kind::Instanced {
             note.push_str(
-                " Rendering switches between a literal port of the vgpu example and an optimized path that draws the same image with procedural instances, rotations computed once per cube on the GPU, an indexed mesh and back-face culling. GPU time is measured with timestamp queries where the adapter supports them, and the display pacing still caps the frame rate, so compare GPU time rather than frames per second.",
+                " MSAA Off renders straight into the presented frame; at native resolution this scene spends several times the rest of the frame on 4× multisampled depth and color, so the optimized path gains most with it off. Rendering switches between a literal port of the vgpu example and an optimized path that draws the same image with procedural instances, rotations computed once per cube on the GPU, an indexed mesh and back-face culling. GPU time is measured with timestamp queries where the adapter supports them, and the display pacing still caps the frame rate, so compare GPU time rather than frames per second.",
             );
         }
         LabScreen::new(id, self.look.clone())
@@ -961,7 +1010,7 @@ impl Render for Page {
             .caption(caption.join(" · "))
             .notice(error)
             .control(self.colors.clone())
-            .when(kind == Kind::Instanced, |screen| screen.control(self.rendering.clone()).control(self.count.clone()))
+            .when(kind == Kind::Instanced, |screen| screen.control(self.rendering.clone()).control(self.msaa.clone()).control(self.count.clone()))
             .cards([
                 LabCard::new("Scene")
                     .icon(Icon::Boxes)
@@ -1047,19 +1096,22 @@ mod tests {
     #[ignore = "requires a compatible GPU, no GUI or window"]
     fn every_scene_path_renders_frames_and_reports_gpu_time() {
         for (kind, optimized) in [(Kind::Instanced, false), (Kind::Instanced, true), (Kind::Batch, false)] {
-            for mode in [Mode::Srgb, Mode::P3] {
-                let mut core = Core::new(mode).unwrap();
+            for (mode, samples) in [(Mode::Srgb, 4), (Mode::P3, 4), (Mode::Srgb, 1), (Mode::P3, 1)] {
+                let mut core = Core::new(mode, samples).unwrap();
                 let mut scene = kind.build(&core, kind.option(0), optimized).unwrap();
                 for _ in 0..40 {
                     core.frame(scene.as_mut()).unwrap();
                     std::thread::sleep(Duration::from_millis(10));
                 }
-                assert!(core.target.surface().stats().presents > 0, "{kind:?} optimized={optimized} {mode:?}");
+                assert!(
+                    core.target.surface().stats().presents > 0,
+                    "{kind:?} optimized={optimized} {mode:?} samples={samples}"
+                );
                 assert!(core.target.surface().unsupported().is_none());
                 if core.timing.is_some() {
                     let ms = core.gpu_ms().expect("a timing measurement completed");
-                    assert!(ms > 0., "{kind:?} optimized={optimized} {mode:?}: {ms}");
-                    eprintln!("{kind:?} optimized={optimized} {mode:?}: GPU {ms:.2} ms");
+                    assert!(ms > 0., "{kind:?} optimized={optimized} {mode:?} samples={samples}: {ms}");
+                    eprintln!("{kind:?} optimized={optimized} {mode:?} samples={samples}: GPU {ms:.2} ms");
                 }
             }
         }
