@@ -18,6 +18,7 @@ use xgpui_luma_style::{
 use crate::controls::button::{ButtonContentFace, ButtonRenderModel, ButtonTemplate, button_content_context};
 use crate::controls::button_family::ButtonFamilyRole;
 use crate::infra::focus_adorner::FocusAdorner;
+use crate::infra::label_adorner::LabelAdorner;
 use crate::infra::shadow_layout::should_paint_shadow;
 use crate::infra::template::{Modifier, TemplateWithModifiers};
 use crate::theme::{FocusMetricTokens, LumaTextStyle};
@@ -250,6 +251,15 @@ pub(crate) fn focus_adorner(root: PartView<'_>) -> FocusAdorner {
     })
 }
 
+/// The label's side, gap and baseline shift beside the face, from the root and the app's layout direction.
+pub(crate) fn label_adorner(root: PartView<'_>, cx: &App) -> LabelAdorner {
+    LabelAdorner::new(
+        root.gap().unwrap_or(0.0),
+        length(root, "label_baseline_shift"),
+        crate::infra::popup_placement::layout_direction(cx),
+    )
+}
+
 impl<D: ChoiceData> TemplateWithModifiers<ButtonRenderModel<D>> for StyledChoiceTemplate<D> {
     fn modifiers(&self) -> &[Modifier<ButtonRenderModel<D>>] {
         &self.modifiers
@@ -399,9 +409,8 @@ pub(crate) fn render_indicator<D: IndicatorChoice>(
             icon_size: mark_size,
         };
         let content_model = button_content_context(model, content_look);
-        let baseline = length(root, "label_baseline_shift");
-        let label = div().mt(px(baseline)).child((model.content)(&content_model, cx));
-        control = row(control).child(indicator).child(label);
+        let label = (model.content)(&content_model, cx);
+        control = label_adorner(root, cx).wrap(row(control), indicator, label);
     }
 
     let animated_root = animated.root();

@@ -10,7 +10,7 @@ use xgpui_luma_style::{PartId, PartView, box_shadows};
 use crate::controls::button::{ButtonContentFace, ButtonRenderModel, ButtonTemplate, button_content_context};
 use crate::controls::button_family::ButtonFamilyRole;
 use crate::controls::choice::styled::{
-    ChoiceData, StyledChoiceTemplate, focus_adorner, hsl, label_style, length, transparent,
+    ChoiceData, StyledChoiceTemplate, focus_adorner, hsl, label_adorner, label_style, length, transparent,
 };
 use crate::controls::switch::{SwitchData, SwitchOrientation};
 use crate::infra::shadow_layout::should_paint_shadow;
@@ -177,17 +177,17 @@ impl ChoiceData for SwitchData {
         if matches!(model.role, ButtonFamilyRole::Icon) {
             control = control.child(track);
         } else {
-            let baseline = length(root, "label_baseline_shift");
-            let label = div().mt(px(baseline)).child((model.content)(&content_model, cx));
-            control = control
-                .gap(px(gap))
-                .text_color(label_color)
-                .text_size(px(typography.size))
-                .line_height(px(typography.line_height))
-                .font_family(font_family)
-                .font_weight(typography.weight)
-                .child(track)
-                .child(label);
+            let label = (model.content)(&content_model, cx);
+            control = label_adorner(root, cx).wrap(
+                control
+                    .text_color(label_color)
+                    .text_size(px(typography.size))
+                    .line_height(px(typography.line_height))
+                    .font_family(font_family)
+                    .font_weight(typography.weight),
+                track,
+                label,
+            );
         }
 
         let mut root_element = template.apply_modifiers(control, model);

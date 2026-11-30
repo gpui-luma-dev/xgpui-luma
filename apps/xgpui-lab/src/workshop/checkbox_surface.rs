@@ -6,8 +6,10 @@ use gpui::{AnyElement, AnyView, App, Context, SharedString, Subscription, Window
 use xgpui_luma::controls::button::{ButtonRenderModel, ButtonTemplate};
 use xgpui_luma::controls::checkbox::{self, CheckboxData, CheckboxEvent, StyledCheckboxTemplate};
 use xgpui_luma::prelude::HasPresenter;
+use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupItem};
 use xgpui_luma::style::lss::Theme;
 
+use super::direction_option::direction_picker;
 use super::surface_page::ControlSide;
 use crate::theme::Look;
 use super::pinned_template::{Pin, PinnedTemplate};
@@ -17,13 +19,21 @@ use super::surface_control::{OnSurfaceEvent, StateSet, SurfaceControl, SurfaceEv
 const LABEL: &str = "Apply";
 
 pub(super) struct CheckboxSurface {
+    direction: ControlGroup<ControlGroupItem>,
     checkbox: checkbox::Checkbox,
 }
 
 impl CheckboxSurface {
-    pub(super) fn make(_look: &Arc<Look>, cx: &mut Context<ControlSide>) -> Box<dyn SurfaceControl> {
+    /// The reading-direction option, for tests.
+    #[cfg(all(test, feature = "test-support"))]
+    pub(super) fn direction(&self) -> ControlGroup<ControlGroupItem> {
+        self.direction.clone()
+    }
+
+    pub(super) fn make(look: &Arc<Look>, cx: &mut Context<ControlSide>) -> Box<dyn SurfaceControl> {
         let checkbox = checkbox::new("workshop-sdk-checkbox").content(|_, _| div().child(LABEL)).spawn(cx);
-        Box::new(Self { checkbox })
+        let direction = direction_picker(look, "workshop-checkbox-direction", cx);
+        Box::new(Self { direction, checkbox })
     }
 
     /// The SDK checkbox, for tests.
@@ -108,6 +118,11 @@ impl SurfaceControl for CheckboxSurface {
             ..Default::default()
         };
         StyledCheckboxTemplate::new(theme.clone()).render(&model, window, cx).into_any_element()
+    }
+
+    /// The reading direction the label sits by (app-wide while it is on).
+    fn options(&self) -> Option<AnyElement> {
+        Some(self.direction.clone().into_any_element())
     }
 
     #[cfg(all(test, feature = "test-support"))]

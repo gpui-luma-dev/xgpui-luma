@@ -9,10 +9,12 @@ use xgpui_luma::controls::radio_button::{
     self, RadioButtonData, RadioButtonEvent, StyledRadioButtonTemplate, default_radio_button_template,
 };
 use xgpui_luma::prelude::HasPresenter;
+use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupItem};
 use xgpui_luma::style::lss::Theme;
 
 use super::pinned_template::{Pin, PinnedTemplate};
 use super::surface_control::{OnSurfaceEvent, StateSet, SurfaceControl, SurfaceEvent};
+use super::direction_option::direction_picker;
 use super::surface_page::ControlSide;
 use crate::theme::Look;
 
@@ -20,13 +22,21 @@ use crate::theme::Look;
 const LABEL: &str = "Quality";
 
 pub(super) struct RadioButtonSurface {
+    direction: ControlGroup<ControlGroupItem>,
     radio: radio_button::RadioButton,
 }
 
 impl RadioButtonSurface {
-    pub(super) fn make(_look: &Arc<Look>, cx: &mut Context<ControlSide>) -> Box<dyn SurfaceControl> {
+    /// The reading-direction option, for tests.
+    #[cfg(all(test, feature = "test-support"))]
+    pub(super) fn direction(&self) -> ControlGroup<ControlGroupItem> {
+        self.direction.clone()
+    }
+
+    pub(super) fn make(look: &Arc<Look>, cx: &mut Context<ControlSide>) -> Box<dyn SurfaceControl> {
         let radio = radio_button::new("workshop-sdk-radio-button").content(|_, _| div().child(LABEL)).spawn(cx);
-        Box::new(Self { radio })
+        let direction = direction_picker(look, "workshop-radio-direction", cx);
+        Box::new(Self { direction, radio })
     }
 
     /// The SDK radio button, for tests.
@@ -107,6 +117,11 @@ impl SurfaceControl for RadioButtonSurface {
             ..Default::default()
         };
         StyledRadioButtonTemplate::new(theme.clone()).render(&model, window, cx).into_any_element()
+    }
+
+    /// The reading direction the label sits by (app-wide while it is on).
+    fn options(&self) -> Option<AnyElement> {
+        Some(self.direction.clone().into_any_element())
     }
 
     #[cfg(all(test, feature = "test-support"))]
