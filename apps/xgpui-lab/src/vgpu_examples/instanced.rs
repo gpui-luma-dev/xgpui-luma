@@ -4,7 +4,7 @@
 //! Ported from the vgpu example https://vgpu.sh/examples/instanced-rendering: the cube geometry,
 //! the instance layout (position, color, seed), the hashed instance colors, the vertex-shader
 //! tumble, the orbiting camera and the 50³ / 100³ choice follow that example.
-use super::{Core, Pipe, Scene, bytes, cell_hash, group_digits, view_projection};
+use super::{Core, Pipe, Scene, bytes, cell_hash, framed, group_digits, view_projection};
 use anyhow::Result;
 use xgpui_gpu_interop::wgpu;
 
@@ -194,8 +194,9 @@ impl Scene for Instanced {
     fn record(&mut self, core: &Core, pass: &mut wgpu::RenderPass<'_>, time: f32) {
         let radius = self.extent * 1.55;
         let angle = time * 0.06 + 0.55;
-        let eye = [angle.cos() * radius, radius * 0.62, angle.sin() * radius];
-        self.pipe.write(core, &view_projection(eye, radius * 4.), time, 0.);
+        let bound = self.extent * 0.866 + 0.31;
+        let (eye, far) = framed(core, [angle.cos() * radius, radius * 0.62, angle.sin() * radius], radius * 4., bound);
+        self.pipe.write(core, &view_projection(eye, far, core.aspect(), core.view_scale()), time, 0.);
         pass.set_pipeline(&self.pipe.pipeline);
         pass.set_bind_group(0, &self.pipe.bind_group, &[]);
         pass.set_vertex_buffer(0, self.mesh.slice(..));
@@ -239,7 +240,8 @@ mod tests {
         }
         // The origin is in front of the orbiting camera, at the centre of the view.
         let radius = 32. * 1.55;
-        let vp = view_projection([radius * 0.55_f32.cos(), radius * 0.62, radius * 0.55_f32.sin()], radius * 4.);
+        let vp =
+            view_projection([radius * 0.55_f32.cos(), radius * 0.62, radius * 0.55_f32.sin()], radius * 4., 1.6, 1.);
         let clip: Vec<f32> = (0..4).map(|r| vp[3][r]).collect();
         assert!(clip[3] > 0. && (0. ..=1.).contains(&(clip[2] / clip[3])));
         assert!((clip[0] / clip[3]).abs() < 1e-3 && (clip[1] / clip[3]).abs() < 1e-3);

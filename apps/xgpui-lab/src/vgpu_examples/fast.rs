@@ -13,7 +13,7 @@
 //!
 //! Not done yet (each changes what is drawn or needs more machinery): frustum and occlusion
 //! culling with indirect draws, and point impostors for sub-pixel cubes.
-use super::{Core, Pipe, Scene, bytes, group_digits, view_projection};
+use super::{Core, Pipe, Scene, bytes, framed, group_digits, view_projection};
 use anyhow::Result;
 use xgpui_gpu_interop::wgpu;
 
@@ -294,8 +294,10 @@ impl Scene for InstancedFast {
         let extent = self.side as f32 * 0.64;
         let radius = extent * 1.55;
         let angle = time * 0.06 + 0.55;
-        let eye = [angle.cos() * radius, radius * 0.62, angle.sin() * radius];
-        self.pipe.write(core, &view_projection(eye, radius * 4.), time, self.side as f32);
+        let bound = extent * 0.866 + 0.31;
+        let (eye, far) = framed(core, [angle.cos() * radius, radius * 0.62, angle.sin() * radius], radius * 4., bound);
+        self.pipe
+            .write(core, &view_projection(eye, far, core.aspect(), core.view_scale()), time, self.side as f32);
         let measured = timestamps.is_some();
         let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("cube-rotations"),

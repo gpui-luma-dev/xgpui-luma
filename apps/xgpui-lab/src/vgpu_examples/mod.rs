@@ -10,7 +10,8 @@
 use crate::lab_controls::{Choice, labels};
 use crate::screen::{ComparePane, Hero, LabCard, LabScreen};
 use lucide_svg_static::Icon;
-use xgpui_luma_look_radix::{Badge, BadgeVariant};
+use xgpui_luma::{controls::switch::Switch, prelude::HasPresenter};
+use xgpui_luma_look_radix::{self as radix, Badge, BadgeVariant};
 use anyhow::{Context as _, Result};
 use futures::{
     StreamExt as _,
@@ -40,13 +41,20 @@ const BACKEND: (wgpu::Backends, &str) = (wgpu::Backends::VULKAN, "Vulkan");
 #[cfg(target_os = "windows")]
 const BACKEND: (wgpu::Backends, &str) = (wgpu::Backends::DX12, "D3D12");
 
-/// The stage keeps this aspect ratio; its pixel size follows the page (see `Command::Size`).
-const WIDTH: u32 = 960;
-const HEIGHT: u32 = 600;
 /// Until the page reports its size.
 const INITIAL_SIZE: (u32, u32) = (1920, 1200);
 const MAX_WIDTH: u32 = 3840;
-const MIN_WIDTH: u32 = 640;
+const MIN_WIDTH: u32 = 320;
+const MAX_HEIGHT: u32 = 2400;
+const MIN_HEIGHT: u32 = 200;
+/// Layout pixels the page needs above and below the stage, so the stage plus the caption and
+/// controls fill one screen. The stage never gets shorter than the minimum.
+const STAGE_RESERVED: f32 = 420.;
+/// The standard stage: this many layout pixels wide at 16:10, centered. It only grows when the
+/// user chooses Fill window.
+const STANDARD_STAGE_WIDTH: f32 = 960.;
+const STANDARD_ASPECT: f32 = 1.6;
+const MIN_STAGE_HEIGHT: f32 = 480.;
 /// A resize is applied once the requested size has been stable this long.
 const RESIZE_SETTLE: Duration = Duration::from_millis(150);
 /// MSAA sample count for pages that do not offer a choice.
@@ -197,8 +205,9 @@ fn mul(a: &Mat4, b: &Mat4) -> Mat4 {
 }
 
 /// The examples' camera: `fov` 42°, looking at the origin from `eye`.
-fn view_projection(eye: [f32; 3], far: f32) -> Mat4 {
-    let aspect = WIDTH as f32 / HEIGHT as f32;
+/// `scale` > 1 widens the field of view in proportion, so a larger surface shows the same picture
+/// at the same pixel size with more around it, instead of enlarging it.
+fn view_projection(eye: [f32; 3], far: f32, aspect: f32, scale: f32) -> Mat4 {
     let near = 0.1_f32;
     let f = normalize([-eye[0], -eye[1], -eye[2]]);
     let s = normalize(cross(f, [0., 1., 0.]));
@@ -209,7 +218,7 @@ fn view_projection(eye: [f32; 3], far: f32) -> Mat4 {
         [s[2], u[2], -f[2], 0.],
         [-dot(s, eye), -dot(u, eye), dot(f, eye), 1.],
     ];
-    let fy = 1. / (42_f32.to_radians() / 2.).tan();
+    let fy = 1. / ((42_f32.to_radians() / 2.).tan() * scale);
     let mut projection = [[0.; 4]; 4];
     projection[0][0] = fy / aspect;
     projection[1][1] = fy;
@@ -223,6 +232,26 @@ fn view_projection(eye: [f32; 3], far: f32) -> Mat4 {
 fn cell_hash(x: u32, y: u32, z: u32) -> u32 {
     let h = (x + 11).wrapping_mul(73856093) ^ (y + 17).wrapping_mul(19349663) ^ (z + 23).wrapping_mul(83492791);
     h ^ (h >> 13)
+}
+
+/// The camera always frames the whole scene: a sphere of `bound` around the origin, with a margin.
+/// The eye moves straight back, never closer, until the sphere fits both the vertical and the
+/// horizontal field of view with `FIT_MARGIN` to spare, so nothing touches the edge of the
+/// rendering as the cubes tumble. The far plane scales with it.
+fn framed(core: &Core, eye: [f32; 3], far: f32, bound: f32) -> ([f32; 3], f32) {
+    fit_eye(eye, far, bound, core.frame_aspect())
+}
+
+/// How much larger than the bounding sphere the view is, so the scene never touches the edge.
+const FIT_MARGIN: f32 = 1.12;
+
+fn fit_eye(eye: [f32; 3], far: f32, bound: f32, aspect: f32) -> ([f32; 3], f32) {
+    let distance = (eye[0] * eye[0] + eye[1] * eye[1] + eye[2] * eye[2]).sqrt();
+    let half_vertical = 42_f32.to_radians() / 2.;
+    let half_horizontal = (half_vertical.tan() * aspect).atan();
+    let needed = bound * FIT_MARGIN / half_vertical.min(half_horizontal).sin();
+    let scale = (needed / distance).max(1.);
+    ([eye[0] * scale, eye[1] * scale, eye[2] * scale], far * scale)
 }
 
 fn srgb_to_linear(c: f64) -> f64 {
@@ -335,6 +364,10 @@ struct Core {
     target: WgpuSurfaceTarget,
     format: wgpu::TextureFormat,
     size: (u32, u32),
+    /// Height in pixels of the standard 16:10 frame the scene is fitted to, or `None` to fit the
+    /// scene to the whole surface (Fit to workspace). With a standard frame the picture keeps that
+    /// frame's pixel size however large the surface is.
+    standard: Option<u32>,
     depth: wgpu::TextureView,
     /// Multisampled color, resolved into the presented slot each frame; `None` renders straight
     /// into the slot (1 sample).
@@ -392,6 +425,7 @@ impl Core {
             target,
             format,
             size: INITIAL_SIZE,
+            standard: Some(INITIAL_SIZE.1),
             depth,
             msaa,
             samples,
@@ -445,6 +479,25 @@ impl Core {
         (self.depth, self.msaa) = Self::attachments(&self.device, self.format, size, self.samples);
         self.size = size;
         Ok(())
+    }
+
+    /// Width over height of the presented surface, which the camera's projection follows.
+    /// The aspect ratio the scene is fitted to: the standard frame's, or the whole surface's.
+    fn frame_aspect(&self) -> f32 {
+        if self.standard.is_some() {
+            STANDARD_ASPECT
+        } else {
+            self.aspect()
+        }
+    }
+
+    /// How much the field of view is widened so the standard frame keeps its pixel size.
+    fn view_scale(&self) -> f32 {
+        self.standard.map_or(1., |height| (self.size.1 as f32 / height as f32).max(1.))
+    }
+
+    fn aspect(&self) -> f32 {
+        self.size.0 as f32 / self.size.1 as f32
     }
 
     /// GPU time of the last measured frame, in milliseconds.
@@ -646,8 +699,9 @@ struct Snapshot {
 
 enum Command {
     Option(u32),
-    /// The stage's size in device pixels.
-    Size((u32, u32)),
+    /// The workspace's size in device pixels, and the height of the standard frame inside it
+    /// (`None`: fit the scene to the whole workspace).
+    Size((u32, u32), Option<u32>),
     /// The window's display refresh interval.
     Interval(Duration),
 }
@@ -706,29 +760,34 @@ fn run(
     let mut fps = 0.;
     let mut next_frame = Instant::now();
     let mut interval = DEFAULT_INTERVAL;
-    let mut pending_size: Option<((u32, u32), Instant)> = None;
+    let mut pending_size: Option<((u32, u32), Option<u32>, Instant)> = None;
     loop {
         loop {
             match commands.try_recv() {
                 Ok(Command::Option(value)) => scene.set_option(&core, value),
-                Ok(Command::Size(size)) => {
-                    pending_size = (size != core.size).then(|| (size, Instant::now()));
+                Ok(Command::Size(size, standard)) => {
+                    pending_size =
+                        ((size, standard) != (core.size, core.standard)).then(|| (size, standard, Instant::now()));
                 }
                 Ok(Command::Interval(next)) => interval = next,
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => return Ok(()),
             }
         }
-        if let Some((size, since)) = pending_size
+        if let Some((size, standard, since)) = pending_size
             && since.elapsed() >= RESIZE_SETTLE
         {
             pending_size = None;
-            core.resize(size)?;
-            let notify = wake.clone();
-            core.target.surface().on_present(move || {
-                let _ = notify.unbounded_send(());
-            });
-            window_presents = core.target.surface().stats().presents;
+            // The size and the standard frame change together, so the picture never jumps.
+            core.standard = standard;
+            if size != core.size {
+                core.resize(size)?;
+                let notify = wake.clone();
+                core.target.surface().on_present(move || {
+                    let _ = notify.unbounded_send(());
+                });
+                window_presents = core.target.surface().stats().presents;
+            }
         }
         if !core.frame(scene.as_mut())? {
             std::thread::sleep(Duration::from_millis(1));
@@ -758,11 +817,12 @@ fn run(
     }
 }
 
-/// The surface size for a stage `width` device pixels wide: multiples of 8 so a drag does not
-/// rebuild at every pixel, within bounds, at the stage's aspect ratio.
-fn stage_pixels(width: u32) -> (u32, u32) {
-    let width = ((width + 4) / 8 * 8).clamp(MIN_WIDTH, MAX_WIDTH);
-    (width, (width * HEIGHT / WIDTH).div_ceil(2) * 2)
+/// The surface size for a stage of `width` × `height` device pixels: multiples of 8 so a drag
+/// does not rebuild at every pixel, within bounds. The surface follows the stage's own aspect
+/// ratio, and the camera's projection follows the surface.
+fn stage_pixels((width, height): (u32, u32)) -> (u32, u32) {
+    let round = |value: u32| (value + 4) / 8 * 8;
+    (round(width).clamp(MIN_WIDTH, MAX_WIDTH), round(height).clamp(MIN_HEIGHT, MAX_HEIGHT))
 }
 
 fn group_digits(n: u32) -> String {
@@ -783,6 +843,9 @@ pub struct Page {
     count: Choice,
     colors: Choice,
     rendering: Choice,
+    /// Fit the rendering to the whole workspace instead of the standard size (off by default).
+    fit_switch: Switch,
+    fill: bool,
     msaa: Choice,
     /// MSAA samples for the Instanced page; Batch always uses `DEFAULT_SAMPLES`.
     samples: u32,
@@ -794,7 +857,7 @@ pub struct Page {
     interval: Option<Duration>,
     /// The stage's device-pixel size as last painted, and the size last sent to the worker.
     stage_size: Rc<Cell<(u32, u32)>>,
-    sent_size: Option<(u32, u32)>,
+    sent_size: Option<((u32, u32), Option<u32>)>,
     error: Option<String>,
 }
 impl Page {
@@ -831,6 +894,16 @@ impl Page {
                 cx.notify();
             },
         );
+        let fit_switch = radix::Switch::new("vgpu-fit-workspace")
+            .look(&look)
+            .label("Fit to workspace")
+            .checked(false)
+            .on_value_changed(cx, |this: &mut Self, fit, cx| {
+                // The next frame tells the engine, which keeps running.
+                this.fill = fit;
+                cx.notify();
+            })
+            .spawn(cx);
         let rendering = Choice::new(
             "vgpu-rendering",
             "Rendering",
@@ -863,6 +936,8 @@ impl Page {
             count,
             colors,
             rendering,
+            fit_switch,
+            fill: false,
             msaa,
             samples: DEFAULT_SAMPLES,
             optimized: false,
@@ -922,15 +997,29 @@ impl Render for Page {
             runtime.send(Command::Interval(interval));
             self.interval = Some(interval);
         }
-        // Render at the pixels the stage covers, not at a fixed size that gets stretched.
+        // The rendering covers the whole workspace, at the workspace's pixels. Unless Fit to
+        // workspace is on, the picture keeps the standard 16:10 frame's size inside it.
         let wanted = self.stage_size.get();
-        if wanted.0 > 0
-            && self.sent_size != Some(wanted)
-            && let Some(runtime) = &self.runtime
-        {
-            runtime.send(Command::Size(stage_pixels(wanted.0)));
-            self.sent_size = Some(wanted);
+        if wanted.0 > 0 && wanted.1 > 0 {
+            let standard = (!self.fill).then(|| {
+                let width = (STANDARD_STAGE_WIDTH * window.scale_factor())
+                    .min(wanted.0 as f32)
+                    .min(wanted.1 as f32 * STANDARD_ASPECT);
+                (width / STANDARD_ASPECT).round() as u32
+            });
+            let target = (stage_pixels(wanted), standard);
+            if self.sent_size != Some(target)
+                && let Some(runtime) = &self.runtime
+            {
+                runtime.send(Command::Size(target.0, target.1));
+                self.sent_size = Some(target);
+            }
         }
+        // The workspace is the panel the rendering lives in. It grows with the window in both
+        // directions, but never below what the standard rendering needs.
+        let workspace_height = (f32::from(window.viewport_size().height) - STAGE_RESERVED)
+            .max(MIN_STAGE_HEIGHT)
+            .max(STANDARD_STAGE_WIDTH / STANDARD_ASPECT);
         let stage_size = self.stage_size.clone();
         let snapshot = self.runtime.as_ref().map(Runtime::snapshot).unwrap_or_default();
         let error = self.error.clone().or(snapshot.error.clone());
@@ -954,9 +1043,10 @@ impl Render for Page {
                     });
                 }
             },
-        )
-        .aspect_ratio(WIDTH as f32 / HEIGHT as f32)
-        .w_full();
+        );
+        // The black workspace always fills the panel; what the switch changes is the picture inside
+        // it (see `Core::standard`).
+        let stage = div().w_full().h(px(workspace_height)).child(stage.size_full());
 
         let starting = snapshot.facts.is_empty();
         let samples = if snapshot.samples > 1 {
@@ -995,7 +1085,7 @@ impl Render for Page {
         };
         let kind = self.kind;
         let mut note = String::from(
-            "Color reads the same numbers as sRGB or as Display P3, so P3 looks more saturated on a wide-gamut display. Changing it restarts the engine, because the surface format and every pipeline depend on it.",
+            "The black workspace fills the panel, and the camera always frames the whole scene with a margin, so no corner is cropped. The scene keeps the size of the standard 16:10 frame however large the window gets; Fit to workspace, off by default, scales it up to fill the whole workspace instead. Color reads the same numbers as sRGB or as Display P3, so P3 looks more saturated on a wide-gamut display. Changing it restarts the engine, because the surface format and every pipeline depend on it.",
         );
         if kind == Kind::Instanced {
             note.push_str(
@@ -1003,13 +1093,15 @@ impl Render for Page {
             );
         }
         LabScreen::new(id, self.look.clone())
+            .full_width(true)
             .crumb("xgpui-gpu-interop", kind.title())
             .title(kind.title())
             .lede(kind.lede())
-            .hero(Hero::stage(ComparePane::new(kind.title(), div().w(px(960.)).max_w_full().mx_auto().child(stage)).subtitle(kind.scene_subtitle(optimized)).badge(badge)))
+            .hero(Hero::stage(ComparePane::new(kind.title(), stage).subtitle(kind.scene_subtitle(optimized)).badge(badge)))
             .caption(caption.join(" · "))
             .notice(error)
             .control(self.colors.clone())
+            .control(self.fit_switch.clone())
             .when(kind == Kind::Instanced, |screen| screen.control(self.rendering.clone()).control(self.msaa.clone()).control(self.count.clone()))
             .cards([
                 LabCard::new("Scene")
@@ -1115,5 +1207,53 @@ mod tests {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod fit_tests {
+    use super::*;
+
+    /// The camera moves straight back until the bounding sphere, with a margin, is inside the
+    /// narrower field of view, never closer, and scales the far plane with it.
+    /// A view scale widens the field of view so a point keeps its pixel position (relative to the
+    /// surface's center, in pixels) when the surface grows by the same factor.
+    #[::core::prelude::v1::test]
+    fn view_scale_keeps_the_picture_at_the_same_pixel_size() {
+        let (eye, far) = ([30., 10., 20.], 400.);
+        let project = |scale: f32, point: [f32; 3]| {
+            let vp = view_projection(eye, far, 1.6, scale);
+            let clip: Vec<f32> =
+                (0..4).map(|row| (0..3).map(|c| vp[c][row] * point[c]).sum::<f32>() + vp[3][row]).collect();
+            (clip[0] / clip[3], clip[1] / clip[3])
+        };
+        let point = [2., 1., -3.];
+        let (x1, y1) = project(1., point);
+        let (x2, y2) = project(2., point);
+        // Twice the surface, twice the field of view: the NDC position halves, the pixel one is equal.
+        assert!((x1 - 2. * x2).abs() < 1e-4 && (y1 - 2. * y2).abs() < 1e-4);
+    }
+
+    #[::core::prelude::v1::test]
+    fn fit_eye_frames_the_bounding_sphere_without_moving_closer() {
+        let eye = [30., 10., 20.];
+        let length = |v: [f32; 3]| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        let half_vertical = 21_f32;
+        let narrow_horizontal = (half_vertical.to_radians().tan() * 0.5).atan().to_degrees();
+        for (aspect, narrow) in [(1.6_f32, half_vertical), (2.4, half_vertical), (0.5, narrow_horizontal)] {
+            let bound = 20.;
+            let (fitted, far) = fit_eye(eye, 100., bound, aspect);
+            // The sphere's angular radius from the fitted eye equals the narrow half-angle.
+            let seen = (bound / length(fitted)).asin().to_degrees();
+            let expected = (narrow.to_radians().sin() / FIT_MARGIN).asin().to_degrees();
+            assert!((seen - expected).abs() < 0.01, "aspect {aspect}: {seen} vs {expected}");
+            let scale = length(fitted) / length(eye);
+            assert!(scale > 1.);
+            assert!((far / 100. - scale).abs() < 1e-4);
+            // Same direction as the original eye.
+            assert!((0..3).all(|i| (fitted[i] - eye[i] * scale).abs() < 1e-3));
+        }
+        // A camera already far enough away is left alone.
+        assert_eq!(fit_eye([300., 100., 200.], 400., 20., 1.6), ([300., 100., 200.], 400.));
     }
 }

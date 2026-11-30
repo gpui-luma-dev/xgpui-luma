@@ -4,7 +4,7 @@
 //! pyramids, octahedra and icosahedra, chosen by `(x + 2y + 3z) % 4`) are packed into one vertex
 //! buffer as four contiguous ranges, each drawn by its own draw call. The draws are recorded into a
 //! render bundle once; per frame only the camera uniform changes.
-use super::{Core, DEPTH_FORMAT, Pipe, Scene, bytes, group_digits, normalize, cross, view_projection};
+use super::{Core, DEPTH_FORMAT, Pipe, Scene, bytes, cross, framed, group_digits, normalize, view_projection};
 use anyhow::Result;
 use xgpui_gpu_interop::wgpu;
 
@@ -63,6 +63,8 @@ fn to_output(c: vec3f) -> vec3f {
 
 type Vec3 = [f32; 3];
 const GRID: i32 = 16;
+/// Radius of a sphere around the origin that holds every shape.
+const BOUND: f32 = 7.5 * 1.7321 + 0.5;
 const KINDS: [&str; 4] = ["cubes", "pyramids", "octahedra", "icosahedra"];
 
 fn sub(a: Vec3, b: Vec3) -> Vec3 {
@@ -234,8 +236,8 @@ impl Batch {
 impl Scene for Batch {
     fn record(&mut self, core: &Core, pass: &mut wgpu::RenderPass<'_>, time: f32) {
         let angle = time * 0.06 + 0.55;
-        let eye = [angle.cos() * 24.8, 15.4, angle.sin() * 24.8];
-        self.pipe.write(core, &view_projection(eye, 100.), time, 0.);
+        let (eye, far) = framed(core, [angle.cos() * 24.8, 15.4, angle.sin() * 24.8], 100., BOUND);
+        self.pipe.write(core, &view_projection(eye, far, core.aspect(), core.view_scale()), time, 0.);
         pass.execute_bundles([&self.bundle]);
     }
 
