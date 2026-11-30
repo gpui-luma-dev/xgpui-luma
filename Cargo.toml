@@ -129,9 +129,6 @@ opt-level = 3
 [profile.dev.package.usvg]
 opt-level = 3
 
-[profile.dev.package.rustybuzz]
-opt-level = 3
-
 [profile.dev.package.ttf-parser]
 opt-level = 3
 

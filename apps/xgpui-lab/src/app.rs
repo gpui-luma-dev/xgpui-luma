@@ -48,6 +48,7 @@ const REGISTRY: &[&Definition] = &[
     &crate::compositions::APP,
     &crate::gradient_builder::APP,
     &crate::standalone_benchmarks::APP,
+    &crate::vgpu_examples::APP,
     &crate::canvas_lab::APP,
     &crate::color_lab::APP,
     &crate::curve_lab::APP,
