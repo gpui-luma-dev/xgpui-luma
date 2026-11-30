@@ -82,7 +82,7 @@ tokens {
     textarea_scrollbar_inset    = 2
     scrollbar_width             = 12
     composition_underline_width = 1
-    label_baseline              = 1
+    label_baseline              = 0
     drag_offset                 = 12
     drag_preview_width          = 220
     drag_padding_x              = 12
