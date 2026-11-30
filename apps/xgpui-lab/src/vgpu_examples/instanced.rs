@@ -4,7 +4,7 @@
 //! Ported from the vgpu example https://vgpu.sh/examples/instanced-rendering: the cube geometry,
 //! the instance layout (position, color, seed), the hashed instance colors, the vertex-shader
 //! tumble, the orbiting camera and the 50³ / 100³ choice follow that example.
-use super::{Core, Pipe, Scene, bytes, group_digits, view_projection};
+use super::{Core, Pipe, Scene, bytes, cell_hash, group_digits, view_projection};
 use anyhow::Result;
 use xgpui_gpu_interop::wgpu;
 
@@ -83,17 +83,13 @@ fn fs_main(input: VertexOut) -> @location(0) vec4f {
 "#;
 
 /// `n³` instances of (position xyz, color rgb, seed), seven floats each.
-fn make_instances(n: u32) -> Vec<f32> {
+pub(super) fn make_instances(n: u32) -> Vec<f32> {
     let mut data = Vec::with_capacity((n as usize).pow(3) * 7);
     let center = (n - 1) as f32 * 0.5;
     for z in 0..n {
         for y in 0..n {
             for x in 0..n {
-                let h = ((x + 11) as i32).wrapping_mul(73856093)
-                    ^ ((y + 17) as i32).wrapping_mul(19349663)
-                    ^ ((z + 23) as i32).wrapping_mul(83492791);
-                let h = h as u32;
-                let h = h ^ (h >> 13);
+                let h = cell_hash(x, y, z);
                 let hue = (h % 1024) as f32 / 1024.;
                 let color = if hue < 0.34 {
                     [0.08, 0.7 + hue * 0.6, 1.]
@@ -118,7 +114,7 @@ fn make_instances(n: u32) -> Vec<f32> {
 }
 
 /// 36 vertices of (position, normal) for a cube of half-extent 0.18.
-fn cube_vertices() -> Vec<f32> {
+pub(super) fn cube_vertices() -> Vec<f32> {
     // Each row is a face normal followed by its four winding-ordered corners.
     const FACES: [[f32; 15]; 6] = [
         [1., 0., 0., 1., -1., -1., 1., 1., -1., 1., 1., 1., 1., -1., 1.],
@@ -199,7 +195,7 @@ impl Scene for Instanced {
         let radius = self.extent * 1.55;
         let angle = time * 0.06 + 0.55;
         let eye = [angle.cos() * radius, radius * 0.62, angle.sin() * radius];
-        self.pipe.write(core, &view_projection(eye, radius * 4.), time);
+        self.pipe.write(core, &view_projection(eye, radius * 4.), time, 0.);
         pass.set_pipeline(&self.pipe.pipeline);
         pass.set_bind_group(0, &self.pipe.bind_group, &[]);
         pass.set_vertex_buffer(0, self.mesh.slice(..));
@@ -216,7 +212,11 @@ impl Scene for Instanced {
     }
 
     fn facts(&self) -> Vec<(&'static str, String)> {
-        vec![("instances", group_digits(self.instance_count)), ("draw call", "1".into())]
+        vec![
+            ("instances", group_digits(self.instance_count)),
+            ("draw call", "1".into()),
+            ("path", "reference".into()),
+        ]
     }
 }
 impl Drop for Instanced {

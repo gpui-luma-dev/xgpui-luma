@@ -235,7 +235,7 @@ impl Scene for Batch {
     fn record(&mut self, core: &Core, pass: &mut wgpu::RenderPass<'_>, time: f32) {
         let angle = time * 0.06 + 0.55;
         let eye = [angle.cos() * 24.8, 15.4, angle.sin() * 24.8];
-        self.pipe.write(core, &view_projection(eye, 100.), time);
+        self.pipe.write(core, &view_projection(eye, 100.), time, 0.);
         pass.execute_bundles([&self.bundle]);
     }
 

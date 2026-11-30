@@ -1,4 +1,4 @@
-//! vgpu examples ported to the Lab: Instanced Rendering and Batch Rendering.
+//! vgpu examples ported to the Lab: Instanced Rendering (with an optimized path) and Batch Rendering.
 //!
 //! Both are 3D scenes drawn by an independent wgpu engine on a worker thread into a shared
 //! `EngineSurface`, which the page paints beside ordinary controls. The scenes differ only in
@@ -20,13 +20,17 @@ use gpui::{prelude::*, *};
 use std::{
     cell::Cell,
     rc::Rc,
-    sync::{Arc, Mutex, mpsc},
+    sync::{
+        Arc, Mutex, mpsc,
+        atomic::{AtomicU8, Ordering},
+    },
     time::{Duration, Instant},
 };
 use xgpui_gpu_interop::{AcquireError, EngineSurface, SurfaceDesc, SurfaceFormat, WgpuSurfaceTarget, wgpu};
 use xgpui_luma_look_radix::Look;
 
 mod batch;
+mod fast;
 mod instanced;
 
 #[cfg(target_os = "macos")]
@@ -119,10 +123,11 @@ impl Kind {
             }
         }
     }
-    fn scene_subtitle(self) -> &'static str {
-        match self {
-            Self::Instanced => "One mesh · one instance stream",
-            Self::Batch => "Four ranges · one bundle",
+    fn scene_subtitle(self, optimized: bool) -> &'static str {
+        match (self, optimized) {
+            (Self::Instanced, false) => "One mesh · one instance stream",
+            (Self::Instanced, true) => "Procedural instances · GPU rotations",
+            (Self::Batch, _) => "Four ranges · one bundle",
         }
     }
     fn source(self) -> &'static str {
@@ -138,8 +143,9 @@ impl Kind {
             Self::Batch => 0,
         }
     }
-    fn build(self, core: &Core, option: u32) -> Result<Box<dyn Scene>> {
+    fn build(self, core: &Core, option: u32, optimized: bool) -> Result<Box<dyn Scene>> {
         Ok(match self {
+            Self::Instanced if optimized => Box::new(fast::InstancedFast::new(core, option)?),
             Self::Instanced => Box::new(instanced::Instanced::new(core, option)?),
             Self::Batch => Box::new(batch::Batch::new(core)?),
         })
@@ -148,6 +154,17 @@ impl Kind {
 
 /// What a scene provides to the shared engine.
 trait Scene {
+    /// Work before the render pass (a compute pass, say). `timestamps` is `Some` when this frame
+    /// measures GPU time; return `true` if the scene wrote them.
+    fn prepare(
+        &mut self,
+        _core: &Core,
+        _encoder: &mut wgpu::CommandEncoder,
+        _time: f32,
+        _timestamps: Option<wgpu::ComputePassTimestampWrites<'_>>,
+    ) -> bool {
+        false
+    }
     /// Write this frame's uniforms and record its draws into `pass`.
     fn record(&mut self, core: &Core, pass: &mut wgpu::RenderPass<'_>, time: f32);
     /// Change the scene's one option (the instance side length for Instanced).
@@ -201,6 +218,12 @@ fn view_projection(eye: [f32; 3], far: f32) -> Mat4 {
     mul(&projection, &view)
 }
 
+/// The hash the instanced scenes derive each cube's color and seed from.
+fn cell_hash(x: u32, y: u32, z: u32) -> u32 {
+    let h = (x + 11).wrapping_mul(73856093) ^ (y + 17).wrapping_mul(19349663) ^ (z + 23).wrapping_mul(83492791);
+    h ^ (h >> 13)
+}
+
 fn srgb_to_linear(c: f64) -> f64 {
     if c <= 0.04045 {
         c / 12.92
@@ -211,6 +234,97 @@ fn srgb_to_linear(c: f64) -> f64 {
 
 fn bytes(values: &[f32]) -> Vec<u8> {
     values.iter().flat_map(|v| v.to_ne_bytes()).collect()
+}
+
+/// GPU time of the last measured frame, from timestamp queries: slots 0/1 bracket the render pass
+/// and 2/3 an optional compute pass. One measurement is in flight at a time.
+struct Timing {
+    set: wgpu::QuerySet,
+    resolve: wgpu::Buffer,
+    readback: wgpu::Buffer,
+    /// Nanoseconds per timestamp tick.
+    period: f32,
+    /// 0 idle, 1 mapping, 2 mapped and ready to read.
+    state: Arc<AtomicU8>,
+    compute: bool,
+    gpu_ms: Option<f32>,
+}
+impl Timing {
+    fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+        let buffer = |label, usage| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size: 32,
+                usage,
+                mapped_at_creation: false,
+            })
+        };
+        Self {
+            set: device.create_query_set(&wgpu::QuerySetDescriptor {
+                label: Some("vgpu-timestamps"),
+                ty: wgpu::QueryType::Timestamp,
+                count: 4,
+            }),
+            resolve: buffer(
+                "vgpu-timestamps-resolve",
+                wgpu::BufferUsages::QUERY_RESOLVE | wgpu::BufferUsages::COPY_SRC,
+            ),
+            readback: buffer("vgpu-timestamps-readback", wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST),
+            period: queue.get_timestamp_period(),
+            state: Arc::new(AtomicU8::new(0)),
+            compute: false,
+            gpu_ms: None,
+        }
+    }
+
+    fn idle(&self) -> bool {
+        self.state.load(Ordering::Acquire) == 0
+    }
+
+    /// Read a finished measurement, if there is one.
+    fn collect(&mut self, device: &wgpu::Device) {
+        if self.state.load(Ordering::Acquire) == 1 {
+            let _ = device.poll(wgpu::PollType::Poll);
+        }
+        if self.state.load(Ordering::Acquire) != 2 {
+            return;
+        }
+        let mut ticks = [0u64; 4];
+        {
+            let Ok(view) = self.readback.slice(..).get_mapped_range() else {
+                self.readback.unmap();
+                self.state.store(0, Ordering::Release);
+                return;
+            };
+            for (tick, bytes) in ticks.iter_mut().zip(view.chunks_exact(8)) {
+                *tick = u64::from_ne_bytes(bytes.try_into().expect("eight bytes"));
+            }
+        }
+        self.readback.unmap();
+        let render = ticks[1].saturating_sub(ticks[0]);
+        let compute = if self.compute {
+            ticks[3].saturating_sub(ticks[2])
+        } else {
+            0
+        };
+        self.gpu_ms = Some((render + compute) as f32 * self.period / 1e6);
+        self.state.store(0, Ordering::Release);
+    }
+
+    fn resolve(&mut self, encoder: &mut wgpu::CommandEncoder, compute: bool) {
+        self.compute = compute;
+        encoder.resolve_query_set(&self.set, 0..4, &self.resolve, 0);
+        encoder.copy_buffer_to_buffer(&self.resolve, 0, &self.readback, 0, 32);
+    }
+
+    /// Start reading the resolved timestamps; call after the frame is submitted.
+    fn begin_read(&self) {
+        self.state.store(1, Ordering::Release);
+        let state = self.state.clone();
+        self.readback.slice(..).map_async(wgpu::MapMode::Read, move |result| {
+            state.store(if result.is_ok() { 2 } else { 0 }, Ordering::Release);
+        });
+    }
 }
 
 /// The device, queue, surface target and depth buffer every scene draws with.
@@ -224,6 +338,8 @@ struct Core {
     /// Multisampled color, resolved into the presented slot each frame.
     msaa: wgpu::TextureView,
     mode: Mode,
+    /// GPU timing, where the adapter supports timestamp queries.
+    timing: Option<Timing>,
     /// Shader output transfer: 0 as is, 1 pre-decode for an sRGB-encoding target, 2 sRGB to linear
     /// (the P3 surface holds linear values).
     decode: f32,
@@ -242,17 +358,31 @@ impl Core {
         });
         let adapter = gpui::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
             .with_context(|| format!("no wgpu {} adapter", BACKEND.1))?;
+        // The Linux device comes from the surface target, which does not take extra features.
         #[cfg(target_os = "linux")]
-        let (device, queue) = WgpuSurfaceTarget::request_device(&adapter)?;
+        let (device, queue, timestamps) = {
+            let (device, queue) = WgpuSurfaceTarget::request_device(&adapter)?;
+            (device, queue, false)
+        };
         #[cfg(not(target_os = "linux"))]
-        let (device, queue) = gpui::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-            label: Some("vgpu-examples"),
-            required_features: WgpuSurfaceTarget::required_features(),
-            ..Default::default()
-        }))?;
+        let (device, queue, timestamps) = {
+            let timestamps = adapter.features().contains(wgpu::Features::TIMESTAMP_QUERY);
+            let (device, queue) = gpui::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+                label: Some("vgpu-examples"),
+                required_features: WgpuSurfaceTarget::required_features()
+                    | if timestamps {
+                        wgpu::Features::TIMESTAMP_QUERY
+                    } else {
+                        wgpu::Features::empty()
+                    },
+                ..Default::default()
+            }))?;
+            (device, queue, timestamps)
+        };
         let target = Self::target(&device, &queue, INITIAL_SIZE, mode)?;
         let format = target.format();
         let (depth, msaa) = Self::attachments(&device, format, INITIAL_SIZE);
+        let timing = timestamps.then(|| Timing::new(&device, &queue));
         Ok(Self {
             device,
             queue,
@@ -262,6 +392,7 @@ impl Core {
             depth,
             msaa,
             mode,
+            timing,
             decode: match mode {
                 Mode::P3 => 2.,
                 Mode::Srgb if format.is_srgb() => 1.,
@@ -311,16 +442,41 @@ impl Core {
         Ok(())
     }
 
+    /// GPU time of the last measured frame, in milliseconds.
+    fn gpu_ms(&self) -> Option<f32> {
+        self.timing.as_ref().and_then(|timing| timing.gpu_ms)
+    }
+
     /// Render and present one frame of `scene`; `false` when every slot is in use.
     fn frame(&mut self, scene: &mut dyn Scene) -> Result<bool> {
+        if let Some(timing) = &mut self.timing {
+            timing.collect(&self.device);
+        }
         let slot = match self.target.surface().acquire() {
             Ok(slot) => slot,
             Err(AcquireError::WouldBlock) => return Ok(false),
             Err(error) => return Err(error.into()),
         };
         let view = self.target.texture(&slot)?.create_view(&Default::default());
+        let time = self.start.elapsed().as_secs_f32();
+        let measure = self.timing.as_ref().is_some_and(Timing::idle);
         let mut encoder = self.device.create_command_encoder(&Default::default());
+        let compute = {
+            let core: &Core = &*self;
+            let stamps = core.timing.as_ref().filter(|_| measure).map(|timing| wgpu::ComputePassTimestampWrites {
+                query_set: &timing.set,
+                beginning_of_pass_write_index: Some(2),
+                end_of_pass_write_index: Some(3),
+            });
+            scene.prepare(core, &mut encoder, time, stamps)
+        };
         {
+            let render_stamps =
+                self.timing.as_ref().filter(|_| measure).map(|timing| wgpu::RenderPassTimestampWrites {
+                    query_set: &timing.set,
+                    beginning_of_pass_write_index: Some(0),
+                    end_of_pass_write_index: Some(1),
+                });
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("vgpu-scene"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -345,17 +501,24 @@ impl Core {
                     depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(1.), store: wgpu::StoreOp::Discard }),
                     stencil_ops: None,
                 }),
+                timestamp_writes: render_stamps,
                 ..Default::default()
             });
-            scene.record(&*self, &mut pass, self.start.elapsed().as_secs_f32());
+            scene.record(&*self, &mut pass, time);
+        }
+        if measure && let Some(timing) = &mut self.timing {
+            timing.resolve(&mut encoder, compute);
         }
         self.target.present(slot, [encoder.finish()])?;
+        if measure && let Some(timing) = &self.timing {
+            timing.begin_read();
+        }
         Ok(true)
     }
 }
 
 /// One shader, its pipeline and the uniform block both scenes share:
-/// `viewProjection: mat4x4f, light: vec3f, time: f32, decode: f32`.
+/// `viewProjection: mat4x4f, light: vec3f, time: f32, decode: f32, side: f32`.
 struct Pipe {
     pipeline: wgpu::RenderPipeline,
     uniforms: wgpu::Buffer,
@@ -363,23 +526,38 @@ struct Pipe {
 }
 impl Pipe {
     fn new(core: &Core, label: &str, shader: &str, buffers: &[Option<wgpu::VertexBufferLayout<'_>>]) -> Self {
+        Self::with_extra(core, label, shader, buffers, &[], &[], None)
+    }
+
+    /// `new` plus extra bindings (group 0, binding 1 and up) and optional face culling.
+    fn with_extra(
+        core: &Core,
+        label: &str,
+        shader: &str,
+        buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+        extra_layout: &[wgpu::BindGroupLayoutEntry],
+        extra_bindings: &[wgpu::BindGroupEntry<'_>],
+        cull_mode: Option<wgpu::Face>,
+    ) -> Self {
         let device = &core.device;
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(label),
             source: wgpu::ShaderSource::Wgsl(shader.into()),
         });
+        let mut layout_entries = vec![wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Uniform,
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        }];
+        layout_entries.extend_from_slice(extra_layout);
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some(label),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::FRAGMENT,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            }],
+            entries: &layout_entries,
         });
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some(label),
@@ -401,7 +579,7 @@ impl Pipe {
                 compilation_options: Default::default(),
                 targets: &[Some(core.format.into())],
             }),
-            primitive: Default::default(),
+            primitive: wgpu::PrimitiveState { cull_mode, ..Default::default() },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH_FORMAT,
                 depth_write_enabled: Some(true),
@@ -419,17 +597,20 @@ impl Pipe {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let mut bindings = vec![wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() }];
+        bindings.extend_from_slice(extra_bindings);
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some(label),
             layout: &layout,
-            entries: &[wgpu::BindGroupEntry { binding: 0, resource: uniforms.as_entire_binding() }],
+            entries: &bindings,
         });
         Self { pipeline, uniforms, bind_group }
     }
 
-    fn write(&self, core: &Core, view_projection: &Mat4, time: f32) {
+    /// `side` is the grid side length the optimized instanced path derives its cells from.
+    fn write(&self, core: &Core, view_projection: &Mat4, time: f32, side: f32) {
         let mut values: Vec<f32> = view_projection.iter().flatten().copied().collect();
-        values.extend([LIGHT[0], LIGHT[1], LIGHT[2], time, core.decode, 0., 0., 0.]);
+        values.extend([LIGHT[0], LIGHT[1], LIGHT[2], time, core.decode, side, 0., 0.]);
         core.queue.write_buffer(&self.uniforms, 0, &bytes(&values));
     }
 }
@@ -446,6 +627,8 @@ struct Snapshot {
     facts: Vec<(&'static str, String)>,
     size: (u32, u32),
     fps: f32,
+    /// GPU time of the last measured frame, where timestamp queries are supported.
+    gpu_ms: Option<f32>,
     /// The display's refresh rate the engine is paced to.
     hz: f32,
     error: Option<String>,
@@ -466,13 +649,18 @@ struct Runtime {
     shared: Arc<Mutex<Snapshot>>,
 }
 impl Runtime {
-    fn start(kind: Kind, option: u32, mode: Mode) -> Result<(Self, futures::channel::mpsc::UnboundedReceiver<()>)> {
+    fn start(
+        kind: Kind,
+        option: u32,
+        mode: Mode,
+        optimized: bool,
+    ) -> Result<(Self, futures::channel::mpsc::UnboundedReceiver<()>)> {
         let (commands, receiver) = mpsc::channel();
         let (wake, updates) = unbounded();
         let shared = Arc::new(Mutex::new(Snapshot::default()));
         let output = shared.clone();
         std::thread::Builder::new().name("lab-vgpu-examples".into()).spawn(move || {
-            if let Err(error) = run(kind, option, mode, receiver, &output, &wake) {
+            if let Err(error) = run(kind, option, mode, optimized, receiver, &output, &wake) {
                 output.lock().unwrap_or_else(|e| e.into_inner()).error = Some(format!("{error:#}"));
                 let _ = wake.unbounded_send(());
             }
@@ -491,12 +679,13 @@ fn run(
     kind: Kind,
     option: u32,
     mode: Mode,
+    optimized: bool,
     commands: mpsc::Receiver<Command>,
     output: &Mutex<Snapshot>,
     wake: &UnboundedSender<()>,
 ) -> Result<()> {
     let mut core = Core::new(mode)?;
-    let mut scene = kind.build(&core, option)?;
+    let mut scene = kind.build(&core, option, optimized)?;
     let notify = wake.clone();
     core.target.surface().on_present(move || {
         let _ = notify.unbounded_send(());
@@ -550,6 +739,7 @@ fn run(
         snapshot.facts = scene.facts();
         snapshot.size = core.size;
         snapshot.fps = fps;
+        snapshot.gpu_ms = core.gpu_ms();
         snapshot.hz = 1. / interval.as_secs_f32();
         snapshot.error = core.target.surface().unsupported().map(|u| u.reason().to_owned());
     }
@@ -579,8 +769,10 @@ pub struct Page {
     kind: Kind,
     count: Choice,
     colors: Choice,
+    rendering: Choice,
     side_index: usize,
     mode: Mode,
+    optimized: bool,
     runtime: Option<Runtime>,
     updates: Option<Task<()>>,
     interval: Option<Duration>,
@@ -623,11 +815,30 @@ impl Page {
                 cx.notify();
             },
         );
+        let rendering = Choice::new(
+            "vgpu-rendering",
+            "Rendering",
+            &look,
+            labels(&["Reference", "Optimized"]),
+            0,
+            cx,
+            |this: &mut Self, i, cx| {
+                this.optimized = i == 1;
+                // The two paths are different scenes: restart the engine with the chosen one.
+                if this.runtime.is_some() {
+                    this.stop();
+                    this.start(cx);
+                }
+                cx.notify();
+            },
+        );
         Self {
             look,
             kind: Kind::Instanced,
             count,
             colors,
+            rendering,
+            optimized: false,
             side_index: 0,
             mode: Mode::Srgb,
             runtime: None,
@@ -642,7 +853,7 @@ impl Page {
         if self.runtime.is_some() {
             return;
         }
-        match Runtime::start(self.kind, self.kind.option(self.side_index), self.mode) {
+        match Runtime::start(self.kind, self.kind.option(self.side_index), self.mode, self.optimized) {
             Ok((runtime, mut updates)) => {
                 self.error = None;
                 self.runtime = Some(runtime);
@@ -718,7 +929,12 @@ impl Render for Page {
             caption.push("Starting the GPU engine…".into());
         } else {
             caption.extend([format!("{size} px"), format!("{samples} MSAA"), format!("{:.0} frames/s", snapshot.fps)]);
+            if let Some(ms) = snapshot.gpu_ms {
+                caption.push(format!("GPU {ms:.2} ms"));
+            }
         }
+        let gpu = snapshot.gpu_ms.map_or("—".to_string(), |ms| format!("{ms:.2} ms"));
+        let optimized = self.optimized && self.kind == Kind::Instanced;
         let window_mode = format!("{:?}", window.color_status().effective());
         let badge = Badge::new(&self.look, self.mode.badge()).variant(match self.mode {
             Mode::P3 => BadgeVariant::Soft,
@@ -729,19 +945,27 @@ impl Render for Page {
             Kind::Batch => "batch-rendering",
         };
         let kind = self.kind;
+        let mut note = String::from(
+            "Color reads the same numbers as sRGB or as Display P3, so P3 looks more saturated on a wide-gamut display. Changing it restarts the engine, because the surface format and every pipeline depend on it.",
+        );
+        if kind == Kind::Instanced {
+            note.push_str(
+                " Rendering switches between a literal port of the vgpu example and an optimized path that draws the same image with procedural instances, rotations computed once per cube on the GPU, an indexed mesh and back-face culling. GPU time is measured with timestamp queries where the adapter supports them, and the display pacing still caps the frame rate, so compare GPU time rather than frames per second.",
+            );
+        }
         LabScreen::new(id, self.look.clone())
             .crumb("xgpui-gpu-interop", kind.title())
             .title(kind.title())
             .lede(kind.lede())
-            .hero(Hero::stage(ComparePane::new(kind.title(), div().w(px(960.)).max_w_full().mx_auto().child(stage)).subtitle(kind.scene_subtitle()).badge(badge)))
+            .hero(Hero::stage(ComparePane::new(kind.title(), div().w(px(960.)).max_w_full().mx_auto().child(stage)).subtitle(kind.scene_subtitle(optimized)).badge(badge)))
             .caption(caption.join(" · "))
             .notice(error)
             .control(self.colors.clone())
-            .when(kind == Kind::Instanced, |screen| screen.control(self.count.clone()))
+            .when(kind == Kind::Instanced, |screen| screen.control(self.rendering.clone()).control(self.count.clone()))
             .cards([
                 LabCard::new("Scene")
                     .icon(Icon::Boxes)
-                    .subtitle(kind.scene_subtitle())
+                    .subtitle(kind.scene_subtitle(optimized))
                     .values(snapshot.facts.iter().map(|(label, value)| (*label, value.clone()))),
                 LabCard::new("Color")
                     .icon(Icon::Palette)
@@ -754,9 +978,13 @@ impl Render for Page {
                 LabCard::new("Frame pacing")
                     .icon(Icon::Gauge)
                     .subtitle("Paced to the display")
-                    .values([("presented", format!("{:.0} frames/s", snapshot.fps)), ("display", format!("{:.0} Hz", snapshot.hz))]),
+                    .values([
+                        ("presented", format!("{:.0} frames/s", snapshot.fps)),
+                        ("display", format!("{:.0} Hz", snapshot.hz)),
+                        ("GPU time", gpu),
+                    ]),
             ])
-            .note("Color reads the same numbers as sRGB or as Display P3, so P3 looks more saturated on a wide-gamut display. Changing it restarts the engine, because the surface format and every pipeline depend on it.")
+            .note(note)
             .credits(format!(
                 "Based on the vgpu example {}. The engine runs on its own thread with an independent wgpu device; frames/s counts frames the engine presented, not confirmed displayed frames.",
                 kind.source()
@@ -808,3 +1036,32 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         Box::new(cx.new(|cx| Page::new(services.look.clone(), cx)))
     },
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Builds each path, renders real frames on the GPU (no window) and checks that wgpu accepts
+    /// every pipeline and that GPU timing, where supported, produces a number.
+    #[::core::prelude::v1::test]
+    #[ignore = "requires a compatible GPU, no GUI or window"]
+    fn every_scene_path_renders_frames_and_reports_gpu_time() {
+        for (kind, optimized) in [(Kind::Instanced, false), (Kind::Instanced, true), (Kind::Batch, false)] {
+            for mode in [Mode::Srgb, Mode::P3] {
+                let mut core = Core::new(mode).unwrap();
+                let mut scene = kind.build(&core, kind.option(0), optimized).unwrap();
+                for _ in 0..40 {
+                    core.frame(scene.as_mut()).unwrap();
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                assert!(core.target.surface().stats().presents > 0, "{kind:?} optimized={optimized} {mode:?}");
+                assert!(core.target.surface().unsupported().is_none());
+                if core.timing.is_some() {
+                    let ms = core.gpu_ms().expect("a timing measurement completed");
+                    assert!(ms > 0., "{kind:?} optimized={optimized} {mode:?}: {ms}");
+                    eprintln!("{kind:?} optimized={optimized} {mode:?}: GPU {ms:.2} ms");
+                }
+            }
+        }
+    }
+}
