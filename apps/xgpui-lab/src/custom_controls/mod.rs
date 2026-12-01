@@ -21,7 +21,6 @@ use gpui::{prelude::*, *};
 use lucide_svg_static::Icon;
 use xgpui_luma::controls::slider::{SliderControl, SliderThumbPolicy, ThemedAngularDialTemplate};
 use xgpui_luma::infra::icon::lucide_icon;
-use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma_look_radix::{self as radix, Look, ScaleFamily};
 
 use crate::screen::{Hero, LabScreen, TextRole, card_surface, text};
@@ -56,19 +55,17 @@ impl Rung {
 struct Design {
     name: &'static str,
     rung: Rung,
-    /// The small caps heading at the top of the design's panel.
-    heading: &'static str,
 }
 
 const DESIGNS: [Design; 8] = [
-    Design { name: "Range", rung: Rung::Template, heading: "FILTERS" },
-    Design { name: "Steps", rung: Rung::Template, heading: "SIZE" },
-    Design { name: "Value bubble", rung: Rung::Modifier, heading: "DISPLAY" },
-    Design { name: "Vertical", rung: Rung::Template, heading: "CONTROLS" },
-    Design { name: "Emoji", rung: Rung::Template, heading: "FEEDBACK" },
-    Design { name: "Color", rung: Rung::DomainTrack, heading: "PICKER" },
-    Design { name: "Knob", rung: Rung::Builder, heading: "CLIMATE" },
-    Design { name: "Scrubber", rung: Rung::Modifier, heading: "NOW PLAYING" },
+    Design { name: "Range", rung: Rung::Template },
+    Design { name: "Steps", rung: Rung::Template },
+    Design { name: "Value bubble", rung: Rung::Modifier },
+    Design { name: "Vertical", rung: Rung::Template },
+    Design { name: "Emoji", rung: Rung::Template },
+    Design { name: "Color", rung: Rung::DomainTrack },
+    Design { name: "Knob", rung: Rung::Builder },
+    Design { name: "Scrubber", rung: Rung::Modifier },
 ];
 
 /// Panel size, in pixels.
@@ -95,10 +92,24 @@ const TITLE: f32 = 12.;
 const SUBTITLE: f32 = 9.;
 const FIELD_LABEL: f32 = 8.;
 const FIELD_VALUE: f32 = 10.;
+/// The large readout of a design (the size word on Steps, the mood word on Emoji).
+const READOUT: f32 = 34.;
 
 /// A text element in a role's family and color, at this page's size and weight, with a tight line.
 fn phone_text(look: &Look, role: TextRole, size: f32, weight: FontWeight, content: impl Into<SharedString>) -> Div {
     text(look, role, content).text_size(px(size)).font_weight(weight).line_height(relative(1.2))
+}
+
+/// The title and subtitle every card opens its body with, centered.
+fn header(look: &Look, title: &'static str, subtitle: impl Into<SharedString>) -> Div {
+    div()
+        .w_full()
+        .flex()
+        .flex_col()
+        .items_center()
+        .text_center()
+        .child(phone_text(look, TextRole::Section, TITLE, FontWeight::SEMIBOLD, title))
+        .child(phone_text(look, TextRole::Caption, SUBTITLE, FontWeight::NORMAL, subtitle))
 }
 
 /// What a panel shows: built from the look so it follows the theme.
@@ -113,25 +124,12 @@ pub(crate) struct Page {
     bodies: Vec<(usize, Body)>,
     /// The panel that takes input.
     active: Option<usize>,
-    /// The Range design's Radix button, the result count its body last computed, and the count
-    /// its label shows.
-    show: Entity<xgpui_luma::controls::button::Button<()>>,
-    results: Rc<Cell<u32>>,
-    shown: Cell<u32>,
 }
 
 impl Page {
     pub(crate) fn new(look: Arc<Look>, cx: &mut Context<Self>) -> Self {
-        let show = radix::Button::new("custom-controls-range-show")
-            .look(&look)
-            .content_only()
-            .accent()
-            .size(radix::ButtonSize::One)
-            .label("Show results")
-            .spawn(cx);
-        let results = Rc::new(Cell::new(0));
         let bodies = vec![
-            (0, Self::range(&look, &show, &results, cx)),
+            (0, Self::range(&look, cx)),
             (1, Self::steps(&look, cx)),
             (2, Self::bubble(&look, cx)),
             (3, Self::vertical(&look, cx)),
@@ -140,18 +138,12 @@ impl Page {
             (6, Self::knob(&look, cx)),
             (7, Self::scrubber(&look, cx)),
         ];
-        Self { look, bodies, active: Some(3), show, results, shown: Cell::new(0) }
+        Self { look, bodies, active: Some(3) }
     }
 
     /// Range: a price filter, two handles over a histogram. A full template with a domain track
     /// (`range.rs`).
-    fn range(
-        look: &Arc<Look>,
-        show: &Entity<xgpui_luma::controls::button::Button<()>>,
-        results_cell: &Rc<Cell<u32>>,
-        cx: &mut Context<Self>,
-    ) -> Body {
-        let (show, results_cell) = (show.clone(), results_cell.clone());
+    fn range(look: &Arc<Look>, cx: &mut Context<Self>) -> Body {
         let chrome = look.chrome();
         let accent = look.resolve_step(ScaleFamily::Color, 9).hsla();
         let selection = range::Selection::default();
@@ -188,7 +180,6 @@ impl Page {
                 .filter(|(i, _)| (low..=high).contains(&((*i as f32 + 0.5) / range::BARS as f32)))
                 .map(|(_, count)| count)
                 .sum();
-            results_cell.set(results);
             let field = |name: &'static str, price: f32| {
                 div()
                     .flex_1()
@@ -210,19 +201,7 @@ impl Page {
                 .justify_between()
                 .size_full()
                 .text_color(chrome.body_text)
-                .child(
-                    div()
-                        .flex()
-                        .flex_col()
-                        .child(phone_text(look, TextRole::Section, TITLE, FontWeight::SEMIBOLD, "Price range"))
-                        .child(phone_text(
-                            look,
-                            TextRole::Caption,
-                            SUBTITLE,
-                            FontWeight::NORMAL,
-                            format!("{results} results"),
-                        )),
-                )
+                .child(div().flex().flex_col().child(header(look, "Price range", format!("{results} results"))))
                 // The slider is the star: it takes the space left over and sits in the middle of it.
                 .child(
                     div()
@@ -236,7 +215,6 @@ impl Page {
                 .child(
                     div().flex().gap(px(8.)).child(field("Min", low * PRICE_MAX)).child(field("Max", high * PRICE_MAX)),
                 )
-                .child(div().w_full().mt(px(7.)).flex().flex_col().child(show.clone()))
                 .into_any_element()
         })
     }
@@ -256,7 +234,7 @@ impl Page {
                 label: chrome.muted_text,
                 label_active: chrome.body_text,
                 labels: &SIZES,
-                size: SUBTITLE,
+                size: FIELD_VALUE,
             }))
             .range(0.0..100.0)
             .step(25.0)
@@ -272,7 +250,8 @@ impl Page {
                 .items_center()
                 .gap_2()
                 .w_full()
-                .child(div().text_size(px(34.)).text_color(chrome.body_text).child(SIZES[selected]))
+                .child(header(look, "T-shirt size", "Five stops"))
+                .child(div().text_size(px(READOUT)).text_color(chrome.body_text).child(SIZES[selected]))
                 .child(div().w_full().child(slider.clone()))
                 .into_any_element()
         })
@@ -309,7 +288,7 @@ impl Page {
                                 .rounded_md()
                                 .bg(bubble_bg)
                                 .text_color(bubble_fg)
-                                .text_size(px(12.))
+                                .text_size(px(FIELD_VALUE))
                                 .child(format!("{value:.0}")),
                         ),
                     )
@@ -326,6 +305,7 @@ impl Page {
                 .items_center()
                 .gap_2()
                 .w_full()
+                .child(header(look, "Brightness", "Press to see the value"))
                 .child(
                     div()
                         .w_full()
@@ -336,7 +316,6 @@ impl Page {
                         .border_color(chrome.border),
                 )
                 .child(div().w_full().px_1().pt_4().child(slider.clone()))
-                .child(phone_text(look, TextRole::Caption, SUBTITLE, FontWeight::NORMAL, "Brightness"))
                 .into_any_element()
         })
     }
@@ -361,9 +340,9 @@ impl Page {
                 .items_center()
                 .gap_3()
                 .w_full()
-                .child(div().text_size(px(TITLE + 2.)).text_color(emoji::mood(position)).child(word))
+                .child(header(look, "How was it?", "Slide to rate"))
+                .child(div().text_size(px(READOUT)).text_color(emoji::mood(position)).child(word))
                 .child(div().w_full().child(slider.clone()))
-                .child(phone_text(look, TextRole::Caption, SUBTITLE, FontWeight::NORMAL, "How was it?"))
                 .text_color(chrome.body_text)
                 .into_any_element()
         })
@@ -395,11 +374,12 @@ impl Page {
                 .items_center()
                 .gap_2()
                 .w_full()
-                .child(div().size(px(44.)).rounded_full().bg(color).border_1().border_color(chrome.border))
+                .child(header(look, "Accent color", "Drag across the hue"))
+                .child(div().size(px(66.)).rounded_full().bg(color).border_1().border_color(chrome.border))
                 .child(phone_text(
                     look,
                     TextRole::Value,
-                    SUBTITLE,
+                    FIELD_VALUE,
                     FontWeight::NORMAL,
                     format!("{} · {degrees:.0}°", hue::hex(color)),
                 ))
@@ -432,23 +412,30 @@ impl Page {
                 "HOLDING"
             };
             // The readout sits inside the dial: the dial's box is the container, the text is centered over it.
+            // The dial's box is 200 square, but its arc (a 270 degree sweep open at the bottom) only
+            // fills about 150 of that height; negative margins give the card back the empty margin.
+            let dial = div().relative().mt(px(-14.)).mb(px(-34.)).child(slider.clone()).child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .size_full()
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .justify_center()
+                    .gap_1()
+                    .child(div().text_size(px(22.)).text_color(chrome.body_text).child(format!("{degrees:.1}°")))
+                    .child(div().text_size(px(FIELD_VALUE)).text_color(chrome.muted_text).child(mode)),
+            );
             div()
-                .relative()
-                .child(slider.clone())
-                .child(
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .size_full()
-                        .flex()
-                        .flex_col()
-                        .items_center()
-                        .justify_center()
-                        .gap_1()
-                        .child(div().text_size(px(22.)).text_color(chrome.body_text).child(format!("{degrees:.1}°")))
-                        .child(div().text_size(px(8.)).text_color(chrome.muted_text).child(mode)),
-                )
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap_2()
+                .w_full()
+                .child(header(look, "Thermostat", "Target temperature"))
+                .child(dial)
                 .into_any_element()
         })
     }
@@ -491,7 +478,7 @@ impl Page {
                                 .flex()
                                 .items_end()
                                 .justify_center()
-                                .child(div().pb_1().text_size(px(SUBTITLE)).text_color(card_text).child(time)),
+                                .child(div().pb_1().text_size(px(FIELD_VALUE)).text_color(card_text).child(time)),
                         ),
                     )
                 })
@@ -505,6 +492,7 @@ impl Page {
                 .flex_col()
                 .gap_2()
                 .w_full()
+                .child(header(look, "Design talk #12", "Episode 12"))
                 .child(
                     div()
                         .w_full()
@@ -522,14 +510,13 @@ impl Page {
                         .justify_center()
                         .child(lucide_icon(Icon::Play, chrome.muted_text, 18.)),
                 )
-                .child(div().text_size(px(TITLE - 1.)).text_color(chrome.body_text).child("Design talk #12"))
                 .child(div().w_full().pt_2().child(slider.clone()))
                 .child(
                     div()
                         .w_full()
                         .flex()
                         .justify_between()
-                        .text_size(px(SUBTITLE))
+                        .text_size(px(FIELD_VALUE))
                         .text_color(chrome.muted_text)
                         .child(clock(seconds))
                         .child(clock(DURATION)),
@@ -611,15 +598,23 @@ impl Page {
                     inset: false,
                 }])
             })
-            .child(phone_text(look, TextRole::Label, HEADING, FontWeight::NORMAL, design.heading));
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .items_start()
+                    .child(phone_text(look, TextRole::Label, HEADING, FontWeight::SEMIBOLD, design.name.to_uppercase()))
+                    .child(phone_text(
+                        look,
+                        TextRole::Caption,
+                        FIELD_LABEL,
+                        FontWeight::NORMAL,
+                        design.rung.label().to_uppercase(),
+                    )),
+            );
         panel = match body {
             Some(body) => {
                 let content = div().flex_1().flex().items_center().justify_center().child(body(look, cx));
-                if index == 0 && self.shown.get() != self.results.get() {
-                    self.shown.set(self.results.get());
-                    let label = format!("Show {} results", self.results.get());
-                    self.show.update(cx, |button, cx| button.set_label(label, cx));
-                }
                 // A press anywhere on a panel activates it, in the capture phase, and is not eaten:
                 // the same press then reaches the control, so activating and acting are one click.
                 // A slider that changes for any other reason (the keyboard) activates its panel too.
@@ -635,6 +630,22 @@ impl Page {
                         }
                     }))
                     .child(content)
+                    .child(
+                        div()
+                            .id(("custom-controls-attribution", index))
+                            .cursor_pointer()
+                            .child(
+                                phone_text(
+                                    look,
+                                    TextRole::Caption,
+                                    FIELD_LABEL,
+                                    FontWeight::NORMAL,
+                                    "Inspired by ale.uiux",
+                                )
+                                .underline(),
+                            )
+                            .on_click(|_, _, cx| cx.open_url("https://www.instagram.com/ale.uiux/")),
+                    )
             }
             None => panel.opacity(0.4).child(div().flex_1().flex().items_center().justify_center().child(text(
                 look,
@@ -642,23 +653,6 @@ impl Page {
                 "Not built yet",
             ))),
         };
-        let label = div()
-            .flex()
-            .flex_col()
-            .items_center()
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .items_baseline()
-                    .child(
-                        div()
-                            .text_color(if active { accent } else { chrome.muted_text })
-                            .child((index + 1).to_string()),
-                    )
-                    .child(div().text_color(chrome.body_text).child(design.name)),
-            )
-            .child(text(look, TextRole::Caption, design.rung.label()));
         // The panel grows from its base size to the focused size when it becomes active.
         let panel = if active {
             panel
@@ -681,7 +675,7 @@ impl Page {
             .items_center()
             .justify_center()
             .child(panel);
-        div().flex().flex_col().gap_2().items_center().child(room).child(label)
+        div().flex().flex_col().gap_2().items_center().child(room)
     }
 }
 
@@ -700,19 +694,23 @@ fn pill_style(look: &Look, icon: Icon) -> pill::PillStyle {
 
 /// The Vertical design's panel: each pill with its value below.
 fn vertical_pills(look: &Look, pills: &[Pill]) -> AnyElement {
+    let row = div().flex().gap_4().justify_center().children(pills.iter().map(|(_, value, slider)| {
+        div().flex().flex_col().items_center().gap_1().child(slider.clone()).child(phone_text(
+            look,
+            TextRole::Value,
+            FIELD_VALUE,
+            FontWeight::NORMAL,
+            format!("{:.0}%", value.get()),
+        ))
+    }));
     div()
         .flex()
-        .gap_4()
-        .justify_center()
-        .children(pills.iter().map(|(_, value, slider)| {
-            div().flex().flex_col().items_center().gap_1().child(slider.clone()).child(phone_text(
-                look,
-                TextRole::Value,
-                FIELD_VALUE,
-                FontWeight::NORMAL,
-                format!("{:.0}%", value.get()),
-            ))
-        }))
+        .flex_col()
+        .items_center()
+        .gap_2()
+        .w_full()
+        .child(header(look, "Quick controls", "Brightness and volume"))
+        .child(row)
         .into_any_element()
 }
 
