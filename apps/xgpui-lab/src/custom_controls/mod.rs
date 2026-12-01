@@ -806,13 +806,16 @@ impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let look = self.look.clone();
         let grid = div().flex().flex_wrap().gap_6().children((0..DESIGNS.len()).map(|index| self.cell(index, cx)));
+        // Gray step 1 is almost white in light mode and washes the glow out, so light mode takes
+        // darker steps for the page's base, glow and dots.
+        let (base, glow, dot) = match look.mode() {
+            xgpui_luma::theme::ThemeMode::Light => (3, 5, 8),
+            _ => (1, 4, 6),
+        };
+        let gray = |step| look.resolve_step(ScaleFamily::Gray, step).hsla();
         LabScreen::new("custom-controls-slider-styles", look.clone())
-            .background(look.resolve_step(ScaleFamily::Gray, 1).hsla())
-            .backdrop(backdrop(
-                look.resolve_step(ScaleFamily::Gray, 1).hsla(),
-                look.resolve_step(ScaleFamily::Gray, 4).hsla(),
-                look.resolve_step(ScaleFamily::Gray, 6).hsla(),
-            ))
+            .background(gray(base))
+            .backdrop(backdrop(gray(base), gray(glow), gray(dot)))
             .crumb("Custom Control Examples", "Slider Styles")
             .title("Slider Styles")
             .lede("Eight looks for one Slider, each made locally with the SDK's own hooks. Click a panel to activate it.")
