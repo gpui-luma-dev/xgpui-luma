@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, Div, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString, Stateful,
-    StatefulInteractiveElement, Styled, Window, div,
+    StatefulInteractiveElement, Styled, Window, Background, div,
 };
 use gpui::prelude::FluentBuilder;
 use xgpui_luma::hstack;
@@ -63,6 +63,7 @@ pub(crate) struct LabScreen {
     sections: Vec<Section>,
     note: Option<SharedString>,
     credits: Option<SharedString>,
+    background: Option<Background>,
 }
 
 impl LabScreen {
@@ -86,7 +87,14 @@ impl LabScreen {
             sections: Vec::new(),
             note: None,
             credits: None,
+            background: None,
         }
+    }
+
+    /// Paints the page with `background` (a gradient, say) instead of the plain content color.
+    pub fn background(mut self, background: impl Into<Background>) -> Self {
+        self.background = Some(background.into());
+        self
     }
 
     /// Use all available page width for wide visuals instead of the standard column cap.
@@ -258,7 +266,7 @@ impl RenderOnce for LabScreen {
         let content = (!content.is_empty())
             .then(|| slot(div().flex().flex_col().gap(metrics.section_gap), "content").children(content));
 
-        page(id, look).child(
+        page(id, look).when_some(self.background, |page, background| page.bg(background)).child(
             container()
                 .when(self.full_width, |container| container.max_w_full())
                 .children(crumb)

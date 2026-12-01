@@ -39,6 +39,8 @@ pub(crate) use titlebar::{open_shell, open_shell_test_window};
 enum Destination {
     Explorer,
     Workshop,
+    /// Custom Control Examples: its own rail destination, with its own sidebar of pages.
+    CustomControls,
 }
 
 /// Every mini app the shell hosts, in navigation order. Adding a mini app is one line here; its
@@ -153,6 +155,8 @@ pub struct XgpuiLabApp {
     /// 60 ms to construct, which launch should not pay for a screen that is not shown.
     workshop: Option<Entity<crate::workshop::Workshop>>,
     workshop_sidebars: Rc<RefCell<WorkshopSidebars>>,
+    /// Custom Control Examples, built the first time it is opened.
+    custom_controls: Option<Entity<crate::custom_controls::Page>>,
     sidebar_hidden: bool,
     rail_navigation: Entity<xgpui_luma::controls::sidebar::SidebarControl>,
     focus_scope: FocusHandle,
@@ -289,6 +293,9 @@ impl XgpuiLabApp {
                         .child(div().flex().flex_col().gap_1().children(panel_sidebars.borrow().color.clone()))
                         .into_any_element();
                 }
+                if sidebar_destination.get() == Destination::CustomControls {
+                    return crate::custom_controls::sidebar(&sidebar_look);
+                }
                 div()
                     .id("lab-explorer-scroll")
                     .size_full()
@@ -343,6 +350,7 @@ impl XgpuiLabApp {
             destination,
             workshop: None,
             workshop_sidebars,
+            custom_controls: None,
             sidebar_hidden: false,
             rail_navigation,
             focus_scope,
@@ -366,6 +374,13 @@ impl XgpuiLabApp {
             active_page: "gradients",
         };
         this.activate(start.workspace, start.page, cx);
+        if launch.custom_controls {
+            this.switch_destination(Destination::CustomControls, cx);
+            if let Some(design) = &launch.activate {
+                let page = this.custom_controls(cx);
+                page.update(cx, |page, cx| page.activate(design, cx));
+            }
+        }
         this
     }
     #[cfg(all(test, feature = "test-support"))]
@@ -386,6 +401,29 @@ impl XgpuiLabApp {
     fn leave_active_demo(&mut self, cx: &mut Context<Self>) {
         if let Some(app) = self.mounted.get(&self.active) {
             app.leave(cx);
+        }
+    }
+
+    /// Custom Control Examples, built on first use and then retained.
+    fn custom_controls(&mut self, cx: &mut Context<Self>) -> Entity<crate::custom_controls::Page> {
+        if let Some(page) = &self.custom_controls {
+            return page.clone();
+        }
+        let page = cx.new(|cx| crate::custom_controls::Page::new(self.look.clone(), cx));
+        self.custom_controls = Some(page.clone());
+        page
+    }
+
+    /// Stops what the destination being left must not keep running (open popovers).
+    fn leave_destination(&mut self, cx: &mut Context<Self>) {
+        match self.destination.get() {
+            Destination::Explorer => self.leave_active_demo(cx),
+            Destination::CustomControls => {
+                if let Some(page) = &self.custom_controls {
+                    page.update(cx, |page, cx| page.leave(cx));
+                }
+            }
+            Destination::Workshop => {}
         }
     }
 
@@ -417,8 +455,17 @@ impl XgpuiLabApp {
         }
         match destination {
             Destination::Explorer => self.activate(self.active, self.active_page, cx),
+            Destination::CustomControls => {
+                self.leave_destination(cx);
+                self.destination.set(destination);
+                let page = self.custom_controls(cx);
+                *self.content.borrow_mut() = page.into();
+                self.rail_navigation.update(cx, |rail, cx| rail.set_selected_id("custom-controls", cx));
+                self.panels.update(cx, |_, cx| cx.notify());
+                cx.notify();
+            }
             Destination::Workshop => {
-                self.leave_active_demo(cx);
+                self.leave_destination(cx);
                 self.destination.set(destination);
                 let workshop = self.workshop(cx);
                 *self.content.borrow_mut() = workshop.into();
@@ -441,9 +488,7 @@ impl XgpuiLabApp {
     }
 
     fn activate(&mut self, workspace: Workspace, page: &'static str, cx: &mut Context<Self>) {
-        if self.destination.get() == Destination::Explorer {
-            self.leave_active_demo(cx);
-        }
+        self.leave_destination(cx);
         self.destination.set(Destination::Explorer);
         self.rail_navigation.update(cx, |rail, cx| rail.set_selected_id("home", cx));
         self.active = workspace;
@@ -477,6 +522,7 @@ fn spawn_rail(
     for (id, label, icon) in [
         ("home", "Lab Explorer", Icon::House),
         ("control-workshop", "Control Workshop", Icon::PanelsTopLeft),
+        ("custom-controls", "Custom Control Examples", Icon::SlidersHorizontal),
         ("history", "History", Icon::Clock),
         ("library", "Library", Icon::BookOpen),
         ("gallery", "Gallery", Icon::Image),
@@ -490,6 +536,7 @@ fn spawn_rail(
         .on_select(cx, |app: &mut XgpuiLabApp, id, cx| match id.as_ref() {
             "home" => app.switch_destination(Destination::Explorer, cx),
             "control-workshop" => app.switch_destination(Destination::Workshop, cx),
+            "custom-controls" => app.switch_destination(Destination::CustomControls, cx),
             _ => {}
         })
         .presentation(SidebarPresentation::Icons)
