@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, App, Div, InteractiveElement, IntoElement, ParentElement, RenderOnce, SharedString, Stateful,
-    StatefulInteractiveElement, Styled, Window, Background, div,
+    StatefulInteractiveElement, Styled, Window, Background, Bounds, Pixels, canvas, div, px,
 };
 use gpui::prelude::FluentBuilder;
 use xgpui_luma::hstack;
@@ -64,6 +64,7 @@ pub(crate) struct LabScreen {
     note: Option<SharedString>,
     credits: Option<SharedString>,
     background: Option<Background>,
+    backdrop: Option<Box<dyn FnOnce(Bounds<Pixels>, &mut Window)>>,
 }
 
 impl LabScreen {
@@ -88,7 +89,15 @@ impl LabScreen {
             note: None,
             credits: None,
             background: None,
+            backdrop: None,
         }
+    }
+
+    /// Paints behind the page content, over its background: `paint` gets the page's bounds. For
+    /// drawing a gradient gpui has no brush for, or a dot grid.
+    pub fn backdrop(mut self, paint: impl FnOnce(Bounds<Pixels>, &mut Window) + 'static) -> Self {
+        self.backdrop = Some(Box::new(paint));
+        self
     }
 
     /// Paints the page with `background` (a gradient, say) instead of the plain content color.
@@ -266,13 +275,24 @@ impl RenderOnce for LabScreen {
         let content = (!content.is_empty())
             .then(|| slot(div().flex().flex_col().gap(metrics.section_gap), "content").children(content));
 
-        page(id, look).when_some(self.background, |page, background| page.bg(background)).child(
-            container()
-                .when(self.full_width, |container| container.max_w_full())
-                .children(crumb)
-                .children(header)
-                .children(content),
-        )
+        page(id, look)
+            .when_some(self.background, |page, background| page.bg(background))
+            .when_some(self.backdrop, |page, paint| {
+                page.child(
+                    canvas(|_, _, _| (), move |bounds, _, window, _| paint(bounds, window))
+                        .absolute()
+                        .top(px(0.))
+                        .left(px(0.))
+                        .size_full(),
+                )
+            })
+            .child(
+                container()
+                    .when(self.full_width, |container| container.max_w_full())
+                    .children(crumb)
+                    .children(header)
+                    .children(content),
+            )
     }
 }
 

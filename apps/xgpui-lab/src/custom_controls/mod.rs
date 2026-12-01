@@ -576,9 +576,12 @@ impl Page {
     fn cell(&self, index: usize, cx: &mut Context<Self>) -> Div {
         let look = &*self.look;
         let chrome = look.chrome();
-        let accent = look.resolve_step(ScaleFamily::Color, 9).hsla();
+        // The card colors come from the look's gray scale, which follows light and dark.
+        let gray = |step| look.resolve_step(ScaleFamily::Gray, step).hsla();
+        // Solid, never see-through: the background's own base gray, one step lighter when active.
         let design = &DESIGNS[index];
         let active = self.active == Some(index);
+        let (card, ring, glow) = (if active { gray(2) } else { gray(1) }, gray(11), gray(9));
         let body = self.bodies.iter().find(|(built, _)| *built == index).map(|(_, body)| body);
 
         let mut panel = card_surface(div().relative().flex().flex_col().gap_3(), look)
@@ -588,10 +591,11 @@ impl Page {
             .py(px(12.))
             .px(px(15.))
             .rounded_2xl()
-            .border_color(if active { accent } else { chrome.border })
+            .bg(card)
+            .border_color(if active { ring } else { chrome.border })
             .when(active, |panel| {
                 panel.border_2().shadow(vec![BoxShadow {
-                    color: accent.opacity(0.25),
+                    color: glow.opacity(0.25),
                     offset: point(px(0.), px(0.)),
                     blur_radius: px(14.),
                     spread_radius: px(0.),
@@ -621,9 +625,7 @@ impl Page {
                 // An inactive panel sits back through its own surface and border only: dimming the
                 // whole panel would make the slider knobs see-through.
                 panel
-                    .when(!active, |panel| {
-                        panel.bg(chrome.panel_background.opacity(0.45)).border_color(chrome.border.opacity(0.5))
-                    })
+                    .when(!active, |panel| panel.border_color(chrome.border.opacity(0.5)))
                     .capture_any_mouse_down(cx.listener(move |this, _, _, cx| {
                         if this.active != Some(index) {
                             this.activate_index(index, cx);
@@ -684,7 +686,7 @@ impl Page {
 fn pill_style(look: &Look, icon: Icon) -> pill::PillStyle {
     let chrome = look.chrome();
     pill::PillStyle {
-        track: chrome.content_background,
+        track: look.resolve_step(ScaleFamily::Gray, 4).hsla(),
         fill: chrome.body_text,
         on_fill: chrome.content_background,
         on_track: chrome.muted_text,
@@ -714,12 +716,103 @@ fn vertical_pills(look: &Look, pills: &[Pill]) -> AnyElement {
         .into_any_element()
 }
 
+/// Gap between the dots of the page's grid, and a dot's radius, in pixels.
+const DOT_GAP: f32 = 22.;
+const DOT_RADIUS: f32 = 1.;
+
+/// The glow image, kept until the page's size or colors change: it is one pixel per device pixel.
+type GlowCache = Option<((u32, u32, [u32; 6]), Arc<RenderImage>)>;
+
+thread_local! {
+    static GLOW: std::cell::RefCell<GlowCache> = const { std::cell::RefCell::new(None) };
+}
+
+/// A pseudo-random value in 0..1 for a pixel, for dithering.
+fn noise(x: u32, y: u32) -> f32 {
+    let mut n = x.wrapping_mul(0x9E37_79B1) ^ y.wrapping_mul(0x85EB_CA6B);
+    n ^= n >> 15;
+    n = n.wrapping_mul(0x2C1B_3C6D);
+    n ^= n >> 12;
+    n = n.wrapping_mul(0x297A_2D39);
+    n ^= n >> 15;
+    (n >> 8) as f32 / (1u32 << 24) as f32
+}
+
+/// The oval glow as an image, `base` at its edge and `glow` at its center, in the upper part of
+/// the page. gpui has no radial brush, and drawing it as rings leaves visible bands (an 8-bit
+/// channel has only a few dozen levels between these two colors), so each pixel is dithered:
+/// rounded up or down at random, in proportion to where it falls between two levels.
+fn glow_image(width: u32, height: u32, base: Hsla, glow: Hsla) -> Arc<RenderImage> {
+    let (base, glow) = (gpui::Rgba::from(base), gpui::Rgba::from(glow));
+    let (center_x, center_y) = (width as f32 * 0.5, height as f32 * 0.12);
+    let (radius_x, radius_y) = (width as f32 * 0.6, height as f32 * 0.5);
+    let mut pixels = image::RgbaImage::new(width, height);
+    for (x, y, pixel) in pixels.enumerate_pixels_mut() {
+        let (dx, dy) = ((x as f32 - center_x) / radius_x, (y as f32 - center_y) / radius_y);
+        let t = (1. - (dx * dx + dy * dy).sqrt()).clamp(0., 1.);
+        let t = t * t * (3. - 2. * t);
+        let dither = noise(x, y);
+        let channel = |from: f32, to: f32| ((from + (to - from) * t) * 255. + dither).floor().clamp(0., 255.) as u8;
+        // GPUI RenderImage expects BGRA channel order.
+        *pixel = image::Rgba([channel(base.b, glow.b), channel(base.g, glow.g), channel(base.r, glow.r), 255]);
+    }
+    Arc::new(RenderImage::new(vec![image::Frame::new(pixels)]))
+}
+
+/// The page's backdrop: an oval glow in the upper part of the page, fading from `glow` at its
+/// center into `base`, under a grid of small dots.
+fn backdrop(base: Hsla, glow: Hsla, dot: Hsla) -> impl FnOnce(Bounds<Pixels>, &mut Window) {
+    move |bounds, window| {
+        let (x, y) = (bounds.origin.x.as_f32(), bounds.origin.y.as_f32());
+        let (width, height) = (bounds.size.width.as_f32(), bounds.size.height.as_f32());
+        let scale = window.scale_factor();
+        let (pixel_width, pixel_height) = ((width * scale).round() as u32, (height * scale).round() as u32);
+        if pixel_width > 0 && pixel_height > 0 {
+            let key = (pixel_width, pixel_height, [base.h, base.s, base.l, glow.h, glow.s, glow.l].map(f32::to_bits));
+            let image = GLOW.with(|cache| {
+                let mut cache = cache.borrow_mut();
+                match &*cache {
+                    Some((cached, image)) if *cached == key => image.clone(),
+                    _ => {
+                        let image = glow_image(pixel_width, pixel_height, base, glow);
+                        *cache = Some((key, image.clone()));
+                        image
+                    }
+                }
+            });
+            let _ = window.paint_image(bounds, bounds, Corners::default(), image, 0, false);
+        }
+        let color = dot.opacity(0.35);
+        let (columns, rows) = ((width / DOT_GAP) as usize + 1, (height / DOT_GAP) as usize + 1);
+        for row in 0..rows {
+            for column in 0..columns {
+                let at =
+                    point(px(x + DOT_GAP / 2. + column as f32 * DOT_GAP), px(y + DOT_GAP / 2. + row as f32 * DOT_GAP));
+                let mut dot = fill(
+                    Bounds::new(
+                        at - point(px(DOT_RADIUS), px(DOT_RADIUS)),
+                        size(px(DOT_RADIUS * 2.), px(DOT_RADIUS * 2.)),
+                    ),
+                    color,
+                );
+                dot.corner_radii = Corners::all(px(DOT_RADIUS));
+                window.paint_quad(dot);
+            }
+        }
+    }
+}
+
 impl Render for Page {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let look = self.look.clone();
         let grid = div().flex().flex_wrap().gap_6().children((0..DESIGNS.len()).map(|index| self.cell(index, cx)));
         LabScreen::new("custom-controls-slider-styles", look.clone())
-            .background(radix::PageBackground::default().paint(&look))
+            .background(look.resolve_step(ScaleFamily::Gray, 1).hsla())
+            .backdrop(backdrop(
+                look.resolve_step(ScaleFamily::Gray, 1).hsla(),
+                look.resolve_step(ScaleFamily::Gray, 4).hsla(),
+                look.resolve_step(ScaleFamily::Gray, 6).hsla(),
+            ))
             .crumb("Custom Control Examples", "Slider Styles")
             .title("Slider Styles")
             .lede("Eight looks for one Slider, each made locally with the SDK's own hooks. Click a panel to activate it.")
