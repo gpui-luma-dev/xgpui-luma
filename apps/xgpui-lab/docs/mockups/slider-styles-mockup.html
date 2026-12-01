@@ -1,0 +1,556 @@
+<title>Slider Styles Mockup</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: the Lab shell (title bar, icon rail, explorer, page column) around one LabScreen page.
+   Tokens are the Lab's Radix look: sand neutrals with an orange accent, dark first. */
+:root {
+  --bg: #111110; --surface: #191918; --s3: #222221; --s4: #2a2a28; --s5: #31312e;
+  --border: #3b3a37; --border-strong: #494844;
+  --fg: #eeeeec; --muted: #b5b3ad; --subtle: #7c7b74;
+  --accent: #f76b15; --accent-fg: #ffa057; --accent-border: #8a4a1a; --accent-soft: rgba(247, 107, 21, 0.16);
+  --stage: #0b0b0a; --shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  --ui: "Inter", system-ui, "Segoe UI", sans-serif; --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg: #fdfdfc; --surface: #f9f9f8; --s3: #f1f0ef; --s4: #e9e8e6; --s5: #e2e1de;
+    --border: #dad9d6; --border-strong: #cfceca;
+    --fg: #21201c; --muted: #63635e; --subtle: #8d8d86;
+    --accent-fg: #cc4e00; --accent-border: #eea77f; --accent-soft: rgba(247, 107, 21, 0.12);
+    --stage: #f1f0ef; --shadow: 0 12px 32px rgba(33, 32, 28, 0.18); color-scheme: light;
+  }
+}
+:root[data-theme="light"] {
+  --bg: #fdfdfc; --surface: #f9f9f8; --s3: #f1f0ef; --s4: #e9e8e6; --s5: #e2e1de;
+  --border: #dad9d6; --border-strong: #cfceca;
+  --fg: #21201c; --muted: #63635e; --subtle: #8d8d86;
+  --accent-fg: #cc4e00; --accent-border: #eea77f; --accent-soft: rgba(247, 107, 21, 0.12);
+  --stage: #f1f0ef; --shadow: 0 12px 32px rgba(33, 32, 28, 0.18); color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 14px/20px var(--ui); height: 100vh; margin: 0; overflow: hidden; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app { display: grid; grid-template-columns: 56px 232px minmax(0, 1fr); grid-template-rows: 40px minmax(0, 1fr); height: 100%; }
+.titlebar { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-bottom: 1px solid var(--border); color: var(--muted); }
+.titlebar b { font-weight: 500; color: var(--fg); margin-left: 8px; }
+.titlebar .sp { flex: 1; }
+.tb-btn { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.tb-btn:hover { background: var(--s4); color: var(--fg); }
+.rail { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; border-right: 1px solid var(--border); }
+.rail i { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 6px; color: var(--muted); }
+.rail i.on { background: var(--accent-soft); color: var(--accent-fg); }
+.explorer { padding: 16px 12px; border-right: 1px solid var(--border); overflow: auto; background: var(--surface); }
+.explorer h6 { margin: 0 8px 8px; font: 500 11px/16px var(--ui); letter-spacing: 0.06em; text-transform: uppercase; color: var(--subtle); }
+.explorer ul { list-style: none; margin: 0 0 20px; padding: 0; display: grid; gap: 2px; }
+.explorer li { padding: 6px 8px; border-radius: 6px; color: var(--muted); }
+.explorer li.sub { margin-left: 16px; }
+.explorer li.on { background: var(--s4); color: var(--fg); }
+
+.page { overflow: auto; padding: 24px max(16px, 24px) 48px; }
+.col { max-width: 1240px; margin: 0 auto; display: grid; gap: 20px; min-width: 0; }
+.crumb { color: var(--muted); }
+.crumb span { margin: 0 6px; color: var(--subtle); }
+h1 { margin: 0; font: 600 28px/36px var(--ui); letter-spacing: -0.01em; }
+.lede { margin: -12px 0 0; color: var(--muted); max-width: 70ch; }
+.pane-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.pane-head b { font: 500 16px/22px var(--ui); }
+.pane-head .sub { color: var(--muted); }
+.pane-head .badge { margin-left: auto; }
+.hero { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 16px; }
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.caption { color: var(--muted); }
+.caption b { font-weight: 500; color: var(--fg); }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.switch input { appearance: none; width: 36px; height: 20px; border-radius: 999px; background: var(--s5); border: 1px solid var(--border-strong); position: relative; margin: 0; cursor: pointer; transition: background 0.15s; }
+.switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--fg); transition: transform 0.15s; }
+.switch input:checked { background: var(--accent); border-color: var(--accent); }
+.switch input:checked::after { transform: translateX(16px); background: #fff; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.stat { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 12px; display: grid; gap: 8px; }
+.stat .h { display: flex; gap: 12px; align-items: center; }
+.stat .h svg { flex: none; color: var(--fg); }
+.stat .n { font: 500 16px/22px var(--ui); }
+.stat .s { color: var(--muted); margin-top: -2px; }
+.kv { display: flex; gap: 8px; }
+.kv span { color: var(--muted); font: 500 12.5px/18px var(--ui); }
+.kv b { font: 400 13px/18px var(--mono); font-weight: 400; }
+.note { color: var(--muted); max-width: 90ch; margin: 0; }
+.credits { color: var(--subtle); font: 500 11px/16px var(--ui); margin: 0; max-width: 100ch; }
+.credits a { color: inherit; }
+
+/* hot card */
+.hot { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); text-align: left; min-width: 0; transition: background 0.12s, border-color 0.12s; }
+.hot:hover { background: var(--s3); border-color: var(--border-strong); }
+.hot:active { background: var(--s4); }
+.hot[aria-expanded="true"] { background: var(--s4); border-color: var(--accent-border); }
+.hot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hot .top { display: flex; align-items: baseline; gap: 8px; }
+.hot .nm { font: 500 14px/20px var(--ui); }
+.hot .no { font: 400 12px/18px var(--mono); color: var(--subtle); }
+.hot .for { color: var(--muted); margin-top: -6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hot .idle { height: 84px; border-radius: 6px; background: var(--stage); border: 1px solid var(--border); display: grid; place-items: center; color: var(--muted); overflow: hidden; }
+.hot .idle svg { width: 100%; height: 100%; }
+.hot .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hot .try { color: var(--subtle); font-size: 12px; }
+
+.badge { display: inline-block; padding: 0 8px; height: 20px; line-height: 18px; border-radius: 4px; font: 500 11.5px/18px var(--ui); white-space: nowrap; border: 1px solid var(--border-strong); color: var(--muted); }
+.badge.soft { background: var(--accent-soft); border-color: transparent; color: var(--accent-fg); }
+.badge.outline { border-color: var(--accent-border); color: var(--accent-fg); }
+
+/* popup */
+.pop { position: fixed; z-index: 30; width: 360px; max-width: calc(100vw - 24px); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; box-shadow: var(--shadow); padding: 14px; display: grid; gap: 12px; }
+.pop::before { content: ""; position: absolute; left: var(--ax, 50%); width: 10px; height: 10px; background: var(--surface); border: 1px solid var(--border-strong); transform: translateX(-50%) rotate(45deg); }
+.pop[data-side="below"]::before { top: -6px; border-right: 0; border-bottom: 0; }
+.pop[data-side="above"]::before { bottom: -6px; border-left: 0; border-top: 0; }
+.pop-head { display: flex; align-items: center; gap: 8px; }
+.pop-head b { font: 500 14px/20px var(--ui); }
+.pop-head .x { margin-left: auto; }
+.demo { background: var(--stage); border: 1px solid var(--border); border-radius: 6px; padding: 16px; display: grid; gap: 14px; }
+.mono { font-family: var(--mono); }
+pre.code { margin: 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; font: 400 12px/18px var(--mono); color: var(--muted); overflow-x: auto; white-space: pre; }
+.fine { color: var(--subtle); font: 500 11px/16px var(--ui); margin: 0; }
+.btn { border: 1px solid var(--border-strong); background: var(--s3); border-radius: 6px; height: 32px; padding: 0 12px; cursor: pointer; }
+.btn:hover { background: var(--s4); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 500; }
+.btn.primary:hover { filter: brightness(1.08); }
+
+/* slider primitives */
+.trk { position: relative; height: 4px; border-radius: 999px; background: var(--s5); touch-action: none; cursor: pointer; }
+.trk::before { content: ""; position: absolute; inset: -12px 0; }
+.fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: inherit; background: var(--accent); }
+.thumb { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); cursor: grab; touch-action: none; }
+.thumb:active { cursor: grabbing; }
+
+/* 1 range */
+.hist { display: flex; align-items: flex-end; gap: 2px; height: 92px; }
+.hist i { flex: 1; background: var(--s5); border-radius: 2px 2px 0 0; transition: background 0.1s; }
+.hist i.in { background: var(--accent); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; background: var(--bg); }
+.field span { display: block; color: var(--muted); font: 500 12px/16px var(--ui); }
+.field b { font: 400 14px/20px var(--mono); }
+/* 2 steps */
+.big { font: 600 56px/60px var(--ui); text-align: center; color: var(--accent-fg); }
+.ticks { position: absolute; left: 0; right: 0; top: 50%; pointer-events: none; }
+.ticks i { position: absolute; width: 2px; height: 10px; margin: -5px 0 0 -1px; background: var(--border-strong); border-radius: 1px; }
+.ticks i.on { background: var(--accent); }
+.ticklabels { display: flex; justify-content: space-between; font: 400 12px/16px var(--mono); color: var(--subtle); margin-top: 14px; }
+.ticklabels span.on { color: var(--fg); }
+/* 3 bubble */
+.shot { height: 96px; border-radius: 6px; background: linear-gradient(135deg, #2b4a6e, #6a8fb5 55%, #e6c79a); }
+.bubble { position: absolute; bottom: 20px; transform: translateX(-50%) scale(0.85); opacity: 0; background: var(--fg); color: var(--bg); font: 500 12px/18px var(--mono); padding: 1px 8px; border-radius: 6px; pointer-events: none; transition: opacity 0.12s, transform 0.12s; white-space: nowrap; }
+.bubble::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 8px; height: 8px; background: inherit; transform: translateX(-50%) rotate(45deg); }
+.bubble.on { opacity: 1; transform: translateX(-50%) scale(1); }
+/* 4 vertical */
+.vgrid { display: flex; justify-content: center; gap: 28px; }
+.vcol { display: grid; justify-items: center; gap: 8px; }
+.vpill { position: relative; width: 64px; height: 168px; border-radius: 20px; background: var(--s5); overflow: hidden; touch-action: none; cursor: pointer; }
+.vpill .vf { position: absolute; left: 0; right: 0; bottom: 0; background: var(--fg); }
+.vpill svg { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); color: var(--bg); mix-blend-mode: difference; }
+.vcol small { font: 400 12px/16px var(--mono); color: var(--muted); }
+/* 5 emoji */
+.face { display: grid; justify-items: center; gap: 4px; }
+.face svg { width: 96px; height: 96px; }
+.face .lab { color: var(--muted); }
+/* 6 color */
+.hue { height: 12px; border-radius: 999px; background: linear-gradient(90deg, #f33, #ff3 17%, #3f3 33%, #3ff 50%, #33f 67%, #f3f 83%, #f33); }
+.hue .thumb { top: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border: 3px solid #fff; background: transparent; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 1px 4px rgba(0, 0, 0, 0.4); }
+.swatch { height: 84px; border-radius: 8px; padding: 10px; display: flex; align-items: flex-end; font: 500 12px/16px var(--mono); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); }
+.shades { display: flex; gap: 8px; }
+.shades i { flex: 1; height: 28px; border-radius: 6px; }
+/* 7 knob */
+.knobwrap { display: grid; justify-items: center; }
+.knobwrap svg { width: 188px; height: 188px; touch-action: none; cursor: pointer; }
+/* 8 scrubber */
+.vid { height: 96px; border-radius: 6px; background: linear-gradient(120deg, #1d3a5c, #4b7aa6); display: grid; place-items: center; }
+.vid .play { width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(255, 255, 255, 0.9); color: #111; display: grid; place-items: center; cursor: pointer; }
+.scr { position: relative; height: 4px; background: var(--s5); border-radius: 999px; touch-action: none; cursor: pointer; transition: height 0.1s; }
+.scr::before { content: ""; position: absolute; inset: -12px 0; }
+.scr:hover { height: 6px; }
+.scr .buf { position: absolute; left: 0; top: 0; bottom: 0; background: var(--border-strong); border-radius: inherit; }
+.scr .prev { position: absolute; bottom: 18px; width: 84px; transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity 0.1s; display: grid; gap: 4px; justify-items: center; }
+.scr:hover .prev, .scr.drag .prev { opacity: 1; }
+.scr .prev .tn { width: 84px; height: 48px; border-radius: 4px; border: 1px solid var(--border-strong); }
+.scr .prev span { font: 500 11px/16px var(--mono); background: var(--fg); color: var(--bg); padding: 0 6px; border-radius: 4px; }
+.times { display: flex; justify-content: space-between; font: 400 12px/16px var(--mono); color: var(--muted); margin-top: 10px; }
+
+@media (max-width: 1000px) { .grid, .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .rail, .explorer { display: none; }
+  .page { padding-inline: max(16px, env(safe-area-inset-left, 0px)); }
+}
+@media (max-width: 520px) { .grid, .cards { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="app">
+  <header class="titlebar">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg>
+    <b>XGPUI Lab</b>
+    <span class="sp"></span>
+    <button class="tb-btn" id="theme" aria-label="Toggle light and dark" title="Toggle light and dark">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg>
+    </button>
+  </header>
+
+  <nav class="rail" aria-hidden="true">
+    <i class="on"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8l7-6 7 6v7a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/></svg></i>
+    <i><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="14" height="14" rx="2"/><path d="M2 7h14"/></svg></i>
+    <i><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="9" cy="9" r="7"/><path d="M9 5v4l3 2"/></svg></i>
+  </nav>
+
+  <aside class="explorer">
+    <h6>Lab Explorer</h6>
+    <ul>
+      <li>Color &amp; Gamut</li><li>Compositions</li><li>Gradients</li><li>Standalone Benchmarks</li><li>vgpu Examples</li>
+      <li class="on">Custom Control Examples</li>
+      <li class="sub on">Slider Styles</li>
+    </ul>
+    <h6>xgpui Lab Explorer</h6>
+    <ul><li>xgpui-canvas</li><li>xgpui-color</li><li>xgpui-curve</li><li>xgpui-gamut</li><li>xgpui-gpu-interop</li><li>xgpui-media</li></ul>
+  </aside>
+
+  <main class="page" id="page">
+    <div class="col">
+      <div class="crumb">xgpui-luma<span>/</span>Slider Styles</div>
+      <h1>Slider Styles</h1>
+      <p class="lede">Explore eight ways to pick a value, each one a local customization of the same Slider control, with no new control written.</p>
+
+      <section class="hero" aria-label="Slider styles">
+        <div class="pane-head"><b>Slider Styles</b><span class="sub">Click a style to try it</span><span class="badge outline">8 styles</span></div>
+        <div class="grid" id="grid"></div>
+      </section>
+
+      <div class="caption" id="caption">Nothing open yet · <b>click any card</b></div>
+
+      <div class="controls">
+        <label class="switch"><input type="checkbox" id="showcode"> Show template code</label>
+      </div>
+
+      <div class="cards" id="rungs"></div>
+
+      <p class="note">Each card opens a popup with the live control. The badge names how far the customization goes: builder options only, a template modifier that decorates the default template, a custom track painted by a domain renderer, or a full template. Values you set stay put when you close and reopen a popup.</p>
+      <p class="credits">Design inspiration: “Slider Styles” by ale.uiux (instagram.com/reel/Df4h6aIIZ4H). Visuals are redrawn in the Lab's look. Values shown are demo data. Code is a sketch of the planned samples and is not compiled.</p>
+    </div>
+  </main>
+</div>
+
+<div class="pop" id="pop" role="dialog" aria-modal="false" hidden>
+  <div class="pop-head"><b id="pop-name"></b><span class="badge soft" id="pop-rung"></span><button class="tb-btn x" id="pop-x" aria-label="Close">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 3l8 8M11 3l-8 8"/></svg></button></div>
+  <div id="pop-body"></div>
+  <div id="pop-code" hidden><pre class="code" id="pop-pre"></pre><p class="fine" style="margin-top:6px">Sketch of the planned sample, not compiled.</p></div>
+</div>
+
+<script>
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var el = function (t, c, h) { var e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
+  var clamp = function (v, a, b) { return Math.min(b, Math.max(a, v)); };
+  var caption = $('#caption'), current = null;
+  function setCaption(name, text, rung) {
+    caption.innerHTML = '<b>' + name + '</b> · ' + text + ' · ' + rung;
+  }
+
+  /* pointer drag with capture, so a drag that leaves the popup still ends cleanly */
+  function drag(node, move, start, end) {
+    node.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      node.setPointerCapture(e.pointerId);
+      if (start) start(e);
+      move(e);
+      var mv = function (ev) { move(ev); };
+      var up = function (ev) {
+        node.removeEventListener('pointermove', mv); node.removeEventListener('pointerup', up); node.removeEventListener('pointercancel', up);
+        if (end) end(ev);
+      };
+      node.addEventListener('pointermove', mv); node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up);
+      e.preventDefault();
+    });
+  }
+  function frac(e, node) { var r = node.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1); }
+  function fracY(e, node) { var r = node.getBoundingClientRect(); return clamp(1 - (e.clientY - r.top) / r.height, 0, 1); }
+  function aria(node, label, min, max) { node.setAttribute('role', 'slider'); node.setAttribute('tabindex', '0'); node.setAttribute('aria-label', label); node.setAttribute('aria-valuemin', min); node.setAttribute('aria-valuemax', max); }
+  function keys(node, step, get, set) {
+    node.addEventListener('keydown', function (e) {
+      var d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+      if (!d) return; set(get() + d * step); e.preventDefault();
+    });
+  }
+
+  /* ---------------- the eight demos ---------------- */
+  var DEMOS = [];
+
+  /* 1 Range */
+  DEMOS.push({ name: 'Range', blurb: 'Price filters with a histogram', rung: 'Domain track', kind: 'domain',
+    idle: '<svg viewBox="0 0 120 56"><g fill="currentColor" opacity=".45"><rect x="14" y="30" width="5" height="12"/><rect x="21" y="24" width="5" height="18"/><rect x="28" y="16" width="5" height="26"/><rect x="35" y="10" width="5" height="32"/><rect x="42" y="14" width="5" height="28"/><rect x="49" y="22" width="5" height="20"/><rect x="56" y="28" width="5" height="14"/><rect x="63" y="34" width="5" height="8"/><rect x="70" y="36" width="5" height="6"/></g><rect x="26" y="46" width="52" height="3" rx="1.5" fill="#f76b15"/><circle cx="26" cy="47.5" r="4" fill="#191918" stroke="#f76b15" stroke-width="2"/><circle cx="78" cy="47.5" r="4" fill="#191918" stroke="#f76b15" stroke-width="2"/></svg>',
+    code: 'radix::Slider::new("price").look(&look)\n    .range(0.0..=400.0).step(5.0)\n    .multi_stop()\n    .thumb_values([(60.0, None), (275.0, None)])\n    .domain_track(Arc::new(PriceHistogram::new(&buckets)))\n    .on_value_changed(cx, |this, id, v, cx| this.set_bound(id, v, cx))\n    .spawn(cx)',
+    build: function (api) {
+      var H = []; for (var i = 0; i < 32; i++) { var x = (i - 11) / 7; H.push(Math.round(6 + 90 * Math.exp(-x * x) + 8 * Math.sin(i * 1.7))); }
+      var lo = 60, hi = 275, MAX = 400, STEP = 5;
+      var root = el('div', 'demo'), hist = el('div', 'hist'), bars = H.map(function () { var b = el('i'); hist.appendChild(b); return b; });
+      var trk = el('div', 'trk'), fill = el('div', 'fill'), t1 = el('div', 'thumb'), t2 = el('div', 'thumb');
+      aria(t1, 'Minimum price', 0, MAX); aria(t2, 'Maximum price', 0, MAX);
+      trk.append(fill, t1, t2);
+      var f1 = el('div', 'field', '<span>Min</span><b></b>'), f2 = el('div', 'field', '<span>Max</span><b></b>');
+      var two = el('div', 'two'); two.append(f1, f2);
+      var go = el('button', 'btn primary'); go.type = 'button';
+      root.append(hist, trk, two, go);
+      function count() { var n = 0; H.forEach(function (h, i) { var p = (i + 0.5) * MAX / H.length; if (p >= lo && p <= hi) n += h * 4; }); return n; }
+      function paint() {
+        t1.style.left = lo / MAX * 100 + '%'; t2.style.left = hi / MAX * 100 + '%';
+        fill.style.left = lo / MAX * 100 + '%'; fill.style.right = (1 - hi / MAX) * 100 + '%'; fill.style.width = 'auto';
+        bars.forEach(function (b, i) { var p = (i + 0.5) * MAX / H.length; b.className = p >= lo && p <= hi ? 'in' : ''; });
+        $('b', f1).textContent = '$' + lo; $('b', f2).textContent = hi >= MAX ? '$' + MAX + '+' : '$' + hi;
+        t1.setAttribute('aria-valuenow', lo); t2.setAttribute('aria-valuenow', hi);
+        go.textContent = 'Show ' + count().toLocaleString('en-US') + ' results';
+        api.caption('$' + lo + ' to ' + (hi >= MAX ? '$' + MAX + '+' : '$' + hi) + ' · ' + count().toLocaleString('en-US') + ' results');
+      }
+      var which = null;
+      drag(trk, function (e) {
+        var v = Math.round(frac(e, trk) * MAX / STEP) * STEP;
+        if (which === 1) lo = clamp(v, 0, hi - 10); else hi = clamp(v, lo + 10, MAX);
+        paint();
+      }, function (e) { var v = frac(e, trk) * MAX; which = Math.abs(v - lo) <= Math.abs(v - hi) ? 1 : 2; if (v > hi) which = 2; if (v < lo) which = 1; });
+      keys(t1, STEP, function () { return lo; }, function (v) { lo = clamp(v, 0, hi - 10); paint(); });
+      keys(t2, STEP, function () { return hi; }, function (v) { hi = clamp(v, lo + 10, MAX); paint(); });
+      paint(); return root;
+    } });
+
+  /* 2 Steps */
+  DEMOS.push({ name: 'Steps', blurb: 'A few values that make sense', rung: 'Modifier', kind: 'mod',
+    idle: '<svg viewBox="0 0 120 56"><text x="60" y="26" text-anchor="middle" font-size="22" font-weight="600" fill="#ffa057" font-family="Inter,sans-serif">L</text><rect x="14" y="40" width="92" height="3" rx="1.5" fill="currentColor" opacity=".3"/><rect x="14" y="40" width="69" height="3" rx="1.5" fill="#f76b15"/><g fill="currentColor" opacity=".6"><rect x="14" y="36" width="1.5" height="11"/><rect x="37" y="36" width="1.5" height="11"/><rect x="60" y="36" width="1.5" height="11"/><rect x="83" y="36" width="1.5" height="11"/><rect x="105" y="36" width="1.5" height="11"/></g><circle cx="83" cy="41.5" r="4.5" fill="#191918" stroke="#f76b15" stroke-width="2"/></svg>',
+    code: 'radix::Slider::new("size").look(&look)\n    .range(0.0..=4.0).step(1.0)\n    .with_template_modifier(|root, model| {\n        root.child(tick_marks(model, 5))\n            .child(tick_labels(model, ["XS", "S", "M", "L", "XL"]))\n    })\n    .on_value_changed(cx, |this, _, v, cx| this.size = v as usize)\n    .spawn(cx)',
+    build: function (api) {
+      var L = ['XS', 'S', 'M', 'L', 'XL'], v = 3;
+      var root = el('div', 'demo'), big = el('div', 'big'), wrap = el('div'), trk = el('div', 'trk'), fill = el('div', 'fill'), th = el('div', 'thumb'), ticks = el('div', 'ticks'), labs = el('div', 'ticklabels');
+      aria(th, 'Size', 0, 4);
+      L.forEach(function (l, i) { var t = el('i'); t.style.left = i / 4 * 100 + '%'; ticks.appendChild(t); labs.appendChild(el('span', '', l)); });
+      trk.append(fill, ticks, th); wrap.append(trk, labs);
+      var add = el('button', 'btn primary'); add.type = 'button'; add.textContent = 'Add to bag';
+      root.append(big, wrap, add);
+      function paint() {
+        big.textContent = L[v]; th.style.left = v / 4 * 100 + '%'; fill.style.width = v / 4 * 100 + '%';
+        Array.prototype.forEach.call(ticks.children, function (t, i) { t.className = i <= v ? 'on' : ''; });
+        Array.prototype.forEach.call(labs.children, function (s, i) { s.className = i === v ? 'on' : ''; });
+        th.setAttribute('aria-valuenow', v); api.caption('Size ' + L[v]);
+      }
+      drag(trk, function (e) { v = Math.round(frac(e, trk) * 4); paint(); });
+      keys(th, 1, function () { return v; }, function (n) { v = clamp(n, 0, 4); paint(); });
+      paint(); return root;
+    } });
+
+  /* 3 Value bubble */
+  DEMOS.push({ name: 'Value bubble', blurb: 'See the number while you drag', rung: 'Modifier', kind: 'mod',
+    idle: '<svg viewBox="0 0 120 56"><rect x="14" y="38" width="92" height="3" rx="1.5" fill="currentColor" opacity=".3"/><rect x="14" y="38" width="46" height="3" rx="1.5" fill="#f76b15"/><circle cx="60" cy="39.5" r="5" fill="#191918" stroke="#f76b15" stroke-width="2"/><rect x="48" y="13" width="24" height="16" rx="5" fill="#eeeeec"/><path d="M57 29l3 4 3-4z" fill="#eeeeec"/><text x="60" y="25" text-anchor="middle" font-size="10" fill="#111110" font-family="IBM Plex Mono,monospace">42</text></svg>',
+    code: 'radix::Slider::new("brightness").look(&look)\n    .range(0.0..=100.0).step(1.0)\n    .with_template_modifier(|root, model| {\n        let thumb = &model.thumbs[0];\n        let shown = model.state.pressed || model.state.hovered;\n        root.child(value_bubble(\n            model.range.value_at(thumb.position), thumb.position, shown,\n        ))\n    })\n    .spawn(cx)',
+    build: function (api) {
+      var v = 42, root = el('div', 'demo'), shot = el('div', 'shot'), wrap = el('div'), trk = el('div', 'trk'), fill = el('div', 'fill'), th = el('div', 'thumb'), bub = el('div', 'bubble');
+      aria(th, 'Brightness', 0, 100); wrap.style.paddingTop = '30px'; wrap.style.position = 'relative';
+      trk.append(fill, th, bub); wrap.appendChild(trk);
+      root.append(shot, wrap);
+      var show = function (on) { bub.classList.toggle('on', on); };
+      function paint() {
+        th.style.left = v + '%'; bub.style.left = v + '%'; fill.style.width = v + '%'; bub.textContent = v;
+        shot.style.filter = 'brightness(' + (0.35 + v / 100 * 1.1) + ')'; th.setAttribute('aria-valuenow', v);
+        api.caption('Brightness ' + v);
+      }
+      drag(trk, function (e) { v = Math.round(frac(e, trk) * 100); paint(); }, function () { show(true); }, function () { show(false); });
+      trk.addEventListener('pointerenter', function () { show(true); }); trk.addEventListener('pointerleave', function () { show(false); });
+      th.addEventListener('focus', function () { show(true); }); th.addEventListener('blur', function () { show(false); });
+      keys(th, 1, function () { return v; }, function (n) { v = clamp(n, 0, 100); paint(); });
+      paint(); return root;
+    } });
+
+  /* 4 Vertical */
+  var SUN = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="9" cy="9" r="3"/><path d="M9 1.5v2M9 14.5v2M1.5 9h2M14.5 9h2M3.7 3.7l1.4 1.4M12.9 12.9l1.4 1.4M3.7 14.3l1.4-1.4M12.9 5.1l1.4-1.4"/></svg>';
+  var VOL = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 7h3l4-3v10l-4-3H2z"/><path d="M12 6.5a3.5 3.5 0 0 1 0 5"/></svg>';
+  DEMOS.push({ name: 'Vertical', blurb: 'Volume and brightness', rung: 'Builder options', kind: 'opt',
+    idle: '<svg viewBox="0 0 120 56"><rect x="30" y="4" width="22" height="48" rx="8" fill="currentColor" opacity=".25"/><rect x="30" y="24" width="22" height="28" rx="8" fill="#eeeeec"/><rect x="68" y="4" width="22" height="48" rx="8" fill="currentColor" opacity=".25"/><rect x="68" y="14" width="22" height="38" rx="8" fill="#eeeeec"/></svg>',
+    code: 'radix::Slider::new("volume").look(&look)\n    .vertical().fill()\n    .range(0.0..=100.0).step(1.0).value(85.0)\n    .corner_radius(px(20.0))\n    .with_template_modifier(|root, _| {\n        root.w(px(64.0)).h(px(168.0)).child(speaker_icon())\n    })\n    .spawn(cx)',
+    build: function (api) {
+      var vals = { Brightness: 50, Volume: 85 }, root = el('div', 'demo'), grid = el('div', 'vgrid');
+      [['Brightness', SUN], ['Volume', VOL]].forEach(function (d) {
+        var name = d[0], col = el('div', 'vcol'), pill = el('div', 'vpill'), vf = el('div', 'vf'), read = el('small');
+        aria(pill, name, 0, 100); pill.append(vf); pill.insertAdjacentHTML('beforeend', d[1]); col.append(pill, read); grid.appendChild(col);
+        function paint() { vf.style.height = vals[name] + '%'; read.textContent = vals[name] + '%'; pill.setAttribute('aria-valuenow', vals[name]); api.caption(name + ' ' + vals[name] + '%'); }
+        drag(pill, function (e) { vals[name] = Math.round(fracY(e, pill) * 100); paint(); });
+        keys(pill, 1, function () { return vals[name]; }, function (n) { vals[name] = clamp(n, 0, 100); paint(); });
+        paint();
+      });
+      root.append(grid); return root;
+    } });
+
+  /* 5 Emoji */
+  DEMOS.push({ name: 'Emoji', blurb: 'Friendly feedback forms', rung: 'Full template', kind: 'tmpl',
+    idle: '<svg viewBox="0 0 120 56"><circle cx="60" cy="24" r="17" fill="#e8805a"/><circle cx="54" cy="20" r="2" fill="#111"/><circle cx="66" cy="20" r="2" fill="#111"/><path d="M52 32q8-6 16 0" stroke="#111" stroke-width="2" fill="none" stroke-linecap="round"/><rect x="16" y="49" width="88" height="3" rx="1.5" fill="currentColor" opacity=".3"/><circle cx="34" cy="50.5" r="4" fill="#e8805a"/></svg>',
+    code: 'radix::Slider::new("mood").look(&look)\n    .range(0.0..=4.0).step(1.0)\n    .thumb_values([(1.0, Some(MOOD_COLORS[1]))])\n    .template(Arc::new(FaceThumbTemplate::new(\n        ThemedSliderTemplate::default(), MOOD_FACES,\n    )))\n    .on_value_changed(cx, |this, _, v, cx| this.mood = v as usize)\n    .spawn(cx)',
+    build: function (api) {
+      var M = [['Terrible', '#e0524a', -9], ['Not great', '#e8805a', -4], ['Okay', '#e6b84f', 0], ['Good', '#9fcf5e', 5], ['Loved it', '#4fc37a', 9]], v = 1;
+      var root = el('div', 'demo'), face = el('div', 'face'), svg = el('div'), lab = el('div', 'lab'), trk = el('div', 'trk'), fill = el('div', 'fill'), th = el('div', 'thumb');
+      aria(th, 'Order feedback', 0, 4); trk.append(fill, th); face.append(svg, lab);
+      var send = el('button', 'btn primary'); send.type = 'button'; send.textContent = 'Send';
+      root.append(face, trk, send);
+      function paint() {
+        var m = M[v], c = m[2];
+        svg.innerHTML = '<svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="38" fill="' + m[1] + '" opacity=".95"/><circle cx="36" cy="40" r="4" fill="#111"/><circle cx="60" cy="40" r="4" fill="#111"/><path d="M33 64 Q48 ' + (64 + c * 1.6) + ' 63 64" stroke="#111" stroke-width="4" fill="none" stroke-linecap="round"/></svg>';
+        lab.textContent = m[0]; th.style.left = v / 4 * 100 + '%'; fill.style.width = v / 4 * 100 + '%';
+        th.style.borderColor = m[1]; fill.style.background = m[1]; th.setAttribute('aria-valuenow', v); api.caption('How was your order? ' + m[0]);
+      }
+      drag(trk, function (e) { v = Math.round(frac(e, trk) * 4); paint(); });
+      keys(th, 1, function () { return v; }, function (n) { v = clamp(n, 0, 4); paint(); });
+      paint(); return root;
+    } });
+
+  /* 6 Color */
+  function hex(h, s, l) { s /= 100; l /= 100; var a = s * Math.min(l, 1 - l), f = function (n) { var k = (n + h / 30) % 12, c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(255 * c).toString(16).padStart(2, '0'); }; return ('#' + f(0) + f(8) + f(4)).toUpperCase(); }
+  DEMOS.push({ name: 'Color', blurb: 'Hue for color pickers', rung: 'Domain track', kind: 'domain',
+    idle: '<svg viewBox="0 0 120 56"><rect x="16" y="6" width="88" height="26" rx="6" fill="#dc5a96"/><rect x="16" y="40" width="88" height="7" rx="3.5" fill="url(#g)"/><defs><linearGradient id="g"><stop offset="0" stop-color="#f33"/><stop offset=".2" stop-color="#ff3"/><stop offset=".4" stop-color="#3f3"/><stop offset=".6" stop-color="#3ff"/><stop offset=".8" stop-color="#33f"/><stop offset="1" stop-color="#f3f"/></linearGradient></defs><circle cx="90" cy="43.5" r="5.5" fill="none" stroke="#fff" stroke-width="2.5"/></svg>',
+    code: 'radix::Slider::new("hue").look(&look)\n    .range(0.0..=360.0).step(1.0).value(330.0)\n    .domain()\n    .domain_track(Arc::new(GradientRenderer::hue()))\n    .on_value_changed(cx, |this, _, h, cx| this.set_hue(h, cx))\n    .spawn(cx)',
+    build: function (api) {
+      var h = 330, root = el('div', 'demo'), sw = el('div', 'swatch'), trk = el('div', 'hue trk'), th = el('div', 'thumb'), shades = el('div', 'shades');
+      aria(th, 'Hue', 0, 360); trk.appendChild(th); root.append(sw, trk, shades);
+      var L = [72, 62, 52, 42];
+      function paint() {
+        sw.style.background = 'hsl(' + h + ',70%,60%)'; sw.textContent = hex(h, 70, 60); th.style.left = h / 360 * 100 + '%';
+        th.style.background = 'hsl(' + h + ',90%,55%)'; shades.innerHTML = '';
+        L.forEach(function (l) { var s = el('i'); s.style.background = 'hsl(' + h + ',70%,' + l + '%)'; shades.appendChild(s); });
+        th.setAttribute('aria-valuenow', Math.round(h)); api.caption('Theme color ' + hex(h, 70, 60));
+      }
+      drag(trk, function (e) { h = Math.round(frac(e, trk) * 360); paint(); });
+      keys(th, 2, function () { return h; }, function (n) { h = clamp(n, 0, 360); paint(); });
+      paint(); return root;
+    } });
+
+  /* 7 Knob */
+  DEMOS.push({ name: 'Knob', blurb: 'Dashboards and thermostats', rung: 'Builder options', kind: 'opt',
+    idle: '<svg viewBox="0 0 120 56"><path d="M40 50a24 24 0 1 1 40 0" stroke="currentColor" stroke-width="5" fill="none" opacity=".3" stroke-linecap="round"/><path d="M40 50a24 24 0 0 1 4-30" stroke="#f76b15" stroke-width="5" fill="none" stroke-linecap="round"/><text x="60" y="38" text-anchor="middle" font-size="13" fill="#eeeeec" font-family="IBM Plex Mono,monospace">19.0°</text></svg>',
+    code: 'radix::Slider::new("temp").look(&look)\n    .range(10.0..=30.0).step(0.5).value(19.0)\n    .angular(-135.0, 135.0)\n    .template(default_angular_dial_template())\n    .with_template_modifier(|root, model| {\n        root.child(center_readout(model.range.value_at(model.thumbs[0].position)))\n    })\n    .spawn(cx)',
+    build: function (api) {
+      var MIN = 10, MAX = 30, v = 19, R = 70, C = 94, root = el('div', 'demo'), wrap = el('div', 'knobwrap');
+      var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 188 188');
+      aria(svg, 'Temperature', MIN, MAX);
+      var pt = function (deg) { var r = (deg - 90) * Math.PI / 180; return [C + R * Math.cos(r), C + R * Math.sin(r)]; };
+      var arc = function (a, b) { var p = pt(a), q = pt(b); return 'M' + p[0] + ' ' + p[1] + 'A' + R + ' ' + R + ' 0 ' + (b - a > 180 ? 1 : 0) + ' 1 ' + q[0] + ' ' + q[1]; };
+      svg.innerHTML = '<circle cx="94" cy="94" r="52" fill="var(--surface)" stroke="var(--border)"/><path id="kt" fill="none" stroke="var(--s5)" stroke-width="10" stroke-linecap="round"/><path id="kv" fill="none" stroke="var(--accent)" stroke-width="10" stroke-linecap="round"/><circle id="kh" r="7" fill="var(--surface)" stroke="var(--accent)" stroke-width="3"/><text id="kn" x="94" y="100" text-anchor="middle" font-size="22" font-family="IBM Plex Mono,monospace" fill="var(--fg)"></text><text x="94" y="118" text-anchor="middle" font-size="9" letter-spacing="1.5" fill="var(--subtle)" font-family="Inter,sans-serif">HEATING</text>';
+      wrap.appendChild(svg); root.appendChild(wrap);
+      var A0 = -135, A1 = 135;
+      function paint() {
+        var a = A0 + (v - MIN) / (MAX - MIN) * (A1 - A0), p = pt(a);
+        $('#kt', svg).setAttribute('d', arc(A0, A1)); $('#kv', svg).setAttribute('d', arc(A0, Math.max(a, A0 + 0.01)));
+        $('#kh', svg).setAttribute('cx', p[0]); $('#kh', svg).setAttribute('cy', p[1]); $('#kn', svg).textContent = v.toFixed(1) + '°';
+        svg.setAttribute('aria-valuenow', v); api.caption('Thermostat ' + v.toFixed(1) + '°');
+      }
+      drag(svg, function (e) {
+        var r = svg.getBoundingClientRect(), x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+        var ang = Math.atan2(x, -y) * 180 / Math.PI; ang = clamp(ang, A0, A1);
+        v = Math.round((MIN + (ang - A0) / (A1 - A0) * (MAX - MIN)) * 2) / 2; paint();
+      });
+      keys(svg, 0.5, function () { return v; }, function (n) { v = clamp(Math.round(n * 2) / 2, MIN, MAX); paint(); });
+      paint(); return root;
+    } });
+
+  /* 8 Scrubber */
+  DEMOS.push({ name: 'Scrubber', blurb: 'Find the right moment', rung: 'Modifier', kind: 'mod',
+    idle: '<svg viewBox="0 0 120 56"><rect x="16" y="6" width="88" height="24" rx="5" fill="#2f5b86"/><circle cx="60" cy="18" r="6" fill="#fff" opacity=".9"/><rect x="16" y="40" width="88" height="3" rx="1.5" fill="currentColor" opacity=".3"/><rect x="16" y="40" width="66" height="3" rx="1.5" fill="currentColor" opacity=".35"/><rect x="16" y="40" width="42" height="3" rx="1.5" fill="#f76b15"/><circle cx="58" cy="41.5" r="4" fill="#f76b15"/></svg>',
+    code: 'radix::Slider::new("seek").look(&look)\n    .fill().range(0.0..=DURATION).step(1.0)\n    .with_template_modifier(move |root, model| {\n        root.child(buffered_segment(buffered, model))\n            .child(hover_preview(model, &thumbnails))\n            .child(time_labels(model, DURATION))\n    })\n    .on_drag_start(cx, |this, _, cx| this.pause())\n    .on_drag_end(cx, |this, _, cx| this.seek_and_resume(cx))\n    .spawn(cx)',
+    build: function (api) {
+      var DUR = 754, v = 330, buf = 0.62, hov = null, playing = false, timer = null;
+      var fmt = function (s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+      var root = el('div', 'demo'), vid = el('div', 'vid'), play = el('button', 'play'), scr = el('div', 'scr'), bf = el('div', 'buf'), fill = el('div', 'fill'), th = el('div', 'thumb'), prev = el('div', 'prev'), tn = el('div', 'tn'), pt = el('span'), times = el('div', 'times');
+      play.type = 'button'; play.setAttribute('aria-label', 'Play'); aria(th, 'Seek', 0, DUR);
+      prev.append(tn, pt); scr.append(bf, fill, th, prev); vid.appendChild(play);
+      var ct = el('span'), tt = el('span'); times.append(ct, tt);
+      var wrap = el('div'); wrap.style.paddingTop = '66px'; wrap.append(scr, times);
+      root.append(vid, wrap);
+      var ICON = function (p) { return p ? '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg>' : '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M4 2l10 6-10 6z"/></svg>'; };
+      function paint() {
+        var p = v / DUR * 100; th.style.left = p + '%'; fill.style.width = p + '%'; bf.style.width = buf * 100 + '%';
+        ct.textContent = fmt(v); tt.textContent = '−' + fmt(DUR - v); th.setAttribute('aria-valuenow', Math.round(v));
+        play.innerHTML = ICON(playing); api.caption('Now playing · ' + fmt(v) + ' of ' + fmt(DUR));
+      }
+      function hover(e) { var f = frac(e, scr); prev.style.left = clamp(f, 0.12, 0.88) * 100 + '%'; pt.textContent = fmt(f * DUR); tn.style.background = 'linear-gradient(120deg, hsl(' + (210 + f * 90) + ',45%,30%), hsl(' + (220 + f * 90) + ',50%,55%))'; }
+      scr.addEventListener('pointermove', hover);
+      drag(scr, function (e) { v = Math.round(Math.min(frac(e, scr), buf) * DUR); hover(e); paint(); }, function () { scr.classList.add('drag'); }, function () { scr.classList.remove('drag'); });
+      keys(th, 5, function () { return v; }, function (n) { v = clamp(n, 0, Math.round(buf * DUR)); paint(); });
+      play.addEventListener('click', function () {
+        playing = !playing; clearInterval(timer);
+        if (playing) timer = setInterval(function () { v = Math.min(v + 1, buf * DUR); if (v >= buf * DUR) { playing = false; clearInterval(timer); } paint(); }, 1000);
+        paint();
+      });
+      root.stop = function () { playing = false; clearInterval(timer); paint(); };
+      paint(); return root;
+    } });
+
+  /* ---------------- page wiring ---------------- */
+  var grid = $('#grid'), pop = $('#pop'), popBody = $('#pop-body'), openIdx = -1, openCard = null;
+  var RUNG = { opt: 'Builder options', mod: 'Template modifier', domain: 'Domain track', tmpl: 'Full template' };
+  var cards = [], bodies = [];
+  DEMOS.forEach(function (d, i) {
+    var c = el('button', 'hot'); c.type = 'button'; c.setAttribute('aria-haspopup', 'dialog'); c.setAttribute('aria-expanded', 'false');
+    c.innerHTML = '<div class="top"><span class="no">' + (i + 1) + '</span><span class="nm">' + d.name + '</span></div><div class="for">' + d.blurb + '</div><div class="idle">' + d.idle + '</div><div class="foot"><span class="badge ' + (d.kind === 'tmpl' ? 'soft' : '') + '">' + RUNG[d.kind] + '</span><span class="try">Click to try</span></div>';
+    c.addEventListener('click', function () { openIdx === i ? close() : open(i); });
+    grid.appendChild(c); cards.push(c);
+    bodies.push(d.build({ caption: function (t) { if (openIdx === i) setCaption(d.name, t, RUNG[d.kind]); } }));
+  });
+
+  var counts = { opt: 0, mod: 0, domain: 0, tmpl: 0 };
+  DEMOS.forEach(function (d) { counts[d.kind]++; });
+  var RS = [['opt', 'Builder options', 'Vertical, angular, steps, multi-thumb', '<path d="M3 6h18M3 12h18M3 18h18"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>'],
+    ['mod', 'Template modifier', 'Decorate the default template', '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M8 12h8M12 8v8"/>'],
+    ['domain', 'Domain track', 'Paint your own track', '<path d="M3 17c3-8 5-8 8-2s5 2 10-8"/>'],
+    ['tmpl', 'Full template', 'Replace the rendering', '<path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/>']];
+  RS.forEach(function (r) {
+    var c = el('div', 'stat'); c.innerHTML = '<div class="h"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + r[3] + '</svg><div><div class="n">' + r[1] + '</div><div class="s">' + r[2] + '</div></div></div><div class="kv"><span>styles</span><b>' + counts[r[0]] + '</b></div>';
+    $('#rungs').appendChild(c);
+  });
+
+  function place() {
+    if (!openCard) return;
+    var r = openCard.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight, vw = innerWidth, vh = innerHeight, gap = 12;
+    var below = r.bottom + gap + ph <= vh - 8 || r.top - gap - ph < 8, top = below ? r.bottom + gap : r.top - gap - ph;
+    top = clamp(top, 8, Math.max(8, vh - ph - 8));
+    var left = clamp(r.left + r.width / 2 - pw / 2, 8, Math.max(8, vw - pw - 8));
+    pop.style.top = top + 'px'; pop.style.left = left + 'px'; pop.dataset.side = below ? 'below' : 'above';
+    pop.style.setProperty('--ax', clamp(r.left + r.width / 2 - left, 20, pw - 20) + 'px');
+  }
+  function open(i) {
+    if (openIdx >= 0) { cards[openIdx].setAttribute('aria-expanded', 'false'); }
+    openIdx = i; openCard = cards[i]; var d = DEMOS[i];
+    cards[i].setAttribute('aria-expanded', 'true');
+    $('#pop-name').textContent = d.name; $('#pop-rung').textContent = RUNG[d.kind];
+    popBody.replaceChildren(bodies[i]); $('#pop-pre').textContent = d.code;
+    $('#pop-code').hidden = !$('#showcode').checked; pop.hidden = false; place();
+    var first = $('[role="slider"]', popBody); if (first) first.focus({ preventScroll: true });
+    // Show the demo's current value right away; it keeps updating as the control moves.
+    var now = $('[aria-valuenow]', bodies[i]);
+    setCaption(d.name, 'value ' + (now ? now.getAttribute('aria-valuenow') : ''), RUNG[d.kind]);
+  }
+  function close(refocus) {
+    if (openIdx < 0) return;
+    var i = openIdx; cards[i].setAttribute('aria-expanded', 'false'); if (bodies[i].stop) bodies[i].stop();
+    pop.hidden = true; openIdx = -1; var c = openCard; openCard = null;
+    caption.innerHTML = 'Closed <b>' + DEMOS[i].name + '</b> · its value stays set';
+    if (refocus !== false && c) c.focus({ preventScroll: true });
+  }
+  $('#pop-x').addEventListener('click', function () { close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  // Only a press that starts outside both the popup and its card closes it, so a drag that
+  // starts inside and is released outside leaves the popup open.
+  document.addEventListener('pointerdown', function (e) { if (openIdx >= 0 && !pop.contains(e.target) && !openCard.contains(e.target)) close(false); }, true);
+  $('#page').addEventListener('scroll', place); addEventListener('resize', place);
+  $('#showcode').addEventListener('change', function () { if (openIdx >= 0) { $('#pop-code').hidden = !this.checked; place(); } });
+  $('#theme').addEventListener('click', function () {
+    var r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    r.dataset.theme = dark ? 'light' : 'dark';
+  });
+})();
+</script>

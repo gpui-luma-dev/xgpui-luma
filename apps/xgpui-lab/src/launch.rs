@@ -23,6 +23,11 @@ use crate::app::Route;
 #[derive(Clone, Debug)]
 pub(crate) struct LaunchOptions {
     pub route: Option<Route>,
+    /// `--open "Slider Styles"`: start in the Custom Control Examples destination, which is not a
+    /// mini app and so has no `Route`.
+    pub custom_controls: bool,
+    /// `--activate Vertical`: activate that design's panel at start (Custom Control Examples).
+    pub activate: Option<String>,
     pub theme: Option<ThemeMode>,
     pub size: Option<Size<Pixels>>,
     /// `--hide-nav`: start with the navigation panel closed (the titlebar toggle reopens it).
@@ -45,7 +50,16 @@ fn value<'a>(args: &'a [String], flag: &str) -> Result<Option<&'a str>> {
 impl Default for LaunchOptions {
     /// A plain start: the default page, theme and size, no capture.
     fn default() -> Self {
-        Self { route: None, theme: None, size: None, hide_nav: false, capture: None, settle: DEFAULT_SETTLE }
+        Self {
+            route: None,
+            custom_controls: false,
+            activate: None,
+            theme: None,
+            size: None,
+            hide_nav: false,
+            capture: None,
+            settle: DEFAULT_SETTLE,
+        }
     }
 }
 
@@ -57,7 +71,11 @@ impl LaunchOptions {
 
     /// A plain start when no launch option is present.
     pub(crate) fn parse(args: &[String]) -> Result<Self> {
-        let route = value(args, "--open")?.map(Route::resolve).transpose().map_err(|error| anyhow!(error))?;
+        let open = value(args, "--open")?;
+        let custom_controls = open.is_some_and(crate::custom_controls::is_page);
+        let route =
+            open.filter(|_| !custom_controls).map(Route::resolve).transpose().map_err(|error| anyhow!(error))?;
+        let activate = value(args, "--activate")?.map(str::to_owned);
         let theme = value(args, "--theme")?
             .map(|theme| match theme.to_ascii_lowercase().as_str() {
                 "light" => Ok(ThemeMode::Light),
@@ -81,10 +99,10 @@ impl LaunchOptions {
             .map(|ms| ms.parse::<u64>().map(Duration::from_millis).context("--settle is milliseconds"))
             .transpose()?
             .unwrap_or(DEFAULT_SETTLE);
-        if capture.is_some() && route.is_none() {
+        if capture.is_some() && route.is_none() && !custom_controls {
             bail!("--capture needs --open <page>");
         }
-        Ok(Self { route, theme, size, hide_nav, capture, settle })
+        Ok(Self { route, custom_controls, activate, theme, size, hide_nav, capture, settle })
     }
 }
 

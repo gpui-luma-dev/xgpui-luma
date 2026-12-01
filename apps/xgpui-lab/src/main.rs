@@ -5,6 +5,7 @@ mod canvas_lab;
 mod curve_lab;
 mod pastel_waves;
 mod standalone_benchmarks;
+mod custom_controls;
 mod vgpu_examples;
 mod app;
 mod workshop;
