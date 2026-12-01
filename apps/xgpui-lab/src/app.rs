@@ -409,7 +409,7 @@ impl XgpuiLabApp {
         if let Some(page) = &self.custom_controls {
             return page.clone();
         }
-        let page = cx.new(|cx| crate::custom_controls::Page::new(self.look.clone(), cx));
+        let page = cx.new(|cx| crate::custom_controls::page(self.look.clone(), cx));
         self.custom_controls = Some(page.clone());
         page
     }

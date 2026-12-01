@@ -43,6 +43,9 @@ enum Notice {
     Element(AnyElement),
 }
 
+/// Paints behind a page's content; see `LabScreen::backdrop`.
+type BackdropPainter = Box<dyn FnOnce(Bounds<Pixels>, &mut Window)>;
+
 #[derive(IntoElement)]
 pub(crate) struct LabScreen {
     id: &'static str,
@@ -64,7 +67,7 @@ pub(crate) struct LabScreen {
     note: Option<SharedString>,
     credits: Option<SharedString>,
     background: Option<Background>,
-    backdrop: Option<Box<dyn FnOnce(Bounds<Pixels>, &mut Window)>>,
+    backdrop: Option<BackdropPainter>,
 }
 
 impl LabScreen {
