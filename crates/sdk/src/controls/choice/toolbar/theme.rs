@@ -1,6 +1,6 @@
 use std::sync::{Arc, OnceLock};
 
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 
 use crate::style::StyleBinding;
 

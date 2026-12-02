@@ -26,7 +26,7 @@ pub struct SlidePanelOverlayHandlers {
 
 pub fn render_slide_panel_overlay(
     panel_background: Hsla,
-    panels_look: &xgpui_luma_style::Resolved,
+    panels_look: &crate::style::lss::Resolved,
     state: &SlidePanelState,
     viewport: Size<gpui::Pixels>,
     panel_content: AnyElement,
@@ -56,7 +56,7 @@ pub fn render_slide_panel_overlay(
 /// Uses the same drawer/resize chrome as the window overlay; handlers remain owner-supplied.
 pub fn render_slide_panel_surface(
     panel_background: Hsla,
-    panels_look: &xgpui_luma_style::Resolved,
+    panels_look: &crate::style::lss::Resolved,
     state: &SlidePanelState,
     viewport: Size<gpui::Pixels>,
     panel_content: AnyElement,
@@ -154,7 +154,7 @@ pub fn render_slide_panel_surface(
 }
 
 pub fn render_slide_panel_inset(
-    panels_look: &xgpui_luma_style::Resolved,
+    panels_look: &crate::style::lss::Resolved,
     state: &SlidePanelState,
     panel_content: AnyElement,
     panel_background: Hsla,

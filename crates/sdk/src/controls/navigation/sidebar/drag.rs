@@ -445,7 +445,7 @@ impl SidebarControl {
         &self,
         mut surface: Stateful<Div>,
         id: &SharedString,
-        style: std::sync::Arc<xgpui_luma_style::Resolved>,
+        style: std::sync::Arc<crate::style::lss::Resolved>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let Some(config) = &self.model.drag_drop else {
@@ -593,7 +593,7 @@ impl SidebarItemDragBinding {
     pub fn bind(
         &self,
         surface: Stateful<Div>,
-        style: std::sync::Arc<xgpui_luma_style::Resolved>,
+        style: std::sync::Arc<crate::style::lss::Resolved>,
         cx: &mut gpui::App,
     ) -> Stateful<Div> {
         self.owner

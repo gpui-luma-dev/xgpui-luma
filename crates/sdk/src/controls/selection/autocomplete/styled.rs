@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use xgpui_luma_style::Value;
+use crate::style::lss::Value;
 
 use super::theme::{AutocompleteTheme};
 
@@ -10,7 +10,7 @@ use crate::style::StyleBinding;
 use crate::theme::LumaTextStyle;
 
 /// The status line's text in a resolved `autocomplete` root (#433).
-pub fn status_typography(root: xgpui_luma_style::PartView<'_>) -> LumaTextStyle {
+pub fn status_typography(root: crate::style::lss::PartView<'_>) -> LumaTextStyle {
     LumaTextStyle {
         size: root.font_size().unwrap_or(12.5),
         line_height: root.line_height().unwrap_or(18.0),

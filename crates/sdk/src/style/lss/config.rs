@@ -1,7 +1,7 @@
 //! Global configuration: the only styling facts declared in Rust.
 
-use crate::diag::{Code, Diagnostic};
-use crate::handles::{AttrId, MAX_ATTRIBUTES, StateId, StateSet};
+use crate::style::lss::diag::{Code, Diagnostic};
+use crate::style::lss::handles::{AttrId, MAX_ATTRIBUTES, StateId, StateSet};
 
 /// How lengths snap to device pixels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]

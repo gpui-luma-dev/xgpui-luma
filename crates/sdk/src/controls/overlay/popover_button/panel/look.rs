@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use crate::style::PartRead;
-use xgpui_luma_style::{Overrides, PartId, Prop, Resolved};
+use crate::style::lss::{Overrides, PartId, Prop, Resolved};
 
 use crate::style::StyleBinding;
 

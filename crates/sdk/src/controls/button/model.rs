@@ -111,7 +111,7 @@ pub fn button_content_context_painted<D: Clone>(
 /// The context a presenter draws a button's content in, from the settled face `resolved` (#433).
 pub fn button_content_context_from<D: Clone>(
     model: &ButtonRenderModel<D>,
-    resolved: &xgpui_luma_style::Resolved,
+    resolved: &crate::style::lss::Resolved,
 ) -> ButtonContentContext<D> {
     button_content_context(model, ButtonContentFace::from_resolved(resolved, model.role))
 }

@@ -2,9 +2,9 @@
 
 use std::collections::HashSet;
 
-use crate::builtins;
-use crate::model::Model;
-use crate::value::Value;
+use crate::style::lss::builtins;
+use crate::style::lss::model::Model;
+use crate::style::lss::value::Value;
 
 /// Where an expression is being evaluated.
 #[derive(Clone, Copy)]

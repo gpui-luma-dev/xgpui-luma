@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use crate::style::StyleStates;
 use crate::style::PartRead;
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 
 use super::dock_splitter::DockSplitterTheme;
 use super::resizable_panels::{ResizablePanelsTheme, ResizeHandleMetrics};

@@ -1,7 +1,7 @@
 use std::sync::{Arc, OnceLock};
 
 use gpui::{Hsla, SharedString};
-use xgpui_luma_style::PartId;
+use crate::style::lss::PartId;
 
 use super::styled::{resolve_tab, resolve_tabs_list};
 use crate::style::{PartRead, StyleBinding};
@@ -32,7 +32,7 @@ pub trait TabsTheme: Send + Sync {
 
     /// Appearance of native drag previews and insertion feedback (#433): the SDK's `drag_preview` with the tabs'
     /// colors, corner and text set over it.
-    fn drag_style(&self) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    fn drag_style(&self) -> std::sync::Arc<crate::style::lss::Resolved> {
         let base = crate::infra::drag_drop::resolve_drag_preview(&crate::infra::drag_drop::sdk_drag_preview());
         let base = base.root();
         let list_style = resolve_tabs_list(&self.style(), true);

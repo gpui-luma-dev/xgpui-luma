@@ -3,13 +3,13 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use crate::builtins;
-use crate::compile::Stylesheet;
-use crate::diag::{Code, Diagnostic, Diagnostics, Severity};
-use crate::handles::{AttrId, AttrValue, ControlId, PartId, StateId, StyleKey};
-use crate::overrides::Overrides;
-use crate::resolve::{Cand, Evaluator, Theme, expr_end, props_of_part, select};
-use crate::value::{Kind, Value};
+use crate::style::lss::builtins;
+use crate::style::lss::compile::Stylesheet;
+use crate::style::lss::diag::{Code, Diagnostic, Diagnostics, Severity};
+use crate::style::lss::handles::{AttrId, AttrValue, ControlId, PartId, StateId, StyleKey};
+use crate::style::lss::overrides::Overrides;
+use crate::style::lss::resolve::{Cand, Evaluator, Theme, expr_end, props_of_part, select};
+use crate::style::lss::value::{Kind, Value};
 
 /// A place in a style file.
 #[derive(Clone, Debug, PartialEq)]
@@ -157,7 +157,7 @@ fn trim_number(n: f32) -> String {
 
 /// A value as an inspector shows it: `12px`, `#2563eb`, `2 layers`, `200ms out_cubic`, or `—` when unset.
 pub fn display_value(value: Option<&Value>, kind: Kind) -> String {
-    use crate::value::Motion;
+    use crate::style::lss::value::Motion;
     match value {
         None => "—".into(),
         Some(Value::Number(n)) => match kind {
@@ -407,7 +407,7 @@ impl Theme {
             expression,
             via: c.via.clone(),
             range,
-            revision: crate::diag::revision(&file.text),
+            revision: crate::style::lss::diag::revision(&file.text),
         }
     }
 
@@ -446,7 +446,7 @@ impl Theme {
                     let kind = model.prop_kind(k.control, prop).unwrap_or(Kind::Number);
                     let explanation = self.explain_inner(key, overrides, part_id, prop);
                     Row {
-                        property: crate::handles::intern(prop),
+                        property: crate::style::lss::handles::intern(prop),
                         kind,
                         category: Category::of(prop, kind),
                         doc: declared_doc(model, k.control, prop),
@@ -544,7 +544,7 @@ impl Theme {
     }
 }
 
-fn declared_doc(model: &crate::model::Model, control: usize, prop: &str) -> Option<String> {
+fn declared_doc(model: &crate::style::lss::model::Model, control: usize, prop: &str) -> Option<String> {
     let mut c = Some(control);
     while let Some(i) = c {
         if let Some(d) = model.controls[i].props.get(prop) {

@@ -22,7 +22,7 @@ impl StyledBadge {
     }
 
     /// The badge's style for the binding's attributes and states (#433): the badge draws from its root.
-    pub fn resolve(&self) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    pub fn resolve(&self) -> std::sync::Arc<crate::style::lss::Resolved> {
         self.binding.resolve(&[], 1.0)
     }
 }

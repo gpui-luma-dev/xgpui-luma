@@ -59,7 +59,7 @@ pub fn resolve_trigger(
     state: InteractionState,
     open: bool,
     scale: f32,
-) -> Arc<xgpui_luma_style::Resolved> {
+) -> Arc<crate::style::lss::Resolved> {
     let variant: &[(&str, &str)] = match trigger_style {
         PopupMenuTriggerStyle::Primary => &[],
         PopupMenuTriggerStyle::Secondary => &[("variant", "secondary")],

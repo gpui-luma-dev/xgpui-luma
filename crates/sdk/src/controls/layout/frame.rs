@@ -87,7 +87,7 @@ impl Styled for FrameBuilder {
 
 /// Render the same frame model inside a larger control template, drawn from `style`: a `frame` control's
 /// resolved style (#433).
-pub fn render_frame(model: &FrameModel, style: &xgpui_luma_style::Resolved) -> Stateful<Div> {
+pub fn render_frame(model: &FrameModel, style: &crate::style::lss::Resolved) -> Stateful<Div> {
     let look = style.root();
     let (border_width, padding_x, padding_y) =
         (px(look.number("border_width")), px(look.number("padding_x")), px(look.number("padding_y")));
@@ -136,7 +136,7 @@ mod tests {
             let (_, cx) = app.add_window_view(|_, _| Host {
                 frame: FrameBuilder::new("frame")
                     .style_source(|_| {
-                        use xgpui_luma_style::{Overrides, PartId, Prop};
+                        use crate::style::lss::{Overrides, PartId, Prop};
                         let root = PartId::ROOT;
                         StyleBinding::sdk("frame").overrides(
                             Overrides::new()
@@ -180,7 +180,7 @@ mod tests {
     #[test]
     fn explicit_paint_overrides_look_without_removing_other_defaults() {
         let frame = FrameBuilder::new("frame").bg(gpui::black()).border_color(gpui::white()).rounded_tl(px(0.0));
-        use xgpui_luma_style::{Overrides, PartId, Prop};
+        use crate::style::lss::{Overrides, PartId, Prop};
         let root = PartId::ROOT;
         let style = StyleBinding::sdk("frame")
             .overrides(

@@ -8,7 +8,7 @@
 
 use std::sync::OnceLock;
 
-use xgpui_luma_style::{ControlId, NoNativeTokens, Source, StyleKey, Stylesheet, Theme, Value};
+use crate::style::lss::{ControlId, NoNativeTokens, Source, StyleKey, Stylesheet, Theme, Value};
 
 const TOKEN_FILES: [&str; 2] = ["theme/tokens.lss", "theme/palette.lss"];
 
@@ -91,7 +91,7 @@ pub(crate) fn assert_reads(theme: &Theme, control: &str, states: &[&str], part: 
         resolved.part(id)
     };
     let got = view.value(prop).unwrap_or_else(|| panic!("{control}.{part}.{prop} {states:?} has a value"));
-    let kind = got.kind().map_or("number", xgpui_luma_style::Kind::name);
+    let kind = got.kind().map_or("number", crate::style::lss::Kind::name);
     let want = token(theme, path, kind);
     assert_eq!(*got, want, "{control}.{part}.{prop} {states:?} in {} reads {path}", theme.mode());
 }

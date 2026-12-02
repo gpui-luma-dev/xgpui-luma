@@ -1,6 +1,6 @@
 //! Native tokens and look functions supplied by the consumer.
 
-use crate::value::{Kind, Value};
+use crate::style::lss::value::{Kind, Value};
 
 /// What a native token lookup or look function can see about the instance being styled.
 pub struct TokenCx<'a> {

@@ -30,7 +30,7 @@ pub struct DefaultTableShellTemplate;
 
 impl DefaultTableShellTemplate {
     pub fn paint_shell(model: &TableRenderModel<'_>, header: Option<AnyElement>, body: AnyElement) -> Stateful<Div> {
-        let (list, header_part) = (model.style.root(), model.style.part(xgpui_luma_style::PartId::new("header")));
+        let (list, header_part) = (model.style.root(), model.style.part(crate::style::lss::PartId::new("header")));
         // Every layer shares the frame's radius; the shell's clip and border handle the inset.
         let radius = list.number("radius").max(0.0);
         let inner_radius = radius;

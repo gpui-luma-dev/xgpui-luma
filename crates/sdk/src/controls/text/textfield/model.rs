@@ -41,7 +41,7 @@ pub struct TextFieldRenderModel<'a> {
     pub caret_visible: bool,
     pub horizontal_scroll: f32,
     pub character_offsets: Vec<f32>,
-    pub style: std::sync::Arc<xgpui_luma_style::Resolved>,
+    pub style: std::sync::Arc<crate::style::lss::Resolved>,
 }
 
 pub struct TextFieldBuilder {

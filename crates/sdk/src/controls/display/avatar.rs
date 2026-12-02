@@ -22,7 +22,7 @@ impl StyledAvatar {
     }
 
     /// The avatar's style for the binding's attributes and states (#433): the avatar draws from its root.
-    pub fn resolve(&self) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    pub fn resolve(&self) -> std::sync::Arc<crate::style::lss::Resolved> {
         self.binding.resolve(&[], 1.0)
     }
 }
@@ -78,7 +78,7 @@ impl Avatar {
     }
 
     /// The fallback's font size: the two-letter size for two letters.
-    fn font_size(&self, look: &xgpui_luma_style::Resolved) -> f32 {
+    fn font_size(&self, look: &crate::style::lss::Resolved) -> f32 {
         match &self.fallback {
             AvatarFallback::Text(text) if text.chars().count() > 1 => look.root().number("two_letter_font_size"),
             _ => look.root().typography(16.0, 16.0).size,
@@ -86,7 +86,7 @@ impl Avatar {
     }
 
     /// The initials or icon on the avatar's fill.
-    fn fallback_element(&self, look: &xgpui_luma_style::Resolved) -> gpui::AnyElement {
+    fn fallback_element(&self, look: &crate::style::lss::Resolved) -> gpui::AnyElement {
         use gpui::{div, prelude::*, px};
         let content = match &self.fallback {
             AvatarFallback::Text(text) => div().child(text.clone()).into_any_element(),

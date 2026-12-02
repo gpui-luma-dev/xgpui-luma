@@ -904,7 +904,7 @@ fn resize_hit_target_uses_resolved_width_and_remains_centered_with_hidden_stroke
     let (table, cx) = resizable_grid(&mut app, true, false);
     let original = cx.debug_bounds("table-column-resize-0").unwrap();
     table.update(cx, |table, cx| {
-        use xgpui_luma_style::{Overrides, PartId, Prop};
+        use crate::style::lss::{Overrides, PartId, Prop};
         let root = PartId::ROOT;
         table.set_style_overrides(
             Some(
@@ -932,7 +932,7 @@ fn a_state_override_draws_one_row_hovered_without_changing_state() {
         use crate::style::PartRead;
         crate::controls::table::StyledTable::sdk()
             .resolve_row(false, crate::theme::InteractionState { hovered: true, ..Default::default() })
-            .part(xgpui_luma_style::PartId::new("row"))
+            .part(crate::style::lss::PartId::new("row"))
             .color("background")
     };
     let hovered_rows = |cx: &mut VisualTestContext| {

@@ -1,7 +1,7 @@
 use std::sync::{Arc, OnceLock};
 
 use gpui::{BoxShadow, Hsla};
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 
 use crate::style::StyleBinding;
 

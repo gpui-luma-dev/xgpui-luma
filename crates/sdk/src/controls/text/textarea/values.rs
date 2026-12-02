@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use gpui::{BoxShadow, Hsla, SharedString};
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 
 use super::{TextAreaState, TextAreaTheme};
 use crate::controls::text::{input_typography, resolve_text_area};

@@ -1,5 +1,5 @@
 use crate::style::PartRead;
-use xgpui_luma_style::PartId;
+use crate::style::lss::PartId;
 use std::sync::Arc;
 
 use gpui::{App, Div, Stateful, Window, div, prelude::*, px};

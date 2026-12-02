@@ -7,7 +7,7 @@ use gpui::{AnyElement, App, ClickEvent, Div, MouseDownEvent, SharedString, State
 use super::model::{PagerPageItem, PagerRenderModel, PagerStyle};
 use super::theme::{PagerTheme, default_pager_theme};
 use crate::style::PartRead;
-use xgpui_luma_style::PartView;
+use crate::style::lss::PartView;
 use crate::controls::button_family::ButtonFamilyRole;
 use crate::controls::button::{ButtonContentContext, ButtonRenderModel, ControlPresenter};
 use crate::infra::icon::{IconSource, render_icon_source};

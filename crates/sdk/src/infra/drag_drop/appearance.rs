@@ -7,7 +7,7 @@ use std::sync::Arc;
 use crate::style::{PartRead, StyleBinding};
 use crate::theme::LumaTextStyle;
 use gpui::{Context, Hsla, IntoElement, Pixels, Point, Render, SharedString, Window, div, prelude::*, px};
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 
 /// The drag preview's style for `binding` (the `drag_preview` control) (#433): the preview is its root, and
 /// `valid_marker` and `invalid_marker` are the insertion feedback's colors.
@@ -128,10 +128,10 @@ pub fn drag_preview_over(
     use crate::style::lss_color;
     let root = PartId::ROOT;
     let mut overrides = Overrides::new()
-        .set(root, Prop::<xgpui_luma_style::Color>::new("background"), lss_color(background))
-        .set(root, Prop::<xgpui_luma_style::Color>::new("foreground"), lss_color(foreground))
-        .set(root, Prop::<xgpui_luma_style::Color>::new("valid_marker"), lss_color(valid_marker))
-        .set(root, Prop::<xgpui_luma_style::Color>::new("invalid_marker"), lss_color(invalid_marker))
+        .set(root, Prop::<crate::style::lss::Color>::new("background"), lss_color(background))
+        .set(root, Prop::<crate::style::lss::Color>::new("foreground"), lss_color(foreground))
+        .set(root, Prop::<crate::style::lss::Color>::new("valid_marker"), lss_color(valid_marker))
+        .set(root, Prop::<crate::style::lss::Color>::new("invalid_marker"), lss_color(invalid_marker))
         .set(root, Prop::<f32>::new("radius"), radius)
         .set(root, Prop::<f32>::new("font_size"), typography.size)
         .set(root, Prop::<f32>::new("line_height"), typography.line_height)

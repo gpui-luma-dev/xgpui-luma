@@ -5,7 +5,7 @@
 
 use crate::style::PartRead;
 use gpui::{App, Div, ElementId, SharedString, Stateful, Window, div, prelude::*, px};
-use xgpui_luma_style::{PartId, PartView, box_shadows};
+use crate::style::lss::{PartId, PartView, box_shadows};
 
 use crate::controls::button::{ButtonContentFace, ButtonRenderModel, ButtonTemplate, button_content_context};
 use crate::controls::button_family::ButtonFamilyRole;
@@ -240,12 +240,12 @@ mod tests {
 
 #[cfg(test)]
 mod shadow_tests {
-    use xgpui_luma_style::{Source, Theme, Value};
+    use crate::style::lss::{Source, Theme, Value};
 
     use super::*;
     use crate::style::fixture;
 
-    fn switch(theme: &Theme, states: &[&str]) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    fn switch(theme: &Theme, states: &[&str]) -> std::sync::Arc<crate::style::lss::Resolved> {
         theme.resolve(&theme.key_named("switch", &[], states).expect("key"))
     }
 

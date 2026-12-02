@@ -9,7 +9,7 @@ use crate::style::PartRead;
 use std::sync::Arc;
 
 use gpui::{App, Div, Hsla, Stateful, Window, div, prelude::*, px};
-use xgpui_luma_style::{AttrId, AttrValue, ControlId, Overrides, PartView, Resolved, StateId, StyleKey, Theme, Value};
+use crate::style::lss::{AttrId, AttrValue, ControlId, Overrides, PartView, Resolved, StateId, StyleKey, Theme, Value};
 
 use super::{ButtonRenderModel, ButtonTemplate, button_content_context};
 use super::face::{Face, FaceLook, FaceShape};
@@ -316,7 +316,7 @@ impl<D: ButtonData> ButtonTemplate<D> for StyledButtonTemplate<D> {
         let resolved = theme.resolve_with(&key, &self.overrides);
         resolved
             .root()
-            .get(xgpui_luma_style::props::TRANSITION)
+            .get(crate::style::lss::props::TRANSITION)
             .map(|motion| crate::style::transition(&motion))
     }
 

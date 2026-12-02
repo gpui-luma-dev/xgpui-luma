@@ -31,7 +31,7 @@ pub fn default_slider_template() -> Arc<dyn SliderTemplate> {
 }
 
 impl SliderTemplate for ThemedSliderTemplate {
-    fn resolve_style(&self, state: crate::theme::InteractionState) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    fn resolve_style(&self, state: crate::theme::InteractionState) -> std::sync::Arc<crate::style::lss::Resolved> {
         super::super::resolve_slider(&self.theme.style(), state)
     }
 
@@ -161,13 +161,13 @@ impl SliderTemplate for ThemedSliderTemplate {
 
 /// An outline the track's shape (place it like the track), over the track's segments and under the thumbs;
 /// empty when the look's track border width is zero.
-fn track_outline(look: &xgpui_luma_style::Resolved, radius: Pixels) -> Div {
+fn track_outline(look: &crate::style::lss::Resolved, radius: Pixels) -> Div {
     div().absolute().rounded(radius).when(
-        look.part(xgpui_luma_style::PartId::new("track")).number("border_width") > 0.0,
+        look.part(crate::style::lss::PartId::new("track")).number("border_width") > 0.0,
         |outline| {
             outline
-                .border(px(look.part(xgpui_luma_style::PartId::new("track")).number("border_width")))
-                .border_color(look.part(xgpui_luma_style::PartId::new("track")).color("border"))
+                .border(px(look.part(crate::style::lss::PartId::new("track")).number("border_width")))
+                .border_color(look.part(crate::style::lss::PartId::new("track")).color("border"))
         },
     )
 }
@@ -181,7 +181,7 @@ fn ordered_thumbs<'a>(model: &'a SliderRenderModel<'_>) -> Vec<&'a super::super:
 
 fn render_horizontal_track(
     model: &SliderRenderModel<'_>,
-    look: &xgpui_luma_style::Resolved,
+    look: &crate::style::lss::Resolved,
     track_top: f32,
     cross_axis: f32,
     track_radius: Pixels,
@@ -200,7 +200,7 @@ fn render_horizontal_track(
         .overflow_hidden()
         .when(model.domain_track.is_none() && !uses_sibling_segments, |this| {
             this.bg(track_surface_background(model, look))
-                .map(|track| crate::style::fade(track, look.part(xgpui_luma_style::PartId::new("track")).opacity()))
+                .map(|track| crate::style::fade(track, look.part(crate::style::lss::PartId::new("track")).opacity()))
         });
 
     if let Some(layer) = render_domain_track_layer(model, track_radius) {
@@ -224,7 +224,7 @@ fn render_horizontal_track(
 
 fn render_vertical_track(
     model: &SliderRenderModel<'_>,
-    look: &xgpui_luma_style::Resolved,
+    look: &crate::style::lss::Resolved,
     track_left: f32,
     long_axis: f32,
     cross_axis: f32,
@@ -244,7 +244,7 @@ fn render_vertical_track(
         .overflow_hidden()
         .when(model.domain_track.is_none() && !uses_sibling_segments, |this| {
             this.bg(track_surface_background(model, look))
-                .map(|track| crate::style::fade(track, look.part(xgpui_luma_style::PartId::new("track")).opacity()))
+                .map(|track| crate::style::fade(track, look.part(crate::style::lss::PartId::new("track")).opacity()))
         });
 
     if let Some(layer) = render_domain_track_layer(model, track_radius) {
@@ -272,7 +272,7 @@ fn render_fill_segment(
     segment: &super::super::model::TrackSegment,
     orientation: SliderOrientation,
     reversed: bool,
-    look: &xgpui_luma_style::Resolved,
+    look: &crate::style::lss::Resolved,
     track_radius: Pixels,
     horizontal: bool,
 ) -> Div {
@@ -307,24 +307,24 @@ fn render_fill_segment(
 }
 
 /// A segment fades with the part whose color it draws (`:disabled { opacity }` on `fill` or `track`).
-fn segment_opacity(kind: TrackSegmentKind, look: &xgpui_luma_style::Resolved) -> f32 {
+fn segment_opacity(kind: TrackSegmentKind, look: &crate::style::lss::Resolved) -> f32 {
     match kind {
         TrackSegmentKind::Active | TrackSegmentKind::Domain => {
-            look.part(xgpui_luma_style::PartId::new("fill")).opacity()
+            look.part(crate::style::lss::PartId::new("fill")).opacity()
         }
         TrackSegmentKind::Inactive | TrackSegmentKind::Blocked => {
-            look.part(xgpui_luma_style::PartId::new("track")).opacity()
+            look.part(crate::style::lss::PartId::new("track")).opacity()
         }
     }
 }
 
-fn segment_background(kind: TrackSegmentKind, look: &xgpui_luma_style::Resolved) -> gpui::Hsla {
+fn segment_background(kind: TrackSegmentKind, look: &crate::style::lss::Resolved) -> gpui::Hsla {
     match kind {
         TrackSegmentKind::Active | TrackSegmentKind::Domain => {
-            look.part(xgpui_luma_style::PartId::new("fill")).color("background")
+            look.part(crate::style::lss::PartId::new("fill")).color("background")
         }
         TrackSegmentKind::Inactive | TrackSegmentKind::Blocked => {
-            look.part(xgpui_luma_style::PartId::new("track")).color("background")
+            look.part(crate::style::lss::PartId::new("track")).color("background")
         }
     }
 }

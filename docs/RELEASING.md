@@ -38,8 +38,8 @@ Five crates share one workspace version (`[workspace.package].version`):
 `xgpui-luma`, `xgpui-luma-color`, `xgpui-luma-look-radix`,
 `xgpui-luma-look-shadcn`, `xgpui-luma-plot`.
 
-The apps, `xgpui-lab`, `luma-docs-embed`, `luma-release` and
-`xgpui-luma-style` are not published. Luma and xgpui have separate version
+The apps, `xgpui-lab`, `luma-docs-embed` and `luma-release` are not published.
+The `.lss` style language ships inside `xgpui-luma` as `xgpui_luma::style::lss`. Luma and xgpui have separate version
 numbers. Luma's releases generally follow an xgpui release.
 
 ## Versioning policy

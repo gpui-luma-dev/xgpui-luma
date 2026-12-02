@@ -7,15 +7,15 @@
 
 use super::ColorValue;
 
-impl From<xgpui_luma_style::Color> for ColorValue {
-    fn from(color: xgpui_luma_style::Color) -> Self {
+impl From<crate::style::lss::Color> for ColorValue {
+    fn from(color: crate::style::lss::Color) -> Self {
         ColorValue::oklch(color.l, color.c, color.h, color.alpha)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use xgpui_luma_style::{Color, RgbSpace};
+    use crate::style::lss::{Color, RgbSpace};
 
     use crate::color::{ColorValue, GamutMapping, gpui_bridge::to_rgba};
 

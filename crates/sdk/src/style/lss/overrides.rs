@@ -3,8 +3,8 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
-use crate::handles::{PartId, Prop, intern};
-use crate::value::Value;
+use crate::style::lss::handles::{PartId, Prop, intern};
+use crate::style::lss::value::Value;
 
 /// A value set on one instance: a literal, or a token reference that follows mode and theme changes.
 #[derive(Clone, Debug, PartialEq)]

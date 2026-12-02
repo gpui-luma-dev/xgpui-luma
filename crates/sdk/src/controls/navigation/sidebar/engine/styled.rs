@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use crate::style::StyleStates;
 use gpui::Hsla;
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 
 use super::theme::SidebarTheme;
 use crate::style::StyleBinding;
@@ -44,7 +44,7 @@ impl StyledSidebar {
     pub fn foreground(&self) -> Hsla {
         use crate::style::PartRead;
         resolve_sidebar_row(&self.binding, false, InteractionState::default())
-            .part(xgpui_luma_style::PartId::new("item"))
+            .part(crate::style::lss::PartId::new("item"))
             .color("foreground")
     }
 }

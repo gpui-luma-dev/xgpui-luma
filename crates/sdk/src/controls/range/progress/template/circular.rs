@@ -44,8 +44,8 @@ impl ProgressTemplate for CircularProgressTemplate {
         let phase = model.phase.clamp(0.0, 1.0);
         let size = px(look.root().number("ring_size"));
         let stroke_width = px(look.root().number("stroke_width"));
-        let track_color = look.part(xgpui_luma_style::PartId::new("track")).color("background");
-        let progress_color = look.part(xgpui_luma_style::PartId::new("fill")).color("background");
+        let track_color = look.part(crate::style::lss::PartId::new("track")).color("background");
+        let progress_color = look.part(crate::style::lss::PartId::new("fill")).color("background");
         let sweep_fraction = geometry.indeterminate_fraction;
 
         let progress_canvas = canvas(

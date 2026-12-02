@@ -110,7 +110,7 @@ impl DockSplitter {
         }
     }
 
-    fn style(&self) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    fn style(&self) -> std::sync::Arc<crate::style::lss::Resolved> {
         super::resolve_dock_splitter(&self.model.theme.style(), self.model.enabled)
     }
 

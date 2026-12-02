@@ -25,7 +25,7 @@ impl StyledTreeView {
         Self { binding: StyleBinding::sdk("tree_view") }
     }
 
-    fn resolve(&self, state: InteractionState, selected: bool) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    fn resolve(&self, state: InteractionState, selected: bool) -> std::sync::Arc<crate::style::lss::Resolved> {
         let states = StyleStates::new(state).selected(selected);
         self.binding.resolve_states(states, 1.0)
     }
