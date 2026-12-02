@@ -28,7 +28,7 @@ pub struct SlidePanelResizeHitHandlers {
 
 pub fn render_slide_panel_resize_handle(
     edge: SlidePanelEdge,
-    look: &xgpui_luma_style::Resolved,
+    look: &crate::style::lss::Resolved,
     handle_metrics: &ResizeHandleMetrics,
     split_px: f32,
     handle_active: bool,
@@ -89,7 +89,7 @@ pub fn render_slide_panel_resize_handle(
 
 pub fn render_slide_panel_inner_resize_handle(
     edge: SlidePanelEdge,
-    look: &xgpui_luma_style::Resolved,
+    look: &crate::style::lss::Resolved,
     handle_metrics: &ResizeHandleMetrics,
     handle_active: bool,
     handlers: SlidePanelResizeHitHandlers,

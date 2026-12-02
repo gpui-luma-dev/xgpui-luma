@@ -9,8 +9,8 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use crate::color::Color;
-use crate::value::{Kind, Motion, ShadowLayer, TextStyle, Value};
+use crate::style::lss::color::Color;
+use crate::style::lss::value::{Kind, Motion, ShadowLayer, TextStyle, Value};
 
 /// The most attributes a [`Config`](crate::Config) may declare.
 pub const MAX_ATTRIBUTES: usize = 8;
@@ -200,7 +200,7 @@ impl StyleKey {
     }
 }
 
-/// A typed handle to a property. Core properties are constants in [`props`](crate::props); declared
+/// A typed handle to a property. Core properties are constants in [`props`](crate::style::lss::props); declared
 /// properties come from [`Stylesheet::prop`](crate::Stylesheet::prop), which checks the kind.
 pub struct Prop<T> {
     name: &'static str,
@@ -290,8 +290,8 @@ impl FromValue for TextStyle {
 /// Handles for the core properties (language §9).
 pub mod props {
     use super::Prop;
-    use crate::color::Color;
-    use crate::value::{Motion, ShadowLayer};
+    use crate::style::lss::color::Color;
+    use crate::style::lss::value::{Motion, ShadowLayer};
     use std::sync::Arc;
 
     pub const BACKGROUND: Prop<Color> = Prop::new("background");

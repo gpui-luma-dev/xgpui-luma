@@ -35,14 +35,14 @@ impl RadioGroupGeometry {
     pub fn from_binding(binding: &StyleBinding) -> Self {
         let resolved = binding.resolve(&[], 1.0);
         let root = resolved.root();
-        let number = |name| root.value(name).and_then(xgpui_luma_style::Value::as_number).unwrap_or(0.0);
+        let number = |name| root.value(name).and_then(crate::style::lss::Value::as_number).unwrap_or(0.0);
         Self {
             vertical_gap: number("vertical_gap"),
             horizontal_gap: number("horizontal_gap"),
             item_gap: number("item_gap"),
             content_disabled_opacity: binding
                 .resolve(&[("disabled", true)], 1.0)
-                .part(xgpui_luma_style::PartId::new("content"))
+                .part(crate::style::lss::PartId::new("content"))
                 .opacity(),
         }
     }
@@ -239,7 +239,7 @@ mod tests {
             .stylesheet()
             .with_source(
                 "sdk",
-                xgpui_luma_style::Source::new(
+                crate::style::lss::Source::new(
                     "look.lss",
                     "radio_group { horizontal_gap = exact(5)  part content { :disabled { opacity = 0.5 } } }",
                 ),

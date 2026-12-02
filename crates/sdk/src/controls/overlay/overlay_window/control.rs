@@ -10,7 +10,7 @@ use super::{
 };
 use super::model::ThemeInvalidator;
 use crate::style::PartRead;
-use xgpui_luma_style::PartView;
+use crate::style::lss::PartView;
 use crate::infra::popup_dismiss::PopupDismiss;
 use crate::theme::observe_theme_revision;
 
@@ -534,7 +534,7 @@ mod geometry_tests {
     use super::*;
     #[test]
     fn placement_and_drag_clamp_use_the_resolved_look() {
-        use xgpui_luma_style::{Overrides, PartId, Prop};
+        use crate::style::lss::{Overrides, PartId, Prop};
         let root = PartId::ROOT;
         let overrides = Overrides::new()
             .set(root, Prop::<f32>::new("min_width"), 100.0)

@@ -3,7 +3,7 @@ use std::{hash::Hash, rc::Rc};
 use gpui::{App, Context, Div, EntityId, SharedString, Stateful, WeakEntity, Window, div, prelude::*, px};
 use std::sync::Arc;
 use crate::style::PartRead;
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 use crate::infra::drag_drop::{DragDropEvent, DropProposal, KeyedDrag, bind_drag_source};
 use super::{ListBoxAxis, ListBoxEvent, ListBoxScrollHandle};
 

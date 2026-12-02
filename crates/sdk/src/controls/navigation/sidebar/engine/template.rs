@@ -21,7 +21,7 @@ use crate::infra::icon::{DisclosureIcons, render_disclosure_icon, render_icon_so
 use crate::infra::ElementExt;
 use super::{SidebarTheme, default_sidebar_theme};
 use crate::style::PartRead;
-use xgpui_luma_style::PartId;
+use crate::style::lss::PartId;
 
 const CHILD_DEPTH_INDENT_MULTIPLIER: f32 = 1.0;
 const SCROLL_REGION_MIN_HEIGHT: f32 = 0.0;

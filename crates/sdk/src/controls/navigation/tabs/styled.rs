@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use crate::style::StyleStates;
 use gpui::SharedString;
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 
 use super::theme::TabsTheme;
 use crate::style::StyleBinding;
@@ -48,7 +48,7 @@ impl StyledTabs {
     pub fn font_family(&self) -> SharedString {
         use crate::style::PartRead;
         resolve_tabs_list(&self.binding, true)
-            .part(xgpui_luma_style::PartId::new("item"))
+            .part(crate::style::lss::PartId::new("item"))
             .font_family_name()
     }
 }

@@ -4,7 +4,7 @@
 use crate::style::PartRead;
 use std::sync::Arc;
 
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 
 use super::theme::{ControlGroupItemPalette, ControlGroupTheme};
 use crate::controls::button::StyledButtonTemplate;

@@ -162,7 +162,7 @@ mod panel_look_tests {
     use super::*;
     use crate::controls::popover_button::{resolve_popover_panel, show_popover_panel};
     use crate::style::{PartRead, StyleBinding};
-    use xgpui_luma_style::PartId;
+    use crate::style::lss::PartId;
 
     struct Host(Entity<PopoverButton<()>>);
 

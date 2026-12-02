@@ -2,7 +2,7 @@
 
 use crate::style::PartRead;
 use gpui::{AnyElement, Div, Hsla, IntoElement, SharedString, div, prelude::*, px};
-use xgpui_luma_style::PartId;
+use crate::style::lss::PartId;
 
 use crate::style::StyleBinding;
 use crate::theme::LumaTextStyle;
@@ -24,7 +24,7 @@ impl StyledCard {
     }
 
     /// The card's style for the binding's attributes and states (#433): the card draws from its parts.
-    pub fn resolve(&self) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    pub fn resolve(&self) -> std::sync::Arc<crate::style::lss::Resolved> {
         self.binding.resolve(&[], 1.0)
     }
 }

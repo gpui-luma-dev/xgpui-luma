@@ -16,8 +16,8 @@ pub fn visible_row_height(layout: &TableRowLayout, override_height: Option<f32>)
 
 /// Matches [`DefaultTableShellTemplate::paint_shell`] header slot padding, from the frame's resolved style
 /// (#433).
-pub fn header_height(style: &xgpui_luma_style::Resolved) -> f32 {
-    let (root, header) = (style.root(), style.part(xgpui_luma_style::PartId::new("header")));
+pub fn header_height(style: &crate::style::lss::Resolved) -> f32 {
+    let (root, header) = (style.root(), style.part(crate::style::lss::PartId::new("header")));
     let padding_y = root.number("padding_y");
     header.typography(14.0, 20.0).line_height
         + padding_y
@@ -79,7 +79,7 @@ pub fn distributed_row_height(viewport_height: f32, row_count: usize) -> Option<
 pub fn compute_shell_height(
     visible_rows: usize,
     row_height: f32,
-    style: &xgpui_luma_style::Resolved,
+    style: &crate::style::lss::Resolved,
     has_header: bool,
 ) -> f32 {
     let root = style.root();
@@ -195,10 +195,10 @@ pub fn page_after_size_change(
 mod tests {
     use super::*;
     use crate::style::StyleBinding;
-    use xgpui_luma_style::{Overrides, PartId, Prop};
+    use crate::style::lss::{Overrides, PartId, Prop};
 
     /// The SDK frame with a 14px header line, 4px padding, a 0.75 bottom scale and a 1px divider.
-    fn sample_frame() -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    fn sample_frame() -> std::sync::Arc<crate::style::lss::Resolved> {
         let root = PartId::ROOT;
         let overrides = Overrides::new()
             .set(root, Prop::<f32>::new("padding_y"), 4.0)
@@ -312,7 +312,7 @@ mod stroke_layout_tests {
     #[test]
     fn shell_height_uses_resolved_strokes_and_header_padding() {
         use crate::style::{PartRead, StyleBinding};
-        use xgpui_luma_style::{Overrides, PartId, Prop};
+        use crate::style::lss::{Overrides, PartId, Prop};
         let frame = |border_width: f32| {
             let root = PartId::ROOT;
             let overrides = Overrides::new()

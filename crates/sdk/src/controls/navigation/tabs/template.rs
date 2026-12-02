@@ -24,7 +24,7 @@ use crate::infra::icon::{DisclosureIcons, IconSource, render_icon_source, render
 use crate::motion::overlay_presence::OverlayPresence;
 use crate::controls::tabs::{TabsTheme, default_tabs_theme, resolve_tab, resolve_tabs_list};
 use crate::style::PartRead;
-use xgpui_luma_style::{Overrides, PartId, Resolved};
+use crate::style::lss::{Overrides, PartId, Resolved};
 use crate::theme::InteractionState;
 
 pub type TabsClickHandler = ControlGroupClickHandler;

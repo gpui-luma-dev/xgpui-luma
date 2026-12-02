@@ -1,4 +1,9 @@
-# `xgpui-luma-style` — public API
+# `xgpui_luma::style::lss` — public API
+
+> The style language used to be the separate `xgpui-luma-style` crate. It now lives inside
+> `xgpui-luma` at `crates/sdk/src/style/lss/` and is reached as `xgpui_luma::style::lss`;
+> references below to the "style crate" mean that module. Its integration tests are
+> `crates/sdk/tests/lss_*.rs`.
 
 Status: implemented on `issue-285/style-lang` (2026-11-19), except where marked *later*. This document records the API decisions (topics 1–8) and the names as they are in the code. Syntax, name resolution and the cascade are in [style-language-design.md](style-language-design.md).
 
@@ -211,7 +216,7 @@ export_tokens(&theme.token_values())                                 // a tokens
 
 | Piece | Lives in |
 |---|---|
-| Parser, compiler, cascade, values, resolve, cache, lerp, overrides, inspection, edit/export, diagnostics | `xgpui-luma-style` |
+| Parser, compiler, cascade, values, resolve, cache, lerp, overrides, inspection, edit/export, diagnostics | `xgpui_luma::style::lss` |
 | `Config`, SDK `.lss` files and `sources()`, templates reading `PartView`, the animation runtime reading `transition`, holding the current `Theme` | SDK |
 | Look `.lss` files and `sources()`, look `TokenSource`s, variant/size builder helpers | `look-shadcn`, `look-radix` |
 | Inspector UI (from Studio's generic display) | SDK feature or a small `style-inspector` crate |
@@ -220,7 +225,7 @@ export_tokens(&theme.token_values())                                 // a tokens
 
 | Topic | Decision |
 |---|---|
-| Crate | `xgpui-luma-style` in `crates/style`; files are `.lss` |
+| Module | `xgpui_luma::style::lss` in `crates/sdk/src/style/lss` (was the `xgpui-luma-style` crate); files are `.lss` |
 | 1 Reading styles | Generic view with typed property handles; `.apply()` later as a gpui feature |
 | 2 Keys | Handles: interned names for controls, parts, attribute values and properties; `Config` indices for states and attributes |
 | 3 Setup | Layered builder; files beside controls with a completeness test; embedded and from-disk sources; `modes()` |

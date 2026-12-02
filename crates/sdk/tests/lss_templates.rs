@@ -1,10 +1,10 @@
 //! How SDK templates would use the crate: handles looked up once, keys built without allocation each
 //! frame, typed reads, and per-instance overrides (API topics 1, 2 and 5).
 
-mod common;
+mod lss_common;
 
-use common::*;
-use xgpui_luma_style::{
+use lss_common::*;
+use xgpui_luma::style::lss::{
     AttrId, AttrValue, Color, ControlId, Motion, Overrides, PartId, Prop, StateId, StateSet, StyleKey, Theme,
     ValueSource, props,
 };

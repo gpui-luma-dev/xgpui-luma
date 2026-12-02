@@ -1,11 +1,11 @@
 //! Editing and exporting `.lss` (API topic 7): edits change text in place; exports round-trip.
 
-mod common;
+mod lss_common;
 
 use std::sync::Arc;
 
-use common::*;
-use xgpui_luma_style::{
+use lss_common::*;
+use xgpui_luma::style::lss::{
     Color, Edit, Motion, NoNativeTokens, PartId, RuleSpec, Source, Stylesheet, Theme, Value, export_tokens,
 };
 
@@ -137,7 +137,7 @@ fn edits_made_against_another_file_version_are_rejected() {
     let (edited, _) = theme.stylesheet().apply(&[Edit::replace(&fill, "tone[10]  ")]).expect("applies");
     // `mark` was explained against the old text; its range no longer fits the edited file.
     let err = edited.apply(&[Edit::replace(&mark, "gray[9]")]).err().expect("rejected");
-    assert!(err.has_code(xgpui_luma_style::Code::StaleEdit), "{err}");
+    assert!(err.has_code(xgpui_luma::style::lss::Code::StaleEdit), "{err}");
     // Explaining again against the edited stylesheet gives a fresh range that applies.
     let fresh = theme
         .with_stylesheet(&edited)

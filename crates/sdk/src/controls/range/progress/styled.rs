@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use crate::style::PartRead;
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 
 use super::theme::ProgressTheme;
 use crate::style::StyleBinding;

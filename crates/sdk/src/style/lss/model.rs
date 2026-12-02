@@ -3,10 +3,10 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::config::Config;
-use crate::diag::Span;
-use crate::syntax::Expr;
-use crate::value::Kind;
+use crate::style::lss::config::Config;
+use crate::style::lss::diag::Span;
+use crate::style::lss::syntax::Expr;
+use crate::style::lss::value::Kind;
 
 pub(crate) struct FileInfo {
     pub name: Arc<str>,
@@ -122,7 +122,7 @@ pub(crate) struct Model {
     pub native_refs: Vec<(String, Span)>,
     pub look_calls: Vec<(String, usize, Span)>,
     /// The files as given, with their layer names, for recompiling after edits.
-    pub sources: Vec<(String, crate::compile::Source)>,
+    pub sources: Vec<(String, crate::style::lss::compile::Source)>,
 }
 
 impl Model {
@@ -132,7 +132,7 @@ impl Model {
 
     /// A property's kind for a control (core, or declared on it or a base control).
     pub fn prop_kind(&self, control: usize, prop: &str) -> Option<Kind> {
-        if let Some((kind, _)) = crate::builtins::core_property(prop) {
+        if let Some((kind, _)) = crate::style::lss::builtins::core_property(prop) {
             return Some(kind);
         }
         let mut c = Some(control);
@@ -181,7 +181,7 @@ impl Model {
 
     /// Core and declared property names usable on a control (for suggestions).
     pub fn prop_names(&self, control: usize) -> Vec<&str> {
-        let mut names: Vec<&str> = crate::builtins::CORE_PROPERTIES.iter().map(|(n, _, _)| *n).collect();
+        let mut names: Vec<&str> = crate::style::lss::builtins::CORE_PROPERTIES.iter().map(|(n, _, _)| *n).collect();
         let mut c = Some(control);
         let mut guard = 0;
         while let Some(i) = c {

@@ -1,11 +1,10 @@
 //! The `gpui` feature: `.apply()` and conversions. Run with `--features gpui`.
-#![cfg(feature = "gpui")]
 
-mod common;
+mod lss_common;
 
-use common::*;
+use lss_common::*;
 use gpui::{AbsoluteLength, Hsla, Styled, div, px};
-use xgpui_luma_style::{ApplyStyle, Color, PartId};
+use xgpui_luma::style::lss::{ApplyStyle, Color, PartId};
 
 #[test]
 fn colors_convert_to_gpui_hsla() {

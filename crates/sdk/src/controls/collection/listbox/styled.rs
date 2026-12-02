@@ -5,7 +5,7 @@ use crate::theme::InteractionState;
 use crate::style::StyleStates;
 use crate::style::PartRead;
 use gpui::{Div, ElementId, Stateful, div, prelude::*, px};
-use xgpui_luma_style::{PartId, Resolved};
+use crate::style::lss::{PartId, Resolved};
 
 use super::ListBoxItemState;
 use crate::style::StyleBinding;

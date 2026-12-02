@@ -6,7 +6,7 @@ use gpui::{App, Div, KeyDownEvent, MouseButton, MouseDownEvent, Stateful, Window
 
 use super::{OverlayWindowRenderModel, OverlayWindowTheme, default_overlay_window_theme, resolve_overlay_window};
 use crate::style::PartRead;
-use xgpui_luma_style::{PartView, Resolved};
+use crate::style::lss::{PartView, Resolved};
 
 pub type OverlayWindowMouseDownHandler = Box<dyn Fn(&MouseDownEvent, &mut Window, &mut App) + 'static>;
 pub type OverlayWindowKeyDownHandler = Box<dyn Fn(&KeyDownEvent, &mut Window, &mut App) + 'static>;

@@ -336,7 +336,7 @@ where
     T: ControlGroupItemLike + 'static,
 {
     let disabled = crate::style::StyleBinding::sdk("control_group").resolve(&[("disabled", true)], 1.0);
-    let opacity = disabled.part(xgpui_luma_style::PartId::new("item")).opacity();
+    let opacity = disabled.part(crate::style::lss::PartId::new("item")).opacity();
     render_control_group_item_elements_with_opacity(model, handlers, window, cx, opacity)
 }
 

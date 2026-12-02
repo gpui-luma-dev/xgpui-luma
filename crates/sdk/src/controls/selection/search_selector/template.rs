@@ -73,7 +73,7 @@ pub struct SearchSelectorRenderModel {
     pub trigger_label_is_placeholder: bool,
     pub trigger_state: TextFieldState,
     /// The trigger's resolved selector style (see `resolve_selector_trigger`), read through the shared face reader.
-    pub trigger: Arc<xgpui_luma_style::Resolved>,
+    pub trigger: Arc<crate::style::lss::Resolved>,
     /// Drop the trigger's shadow.
     pub without_elevation: bool,
     pub trigger_typography_override: Option<LumaTextStyle>,
@@ -210,7 +210,7 @@ impl SearchSelectorTemplate for DefaultSearchSelectorTemplate {
 /// The trigger's face (#433): the shared face reader over the resolved selector style, with the search selector's
 /// own border width so border visibility changes paint only and never move the label or icon.
 fn trigger_face_look(
-    trigger: &xgpui_luma_style::Resolved,
+    trigger: &crate::style::lss::Resolved,
     geometry: &crate::theme::stylesheet::SearchSelectorGeometry,
     without_elevation: bool,
     typography_override: Option<LumaTextStyle>,

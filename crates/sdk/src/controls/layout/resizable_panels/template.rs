@@ -1,5 +1,5 @@
 use crate::style::PartRead;
-use xgpui_luma_style::PartView;
+use crate::style::lss::PartView;
 use crate::infra::template::RootModifiers;
 use crate::infra::template::{ModifiedTemplate, RenderModel};
 use std::sync::{Arc, OnceLock};

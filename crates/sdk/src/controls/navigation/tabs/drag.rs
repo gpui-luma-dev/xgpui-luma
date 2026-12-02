@@ -143,7 +143,7 @@ impl Tabs {
         mut surface: Stateful<Div>,
         id: &SharedString,
         label: SharedString,
-        style: std::sync::Arc<xgpui_luma_style::Resolved>,
+        style: std::sync::Arc<crate::style::lss::Resolved>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         if !self.reordering || !self.enabled {
@@ -195,7 +195,7 @@ impl Tabs {
         mut strip: Stateful<Div>,
         gap: f32,
         inset: f32,
-        style: std::sync::Arc<xgpui_luma_style::Resolved>,
+        style: std::sync::Arc<crate::style::lss::Resolved>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let scope = cx.entity_id();

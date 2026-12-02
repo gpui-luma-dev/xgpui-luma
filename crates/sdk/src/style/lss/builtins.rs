@@ -1,7 +1,7 @@
 //! Built-in keywords and functions. Look functions come from the token source instead.
 
-use crate::color::{Color, RgbSpace};
-use crate::value::{Easing, Kind, Motion, ShadowLayer, TextStyle, Value};
+use crate::style::lss::color::{Color, RgbSpace};
+use crate::style::lss::value::{Easing, Kind, Motion, ShadowLayer, TextStyle, Value};
 
 /// Core properties: name, kind, and whether parts inherit it from `root`.
 pub(crate) const CORE_PROPERTIES: &[(&str, Kind, bool)] = &[

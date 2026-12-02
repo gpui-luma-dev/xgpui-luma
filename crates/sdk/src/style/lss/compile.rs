@@ -3,14 +3,16 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use crate::builtins;
-use crate::config::Config;
-use crate::diag::{Code, Diagnostic, Diagnostics, Severity, Span, suggest};
-use crate::model::{ConstDef, ConstScope, ControlDef, FileInfo, Model, PartDef, PropDecl, Rule, TokenDef, Tokens};
-use crate::names::{self, Ctx, Target};
-use crate::syntax::{self, Binding, ControlAst, Decl, Expr, ExprKind, Item, Top, TokenItem};
-use crate::handles::{ControlId, FromValue, PartId, Prop};
-use crate::value::Kind;
+use crate::style::lss::builtins;
+use crate::style::lss::config::Config;
+use crate::style::lss::diag::{Code, Diagnostic, Diagnostics, Severity, Span, suggest};
+use crate::style::lss::model::{
+    ConstDef, ConstScope, ControlDef, FileInfo, Model, PartDef, PropDecl, Rule, TokenDef, Tokens,
+};
+use crate::style::lss::names::{self, Ctx, Target};
+use crate::style::lss::syntax::{self, Binding, ControlAst, Decl, Expr, ExprKind, Item, Top, TokenItem};
+use crate::style::lss::handles::{ControlId, FromValue, PartId, Prop};
+use crate::style::lss::value::Kind;
 
 /// One style file: a name for diagnostics and the inspector, and its text.
 #[derive(Clone, Debug, PartialEq)]
@@ -124,7 +126,7 @@ impl Stylesheet {
             return Err(Diagnostic::error(Code::UnknownControl, format!("unknown control \"{control}\"")));
         };
         match self.model.prop_kind(c, name) {
-            Some(kind) if T::KINDS.contains(&kind) => Ok(Prop::new(crate::handles::intern(name))),
+            Some(kind) if T::KINDS.contains(&kind) => Ok(Prop::new(crate::style::lss::handles::intern(name))),
             Some(kind) => Err(Diagnostic::error(
                 Code::KindMismatch,
                 format!("{control}.{name} is {kind}, which this handle's type cannot read"),
@@ -375,7 +377,7 @@ impl Compiler {
                                 "unknown mode \"{}\" (modes: {}){}",
                                 name.text,
                                 modes.join(", "),
-                                crate::diag::suggest(&name.text, modes.iter().copied())
+                                crate::style::lss::diag::suggest(&name.text, modes.iter().copied())
                             )
                         };
                         self.err(name.span, Code::UnknownMode, message);
@@ -907,7 +909,7 @@ impl Checker<'_> {
         match &expr.kind {
             ExprKind::Number(_) => Some(Kind::Number),
             ExprKind::Hex(h) => {
-                if crate::color::Color::parse_hex(h).is_none() {
+                if crate::style::lss::color::Color::parse_hex(h).is_none() {
                     self.problems.push((expr.span, Code::Syntax, format!("invalid color {h}")));
                 }
                 Some(Kind::Color)

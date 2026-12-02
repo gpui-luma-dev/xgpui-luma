@@ -2,9 +2,9 @@
 
 use gpui::{BoxShadow, FontWeight, Hsla, Styled, hsla, point, px};
 
-use crate::color::Color;
-use crate::resolve::PartView;
-use crate::value::{ShadowLayer, Value};
+use crate::style::lss::color::Color;
+use crate::style::lss::resolve::PartView;
+use crate::style::lss::value::{ShadowLayer, Value};
 
 impl From<Color> for Hsla {
     /// Gamut-mapped to sRGB first.

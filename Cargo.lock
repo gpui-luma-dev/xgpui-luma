@@ -7915,13 +7915,15 @@ dependencies = [
  "fasteval",
  "lucide-static-svg",
  "palette",
+ "pest",
+ "pest_derive",
  "serde",
  "smallvec",
+ "thiserror 2.0.21",
  "toml 0.8.23",
  "ttf-parser",
  "web-time",
  "xgpui",
- "xgpui-luma-style",
 ]
 
 [[package]]
@@ -7987,16 +7989,6 @@ version = "1.0.2"
 dependencies = [
  "xgpui",
  "xgpui-luma",
-]
-
-[[package]]
-name = "xgpui-luma-style"
-version = "1.0.2"
-dependencies = [
- "pest",
- "pest_derive",
- "thiserror 2.0.21",
- "xgpui",
 ]
 
 [[package]]

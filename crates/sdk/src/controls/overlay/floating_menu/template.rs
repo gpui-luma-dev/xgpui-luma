@@ -3,7 +3,7 @@ use crate::infra::template::{ModifiedTemplate, RenderModel};
 use std::sync::{Arc, OnceLock};
 
 use gpui::{AnyElement, App, ClickEvent, Div, SharedString, Stateful, Window, div, px, prelude::*, svg};
-use xgpui_luma_style::{PartId, PartView, Resolved};
+use crate::style::lss::{PartId, PartView, Resolved};
 
 use crate::infra::icon::DisclosureIcons;
 use crate::infra::menu_item::{MenuItem, MenuItemIcon};

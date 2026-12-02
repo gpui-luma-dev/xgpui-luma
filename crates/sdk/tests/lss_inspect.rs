@@ -1,9 +1,9 @@
 //! Inspection for the generic inspector (API topic 6).
 
-mod common;
+mod lss_common;
 
-use common::*;
-use xgpui_luma_style::{Category, Kind, PartId, ReferenceKind, Value, ValueSource};
+use lss_common::*;
+use xgpui_luma::style::lss::{Category, Kind, PartId, ReferenceKind, Value, ValueSource};
 
 const INDICATOR: PartId = PartId::new("indicator");
 

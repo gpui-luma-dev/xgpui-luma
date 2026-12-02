@@ -44,7 +44,7 @@ impl PanelGeometry {
     pub(crate) fn of(menu: &crate::style::StyleBinding) -> Self {
         use crate::style::PartRead;
         let rest = menu.resolve(&[], 1.0);
-        let (root, item) = (rest.root(), rest.part(xgpui_luma_style::PartId::new("item")));
+        let (root, item) = (rest.root(), rest.part(crate::style::lss::PartId::new("item")));
         let placement = selector_panel_placement(menu);
         Self {
             padding: root.number("padding"),

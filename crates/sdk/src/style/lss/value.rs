@@ -3,7 +3,7 @@
 use std::fmt;
 use std::sync::Arc;
 
-use crate::color::Color;
+use crate::style::lss::color::Color;
 
 /// What a property or token holds. A property's kind gives a plain number its meaning (no units).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

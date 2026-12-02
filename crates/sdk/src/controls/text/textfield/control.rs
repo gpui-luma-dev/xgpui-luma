@@ -15,7 +15,7 @@ use crate::controls::text::{
 };
 use crate::style::lss::{Overrides, Prop};
 use crate::theme::observe_theme_revision;
-use xgpui_luma_style::{PartId, Resolved};
+use crate::style::lss::{PartId, Resolved};
 
 #[derive(Clone)]
 struct TextFieldLayoutCache {

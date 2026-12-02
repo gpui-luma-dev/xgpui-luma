@@ -10,7 +10,7 @@ pub trait PagerTheme: Send + Sync {
     }
 
     /// The page buttons' template for a pager whose resolved root is `_pager`.
-    fn button_template(&self, _pager: xgpui_luma_style::PartView<'_>) -> Arc<dyn ButtonTemplate<()>> {
+    fn button_template(&self, _pager: crate::style::lss::PartView<'_>) -> Arc<dyn ButtonTemplate<()>> {
         default_button_template()
     }
 }

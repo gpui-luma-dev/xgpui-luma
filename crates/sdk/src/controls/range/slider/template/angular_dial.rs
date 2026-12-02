@@ -30,7 +30,7 @@ pub fn default_angular_dial_template() -> Arc<dyn SliderTemplate> {
 }
 
 impl SliderTemplate for ThemedAngularDialTemplate {
-    fn resolve_style(&self, state: crate::theme::InteractionState) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    fn resolve_style(&self, state: crate::theme::InteractionState) -> std::sync::Arc<crate::style::lss::Resolved> {
         super::super::resolve_slider(&self.theme.style(), state)
     }
 
@@ -59,11 +59,11 @@ impl SliderTemplate for ThemedAngularDialTemplate {
         let thumb_y = center + track_radius * angle.sin();
         let arc_thickness = look.root().number("track_height");
         let presentation = model.presentation;
-        let track_background = look.part(xgpui_luma_style::PartId::new("track")).color("background");
-        let fill_background = look.part(xgpui_luma_style::PartId::new("fill")).color("background");
+        let track_background = look.part(crate::style::lss::PartId::new("track")).color("background");
+        let fill_background = look.part(crate::style::lss::PartId::new("fill")).color("background");
         let (track_border, track_border_width) = (
-            look.part(xgpui_luma_style::PartId::new("track")).color("border"),
-            look.part(xgpui_luma_style::PartId::new("track")).number("border_width"),
+            look.part(crate::style::lss::PartId::new("track")).color("border"),
+            look.part(crate::style::lss::PartId::new("track")).number("border_width"),
         );
         let thumb_radius = effective_thumb_radius(model, &look, window.rem_size());
 

@@ -55,7 +55,7 @@ pub fn resolve_trigger(
     trigger_style: SelectorTriggerStyle,
     visual: SelectorVisualState,
     scale: f32,
-) -> Arc<xgpui_luma_style::Resolved> {
+) -> Arc<crate::style::lss::Resolved> {
     let variant = match trigger_style {
         SelectorTriggerStyle::Outline => "outline",
         SelectorTriggerStyle::Ghost => "ghost",

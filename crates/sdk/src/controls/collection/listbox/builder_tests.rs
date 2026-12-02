@@ -123,7 +123,7 @@ fn build_default_draws_the_sdk_listbox_lss() {
     let surface = styled.resolve_surface(true, false).root().color("background");
     let selected =
         styled.resolve_row(ListBoxItemState { selected: true, active: true, enabled: true }, false, false, false);
-    let selected = selected.part(xgpui_luma_style::PartId::new("row")).color("background");
+    let selected = selected.part(crate::style::lss::PartId::new("row")).color("background");
     let fills: Vec<gpui::Hsla> =
         cx.update(|window, _| window.painted_quads().iter().filter_map(|quad| quad.background.as_solid()).collect());
     assert!(fills.contains(&surface), "the surface: {fills:?}");

@@ -1,6 +1,6 @@
 # Luma style language — design (draft for review)
 
-Status: implemented in `crates/style` on `issue-285/style-lang` (2026-11-19). All open questions in §15 are decided; §17 lists what implementation changed.
+Status: implemented in `crates/style` (now the `xgpui_luma::style::lss` module of `xgpui-luma`) on `issue-285/style-lang` (2026-11-19). All open questions in §15 are decided; §17 lists what implementation changed.
 Scope: the authoring language for control styles and tokens. The Rust API around it is in [style-crate-api.md](style-crate-api.md), which defers to this document for syntax, name resolution and the cascade.
 
 ---

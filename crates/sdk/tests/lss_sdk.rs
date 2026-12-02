@@ -1,11 +1,13 @@
 //! The SDK's own styles.
 
-mod common;
+mod lss_common;
 
-use common::*;
+use lss_common::*;
 use std::sync::Arc;
 
-use xgpui_luma_style::{Easing, Motion, NoNativeTokens, PartId, Resolved, Source, Stylesheet, Theme, ValueSource, props};
+use xgpui_luma::style::lss::{
+    Easing, Motion, NoNativeTokens, PartId, Resolved, Source, Stylesheet, Theme, ValueSource, props,
+};
 
 const INDICATOR: PartId = PartId::new("indicator");
 const LABEL: PartId = PartId::new("label");

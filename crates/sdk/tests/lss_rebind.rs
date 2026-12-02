@@ -1,11 +1,11 @@
 //! Rebind, refresh and swap: a theme never changes; every change returns a new one (API topic 4).
 
-mod common;
+mod lss_common;
 
 use std::sync::Arc;
 
-use common::*;
-use xgpui_luma_style::{Code, Color, NoNativeTokens, PartId, Source, Stylesheet, Theme, Value, props};
+use lss_common::*;
+use xgpui_luma::style::lss::{Code, Color, NoNativeTokens, PartId, Source, Stylesheet, Theme, Value, props};
 
 const INDICATOR: PartId = PartId::new("indicator");
 
@@ -45,20 +45,20 @@ fn live_token_edits_need_no_recompile() {
 fn a_new_native_token_source_rebinds() {
     let theme = shadcn_theme("light");
     struct Pink(ShadcnCatalog);
-    impl xgpui_luma_style::TokenSource for Pink {
+    impl xgpui_luma::style::lss::TokenSource for Pink {
         fn roots(&self) -> &[&str] {
             self.0.roots()
         }
-        fn token(&self, path: &str, cx: &xgpui_luma_style::TokenCx<'_>) -> Option<Value> {
+        fn token(&self, path: &str, cx: &xgpui_luma::style::lss::TokenCx<'_>) -> Option<Value> {
             if path == "css.primary" {
                 return Some(Value::Color(Color::oklch(0.7, 0.2, 350.0, 1.0)));
             }
             self.0.token(path, cx)
         }
-        fn function(&self, name: &str) -> Option<xgpui_luma_style::FunctionSig> {
+        fn function(&self, name: &str) -> Option<xgpui_luma::style::lss::FunctionSig> {
             self.0.function(name)
         }
-        fn call(&self, name: &str, args: &[Value], cx: &xgpui_luma_style::TokenCx<'_>) -> Result<Value, String> {
+        fn call(&self, name: &str, args: &[Value], cx: &xgpui_luma::style::lss::TokenCx<'_>) -> Result<Value, String> {
             self.0.call(name, args, cx)
         }
     }
@@ -125,7 +125,7 @@ fn a_length_scale_multiplies_lengths_only() {
     assert_eq!(zoomed.length_scale(), 2.0);
     let k = key(&theme, "checkbox", &[], &["checked"]);
     let (actual, double) = (theme.resolve(&k), zoomed.resolve(&k));
-    let number = |r: &xgpui_luma_style::Resolved, part: PartId, name: &str| {
+    let number = |r: &xgpui_luma::style::lss::Resolved, part: PartId, name: &str| {
         r.part(part).value(name).and_then(Value::as_number).unwrap_or_else(|| panic!("{name}"))
     };
     let root = PartId::new("root");
