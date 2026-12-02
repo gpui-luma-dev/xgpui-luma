@@ -3350,9 +3350,9 @@ dependencies = [
 
 [[package]]
 name = "lucide-static-svg"
-version = "1.85.0"
+version = "1.46.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7cdbe65d74743c6e07d6d1d03e23ef4f4e3e986e919f1fad63a3a20a913e00d4"
+checksum = "ad645ff9bfc2809090678e152895df5dc2cf304fc0b3962350f414d2d6e9815d"
 
 [[package]]
 name = "luma-app-common"
@@ -3360,7 +3360,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "tracing",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
  "xgpui-luma-color",
  "xgpui-luma-look-shadcn",
@@ -3375,7 +3375,7 @@ dependencies = [
  "luma-app-common",
  "wasm-bindgen",
  "web-sys",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
  "xgpui-luma-color",
  "xgpui-luma-look-radix",
@@ -3391,7 +3391,7 @@ dependencies = [
  "anyhow",
  "gtk",
  "lucide-static-svg",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
  "xgpui-platform",
 ]
@@ -3402,7 +3402,7 @@ version = "1.0.2"
 dependencies = [
  "anyhow",
  "lucide-static-svg",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
  "xgpui-luma-plot",
  "xgpui-platform",
@@ -3419,7 +3419,7 @@ dependencies = [
  "palette",
  "smallvec",
  "tiny-skia 0.11.4",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
  "xgpui-luma-color",
  "xgpui-luma-look-radix",
@@ -3449,7 +3449,7 @@ dependencies = [
  "lucide-static-svg",
  "luma-app-common",
  "serde_json",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
  "xgpui-luma-color",
  "xgpui-luma-look-radix",
@@ -3466,7 +3466,7 @@ dependencies = [
  "gtk",
  "lucide-static-svg",
  "luma-shell-common",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
  "xgpui-luma-look-shadcn",
  "xgpui-platform",
@@ -3480,7 +3480,7 @@ dependencies = [
  "lucide-static-svg",
  "luma-app-common",
  "tracing",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
  "xgpui-luma-color",
  "xgpui-luma-look-shadcn",
@@ -3494,7 +3494,7 @@ dependencies = [
  "gtk",
  "lucide-static-svg",
  "luma-shell-common",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
  "xgpui-luma-look-shadcn",
  "xgpui-platform",
@@ -3510,7 +3510,7 @@ dependencies = [
  "luma-shell-common",
  "objc2-app-kit 0.3.2",
  "raw-window-handle",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
  "xgpui-luma-look-shadcn",
  "xgpui-platform",
@@ -3524,7 +3524,7 @@ dependencies = [
  "gtk",
  "lucide-static-svg",
  "luma-shell-common",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
  "xgpui-luma-look-shadcn",
  "xgpui-platform",
@@ -3542,7 +3542,7 @@ dependencies = [
  "serde",
  "thiserror 2.0.21",
  "tracing",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
  "xgpui-luma-color",
  "xgpui-luma-look-shadcn",
@@ -7605,80 +7605,6 @@ checksum = "163b33ed8786455e2fa5d72f554057ce3f3182425434f756cd39c99839d88e23"
 
 [[package]]
 name = "xgpui"
-version = "5.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79c47698a9bcdbe32f7d09dee05dd77d90d2da4e04d866f3e92e0ebcb7bafc78"
-dependencies = [
- "accesskit",
- "anyhow",
- "async-channel",
- "async-task",
- "backtrace",
- "bitflags 2.13.2",
- "chrono",
- "collections-gpui-unofficial",
- "ctor",
- "derive_more",
- "embed-resource",
- "etagere",
- "futures",
- "futures-concurrency",
- "getrandom 0.3.4",
- "gpui-shared-string-gpui-unofficial",
- "gpui-util-gpui-unofficial",
- "heapless",
- "http-client-gpui-unofficial",
- "icu_segmenter",
- "image",
- "inventory",
- "itertools",
- "libc",
- "log",
- "lyon",
- "num_cpus",
- "objc2-core-foundation",
- "objc2-core-video",
- "parking",
- "parking_lot",
- "pin-project",
- "pollster 0.4.0",
- "postage",
- "profiling",
- "proptest",
- "rand 0.9.5",
- "raw-window-handle",
- "refineable-gpui-unofficial",
- "regex",
- "resvg",
- "scheduler-gpui-unofficial",
- "schemars",
- "seahash",
- "serde",
- "serde_json",
- "slotmap",
- "smallvec",
- "spin 0.10.1",
- "strum",
- "sum-tree-gpui-unofficial",
- "taffy",
- "thiserror 2.0.21",
- "tiny-skia-path 0.12.0",
- "ttf-parser",
- "unicode-bidi",
- "unicode-segmentation",
- "url",
- "usvg 0.46.0",
- "usvg 0.49.0",
- "uuid",
- "waker-fn",
- "web-time",
- "windows 0.62.2",
- "xgpui-macros",
- "zed-scap",
-]
-
-[[package]]
-name = "xgpui"
 version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "12e2987c0c6835f64ac4674ec96317821940ab41900251377ac8cf06b1ed6b01"
@@ -7754,43 +7680,6 @@ dependencies = [
 
 [[package]]
 name = "xgpui-apple"
-version = "6.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1b3c71973560b4e567e82955967340c5c6d841c95175db07b55ca631652345d4"
-dependencies = [
- "anyhow",
- "async-task",
- "block2 0.6.2",
- "cbindgen",
- "collections-gpui-unofficial",
- "core-foundation 0.10.1",
- "core-foundation-sys",
- "core-graphics 0.24.0",
- "derive_more",
- "dispatch2",
- "etagere",
- "futures",
- "gpui-util-gpui-unofficial",
- "image",
- "libc",
- "log",
- "mach2",
- "objc2 0.6.5",
- "objc2-core-foundation",
- "objc2-core-graphics",
- "objc2-core-video",
- "objc2-foundation 0.3.2",
- "objc2-metal 0.3.2",
- "objc2-quartz-core 0.3.2",
- "objc2-security",
- "parking_lot",
- "smallvec",
- "thiserror 2.0.21",
- "xgpui 5.2.0",
-]
-
-[[package]]
-name = "xgpui-apple"
 version = "7.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bcce1a3ab56bf306575a18a5fa1800eadb809e06bc74f85e836e66e5b3cd9e70"
@@ -7826,7 +7715,7 @@ dependencies = [
  "pathfinder_geometry",
  "smallvec",
  "thiserror 2.0.21",
- "xgpui 6.0.0",
+ "xgpui",
  "zed-font-kit",
 ]
 
@@ -7838,7 +7727,7 @@ checksum = "052daa9c07d8b57248fa7878a0164721d7e49d036a5899d3f0beba1a68415ad8"
 dependencies = [
  "anyhow",
  "bytemuck",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-shader",
 ]
 
@@ -7858,7 +7747,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b31e4e7b1180d52689babb43ede9b4182c6af4332678f611148a68d7a9186ca"
 dependencies = [
  "kurbo",
- "xgpui 6.0.0",
+ "xgpui",
 ]
 
 [[package]]
@@ -7870,11 +7759,11 @@ dependencies = [
  "anyhow",
  "bytemuck",
  "objc2-metal 0.3.2",
- "xgpui 6.0.0",
- "xgpui-apple 7.0.0",
+ "xgpui",
+ "xgpui-apple",
  "xgpui-color",
  "xgpui-shader",
- "xgpui-windows 5.0.0",
+ "xgpui-windows",
 ]
 
 [[package]]
@@ -7891,10 +7780,10 @@ dependencies = [
  "objc2-metal 0.3.2",
  "wgpu",
  "windows 0.62.2",
- "xgpui 6.0.0",
- "xgpui-apple 7.0.0",
- "xgpui-wgpu 5.0.0",
- "xgpui-windows 5.0.0",
+ "xgpui",
+ "xgpui-apple",
+ "xgpui-wgpu",
+ "xgpui-windows",
 ]
 
 [[package]]
@@ -7915,8 +7804,8 @@ dependencies = [
  "parking_lot",
  "raw-window-handle",
  "uuid",
- "xgpui 6.0.0",
- "xgpui-apple 7.0.0",
+ "xgpui",
+ "xgpui-apple",
 ]
 
 [[package]]
@@ -7952,8 +7841,8 @@ dependencies = [
  "tracing",
  "unicode-segmentation",
  "windows 0.62.2",
- "xgpui 6.0.0",
- "xgpui-apple 6.0.1",
+ "xgpui",
+ "xgpui-apple",
  "xgpui-canvas",
  "xgpui-color",
  "xgpui-curve",
@@ -7969,8 +7858,8 @@ dependencies = [
  "xgpui-shader",
  "xgpui-shell",
  "xgpui-svg",
- "xgpui-wgpu 4.0.1",
- "xgpui-windows 4.1.0",
+ "xgpui-wgpu",
+ "xgpui-windows",
 ]
 
 [[package]]
@@ -8011,8 +7900,8 @@ dependencies = [
  "wayland-protocols-plasma",
  "wayland-protocols-wlr",
  "x11rb",
- "xgpui 6.0.0",
- "xgpui-wgpu 5.0.0",
+ "xgpui",
+ "xgpui-wgpu",
  "xkbcommon",
  "zed-scap",
  "zed-xim",
@@ -8031,7 +7920,7 @@ dependencies = [
  "toml 0.8.23",
  "ttf-parser",
  "web-time",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma-style",
 ]
 
@@ -8044,7 +7933,7 @@ dependencies = [
  "palette",
  "smallvec",
  "tiny-skia 0.11.4",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
 ]
 
@@ -8065,7 +7954,7 @@ dependencies = [
  "sys-locale",
  "tempfile",
  "thiserror 2.0.21",
- "xgpui 6.0.0",
+ "xgpui",
 ]
 
 [[package]]
@@ -8075,7 +7964,7 @@ dependencies = [
  "anyhow",
  "serde",
  "toml 0.8.23",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
 ]
 
@@ -8087,7 +7976,7 @@ dependencies = [
  "lucide-static-svg",
  "serde",
  "toml 0.8.23",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
  "xgpui-luma-color",
 ]
@@ -8096,7 +7985,7 @@ dependencies = [
 name = "xgpui-luma-plot"
 version = "1.0.2"
 dependencies = [
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-luma",
 ]
 
@@ -8107,7 +7996,7 @@ dependencies = [
  "pest",
  "pest_derive",
  "thiserror 2.0.21",
- "xgpui 6.0.0",
+ "xgpui",
 ]
 
 [[package]]
@@ -8148,8 +8037,8 @@ dependencies = [
  "smallvec",
  "strum",
  "uuid",
- "xgpui 6.0.0",
- "xgpui-apple 7.0.0",
+ "xgpui",
+ "xgpui-apple",
 ]
 
 [[package]]
@@ -8176,11 +8065,11 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-core-video",
  "refineable-gpui-unofficial",
- "xgpui 6.0.0",
- "xgpui-apple 7.0.0",
+ "xgpui",
+ "xgpui-apple",
  "xgpui-color",
  "xgpui-shader",
- "xgpui-windows 5.0.0",
+ "xgpui-windows",
 ]
 
 [[package]]
@@ -8194,7 +8083,7 @@ dependencies = [
  "parley",
  "skrifa 0.44.0",
  "tiny-skia 0.12.0",
- "xgpui 6.0.0",
+ "xgpui",
 ]
 
 [[package]]
@@ -8205,13 +8094,13 @@ checksum = "8981317bd9f02d8d93f41346f8404cf8e29d956e055cf7f2a4c54795913c30e4"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-ios",
  "xgpui-linux",
  "xgpui-macos",
  "xgpui-web",
- "xgpui-wgpu 5.0.0",
- "xgpui-windows 5.0.0",
+ "xgpui-wgpu",
+ "xgpui-windows",
 ]
 
 [[package]]
@@ -8231,10 +8120,10 @@ dependencies = [
  "unicode-bidi",
  "unicode-segmentation",
  "windows 0.62.2",
- "xgpui 6.0.0",
- "xgpui-apple 7.0.0",
- "xgpui-wgpu 5.0.0",
- "xgpui-windows 5.0.0",
+ "xgpui",
+ "xgpui-apple",
+ "xgpui-wgpu",
+ "xgpui-windows",
 ]
 
 [[package]]
@@ -8244,7 +8133,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e1cfb0fd7fe3e9d049a1f81402cca4d4a874c608b2cdb3d5153860a15d5d6ac8"
 dependencies = [
  "anyhow",
- "xgpui 6.0.0",
+ "xgpui",
 ]
 
 [[package]]
@@ -8255,7 +8144,7 @@ checksum = "f1075c4b9bfc067b5b4c4ac591d81b87b342e3b225723a5fd791ca0a2ad8a67f"
 dependencies = [
  "anyhow",
  "web-time",
- "xgpui 6.0.0",
+ "xgpui",
  "xgpui-curve",
 ]
 
@@ -8285,36 +8174,8 @@ dependencies = [
  "wasm_thread",
  "web-sys",
  "web-time",
- "xgpui 6.0.0",
- "xgpui-wgpu 5.0.0",
-]
-
-[[package]]
-name = "xgpui-wgpu"
-version = "4.0.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75b129e47174d2c9089735569726d5687a94799244e1c3691b4c02289766db61"
-dependencies = [
- "anyhow",
- "bytemuck",
- "collections-gpui-unofficial",
- "cosmic-text",
- "etagere",
- "gpui-util-gpui-unofficial",
- "image",
- "itertools",
- "log",
- "parking_lot",
- "profiling",
- "raw-window-handle",
- "smallvec",
- "swash",
- "ttf-parser",
- "unicode-bidi",
- "unicode-segmentation",
- "web-sys",
- "wgpu",
- "xgpui 5.2.0",
+ "xgpui",
+ "xgpui-wgpu",
 ]
 
 [[package]]
@@ -8343,38 +8204,8 @@ dependencies = [
  "unicode-segmentation",
  "web-sys",
  "wgpu",
- "xgpui 6.0.0",
+ "xgpui",
  "zed-font-kit",
-]
-
-[[package]]
-name = "xgpui-windows"
-version = "4.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eadb0bf25c4e46688bfb73969491dfde29a6687d2fde24ba19a2e8e9714cf659"
-dependencies = [
- "accesskit",
- "accesskit_windows",
- "anyhow",
- "collections-gpui-unofficial",
- "dunce",
- "etagere",
- "futures",
- "gpui-util-gpui-unofficial",
- "image",
- "itertools",
- "log",
- "parking_lot",
- "rand 0.9.5",
- "raw-window-handle",
- "scheduler-gpui-unofficial",
- "smallvec",
- "uuid",
- "windows 0.62.2",
- "windows-core 0.62.2",
- "windows-numerics 0.3.1",
- "windows-registry",
- "xgpui 5.2.0",
 ]
 
 [[package]]
@@ -8404,7 +8235,7 @@ dependencies = [
  "windows-core 0.62.2",
  "windows-numerics 0.3.1",
  "windows-registry",
- "xgpui 6.0.0",
+ "xgpui",
 ]
 
 [[package]]
