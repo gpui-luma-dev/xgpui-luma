@@ -23,16 +23,19 @@
 <main id="main"><div class="breadcrumb"><span>Luma</span><span aria-hidden="true">/</span><span>Motion</span></div>
 <h1>Motion</h1><p class="intro">SDK baseline. Look customization. Typed control roles and consumer overrides.</p>
 <section id="ownership"><h2>Controls define roles; looks set defaults</h2><p>The SDK owns interaction targets, accessibility, events, presence, and frame scheduling. Each control exposes a typed motion profile: Slider has <code>thumb</code>; Tabs has <code>indicator</code>, <code>content</code>, <code>disclosure</code>, and <code>drop_layout</code>. A look supplies transitions for those roles. Consumers override individual roles through the SDK’s <code>.motion(...)</code> builder method.</p><p>Shadcn and Radix use the same SDK profiles. A look author can change timing, easing, or physics without rewriting control behavior.</p></section>
-<section id="sdk-defaults"><h2>Build with the SDK alone</h2><p>SDK controls have vanilla templates and motion defaults; an application does not need Shadcn or Radix. Motion values are authored in Rust in the SDK’s <code>theme/stylesheet/motion.rs</code>. <code>CommonStylesheet::sdk_default()</code> exposes the cached native stylesheet; <code>MotionDefaults::vanilla()</code> exposes its cached motion profiles. <code>MotionDefaults::default()</code> clones those profiles. Use <code>CommonStylesheet::motion_defaults()</code> to resolve application-authored settings, then supply a component profile through <code>motion_defaults(...)</code>.</p><div class="codebox"><div class="codebar"><span>SDK-only application · integration example</span><button class="copy" aria-label="Copy SDK-only application · integration example">Copy</button></div><pre><code class="language-rust">use xgpui_luma::{controls::stepper::StepperBuilder, theme::stylesheet::CommonStylesheet};
-// No look dependency is required: StepperBuilder::new(&quot;steps&quot;, 3) works as-is.
-let sheet = CommonStylesheet::parse(r#&quot;
+<section id="sdk-defaults"><h2>Build with the SDK alone</h2><p>SDK controls have vanilla templates and motion defaults; an application does not need Shadcn or Radix. Motion values are authored in Rust in the SDK’s <code>theme/stylesheet/motion.rs</code>. <code>CommonStylesheet::sdk_default()</code> exposes the cached native stylesheet; <code>MotionDefaults::vanilla()</code> exposes its cached motion profiles. <code>MotionDefaults::default()</code> clones those profiles. Use <code>CommonStylesheet::motion_defaults()</code> to resolve application-authored settings, then supply a component profile through <code>motion_defaults(...)</code>.</p><div class="codebox"><div class="codebar"><span>SDK-only application · integration example</span><button class="copy" aria-label="Copy SDK-only application · integration example">Copy</button></div><pre><code class="language-rust">fn stepper_motion() -&gt; Result&lt;(), Box&lt;dyn std::error::Error&gt;&gt; {
+    use xgpui_luma::{controls::stepper::StepperBuilder, theme::stylesheet::CommonStylesheet};
+    // No look dependency is required: StepperBuilder::new(&quot;steps&quot;, 3) works as-is.
+    let sheet = CommonStylesheet::parse(r#&quot;
 [common.motion.stepper.selection]
 kind = &quot;spring&quot;
 stiffness = 300.0
 damping = 28.0
 &quot;#)?;
-let builder = StepperBuilder::new(&quot;steps&quot;, 3)
-    .motion_defaults(sheet.motion_defaults().stepper);</code></pre></div><p>Hover, press and on/off transitions of style properties (for example the switch thumb) come from the <code>transition</code> property in a control&#39;s <code>.lss</code> rules, not from <code>[common.motion]</code>. See <a href="style-language.html">Style language</a>.</p></section>
+    let _builder = StepperBuilder::new(&quot;steps&quot;, 3)
+        .motion_defaults(sheet.motion_defaults().stepper);
+    Ok(())
+}</code></pre></div><p>Hover, press and on/off transitions of style properties (for example the switch thumb) come from the <code>transition</code> property in a control&#39;s <code>.lss</code> rules, not from <code>[common.motion]</code>. See <a href="style-language.html">Style language</a>.</p></section>
 <section id="stylesheet"><h2>Configure roles in Rust</h2><p>Both looks inherit the native SDK baseline before applying their own common stylesheet. Clone the baseline and set only the roles you want to change. Nested presence roles expose independent enter and exit definitions.</p><div class="codebox"><div class="codebar"><span>Rust · shared motion roles</span><button class="copy" aria-label="Copy shared motion roles">Copy</button></div><pre><code class="language-rust">fn configured_motion() -&gt; xgpui_luma::theme::MotionDefaults {
     use xgpui_luma::{motion::Easing, theme::stylesheet::{CommonStylesheet, TransitionSpec}};
     let sheet = CommonStylesheet::sdk_default().clone().with(|sheet| {

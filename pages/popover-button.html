@@ -51,7 +51,7 @@ impl Example {
             })
             .placement(PopoverPlacement::Smart)
             .initial_content_size(size(px(260.0), px(110.0)))
-            .trigger_on_pointer_down(false)
+            .open_on(xgpui_luma::infra::trigger::TriggerOpenOn::Never)
             .on_open_changed(cx, |app, open, cx| {
                 app.details_open = open;
                 cx.notify();
