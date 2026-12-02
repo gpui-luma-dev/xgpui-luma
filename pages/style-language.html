@@ -179,7 +179,7 @@ let item = tabs.item(true, Default::default()); // the active tab at rest</code>
 
 <section id="where"><h2>Finding a control’s style</h2>
 <p>Each SDK control’s file sits beside its code: <code>crates/sdk/src/controls/button/button.lss</code>, <code>…/navigation/tabs/tabs.lss</code>, <code>…/collection/table/table.lss</code>. Each Look has one file per control it restyles under <code>src/style/</code>, named after the control, and lists them in <code>src/style/mod.rs</code>. Every file starts with a comment saying which layer it is and what reads it.</p>
-<p>The full language reference is in <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/docs/style-language-design.md">style-language-design.md</a>; the crate API in <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/docs/style-crate-api.md">style-crate-api.md</a>.</p>
+<p>The full language reference is in <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/docs/style-language-design.md">style-language-design.md</a>; the <code>xgpui_luma::style::lss</code> API in <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/docs/style-crate-api.md">style-crate-api.md</a>.</p>
 </section>
 <footer data-site-footer></footer></main>
 <nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#why">Why a style language</a><a href="#layers">Layers</a><a href="#anatomy">Anatomy of a file</a><a href="#looks">How a Look restyles a control</a><a href="#cascade">How a value is chosen</a><a href="#values">Tokens, functions and lengths</a><a href="#rust">How Rust reads the files</a><a href="#inspect">Inspecting and editing</a><a href="#where">Finding a control’s style</a></nav>
