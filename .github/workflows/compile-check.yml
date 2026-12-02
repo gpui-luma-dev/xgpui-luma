@@ -2,10 +2,24 @@ name: Compile Check
 
 # Compiles the whole workspace (including tests) on every supported platform
 # and fails on any compiler error or warning.
+# Documentation-only changes skip it. `pages/` is deliberately not ignored: the
+# docs-embed build reads live code samples from `pages/*.html`. If this check
+# becomes a required status check, replace the path filters with a job that
+# always runs, since a skipped required check blocks merging.
 on:
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/pull_request_template.md"
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/pull_request_template.md"
   workflow_dispatch:
 
 permissions:
