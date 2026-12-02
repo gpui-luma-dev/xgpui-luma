@@ -96,9 +96,9 @@ fn comparison(look: &Look, label: &str, id: &'static str, clamp: bool) -> Div {
 pub(super) fn wrapped(look: &Look, active: bool, buttons: &[Entity<Button>]) -> Div {
     div().flex().flex_col().gap_3()
         .child(text(look, TextRole::Caption, if active {
-            "Plain GPUI wraps in painting order; typeset() wraps in logical order with the first words at the top right. Compare wrapping, two-line clamping and tooltips (#332)."
+            "Both columns wrap in logical order. Flat GPUI text uses physical alignment, while typeset() follows text direction. Compare wrapping, two-line clamping and tooltips (#332)."
         } else {
-            "No Parley typeset engine is installed: both columns use plain GPUI text and wrap in painting order. Run with --text-system=parley to compare logical wrapping."
+            "No Parley typeset engine is installed: both columns use plain GPUI text, and the first words appear on the first row. Run with --text-system=parley to compare alignment."
         }))
         .child(comparison(look, "Wrapped", "wrap", false))
         .child(comparison(look, "Two-line clamp", "clamp", true))
