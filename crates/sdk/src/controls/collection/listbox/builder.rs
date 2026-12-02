@@ -16,7 +16,7 @@ use crate::infra::drag_drop::{
 use super::{ListBoxTemplate, ListBoxRenderModel, ListBoxRowRenderModel, ListBoxRenderParts};
 
 use std::sync::Arc;
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 
 type Surface = Stateful<Div>;
 type InputHandler<M, K> = fn(&mut M, ListBoxInput<K>, &mut Window, &mut Context<M>);

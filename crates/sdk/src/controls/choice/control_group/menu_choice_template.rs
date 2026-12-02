@@ -68,7 +68,7 @@ where
         if item.state.disabled {
             row = crate::style::fade(
                 row,
-                theme.resolve_list_style(false).part(xgpui_luma_style::PartId::new("item")).opacity(),
+                theme.resolve_list_style(false).part(crate::style::lss::PartId::new("item")).opacity(),
             );
         } else {
             row = row.cursor_pointer();

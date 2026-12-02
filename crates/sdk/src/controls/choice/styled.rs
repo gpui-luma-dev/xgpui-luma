@@ -10,7 +10,7 @@ use crate::style::PartRead;
 use std::sync::Arc;
 
 use gpui::{AnyElement, App, Div, ElementId, Hsla, SharedString, Stateful, Window, div, hsla, prelude::*, px};
-use xgpui_luma_style::{
+use crate::style::lss::{
     AttrId, AttrValue, ControlId, Overrides, PartId, PartView, Prop, Resolved, StateId, StyleKey, Theme, Value,
     box_shadows,
 };
@@ -245,7 +245,7 @@ impl<D: ChoiceData> TemplateWithModifiers<ButtonRenderModel<D>> for StyledChoice
     }
 }
 
-pub(crate) fn hsl(color: Option<xgpui_luma_style::Color>) -> Option<Hsla> {
+pub(crate) fn hsl(color: Option<crate::style::lss::Color>) -> Option<Hsla> {
     color.map(Hsla::from)
 }
 
@@ -265,7 +265,7 @@ impl<D: ChoiceData> ButtonTemplate<D> for StyledChoiceTemplate<D> {
         let resolved = self.theme().resolve_with(&key, &self.overrides);
         resolved
             .root()
-            .get(xgpui_luma_style::props::TRANSITION)
+            .get(crate::style::lss::props::TRANSITION)
             .map(|motion| crate::style::transition(&motion))
     }
 

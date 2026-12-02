@@ -11,8 +11,8 @@ use std::sync::{Arc, OnceLock};
 #[cfg(test)]
 pub(crate) mod fixture;
 
-pub use xgpui_luma_style as lss;
-use xgpui_luma_style::{Config, NoNativeTokens, SnapPolicy, Source, Stylesheet, Theme};
+pub mod lss;
+use lss::{Config, NoNativeTokens, SnapPolicy, Source, Stylesheet, Theme};
 
 /// The SDK's states, exclusive interaction group, generic attributes, layers and snapping. Looks extend
 /// it with their own attributes and states via [`Config::extend`].
@@ -116,11 +116,11 @@ pub fn stylesheet() -> Stylesheet {
         .clone()
 }
 
-/// `color` as an `.lss` color, for setting a computed color through [`Overrides`](xgpui_luma_style::Overrides)
+/// `color` as an `.lss` color, for setting a computed color through [`Overrides`](crate::style::lss::Overrides)
 /// (#433).
-pub fn lss_color(color: gpui::Hsla) -> xgpui_luma_style::Color {
+pub fn lss_color(color: gpui::Hsla) -> crate::style::lss::Color {
     let rgba = gpui::Rgba::from(color);
-    xgpui_luma_style::Color::srgb(rgba.r, rgba.g, rgba.b, rgba.a)
+    crate::style::lss::Color::srgb(rgba.r, rgba.g, rgba.b, rgba.a)
 }
 
 /// Applies a resolved part opacity ([`PartRead::opacity`]) to `element`, leaving it untouched when opaque. The one
@@ -139,9 +139,9 @@ pub(crate) fn fade<E: gpui::Styled>(element: E, opacity: f32) -> E {
 /// non-disabled background; a missing background and a transparent one count as the same. Returns one line per
 /// problem, so looks can assert it is empty in their tests.
 pub fn disabled_fade_problems(theme: &Theme) -> Vec<String> {
-    use xgpui_luma_style::Value;
+    use crate::style::lss::Value;
     const STATES: [&str; 7] = ["focused", "checked", "selected", "active", "expanded", "open", "invalid"];
-    let fill = |part: xgpui_luma_style::PartView<'_>| {
+    let fill = |part: crate::style::lss::PartView<'_>| {
         part.value("background").and_then(Value::as_color).filter(|color| color.alpha > 0.0)
     };
     let mut problems = Vec::new();
@@ -175,7 +175,7 @@ pub(crate) fn sdk_number(control: &str, property: &str) -> f32 {
     theme
         .key_named(control, &[], &[])
         .ok()
-        .and_then(|key| theme.resolve(&key).root().value(property).and_then(xgpui_luma_style::Value::as_number))
+        .and_then(|key| theme.resolve(&key).root().value(property).and_then(crate::style::lss::Value::as_number))
         .unwrap_or(0.0)
 }
 
@@ -221,9 +221,9 @@ pub fn mode_scheme(config: &Config, mode: &str) -> Option<crate::theme::ThemeMod
 }
 
 /// The SDK motion runtime's transition for a `transition` property value.
-pub fn transition(motion: &xgpui_luma_style::Motion) -> crate::motion::Transition {
+pub fn transition(motion: &crate::style::lss::Motion) -> crate::motion::Transition {
     use crate::motion::{Easing, Transition};
-    use xgpui_luma_style::{Easing as LssEasing, Motion};
+    use crate::style::lss::{Easing as LssEasing, Motion};
     match *motion {
         Motion::Instant => Transition::instant(),
         Motion::Timed { duration_ms, easing } => {
@@ -307,21 +307,21 @@ pub trait PartRead {
     fn box_shadow_opt(&self) -> Option<Vec<gpui::BoxShadow>>;
 }
 
-impl PartRead for xgpui_luma_style::PartView<'_> {
+impl PartRead for crate::style::lss::PartView<'_> {
     fn color_opt(&self, name: &str) -> Option<gpui::Hsla> {
-        self.value(name).and_then(xgpui_luma_style::Value::as_color).map(gpui::Hsla::from)
+        self.value(name).and_then(crate::style::lss::Value::as_color).map(gpui::Hsla::from)
     }
     fn number_opt(&self, name: &str) -> Option<f32> {
-        self.value(name).and_then(xgpui_luma_style::Value::as_number)
+        self.value(name).and_then(crate::style::lss::Value::as_number)
     }
     fn font_family_name(&self) -> gpui::SharedString {
         self.font_family().unwrap_or("").to_string().into()
     }
     fn opacity(&self) -> f32 {
-        self.get(xgpui_luma_style::props::OPACITY).map_or(1.0, |o| o.clamp(0.0, 1.0))
+        self.get(crate::style::lss::props::OPACITY).map_or(1.0, |o| o.clamp(0.0, 1.0))
     }
     fn box_shadow_opt(&self) -> Option<Vec<gpui::BoxShadow>> {
-        self.shadow().filter(|layers| !layers.is_empty()).map(xgpui_luma_style::box_shadows)
+        self.shadow().filter(|layers| !layers.is_empty()).map(crate::style::lss::box_shadows)
     }
 }
 
@@ -383,9 +383,9 @@ impl StyleStates {
 pub struct StyleBinding {
     source: ThemeSource,
     control: &'static str,
-    attrs: Vec<(xgpui_luma_style::AttrId, xgpui_luma_style::AttrValue)>,
-    states: Vec<xgpui_luma_style::StateId>,
-    overrides: xgpui_luma_style::Overrides,
+    attrs: Vec<(crate::style::lss::AttrId, crate::style::lss::AttrValue)>,
+    states: Vec<crate::style::lss::StateId>,
+    overrides: crate::style::lss::Overrides,
 }
 
 impl std::fmt::Debug for StyleBinding {
@@ -401,7 +401,7 @@ impl StyleBinding {
             control,
             attrs: Vec::new(),
             states: Vec::new(),
-            overrides: xgpui_luma_style::Overrides::new(),
+            overrides: crate::style::lss::Overrides::new(),
         }
     }
 
@@ -423,7 +423,7 @@ impl StyleBinding {
     pub fn attr(mut self, name: &str, value: &str) -> Self {
         if let Some(attr) = self.theme().stylesheet().config().attribute(name) {
             self.attrs.retain(|(a, _)| *a != attr);
-            self.attrs.push((attr, xgpui_luma_style::AttrValue::named(value)));
+            self.attrs.push((attr, crate::style::lss::AttrValue::named(value)));
         }
         self
     }
@@ -440,24 +440,24 @@ impl StyleBinding {
     }
 
     /// Values set on this instance, replacing any set before.
-    pub fn overrides(mut self, overrides: xgpui_luma_style::Overrides) -> Self {
+    pub fn overrides(mut self, overrides: crate::style::lss::Overrides) -> Self {
         self.overrides = overrides;
         self
     }
 
     /// `overrides` set over any values set before (#433): for a theme that adjusts another theme's style.
-    pub fn with_overrides(mut self, overrides: &xgpui_luma_style::Overrides) -> Self {
+    pub fn with_overrides(mut self, overrides: &crate::style::lss::Overrides) -> Self {
         self.overrides = self.overrides.merge(overrides);
         self
     }
 
     /// Resolve with these interaction states (by name) at `scale` device pixels per pixel.
-    pub fn resolve(&self, states: &[(&str, bool)], scale: f32) -> Arc<xgpui_luma_style::Resolved> {
+    pub fn resolve(&self, states: &[(&str, bool)], scale: f32) -> Arc<crate::style::lss::Resolved> {
         self.resolve_for(&[], states, scale)
     }
 
     /// Resolve in `states` (the one state function, [`StyleStates`]) at `scale` device pixels per pixel.
-    pub fn resolve_states(&self, states: StyleStates, scale: f32) -> Arc<xgpui_luma_style::Resolved> {
+    pub fn resolve_states(&self, states: StyleStates, scale: f32) -> Arc<crate::style::lss::Resolved> {
         self.resolve_for(&[], &states.pairs(), scale)
     }
 
@@ -467,7 +467,7 @@ impl StyleBinding {
         attrs: &[(&str, &str)],
         states: StyleStates,
         scale: f32,
-    ) -> Arc<xgpui_luma_style::Resolved> {
+    ) -> Arc<crate::style::lss::Resolved> {
         self.resolve_for(attrs, &states.pairs(), scale)
     }
 
@@ -478,15 +478,15 @@ impl StyleBinding {
         attrs: &[(&str, &str)],
         states: &[(&str, bool)],
         scale: f32,
-    ) -> Arc<xgpui_luma_style::Resolved> {
+    ) -> Arc<crate::style::lss::Resolved> {
         let theme = self.theme();
         let config = theme.stylesheet().config();
-        let key = xgpui_luma_style::StyleKey::new(xgpui_luma_style::ControlId::new(self.control)).scale(scale);
+        let key = crate::style::lss::StyleKey::new(crate::style::lss::ControlId::new(self.control)).scale(scale);
         let key = self.states.iter().fold(key, |key, state| key.state(*state));
         let mut key = self.attrs.iter().fold(key, |key, (attr, value)| key.attr(*attr, *value));
         for (name, value) in attrs {
             if let Some(attr) = config.attribute(name) {
-                key = key.attr(attr, xgpui_luma_style::AttrValue::named(value));
+                key = key.attr(attr, crate::style::lss::AttrValue::named(value));
             }
         }
         for (name, on) in states {
@@ -501,7 +501,7 @@ impl StyleBinding {
 #[cfg(test)]
 mod tests {
     use gpui::Hsla;
-    use xgpui_luma_style::Value;
+    use crate::style::lss::Value;
 
     use super::*;
 
@@ -518,7 +518,7 @@ mod tests {
     #[test]
     fn part_readers_default_unset_properties() {
         let resolved = StyleBinding::sdk("tooltip").resolve(&[], 1.0);
-        let missing = resolved.part(xgpui_luma_style::PartId::new("no_such_part"));
+        let missing = resolved.part(crate::style::lss::PartId::new("no_such_part"));
         assert_eq!(missing.color("background"), gpui::transparent_black());
         assert_eq!(missing.painted("background"), None);
         assert_eq!(missing.number("radius"), 0.0);
@@ -679,15 +679,15 @@ mod tests {
         for control in ["slider", "progress"] {
             let binding = StyleBinding::sdk(control);
             let resolved = binding.resolve(&[], 1.0);
-            let width = resolved.part(xgpui_luma_style::PartId::new("track")).value("border_width");
-            assert!(width.and_then(xgpui_luma_style::Value::as_number).is_some_and(|w| w > 0.0), "{control}");
+            let width = resolved.part(crate::style::lss::PartId::new("track")).value("border_width");
+            assert!(width.and_then(crate::style::lss::Value::as_number).is_some_and(|w| w > 0.0), "{control}");
         }
         // The scrollbar track (its root) can be outlined too, but draws none by default.
         for theme in fixture::themes() {
             fixture::assert_reads(&theme, "scrollbar", &[], "root", "border", "palette.border.default");
         }
         let scrollbar = StyleBinding::sdk("scrollbar").resolve(&[], 1.0);
-        assert_eq!(scrollbar.root().value("border_width").and_then(xgpui_luma_style::Value::as_number), Some(0.0));
+        assert_eq!(scrollbar.root().value("border_width").and_then(crate::style::lss::Value::as_number), Some(0.0));
     }
 
     /// A table row hovers like every other control, not in a chart color (#397).
@@ -806,7 +806,7 @@ mod tests {
     fn transitions_convert_to_the_motion_runtime() {
         use crate::motion::{Easing, TransitionDescription};
         use std::time::Duration;
-        use xgpui_luma_style::{Easing as E, Motion};
+        use crate::style::lss::{Easing as E, Motion};
         assert_eq!(transition(&Motion::Instant).description(), TransitionDescription::Instant);
         assert_eq!(
             transition(&Motion::Spring { stiffness: 300.0, damping: 28.0 }).description(),

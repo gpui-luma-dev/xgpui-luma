@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 
 use super::theme::{ToolbarTheme, ToolbarVariant};
 use crate::style::StyleBinding;

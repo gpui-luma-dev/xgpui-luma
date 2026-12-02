@@ -5,7 +5,7 @@ use crate::style::StyleStates;
 use crate::theme::InteractionState;
 use crate::style::PartRead;
 use gpui::Hsla;
-use xgpui_luma_style::PartId;
+use crate::style::lss::PartId;
 
 use crate::style::StyleBinding;
 
@@ -36,13 +36,13 @@ impl StyledSegmented {
     }
 
     /// The track's style (#433): read its root.
-    pub fn resolve_track(&self) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    pub fn resolve_track(&self) -> std::sync::Arc<crate::style::lss::Resolved> {
         self.binding.resolve(&[], 1.0)
     }
 
     /// A segment's style in `state` (#433): read its `item` part, and while focus is visible the root's
     /// `focus_border` for its edge (see [`segment_border`]).
-    pub fn resolve_segment(&self, state: SegmentState) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    pub fn resolve_segment(&self, state: SegmentState) -> std::sync::Arc<crate::style::lss::Resolved> {
         // The focus ring is drawn from `focus_visible`, not a style state.
         let interaction = InteractionState {
             hovered: state.hovered,
@@ -56,7 +56,7 @@ impl StyledSegmented {
 
 /// A segment's edge in `state`, from its resolved style (see [`StyledSegmented::resolve_segment`]): the focus
 /// ring while focus is visible, else the `item` part's border.
-pub fn segment_border(resolved: &xgpui_luma_style::Resolved, state: SegmentState) -> Hsla {
+pub fn segment_border(resolved: &crate::style::lss::Resolved, state: SegmentState) -> Hsla {
     if state.focus_visible {
         resolved.root().color("focus_border")
     } else {

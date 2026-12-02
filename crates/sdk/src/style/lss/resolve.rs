@@ -5,19 +5,19 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
-use crate::builtins;
-use crate::color::Color;
-use crate::compile::Stylesheet;
-use crate::config::SnapPolicy;
-use crate::diag::{Code, Diagnostic, Diagnostics, Severity, Span, suggest};
-use crate::handles::{ControlId, FromValue, PartId, Prop, StyleKey, intern};
-use crate::inspect::{Location, Reference, ReferenceKind};
-use crate::model::{Model, Rule};
-use crate::names::{self, Ctx, Target};
-use crate::overrides::{OverrideValue, Overrides};
-use crate::syntax::{BinOp, Expr, ExprKind};
-use crate::token::{TokenCx, TokenSource};
-use crate::value::{Kind, Motion, ShadowLayer, TextStyle, Value};
+use crate::style::lss::builtins;
+use crate::style::lss::color::Color;
+use crate::style::lss::compile::Stylesheet;
+use crate::style::lss::config::SnapPolicy;
+use crate::style::lss::diag::{Code, Diagnostic, Diagnostics, Severity, Span, suggest};
+use crate::style::lss::handles::{ControlId, FromValue, PartId, Prop, StyleKey, intern};
+use crate::style::lss::inspect::{Location, Reference, ReferenceKind};
+use crate::style::lss::model::{Model, Rule};
+use crate::style::lss::names::{self, Ctx, Target};
+use crate::style::lss::overrides::{OverrideValue, Overrides};
+use crate::style::lss::syntax::{BinOp, Expr, ExprKind};
+use crate::style::lss::token::{TokenCx, TokenSource};
+use crate::style::lss::value::{Kind, Motion, ShadowLayer, TextStyle, Value};
 
 /// Resolved values for every part of one control instance.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -387,7 +387,7 @@ impl Theme {
                 let hint = suggest(attr, config.attributes.iter().map(String::as_str));
                 return Err(Diagnostic::error(Code::UnknownAttribute, format!("unknown attribute \"{attr}\"{hint}")));
             };
-            key = key.attr(a, crate::handles::AttrValue::named(value));
+            key = key.attr(a, crate::style::lss::handles::AttrValue::named(value));
         }
         for state in states {
             let Some(s) = config.state(state) else {

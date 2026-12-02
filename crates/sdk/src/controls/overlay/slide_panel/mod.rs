@@ -35,7 +35,7 @@ impl SlidePanelGeometry {
     pub fn from_binding(binding: &crate::style::StyleBinding) -> Self {
         let resolved = binding.resolve(&[], 1.0);
         let root = resolved.root();
-        let number = |name| root.value(name).and_then(xgpui_luma_style::Value::as_number).unwrap_or(0.0);
+        let number = |name| root.value(name).and_then(crate::style::lss::Value::as_number).unwrap_or(0.0);
         Self {
             side_width: number("side_width"),
             edge_height: number("edge_height"),

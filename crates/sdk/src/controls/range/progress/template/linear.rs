@@ -74,7 +74,7 @@ impl ProgressTemplate for LinearProgressTemplate {
                 let track_node = div()
                     .absolute()
                     .rounded(track_radius)
-                    .bg(look.part(xgpui_luma_style::PartId::new("track")).color("background"))
+                    .bg(look.part(crate::style::lss::PartId::new("track")).color("background"))
                     .left_0()
                     .right_0()
                     .top(px(track_inset))
@@ -87,7 +87,7 @@ impl ProgressTemplate for LinearProgressTemplate {
                         track_inset,
                         track_height,
                         track_radius,
-                        look.part(xgpui_luma_style::PartId::new("fill")).color("background"),
+                        look.part(crate::style::lss::PartId::new("fill")).color("background"),
                         &geometry,
                     )
                 } else {
@@ -95,7 +95,7 @@ impl ProgressTemplate for LinearProgressTemplate {
                         ProgressDirection::LeftToRight => div()
                             .absolute()
                             .rounded(track_radius)
-                            .bg(look.part(xgpui_luma_style::PartId::new("fill")).color("background"))
+                            .bg(look.part(crate::style::lss::PartId::new("fill")).color("background"))
                             .left_0()
                             .top(px(track_inset))
                             .h(px(track_height))
@@ -103,7 +103,7 @@ impl ProgressTemplate for LinearProgressTemplate {
                         ProgressDirection::RightToLeft => div()
                             .absolute()
                             .rounded(track_radius)
-                            .bg(look.part(xgpui_luma_style::PartId::new("fill")).color("background"))
+                            .bg(look.part(crate::style::lss::PartId::new("fill")).color("background"))
                             .right_0()
                             .top(px(track_inset))
                             .h(px(track_height))
@@ -130,7 +130,7 @@ impl ProgressTemplate for LinearProgressTemplate {
                         .absolute()
                         .size(px(thumb_size))
                         .rounded(px(thumb_radius))
-                        .bg(look.part(xgpui_luma_style::PartId::new("fill")).color("background"));
+                        .bg(look.part(crate::style::lss::PartId::new("fill")).color("background"));
                     let thumb_node = match model.direction {
                         ProgressDirection::LeftToRight => thumb_node.left(relative(percentage)).ml(px(thumb_offset)),
                         ProgressDirection::RightToLeft => thumb_node.right(relative(percentage)).mr(px(thumb_offset)),
@@ -145,7 +145,7 @@ impl ProgressTemplate for LinearProgressTemplate {
                 let track_node = div()
                     .absolute()
                     .rounded(track_radius)
-                    .bg(look.part(xgpui_luma_style::PartId::new("track")).color("background"))
+                    .bg(look.part(crate::style::lss::PartId::new("track")).color("background"))
                     .top_0()
                     .bottom_0()
                     .left(px(track_inset))
@@ -158,7 +158,7 @@ impl ProgressTemplate for LinearProgressTemplate {
                         track_inset,
                         track_height,
                         track_radius,
-                        look.part(xgpui_luma_style::PartId::new("fill")).color("background"),
+                        look.part(crate::style::lss::PartId::new("fill")).color("background"),
                         &geometry,
                     )
                 } else {
@@ -166,7 +166,7 @@ impl ProgressTemplate for LinearProgressTemplate {
                         ProgressDirection::BottomToTop => div()
                             .absolute()
                             .rounded(track_radius)
-                            .bg(look.part(xgpui_luma_style::PartId::new("fill")).color("background"))
+                            .bg(look.part(crate::style::lss::PartId::new("fill")).color("background"))
                             .left(px(track_inset))
                             .bottom_0()
                             .w(px(track_height))
@@ -174,7 +174,7 @@ impl ProgressTemplate for LinearProgressTemplate {
                         ProgressDirection::TopToBottom => div()
                             .absolute()
                             .rounded(track_radius)
-                            .bg(look.part(xgpui_luma_style::PartId::new("fill")).color("background"))
+                            .bg(look.part(crate::style::lss::PartId::new("fill")).color("background"))
                             .left(px(track_inset))
                             .top_0()
                             .w(px(track_height))
@@ -200,7 +200,7 @@ impl ProgressTemplate for LinearProgressTemplate {
                         .absolute()
                         .size(px(thumb_size))
                         .rounded(px(thumb_radius))
-                        .bg(look.part(xgpui_luma_style::PartId::new("fill")).color("background"));
+                        .bg(look.part(crate::style::lss::PartId::new("fill")).color("background"));
                     let thumb_node = match model.direction {
                         ProgressDirection::BottomToTop => thumb_node.bottom(relative(percentage)).mb(px(thumb_offset)),
                         ProgressDirection::TopToBottom => thumb_node.top(relative(percentage)).mt(px(thumb_offset)),
@@ -308,13 +308,13 @@ fn render_vertical_shimmer(
 
 /// An outline the track's shape (place it like the track), drawn over the fill; empty when the look's
 /// track border width is zero.
-fn track_outline(look: &xgpui_luma_style::Resolved, radius: gpui::Pixels) -> Div {
+fn track_outline(look: &crate::style::lss::Resolved, radius: gpui::Pixels) -> Div {
     div().absolute().rounded(radius).when(
-        look.part(xgpui_luma_style::PartId::new("track")).number("border_width") > 0.0,
+        look.part(crate::style::lss::PartId::new("track")).number("border_width") > 0.0,
         |outline| {
             outline
-                .border(px(look.part(xgpui_luma_style::PartId::new("track")).number("border_width")))
-                .border_color(look.part(xgpui_luma_style::PartId::new("track")).color("border"))
+                .border(px(look.part(crate::style::lss::PartId::new("track")).number("border_width")))
+                .border_color(look.part(crate::style::lss::PartId::new("track")).color("border"))
         },
     )
 }

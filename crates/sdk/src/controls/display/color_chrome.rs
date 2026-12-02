@@ -19,7 +19,7 @@ impl StyledColorChrome {
     }
 
     /// The chrome's style (#433): read its root's `border` and `background`.
-    pub fn resolve(&self) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    pub fn resolve(&self) -> std::sync::Arc<crate::style::lss::Resolved> {
         self.binding.resolve(&[], 1.0)
     }
 }

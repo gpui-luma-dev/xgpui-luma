@@ -21,7 +21,7 @@ impl Default for TooltipPlacementGeometry {
 
 impl TooltipPlacementGeometry {
     /// The placement `resolved` (a tooltip's resolved style, see [`resolve_tooltip`]) describes (#433).
-    pub fn from_resolved(resolved: &xgpui_luma_style::Resolved) -> Self {
+    pub fn from_resolved(resolved: &crate::style::lss::Resolved) -> Self {
         let root = resolved.root();
         Self {
             gap: root.number("target_gap"),
@@ -68,7 +68,7 @@ impl TooltipRenderModel {
     /// The bubble for `text` (and `shortcut`) drawn from `resolved`, a tooltip's resolved style (#433; see
     /// [`resolve_tooltip`]).
     pub fn from_resolved(
-        resolved: &xgpui_luma_style::Resolved,
+        resolved: &crate::style::lss::Resolved,
         text: SharedString,
         shortcut: Option<SharedString>,
     ) -> Self {

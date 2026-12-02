@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use xgpui_luma_style::{
+use xgpui_luma::style::lss::{
     Color, Config, FunctionSig, Kind, NoNativeTokens, ShadowLayer, SnapPolicy, Source, StyleKey, Stylesheet, Theme,
     TokenCx, TokenSource, Value,
 };
@@ -47,7 +47,7 @@ pub fn luma_config() -> Arc<Config> {
 
 macro_rules! fixture {
     ($path:literal) => {
-        Source::new($path, include_str!(concat!("../fixtures/", $path)))
+        Source::new($path, include_str!(concat!("../lss_fixtures/", $path)))
     };
 }
 

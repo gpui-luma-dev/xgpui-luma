@@ -6,7 +6,7 @@ use gpui::{AnyElement, App, Div, FontWeight, SharedString, Stateful, Window, div
 use super::model::{StepperLabelPlacement, StepperRenderModel};
 use super::theme::{StepperTheme, default_stepper_theme};
 use crate::style::PartRead;
-use xgpui_luma_style::PartView;
+use crate::style::lss::PartView;
 use super::StepState;
 use crate::controls::progress::{ProgressDirection, ProgressOrientation};
 

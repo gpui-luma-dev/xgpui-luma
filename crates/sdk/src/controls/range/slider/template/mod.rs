@@ -73,7 +73,7 @@ impl From<SliderTemplateHandlers> for (SliderBoundsHandler, SliderInteractionHan
 
 pub trait SliderTemplate: Send + Sync {
     /// The style in `state` (#433): the same geometry for pointer hit testing and painted chrome.
-    fn resolve_style(&self, state: crate::theme::InteractionState) -> Arc<xgpui_luma_style::Resolved> {
+    fn resolve_style(&self, state: crate::theme::InteractionState) -> Arc<crate::style::lss::Resolved> {
         super::resolve_slider(&super::theme::default_slider_theme().style(), state)
     }
 
@@ -99,7 +99,7 @@ where
 }
 
 impl SliderTemplate for ModifiedTemplate<dyn SliderTemplate> {
-    fn resolve_style(&self, state: crate::theme::InteractionState) -> Arc<xgpui_luma_style::Resolved> {
+    fn resolve_style(&self, state: crate::theme::InteractionState) -> Arc<crate::style::lss::Resolved> {
         self.base.resolve_style(state)
     }
 
@@ -120,21 +120,21 @@ pub(crate) fn uses_static_track_surface(model: &SliderRenderModel<'_>) -> bool {
     model.thumb_policy.is_multi_thumb() || model.presentation == super::model::TrackPresentation::Domain
 }
 
-pub(crate) fn track_surface_background(model: &SliderRenderModel<'_>, look: &xgpui_luma_style::Resolved) -> Hsla {
+pub(crate) fn track_surface_background(model: &SliderRenderModel<'_>, look: &crate::style::lss::Resolved) -> Hsla {
     if uses_static_track_surface(model) {
-        look.part(xgpui_luma_style::PartId::new("fill")).color("background")
+        look.part(crate::style::lss::PartId::new("fill")).color("background")
     } else {
-        look.part(xgpui_luma_style::PartId::new("track")).color("background")
+        look.part(crate::style::lss::PartId::new("track")).color("background")
     }
 }
 
-pub(crate) fn track_muted_background(look: &xgpui_luma_style::Resolved) -> Hsla {
-    look.part(xgpui_luma_style::PartId::new("track")).color("background")
+pub(crate) fn track_muted_background(look: &crate::style::lss::Resolved) -> Hsla {
+    look.part(crate::style::lss::PartId::new("track")).color("background")
 }
 
 pub(crate) fn effective_thumb_radius(
     model: &SliderRenderModel<'_>,
-    look: &xgpui_luma_style::Resolved,
+    look: &crate::style::lss::Resolved,
     rem_size: Pixels,
 ) -> f32 {
     model
@@ -144,7 +144,7 @@ pub(crate) fn effective_thumb_radius(
 }
 
 pub(crate) fn render_slider_thumb_at(
-    look: &xgpui_luma_style::Resolved,
+    look: &crate::style::lss::Resolved,
     id: impl Into<gpui::ElementId>,
     center_x: f32,
     center_y: f32,
@@ -153,7 +153,7 @@ pub(crate) fn render_slider_thumb_at(
 ) -> Stateful<Div> {
     let thumb_fill = thumb
         .and_then(|thumb| thumb.preview)
-        .unwrap_or(look.part(xgpui_luma_style::PartId::new("thumb")).color("background"));
+        .unwrap_or(look.part(crate::style::lss::PartId::new("thumb")).color("background"));
     let offset = look.root().number("thumb_size") * 0.5;
 
     div()
@@ -169,17 +169,17 @@ pub(crate) fn render_slider_thumb_at(
             div()
                 .size(px(look.root().number("thumb_size")))
                 .bg(thumb_fill)
-                .border(px(look.part(xgpui_luma_style::PartId::new("thumb")).number("border_width")))
-                .border_color(look.part(xgpui_luma_style::PartId::new("thumb")).color("border"))
+                .border(px(look.part(crate::style::lss::PartId::new("thumb")).number("border_width")))
+                .border_color(look.part(crate::style::lss::PartId::new("thumb")).color("border"))
                 .rounded(px(thumb_radius))
-                .shadow(look.part(xgpui_luma_style::PartId::new("thumb")).box_shadow()),
+                .shadow(look.part(crate::style::lss::PartId::new("thumb")).box_shadow()),
         )
 }
 
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn render_linear_thumb(
     model: &SliderRenderModel<'_>,
-    look: &xgpui_luma_style::Resolved,
+    look: &crate::style::lss::Resolved,
     id: impl Into<gpui::ElementId>,
     display_percentage: f32,
     top: f32,
@@ -193,7 +193,7 @@ pub(crate) fn render_linear_thumb(
 
     let thumb_fill = thumb
         .and_then(|thumb| thumb.preview)
-        .unwrap_or(look.part(xgpui_luma_style::PartId::new("thumb")).color("background"));
+        .unwrap_or(look.part(crate::style::lss::PartId::new("thumb")).color("background"));
     let mut thumb = div()
         .id(id)
         .absolute()
@@ -206,10 +206,10 @@ pub(crate) fn render_linear_thumb(
             div()
                 .size(px(look.root().number("thumb_size")))
                 .bg(thumb_fill)
-                .border(px(look.part(xgpui_luma_style::PartId::new("thumb")).number("border_width")))
-                .border_color(look.part(xgpui_luma_style::PartId::new("thumb")).color("border"))
+                .border(px(look.part(crate::style::lss::PartId::new("thumb")).number("border_width")))
+                .border_color(look.part(crate::style::lss::PartId::new("thumb")).color("border"))
                 .rounded(px(thumb_radius))
-                .shadow(look.part(xgpui_luma_style::PartId::new("thumb")).box_shadow()),
+                .shadow(look.part(crate::style::lss::PartId::new("thumb")).box_shadow()),
         );
 
     thumb = match model.orientation {

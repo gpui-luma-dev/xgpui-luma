@@ -50,7 +50,7 @@ impl StyledTable {
 
     /// The frame and header's resolved style, enabled or not, focused or not (#433): read its root and `header`
     /// parts, and the table's properties (`row_divider_width`, `column_padding_x`, ...) from its root.
-    pub fn resolve(&self, enabled: bool, focused: bool) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    pub fn resolve(&self, enabled: bool, focused: bool) -> std::sync::Arc<crate::style::lss::Resolved> {
         self.binding.resolve_states(
             StyleStates::new(InteractionState {
                 focused: focused && enabled,
@@ -62,7 +62,7 @@ impl StyledTable {
     }
 
     /// A body row's resolved style, selected or not, in `state` (#433): read its `row` part.
-    pub fn resolve_row(&self, selected: bool, state: InteractionState) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    pub fn resolve_row(&self, selected: bool, state: InteractionState) -> std::sync::Arc<crate::style::lss::Resolved> {
         let states = StyleStates::new(state).selected(selected);
         self.binding.resolve_states(states, 1.0)
     }

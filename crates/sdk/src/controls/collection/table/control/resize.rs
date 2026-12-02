@@ -27,7 +27,7 @@ impl Render for ColumnResizeDrag {
 }
 
 impl<T: 'static> TableControl<T> {
-    pub(super) fn render_grid_header(&self, style: &xgpui_luma_style::Resolved, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn render_grid_header(&self, style: &crate::style::lss::Resolved, cx: &mut Context<Self>) -> AnyElement {
         let root = style.root();
         let (column_padding_x, hit_width, line_width, extension) = (
             root.number("column_padding_x"),
@@ -36,7 +36,7 @@ impl<T: 'static> TableControl<T> {
             root.number("column_resize_vertical_extension"),
         );
         let (active_color, border) =
-            (style.part(xgpui_luma_style::PartId::new("header")).color("foreground"), root.color("border"));
+            (style.part(crate::style::lss::PartId::new("header")).color("foreground"), root.color("border"));
         let mut row = div().w_full().flex().items_center();
         for (index, column) in self.model.columns.iter().enumerate() {
             let slot = render_grid_view_header_column_slot(

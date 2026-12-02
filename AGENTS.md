@@ -17,7 +17,8 @@ explicit user approval before editing it.
 | --- | --- |
 | `crates/sdk/` | Shared controls, layouts, interaction, and theme contracts. |
 | `crates/look-shadcn/` and `crates/look-radix/` | Look-specific implementations of the SDK contracts. |
-| `crates/luma-color/`, `crates/plot/`, `crates/style/`, and `crates/l10n/` | Color, plotting, styling, and localization. |
+| `crates/luma-color/`, `crates/plot/`, and `crates/l10n/` | Color, plotting, and localization. |
+| `crates/sdk/src/style/lss/` | The `.lss` style language (`xgpui_luma::style::lss`), part of the SDK crate. |
 | `apps/` | Luma Studio, Radix Studio, Plot Viz, XGPUI Lab, and shell examples. |
 | `pages/` and `apps/docs-embed/` | GitHub Pages documentation site and embedded examples. |
 | `docs/` | Internal Markdown notes, performance records and the release guide (`RELEASING.md`). Not deployed. |

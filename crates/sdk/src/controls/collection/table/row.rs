@@ -12,14 +12,14 @@ use crate::style::PartRead;
 pub fn render_table_row(
     id: impl Into<gpui::ElementId>,
     content: AnyElement,
-    style: &xgpui_luma_style::Resolved,
+    style: &crate::style::lss::Resolved,
     layout: TableRowLayout,
     enabled: bool,
     show_top_divider: bool,
     is_custom: bool,
     fill_row_height: Option<f32>,
 ) -> Stateful<gpui::Div> {
-    let (root, part) = (style.root(), style.part(xgpui_luma_style::PartId::new("row")));
+    let (root, part) = (style.root(), style.part(crate::style::lss::PartId::new("row")));
     let typography = part.typography(14.0, 20.0);
     let mut row = div().id(id).relative().w_full();
 

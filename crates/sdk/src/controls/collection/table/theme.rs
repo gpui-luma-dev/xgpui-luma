@@ -35,9 +35,9 @@ pub trait TableTheme: Send + Sync {
 
     /// The drag preview and insertion markers (#433): the SDK's `drag_preview` with the table's header colors, edge
     /// and corner set over it; themes can supply semantic accents.
-    fn drag_style(&self) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+    fn drag_style(&self) -> std::sync::Arc<crate::style::lss::Resolved> {
         use crate::style::PartRead;
-        use xgpui_luma_style::PartId;
+        use crate::style::lss::PartId;
         let styled = super::styled::StyledTable::new(self.style());
         let frame = styled.resolve(true, true);
         let invalid = super::styled::StyledTable::new(self.row_style())

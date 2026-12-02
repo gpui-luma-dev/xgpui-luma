@@ -7,7 +7,7 @@ use crate::infra::drag_drop::{DropEdge, DropZone, KeyedDropTarget, bind_drag_sou
 use super::{TableControl, reorder::RowDrag};
 use super::super::theme::TableGeometry;
 use crate::style::PartRead;
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 
 struct RowPreview {
     label: SharedString,

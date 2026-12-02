@@ -69,9 +69,9 @@ impl TableScrollMode {
 pub struct TableRenderModel<'a> {
     pub id: &'a SharedString,
     /// The frame and header's resolved style (#433): its root and `header` parts, and the table's properties.
-    pub style: std::sync::Arc<xgpui_luma_style::Resolved>,
+    pub style: std::sync::Arc<crate::style::lss::Resolved>,
     /// A resting row's resolved style: its `row` part.
-    pub row_style: std::sync::Arc<xgpui_luma_style::Resolved>,
+    pub row_style: std::sync::Arc<crate::style::lss::Resolved>,
     /// A row's padding and height.
     pub row_layout: TableRowLayout,
     pub row_count: usize,
@@ -117,7 +117,7 @@ where
     pub focus_visible: bool,
     pub enabled: bool,
     /// The row's resolved style in its state (#433): its `row` part, and the table's properties from its root.
-    pub style: std::sync::Arc<xgpui_luma_style::Resolved>,
+    pub style: std::sync::Arc<crate::style::lss::Resolved>,
     /// The row's padding and height.
     pub layout: TableRowLayout,
 }
@@ -325,7 +325,7 @@ where
     pub(crate) row_template: Option<TableRowTemplate<T>>,
     pub(crate) theme: Arc<dyn TableTheme>,
     /// Values set on the theme's style, over its `.lss` (#433).
-    pub(crate) style_overrides: Option<xgpui_luma_style::Overrides>,
+    pub(crate) style_overrides: Option<crate::style::lss::Overrides>,
     pub(crate) columns: Vec<TableColumn<T>>,
     pub(crate) scroll_mode: TableScrollMode,
     pub(crate) visible_rows: Option<usize>,
@@ -858,13 +858,13 @@ where
 
     /// Values set on the theme's style, over its `.lss` (#433): the frame's `radius`, the table's
     /// `column_resize_hit_width`, ...
-    pub fn style_overrides(mut self, overrides: xgpui_luma_style::Overrides) -> Self {
+    pub fn style_overrides(mut self, overrides: crate::style::lss::Overrides) -> Self {
         self.model.style_overrides = Some(overrides);
         self
     }
 
     pub fn square_corners(self) -> Self {
-        use xgpui_luma_style::{Overrides, PartId, Prop};
+        use crate::style::lss::{Overrides, PartId, Prop};
         self.style_overrides(Overrides::new().set(PartId::ROOT, Prop::<f32>::new("radius"), 0.0))
     }
 

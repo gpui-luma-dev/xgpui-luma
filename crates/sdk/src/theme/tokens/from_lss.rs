@@ -8,7 +8,7 @@
 use std::sync::OnceLock;
 
 use anyhow::{Context, Result, anyhow};
-use xgpui_luma_style::{Theme, Value};
+use crate::style::lss::{Theme, Value};
 
 use super::{LumaThemeMode, ThemeMode};
 use crate::color::ColorValue;
@@ -73,7 +73,7 @@ pub(super) fn sdk(mode: ThemeMode) -> &'static LumaThemeMode {
 
 /// A token value in the shape its typed table field deserializes from.
 fn table_value(path: &str, value: Value) -> Result<toml::Value> {
-    let color = |c: xgpui_luma_style::Color| toml::Value::try_from(ColorValue::from(c)).context("a color");
+    let color = |c: crate::style::lss::Color| toml::Value::try_from(ColorValue::from(c)).context("a color");
     Ok(match value {
         Value::Number(n) => toml::Value::Float(f64::from(n)),
         Value::Color(c) => color(c)?,
@@ -129,7 +129,7 @@ fn insert(root: &mut toml::Table, path: &str, value: toml::Value) {
 
 #[cfg(test)]
 mod tests {
-    use xgpui_luma_style::Source;
+    use crate::style::lss::Source;
 
     use super::*;
     use crate::style::fixture;
@@ -184,7 +184,7 @@ mod tests {
             .filter(|line| !line.trim_start().starts_with("accent_5"))
             .collect::<Vec<_>>()
             .join("\n");
-        let sheet = xgpui_luma_style::Stylesheet::builder(config)
+        let sheet = crate::style::lss::Stylesheet::builder(config)
             .layer(
                 "sdk",
                 [
@@ -194,7 +194,8 @@ mod tests {
             )
             .compile()
             .expect("compiles");
-        let theme = Theme::bind(&sheet, std::sync::Arc::new(xgpui_luma_style::NoNativeTokens), "light").expect("binds");
+        let theme =
+            Theme::bind(&sheet, std::sync::Arc::new(crate::style::lss::NoNativeTokens), "light").expect("binds");
         let error = LumaThemeMode::from_theme(&theme).expect_err("rejected");
         assert!(format!("{error:#}").contains("accent_5"), "{error:#}");
     }

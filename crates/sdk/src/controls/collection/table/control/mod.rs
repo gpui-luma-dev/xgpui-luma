@@ -475,7 +475,7 @@ where
     }
 
     /// Values set on the theme's style, over its `.lss` (#433).
-    pub fn set_style_overrides(&mut self, overrides: Option<xgpui_luma_style::Overrides>, cx: &mut Context<Self>) {
+    pub fn set_style_overrides(&mut self, overrides: Option<crate::style::lss::Overrides>, cx: &mut Context<Self>) {
         self.model.style_overrides = overrides;
         self.list_state.remeasure();
         cx.notify();

@@ -11,7 +11,7 @@ use super::{TextFieldDrag, TextFieldRenderModel, TextFieldState};
 use crate::controls::text::{input_metrics, input_typography, resolve_text_field};
 use crate::style::{PartRead, StyleBinding};
 use crate::style::lss::Overrides;
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 use crate::controls::button::ControlIcon;
 use crate::controls::textfield::{TextFieldTheme, default_textfield_theme};
 

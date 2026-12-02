@@ -34,7 +34,7 @@ pub trait AccordionTemplate: Send + Sync {
     }
 
     /// Appearance used by SDK native handles and previews.
-    fn drag_style(&self) -> Arc<xgpui_luma_style::Resolved> {
+    fn drag_style(&self) -> Arc<crate::style::lss::Resolved> {
         default_accordion_theme().drag_style()
     }
 
@@ -75,7 +75,7 @@ impl AccordionTemplate for ModifiedTemplate<dyn AccordionTemplate> {
         self.base.drag_tooltip_theme()
     }
 
-    fn drag_style(&self) -> Arc<xgpui_luma_style::Resolved> {
+    fn drag_style(&self) -> Arc<crate::style::lss::Resolved> {
         self.base.drag_style()
     }
 
@@ -112,7 +112,7 @@ impl AccordionTemplate for ThemedAccordionTemplate {
         self.theme.drag_tooltip_theme()
     }
 
-    fn drag_style(&self) -> Arc<xgpui_luma_style::Resolved> {
+    fn drag_style(&self) -> Arc<crate::style::lss::Resolved> {
         self.theme.drag_style()
     }
 

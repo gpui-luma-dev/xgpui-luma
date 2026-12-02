@@ -33,7 +33,7 @@ pub(crate) struct FaceLook {
 impl FaceLook {
     /// The face a resolved root part describes (#433): the one reader every button-like trigger draws from, so
     /// border width and focus geometry are read in the face's own state.
-    pub(crate) fn from_part(root: xgpui_luma_style::PartView<'_>) -> Self {
+    pub(crate) fn from_part(root: crate::style::lss::PartView<'_>) -> Self {
         use crate::style::PartRead;
         Self {
             background: root.color("background"),

@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 use crate::style::PartRead;
 use gpui::{App, Div, Stateful, Window, div, px, prelude::*};
 
-use xgpui_luma_style::PartId;
+use crate::style::lss::PartId;
 use super::model::{ToolbarItem, ToolbarItemKind, ToolbarItemRenderModel, ToolbarRenderModel, fallback_item};
 use super::theme::{ToolbarTheme, ToolbarVariant, default_toolbar_theme};
 use crate::controls::control_group::{ControlGroupItemLike, ControlGroupRenderModel, ControlGroupTemplate};

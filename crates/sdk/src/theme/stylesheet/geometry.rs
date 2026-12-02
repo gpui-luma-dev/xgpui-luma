@@ -15,7 +15,7 @@ macro_rules! lss_geometry {
             pub fn from_binding(binding: &$crate::style::StyleBinding) -> Self {
                 let resolved = binding.resolve(&[], 1.0);
                 let root = resolved.root();
-                let number = |name: &str| root.value(name).and_then(xgpui_luma_style::Value::as_number).unwrap_or(0.0);
+                let number = |name: &str| root.value(name).and_then(crate::style::lss::Value::as_number).unwrap_or(0.0);
                 Self { $($field: number(stringify!($field)),)+ }
             }
 
@@ -69,7 +69,7 @@ macro_rules! shared_geometry {
             pub const FIELDS: &'static [&'static str] = &[$(stringify!($field)),+];
 
             /// `theme`'s `geometry.*` tokens. A missing token reads as zero.
-            pub fn from_theme(theme: &xgpui_luma_style::Theme) -> Self {
+            pub fn from_theme(theme: &crate::style::lss::Theme) -> Self {
                 let number = |name: &str| {
                     theme
                         .token_with(&format!("geometry.{name}"), &[])
@@ -143,7 +143,7 @@ mod tests {
             .stylesheet()
             .with_source(
                 "look",
-                xgpui_luma_style::Source::new("look.lss", "tokens { geometry { popup_row_height = 31 } }"),
+                crate::style::lss::Source::new("look.lss", "tokens { geometry { popup_row_height = 31 } }"),
             )
             .expect("compiles");
         let look = SharedGeometry::from_theme(&theme.with_stylesheet(&sheet).expect("binds"));

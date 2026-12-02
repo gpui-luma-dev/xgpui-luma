@@ -9,7 +9,7 @@ use std::sync::Arc;
 use crate::style::PartRead;
 use crate::style::StyleStates;
 use crate::theme::InteractionState;
-use xgpui_luma_style::{PartView, Resolved};
+use crate::style::lss::{PartView, Resolved};
 
 use crate::controls::textarea::{TextAreaPalette, TextAreaState, TextAreaTheme};
 use crate::controls::textfield::{TextFieldPalette, TextFieldState, TextFieldTheme};

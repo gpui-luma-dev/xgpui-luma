@@ -9,7 +9,7 @@ use crate::style::StyleBinding;
 
 /// The overlay window's style for `binding` (the `overlay_window` control) in `mode` (#433): the control places and
 /// draws the window from its root.
-pub fn resolve_overlay_window(binding: &StyleBinding, mode: OverlayWindowMode) -> Arc<xgpui_luma_style::Resolved> {
+pub fn resolve_overlay_window(binding: &StyleBinding, mode: OverlayWindowMode) -> Arc<crate::style::lss::Resolved> {
     let attrs: &[(&str, &str)] = match mode {
         OverlayWindowMode::Modal => &[("variant", "modal")],
         _ => &[],

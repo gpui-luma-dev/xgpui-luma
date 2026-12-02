@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 use gpui::{App, Div, KeyDownEvent, MouseButton, MouseDownEvent, MouseUpEvent, Stateful, Window, div, px, prelude::*};
 
 use crate::style::PartRead;
-use xgpui_luma_style::PartView;
+use crate::style::lss::PartView;
 use super::{DockSplitterDrag, DockSplitterRenderModel, SplitterOrientation};
 
 pub type DockSplitterHoverHandler = Box<dyn Fn(&bool, &mut Window, &mut App) + 'static>;

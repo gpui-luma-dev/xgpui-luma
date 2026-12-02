@@ -2,7 +2,7 @@
 
 use gpui::{App, Div, ElementId, Hsla, Stateful};
 use std::sync::Arc;
-use xgpui_luma_style::Resolved;
+use crate::style::lss::Resolved;
 use super::{ListBoxItemState, ListBoxLayout, ListBoxMotion};
 
 /// Surface state supplied to a listbox template. Geometry is authored by the caller.

@@ -291,7 +291,7 @@ fn compact_drag_preview_stays_beside_pointer() {
 
 #[test]
 fn neighboring_halves_share_one_gap_marker_and_destination() {
-    use xgpui_luma_style::{Overrides, PartId, Prop};
+    use crate::style::lss::{Overrides, PartId, Prop};
     struct GapTheme(f32);
     impl TabsTheme for GapTheme {
         fn style(&self) -> crate::style::StyleBinding {

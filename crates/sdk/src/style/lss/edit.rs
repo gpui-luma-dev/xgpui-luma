@@ -4,11 +4,11 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use crate::color::Color;
-use crate::compile::{Source, Stylesheet};
-use crate::diag::{Code, Diagnostic, Diagnostics};
-use crate::inspect::RuleInfo;
-use crate::value::{Motion, ShadowLayer, Value};
+use crate::style::lss::color::Color;
+use crate::style::lss::compile::{Source, Stylesheet};
+use crate::style::lss::diag::{Code, Diagnostic, Diagnostics};
+use crate::style::lss::inspect::RuleInfo;
+use crate::style::lss::value::{Motion, ShadowLayer, Value};
 
 /// A byte range in a file and its new text.
 type Replacement<'a> = ((u32, u32), u64, &'a str);
@@ -98,7 +98,7 @@ impl Stylesheet {
             let Some((_, src)) = sources.iter_mut().find(|(_, s)| s.name == name) else {
                 return Err(Diagnostics(vec![Diagnostic::error(Code::Io, format!("no style file named \"{name}\""))]));
             };
-            let current = crate::diag::revision(&src.text);
+            let current = crate::style::lss::diag::revision(&src.text);
             if list.iter().any(|(_, revision, _)| *revision != current) {
                 return Err(Diagnostics(vec![Diagnostic::error(
                     Code::StaleEdit,

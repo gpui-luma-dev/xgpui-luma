@@ -1,11 +1,11 @@
 //! Theme modes declared in the config, including modes based on another (issue #294).
 
-mod common;
+mod lss_common;
 
 use std::sync::Arc;
 
-use common::*;
-use xgpui_luma_style::{Config, ControlId, Source, StyleKey, Stylesheet, Theme, TokenCx, TokenSource, Value};
+use lss_common::*;
+use xgpui_luma::style::lss::{Config, ControlId, Source, StyleKey, Stylesheet, Theme, TokenCx, TokenSource, Value};
 
 /// The SDK's config plus a look's `hi_contrast` mode based on light.
 fn config() -> Arc<Config> {
@@ -104,7 +104,7 @@ fn token_with_selects_size_scoped_values() {
         .unwrap_or_else(|d| panic!("{d}"));
     let number =
         |theme: &Theme, attrs: &[(&str, &str)]| theme.token_with("metrics.gap", attrs).expect("a token").as_number();
-    let light = Theme::bind(&sheet, Arc::new(xgpui_luma_style::NoNativeTokens), "light").expect("binds");
+    let light = Theme::bind(&sheet, Arc::new(xgpui_luma::style::lss::NoNativeTokens), "light").expect("binds");
     assert_eq!(number(&light, &[]), Some(8.0));
     assert_eq!(number(&light, &[("size", "sm")]), Some(6.0));
     assert_eq!(number(&light, &[("size", "lg")]), Some(8.0), "no lg scope: the unscoped value");

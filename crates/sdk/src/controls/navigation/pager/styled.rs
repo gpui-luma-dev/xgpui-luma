@@ -10,7 +10,7 @@ use crate::controls::button::{ButtonTemplate, default_button_template};
 use crate::style::StyleBinding;
 
 /// Supplies the page buttons' template for a pager's resolved root (#433).
-pub type PagerButtonSource = Arc<dyn Fn(xgpui_luma_style::PartView<'_>) -> Arc<dyn ButtonTemplate<()>> + Send + Sync>;
+pub type PagerButtonSource = Arc<dyn Fn(crate::style::lss::PartView<'_>) -> Arc<dyn ButtonTemplate<()>> + Send + Sync>;
 
 /// The pager's style for `binding` (the `pager` control), enabled or not, in `style` (#433): the template draws
 /// from its root.
@@ -18,7 +18,7 @@ pub fn resolve_pager(
     binding: &StyleBinding,
     enabled: bool,
     style: PagerStyle,
-) -> std::sync::Arc<xgpui_luma_style::Resolved> {
+) -> std::sync::Arc<crate::style::lss::Resolved> {
     let attrs: &[(&str, &str)] = match style {
         PagerStyle::Minimal => &[("variant", "minimal")],
         _ => &[],
@@ -50,7 +50,7 @@ impl PagerTheme for StyledPagerTheme {
         self.binding.clone()
     }
 
-    fn button_template(&self, pager: xgpui_luma_style::PartView<'_>) -> Arc<dyn ButtonTemplate<()>> {
+    fn button_template(&self, pager: crate::style::lss::PartView<'_>) -> Arc<dyn ButtonTemplate<()>> {
         (self.buttons)(pager)
     }
 }

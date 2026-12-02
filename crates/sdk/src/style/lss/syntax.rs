@@ -7,10 +7,10 @@ use pest::error::LineColLocation;
 use pest::iterators::Pair;
 use pest::pratt_parser::{Assoc, Op, PrattParser};
 
-use crate::diag::{Code, Diagnostic, Span};
+use crate::style::lss::diag::{Code, Diagnostic, Span};
 
 #[derive(pest_derive::Parser)]
-#[grammar = "grammar.pest"]
+#[grammar = "style/lss/grammar.pest"]
 struct LssParser;
 
 #[derive(Clone, Debug)]

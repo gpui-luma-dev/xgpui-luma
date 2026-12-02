@@ -1,9 +1,9 @@
 //! The Radix look: indexed native scales, tone, high contrast, `:=` against the SDK, look shadow functions.
 
-mod common;
+mod lss_common;
 
-use common::*;
-use xgpui_luma_style::{Color, PartId};
+use lss_common::*;
+use xgpui_luma::style::lss::{Color, PartId};
 
 const INDICATOR: PartId = PartId::new("indicator");
 const GLYPH: PartId = PartId::new("glyph");

@@ -7,7 +7,7 @@ use crate::style::StyleBinding;
 
 /// The tooltip's style for `binding` (the `tooltip` control) (#433): the tooltip draws from its root (see
 /// [`TooltipRenderModel::from_resolved`](super::TooltipRenderModel::from_resolved)).
-pub fn resolve_tooltip(binding: &StyleBinding) -> Arc<xgpui_luma_style::Resolved> {
+pub fn resolve_tooltip(binding: &StyleBinding) -> Arc<crate::style::lss::Resolved> {
     binding.resolve(&[], 1.0)
 }
 

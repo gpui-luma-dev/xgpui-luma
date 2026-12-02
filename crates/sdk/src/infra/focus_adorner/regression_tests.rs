@@ -3,7 +3,7 @@ use gpui::IntoElement;
 #[test]
 fn custom_checkbox_focus_border_is_stable() {
     use crate::controls::button::{ButtonRenderModel, ButtonTemplate};
-    use xgpui_luma_style::{NoNativeTokens, Source, Theme};
+    use crate::style::lss::{NoNativeTokens, Source, Theme};
     // An app layer paints a border on the focused control, as the old custom-theme test did.
     let sheet = crate::style::stylesheet()
         .with_source(
@@ -37,7 +37,7 @@ fn custom_checkbox_focus_border_is_stable() {
 #[test]
 fn custom_radio_focus_border_is_stable() {
     use crate::controls::button::{ButtonRenderModel, ButtonTemplate};
-    use xgpui_luma_style::{NoNativeTokens, Source, Theme};
+    use crate::style::lss::{NoNativeTokens, Source, Theme};
     let sheet = crate::style::stylesheet()
         .with_source("app", Source::new("app/focus.lss", "radio { part root { :focused { border = srgb(0, 0, 1) } } }"))
         .expect("compiles");
