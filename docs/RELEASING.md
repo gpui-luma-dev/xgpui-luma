@@ -25,7 +25,8 @@ every GitHub Actions workflow by hand (steps 4, 6 and 8), as was done for
 xgpui. The agent prepares the exact command and inputs, waits for the run,
 reads the result and records it on the issue, but does not dispatch. Once the
 process has proven itself, the owner can hand dispatch to the agent by
-updating this section.
+updating this section. (For 1.1.0 the agent dispatched each run, but only
+when the owner told it to for that specific run.)
 
 Before starting or advancing a release, verify that every repository involved
 (including `../xgpui`) has no uncommitted or untracked changes. Keep trial edits
@@ -60,6 +61,13 @@ five together; state here if that should change.
 
 ## 1. Release issue — agent
 
+Start a release only when the owner says the project structure is settled. A
+refactor or reorganization that turns up while preparing a release is its own
+issue and PR, merged to `main` first; it never becomes a decision inside the
+release issue, and the release is restarted from the new `main`. (The first
+attempt for 1.1.0, #499, was closed for this reason: a crate-layout decision
+was buried in the issue, and the release restarted on a new issue, #506.)
+
 When the owner asks for a release, open an issue from the **Release** template
 (`.github/ISSUE_TEMPLATE/release.md`) titled
 `Release: <version> — <main changes>`. Change nothing in the repository in this
@@ -80,11 +88,20 @@ the tag. For the candidate:
   confirm Luma compiles against it (`cargo check --workspace --all-targets
   --all-features`). Include migration notes for any breaking change.
 - Review every merged PR since the baseline and group
-  the changes by crate.
+  the changes by crate. Include the example apps' user-visible work (for
+  example XGPUI Lab) in the notes even though they are not published.
+- Draft the full release notes in the issue, since they become the body of the
+  draft GitHub release. Write each migration row from a verified replacement;
+  don't leave placeholder rows such as "see #NNN", which would be published.
 
 ## 2. Decisions — owner
 
 Answer the issue's open decisions. The agent records each answer in the issue.
+
+Ask the owner only what the policy can't settle, normally the version number.
+Public API changes were approved in their own PRs and are linked from the
+issue, not approved again here, and the agent does not run a separate
+approval round. A release is not a questionnaire.
 
 ## 3. Release PRs — agent, owner merges
 
@@ -114,6 +131,13 @@ Both modes upload nothing and can run from any branch. In GitHub Actions run
 - **dry-run:** also performs registry-backed package and build verification.
   Dependents of unpublished crates are verified during publishing.
 
+`dry-run` already performs everything `plan` does, so a separate `plan`
+dispatch adds nothing: use one `dry-run` (or the local plan) as the check, then
+`publish`. For a first release of a crate set, expect `dry-run` to verify only
+the root crate (`xgpui-luma`) and report `blocked-unpublished-dependencies` for
+the other four; that is normal, because they are verified while publishing.
+These jobs run on macOS, where queue waits of 10 to 25 minutes occurred.
+
 Locally: `just publish-crates --mode plan` or `just preflight-release`
 (a dry-run). Changed packaged contents under an existing version fail the plan:
 bump the version instead.
@@ -140,7 +164,12 @@ gh release create release-YYYY-MM-DD-COMMIT --draft --verify-tag \
 ## 6. Publish — owner dispatches, agent verifies
 
 Publication runs only from `main` and requires the `CARGO_REGISTRY_TOKEN`
-Actions secret. Dispatch **Release Library Crates to crates.io** with
+Actions secret. Before dispatching, confirm the repository can use it: an
+organization secret must list this repository under its repository access, and
+`gh api repos/<owner>/<repo>/actions/organization-secrets` must show it. If it
+does not, the run fails at the publish step with "Publication requires
+CARGO_REGISTRY_TOKEN" after every earlier check has passed (this happened on
+the second 1.1.0 attempt). Dispatch **Release Library Crates to crates.io** with
 `mode: publish`, the exact `tag`, and `confirmation` set to
 `publish FULL_COMMIT_SHA` (the full SHA verified in step 5).
 
@@ -164,7 +193,9 @@ contents. Last, it:
 The workflow never creates or moves a tag. Per-crate reports, logs and prepared
 archives are uploaded as the `release-diagnostics-<run>-<attempt>` artifact.
 
-**On failure:** keep the tag and draft. Rerun the same tag where it's safe;
+**On failure:** keep the tag and draft. A run whose job is "not acquired by
+Runner" (macOS capacity) fails with no steps and uploads nothing; rerun the
+same dispatch. Rerun the same tag where it's safe;
 versions already published with identical contents are skipped. Never change an
 uploaded version's contents or move its tag. A source fix needs a repair PR, a
 new commit, a new tag and a new draft. Mark the old draft **superseded** and keep
@@ -178,6 +209,11 @@ its tag.
   crates.io, with no path patches. The `cargo add` lines in the release notes are
   the template. State the host and what it did not cover. Append the result to
   the GitHub release.
+  For 1.1.0 the consumer was the documentation site's own sample: the
+  `Cargo.toml · crates.io` and `src/main.rs` blocks in `pages/index.html`,
+  copied into a new crate outside the repository and built with `cargo build`.
+  That also checks the site's install snippet. Launching the app is a GUI
+  launch and needs the owner's approval.
 - Recheck that the tag still resolves to the published commit.
 
 ## 8. Deploy the docs — owner dispatches, agent verifies
@@ -187,7 +223,10 @@ runs the browser-runtime Clippy and packaging tests, checks the documentation
 JavaScript and images, builds the Wasm runtime and deploys. Prefer running it
 after the crates are on crates.io, because the site's install instructions name
 the new versions. After deployment confirm the live site shows the new
-versions, and that the Wasm examples load.
+versions (the install snippet and the "Updating to" heading on `index.html`),
+that `examples/pkg/manifest.json` and the Wasm bundle it names are served, and
+that at least one embedded example (for example
+`examples/embed.html?id=button-basic`) renders without console errors.
 
 The deployed site lives in `pages/`; `docs/` holds internal Markdown and is
 never uploaded.
@@ -243,4 +282,7 @@ just release-baseline
   are checked by hand (step 3).
 - Publishing is one workflow job; xgpui runs separate preflight, packaging and
   publish stages that each require the previous stage's report.
-- Nothing automates the fresh-consumer check.
+- Nothing automates the fresh-consumer check. Step 7 describes the by-hand
+  version used for 1.1.0.
+- Nothing checks that `CARGO_REGISTRY_TOKEN` is available to the repository
+  before a publish dispatch (step 6).
