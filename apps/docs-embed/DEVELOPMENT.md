@@ -105,7 +105,7 @@ The documentation workflow retains the build and GitHub Pages deployment steps
 for future re-enablement. It builds the WASM runtime, validates its package, and
 uploads the complete `pages/` directory, including ignored generated assets. A
 branch-based Pages deployment cannot publish those ignored runtime files.
-The configured documentation domain remains `gpui-luma.dev`.
+The configured documentation domain remains `xgpui-luma.dev`.
 
 ## Follow-ups
 

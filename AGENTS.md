@@ -70,28 +70,25 @@ compatibility where applicable, migration requirements, and whether it belongs
 in a look or another crate. Present the concrete changes for user review after
 implementation and verification and before finalizing or releasing the API.
 
-## Branches and pull requests
+## Rust workflow
 
-- Check local and remote issue branches before creating another. Obtain
-  explicit user permission before keeping more than one issue branch open.
-- For an assigned issue, use `issue-<ISSUE_ID>/epic`. If the remote epic is
-  missing, create it from `origin/main` and push it. Branch subtasks from the
-  epic as `issue-<ISSUE_ID>/<short-task-slug>` and target the epic in each PR.
-- Create linked worktrees beside the repository, for example
-  `../xgpui-luma-issue-154`. Never place one under `/private`, including
-  `/private/tmp`.
-- Keep diffs small. You may create, push, and update PRs targeting the epic
-  without further approval. Never commit directly to `main` or `develop`.
-  Obtain explicit approval before merging a PR into `main` or closing a PR.
-
-## Cleanup and handoff
-
-- After a task PR merges, verify its branch was merged, remove its clean
-  worktree, and delete the branch locally and remotely.
-- Keep the epic until it merges into `main`, then apply the same cleanup.
-  Obtain explicit approval before deleting unmerged work or a dirty worktree.
-- State the current checkout's branch and explain any branches or worktrees
-  left behind.
+- During iterative edits and refactoring, run only
+  `cargo check --tests --message-format=short`. Do not run `cargo build` or a
+  bare `cargo test` across the whole workspace in intermediate steps; the test
+  suite is large and full builds stall iteration.
+- Run targeted tests for the module or binary you touched:
+  `cargo test --lib <module> -- --nocapture` or `cargo test --test <file>`.
+  Skip doctests unless public doc comments changed.
+- Keep refactors tightly scoped. Do not rewrite unrelated modules or extract
+  unrequested traits. Do not add `.clone()`, `Arc`/`Rc`, `Box::leak`, `'static`
+  bounds, or `unsafe` only to silence the borrow checker without explaining why
+  ownership cannot be restructured.
+- Before reporting a multi-file refactor complete, run
+  `cargo clippy --workspace --all-targets -- -D warnings` (or `-p <crate>`) and
+  `cargo fmt --all -- --check`.
+- When changing behavior, update or consolidate existing tests rather than
+  duplicating them. Prefer table-driven assertions in one `#[test]` for several
+  input/output cases of the same function.
 
 ## Releases
 
