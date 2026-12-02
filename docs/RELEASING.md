@@ -14,11 +14,18 @@ xgpui's steps collapse.
 | 1. Release issue | agent | Candidate review, versions, draft notes and checklist; no repository changes |
 | 2. Decisions | owner | Open questions answered on the issue |
 | 3. Release PRs | agent, owner merges | Version bump, pins, docs and notes merged to `main` via the epic |
-| 4. Plan and dry-run | agent | `plan` and `dry-run` results reviewed |
+| 4. Plan and dry-run | owner dispatches, agent reviews | `plan` and `dry-run` results reviewed |
 | 5. Tag and draft record | agent | Release tag on the merged commit and a draft GitHub release |
-| 6. Publish | agent | Crates uploaded and verified; verification table added and the release published |
+| 6. Publish | owner dispatches, agent verifies | Crates uploaded and verified; verification table added and the release published |
 | 7. Verify | agent | Fresh consumer builds against crates.io |
-| 8. Deploy the docs | agent | Documentation site deployed and checked live |
+| 8. Deploy the docs | owner dispatches, agent verifies | Documentation site deployed and checked live |
+
+**Who runs the workflows.** For the first few releases the owner dispatches
+every GitHub Actions workflow by hand (steps 4, 6 and 8), as was done for
+xgpui. The agent prepares the exact command and inputs, waits for the run,
+reads the result and records it on the issue, but does not dispatch. Once the
+process has proven itself, the owner can hand dispatch to the agent by
+updating this section.
 
 Before starting or advancing a release, verify that every repository involved
 (including `../xgpui`) has no uncommitted or untracked changes. Keep trial edits
@@ -97,7 +104,7 @@ epic into `main`. The release PR contains:
 Check `git grep` for the previous version number to catch stale snippets. The
 owner merges the epic into `main`; the agent does not.
 
-## 4. Plan and dry-run — agent
+## 4. Plan and dry-run — owner dispatches, agent reviews
 
 Both modes upload nothing and can run from any branch. In GitHub Actions run
 **Release Library Crates to crates.io** with `mode`:
@@ -130,7 +137,7 @@ gh release create release-YYYY-MM-DD-COMMIT --draft --verify-tag \
   --title "TITLE" --notes-file NOTES.md
 ```
 
-## 6. Publish — agent
+## 6. Publish — owner dispatches, agent verifies
 
 Publication runs only from `main` and requires the `CARGO_REGISTRY_TOKEN`
 Actions secret. Dispatch **Release Library Crates to crates.io** with
@@ -173,7 +180,7 @@ its tag.
   the GitHub release.
 - Recheck that the tag still resolves to the published commit.
 
-## 8. Deploy the docs — agent
+## 8. Deploy the docs — owner dispatches, agent verifies
 
 Dispatch **Check and deploy documentation site** (`docs.yml`) from `main`. It
 runs the browser-runtime Clippy and packaging tests, checks the documentation
