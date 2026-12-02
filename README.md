@@ -2,7 +2,7 @@
 
 Component library built on [xgpui](https://xgpui.dev/), with a lookless
 control SDK, Shadcn and Radix look adapters, color controls, and desktop example apps. Documentation is hosted at
-[gpui-luma.dev](https://gpui-luma.dev). Source lives at
+[xgpui-luma.dev](https://xgpui-luma.dev). Source lives at
 [gpui-luma-dev/xgpui-luma](https://github.com/gpui-luma-dev/xgpui-luma).
 
 Requires a recent Rust stable toolchain (`rust-toolchain.toml` tracks `stable`).
@@ -25,7 +25,7 @@ cargo add xgpui@=2.0.1 --rename gpui
 cargo add xgpui-platform@=2.0.1 --rename gpui_platform --features font-kit
 ```
 
-Add the [complete app example](https://gpui-luma.dev/#sample) to `src/main.rs`, then
+Add the [complete app example](https://xgpui-luma.dev/#sample) to `src/main.rs`, then
 run `cargo build` or `cargo run`. Choose the Radix look instead of Shadcn, or use
 the SDK’s built-in styling. Add color controls and plots as needed.
 
@@ -62,9 +62,9 @@ Import the SDK with `use xgpui_luma::…`. Look adapter imports use
 ## Styling
 
 Use the SDK’s built-in light/dark styling, or choose the
-[Shadcn](https://gpui-luma.dev/look-shadcn.html) or
-[Radix](https://gpui-luma.dev/look-radix.html) Look. See the
-[web docs](https://gpui-luma.dev/looks.html) for theme configuration.
+[Shadcn](https://xgpui-luma.dev/look-shadcn.html) or
+[Radix](https://xgpui-luma.dev/look-radix.html) Look. See the
+[web docs](https://xgpui-luma.dev/looks.html) for theme configuration.
 
 ## Example programs
 
