@@ -17,6 +17,7 @@ pub(super) fn verify(output: &std::path::Path) -> Result<()> {
         is_emoji: false,
         subpixel_rendering: false,
         dilation: 0,
+        color_glyph: Default::default(),
     });
     let image = RenderImage::new(vec![image::Frame::new(image::RgbaImage::new(7, 5))]);
     let color_key = AtlasKey::Image(RenderImageParams { image_id: image.id, frame_index: 0 });

@@ -26,6 +26,7 @@ pub fn render(
                 is_emoji: glyph.is_emoji,
                 subpixel_rendering: false,
                 dilation: 0,
+                color_glyph: Default::default(),
             };
             let bounds = backend.glyph_raster_bounds(&params)?;
             if bounds.size.width.0 <= 0 || bounds.size.height.0 <= 0 {
