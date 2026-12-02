@@ -1,43 +1,98 @@
-# AI coding instructions
+# xgpui-luma repository instructions
 
-Always answer concisely. Prefer short bullets. Do not give long explanations unless I ask.
+## Scope
 
-Documentation:
-- DO NOT EDIT `README.md` without explicit user approval. It is an independently maintained document and should generally not be touched by agents.
+This guide applies to repository work. If `AGENTS.local.md` exists in this
+checkout, read it before deciding how to handle branches, issues, pull requests,
+pushes, merges, or UI app launches. Keep that file excluded from Git.
 
-Git workflow and branching (Epic Branch Pattern):
-- Never have more than one open issue branch without explicit user permission. Check existing local and remote issue branches before creating another.
-- Never commit directly to `main` or `develop`.
-- Never create worktrees under `/private`, including `/private/tmp`. Place worktrees beside the repository in its parent directory, for example `/Users/scg/Developer/GitHub/xgpui-luma-issue-154`.
-- When assigned an issue (`<ISSUE_ID>`), isolate work under `issue-<ISSUE_ID>/epic`.
-- If `origin/issue-<ISSUE_ID>/epic` does not exist, branch it from `origin/main` and push it.
-- Branch subtasks from the epic branch using: `issue-<ISSUE_ID>/<short-task-slug>`.
-- Set the PR base target to `issue-<ISSUE_ID>/epic` (never target `main` directly).
+Read the relevant repository instructions and source modules, including Rust
+implementations, before making changes. Keep responses concise and prefer
+short bullets. The root `README.md` is independently maintained. Obtain
+explicit user approval before editing it.
 
-Pull requests and git:
-- You are free to create, push to, and update PRs targeting `issue-<ISSUE_ID>/epic` without prior approval.
-- Do not merge PRs into `main` or close PRs without explicit user approval.
-- Prefer small, reviewable diffs.
+## Repository map
 
-Cleanup and handoff:
-- After merging a PR, verify the task branch is merged, delete it locally and remotely, and remove its clean worktree.
-- Keep an epic branch until it is merged into `main`, then delete it locally and remotely and remove its clean worktree.
-- Never delete branches with unmerged work or dirty worktrees without explicit user approval.
-- Report any branches or worktrees left behind and explain why they remain.
-- State the current checkout's branch in the final handoff.
+| Path | Start here for |
+| --- | --- |
+| `crates/sdk/` | Shared controls, layouts, interaction, and theme contracts. |
+| `crates/look-shadcn/` and `crates/look-radix/` | Look-specific implementations of the SDK contracts. |
+| `crates/luma-color/`, `crates/plot/`, `crates/style/`, and `crates/l10n/` | Color, plotting, styling, and localization. |
+| `apps/` | Luma Studio, Radix Studio, Plot Viz, XGPUI Lab, and shell examples. |
+| `docs/` and `apps/docs-embed/` | Documentation site and embedded examples. |
+| `justfile`, `tools/release/`, and `.github/workflows/` | Development recipes, release tooling, and CI. Check the relevant workflow for targets, features, and display requirements. |
 
-GUI applications:
-- Do not launch or run GUI applications without explicit user approval to launch them.
-- Approval to implement changes, build, or test does not authorize GUI launches, including startup or smoke tests.
+## Showcasing new UI features
 
-Before making changes:
-- Read the relevant source modules and repository instructions directly; do not rely only on summaries.
-- Inspect relevant Rust modules directly; do not rely only on summaries.
-- In apps under `apps/`, use SDK controls and theme factories (`ShadcnLook`, `*Builder`, `.spawn(cx)`). Do not home-brew buttons, checkboxes, inputs, or other interactive chrome with raw `div` styling.
-- Run `cargo fmt`, `cargo clippy`, and relevant tests before finalizing when possible.
+Integrate each new user-visible feature into the relevant Luma studio, demo,
+or lab under `apps/`. Prefer an existing view or add a named view when the
+feature needs its own entry. Make it easy to find and try when the app opens.
 
-Rust conventions:
-- Preserve existing error handling style.
-- Do not introduce panics in library code unless existing conventions allow it.
-- Prefer explicit types where they improve readability.
-- Keep public API changes minimal and documented.
+Build interactive controls with SDK controls and theme factories such as
+`ShadcnLook`, `*Builder`, and `.spawn(cx)`. Avoid recreating buttons,
+checkboxes, inputs, or other interactive chrome with styled `div` elements.
+
+Obtain explicit user approval before launching any GUI, including demos,
+startup checks, smoke tests, and probes that open a window. Approval to
+implement, build, or test covers headless work. After launch approval, open
+the affected view and exercise the feature.
+
+## Validation matrix
+
+Run commands from the repository root. Use `just` to list available recipes.
+On Windows, the recipes require Git for Windows Bash on PATH. While launch
+approval is pending, continue with headless checks.
+
+| Change | Validation |
+| --- | --- |
+| Rust logic | Run `cargo fmt --all`, Clippy, and focused tests for the affected packages and features when possible. `just sdk-clippy` and `just sdk-test` cover the SDK suites. |
+| XGPUI Lab | Run `just lab-test` and `just lab-clippy`. Use `just lab-build` to build without launching. |
+| Windowing, input, or rendering | Add a headless regression check where possible. For behavior that requires a live window, run the applicable probe on a supported platform after launch approval. |
+| Documentation site or embedded examples | Use `just pages-check` for the site and `just wasm-check` for the embedded examples. |
+
+For a reproducible bug, add or extend a regression check that fails before the
+fix. Use a unit test when it can exercise the failure. Report what ran, which
+platforms CI covered, and what remains unverified. Rely on CI for Windows and
+Linux branch validation and leave manual maintainer testing on those platforms
+until changes reach `main`. Agents can reproduce issues on an available
+machine. Do not ask the maintainer to test a branch or suggest remote-run scripts.
+
+## Rust and public API review
+
+Follow existing error-handling conventions. Introduce panics in library code
+only where existing conventions allow them. Use explicit types where they
+improve readability. Keep public API changes minimal and documented.
+
+For each public SDK API change, explain its purpose, source and serialization
+compatibility where applicable, migration requirements, and whether it belongs
+in a look or another crate. Present the concrete changes for user review after
+implementation and verification and before finalizing or releasing the API.
+
+## Branches and pull requests
+
+- Check local and remote issue branches before creating another. Obtain
+  explicit user permission before keeping more than one issue branch open.
+- For an assigned issue, use `issue-<ISSUE_ID>/epic`. If the remote epic is
+  missing, create it from `origin/main` and push it. Branch subtasks from the
+  epic as `issue-<ISSUE_ID>/<short-task-slug>` and target the epic in each PR.
+- Create linked worktrees beside the repository, for example
+  `../xgpui-luma-issue-154`. Never place one under `/private`, including
+  `/private/tmp`.
+- Keep diffs small. You may create, push, and update PRs targeting the epic
+  without further approval. Never commit directly to `main` or `develop`.
+  Obtain explicit approval before merging a PR into `main` or closing a PR.
+
+## Cleanup and handoff
+
+- After a task PR merges, verify its branch was merged, remove its clean
+  worktree, and delete the branch locally and remotely.
+- Keep the epic until it merges into `main`, then apply the same cleanup.
+  Obtain explicit approval before deleting unmerged work or a dirty worktree.
+- State the current checkout's branch and explain any branches or worktrees
+  left behind.
+
+## Releases
+
+Before starting or advancing a release, verify that every repository involved
+has no uncommitted or untracked changes. Keep trial edits out of other
+repositories, including xgpui.
