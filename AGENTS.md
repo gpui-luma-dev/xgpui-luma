@@ -3,8 +3,9 @@
 ## Scope
 
 This guide applies to repository work. If `AGENTS.local.md` exists in this
-checkout, read it before deciding how to handle branches, issues, pull requests,
-pushes, merges, or UI app launches. Keep that file excluded from Git.
+checkout, read it for the maintainer's personal preferences (for example,
+whether to use worktrees). It supplements this guide and stays excluded from
+Git. Branch, pull request, merge, and cleanup rules are in this file.
 
 Read the relevant repository instructions and source modules, including Rust
 implementations, before making changes. Keep responses concise and prefer
@@ -89,6 +90,71 @@ implementation and verification and before finalizing or releasing the API.
 - When changing behavior, update or consolidate existing tests rather than
   duplicating them. Prefer table-driven assertions in one `#[test]` for several
   input/output cases of the same function.
+
+## Starting a new issue
+
+- Before switching branches or editing, check the worktree, current branch,
+  upstream tracking, and remotes. Verify that `origin` points to the intended
+  GitHub repository before fetching it. Verify the intended base before
+  creating an issue branch.
+- Check local and remote issue branches before creating another. Obtain
+  explicit user permission before keeping more than one issue branch open.
+- Check whether the current branch was left over from a previous PR. Preserve
+  any existing changes. If the checkout contains unrelated work, say so and ask
+  before moving it. Starting an issue does not authorize cleanup.
+
+The epic and bug-fix rules below apply unless the user explicitly invokes
+Quick fix. Git approval applies to both workflows.
+
+## Branches and pull requests (epic branch pattern)
+
+- For an assigned issue (`<ISSUE_ID>`), isolate all related work under
+  `issue-<ISSUE_ID>/epic`. If `origin/issue-<ISSUE_ID>/epic` is missing, create
+  it from `origin/main` and push it.
+- Branch subtasks from the epic as `issue-<ISSUE_ID>/<short-task-slug>`. Always
+  set the PR base to the epic. Never target `main` directly unless the user
+  explicitly says so for that change.
+- Keep diffs small. You may create, push, and update PRs targeting the epic
+  without further approval.
+- Worktrees, when the user asks for one, go beside the repository (for example
+  `../xgpui-luma-issue-154`), never under `/private`, including `/private/tmp`.
+
+## Quick fix
+
+- When the user explicitly asks for a Quick fix, create a GitHub issue for it,
+  branch from current `origin/main` as `issue-<ISSUE_ID>/<short-task-slug>`, and
+  complete the work there. Run the applicable checks, push, and open a PR
+  targeting `main` that links the issue. Skip the epic branch.
+- Wait for the required CI checks on the latest PR commit and report the result.
+  If another commit is pushed, wait for its checks before reporting the PR
+  ready. Report any required checks that remain failing or blocked.
+  Documentation-only changes skip Compile Check by design.
+
+## Bug fixes
+
+- A bug found while testing work in progress belongs to that work. Fix it on a
+  branch off that work's epic (`issue-<ISSUE_ID>/<fix-slug>`), with the PR
+  targeting the epic, and describe it in that PR or the original issue. Do not
+  open a new issue for it.
+- Name a standalone fix branch `fix/<short-slug>`. Ask the user which branch it
+  targets. Target `main` only when the user says so.
+
+## Git approval
+
+- Do not merge pull requests, close pull requests, or push directly to `main`
+  without the user's explicit approval. Never commit directly to `develop`.
+- Requests to publish, deploy, release, or finish work do not by themselves
+  authorize merging a pull request or pushing directly to `main`. Ask for
+  approval of the specific action first.
+
+## Cleanup and handoff
+
+- After a task PR merges, verify its branch was merged, then delete it locally
+  and remotely (and remove its worktree if one exists).
+- Keep the epic until it merges into `main`, then apply the same cleanup. Obtain
+  explicit approval before deleting unmerged work or a dirty worktree.
+- State the current checkout's branch and explain any branches or worktrees
+  left behind.
 
 ## Releases
 
