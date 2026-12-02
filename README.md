@@ -85,7 +85,7 @@ recipes without launching an app. Without `just`, run the corresponding
 
 **Luma Studio** — Shadcn look workbench (control docs, theme inspection):
 
-![Luma Studio](docs/screenshots/luma-shadcn.png)
+![Luma Studio](pages/screenshots/luma-shadcn.png)
 
 ```bash
 just app-studio
@@ -94,7 +94,7 @@ just app-studio
 
 **Luma Radix Studio** — Radix style guide, custom palette editor, and control previews:
 
-![Luma Radix Studio](docs/screenshots/luma-radix.png)
+![Luma Radix Studio](pages/screenshots/luma-radix.png)
 
 ```bash
 just app-radix
@@ -103,7 +103,7 @@ just app-radix
 
 **Luma Plot Viz** — chart galleries using `xgpui-luma-plot` and the SDK’s built-in styling, with line, area, bar, pie, radar, and radial examples:
 
-![Luma Plot Viz showing bar charts in dark mode](docs/screenshots/luma-plot.png)
+![Luma Plot Viz showing bar charts in dark mode](pages/screenshots/luma-plot.png)
 
 ```bash
 just app-plot
