@@ -3,7 +3,9 @@ use gpui::{Context, IntoElement, Window, div, prelude::*, px};
 use super::{Action, MediaPage, Parameter};
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 use xgpui_luma::infra::ElementExt;
-use crate::screen::{ComparePane, Hero, LabScreen, PanelShell, properties};
+use crate::screen::{Hero, LabScreen};
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+use crate::screen::{ComparePane, PanelShell, properties};
 
 impl MediaPage {
     pub(super) fn render_video(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {

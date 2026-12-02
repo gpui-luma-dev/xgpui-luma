@@ -22,6 +22,8 @@ impl Engine {
             return Ok(pipeline.clone());
         }
         let options = MTLCompileOptions::new();
+        // `mathMode` needs a newer macOS than this app targets; keep fast math explicitly off.
+        #[allow(deprecated)]
         options.setFastMathEnabled(false);
         let library = context
             .objc2_device()
