@@ -2,7 +2,7 @@
 
 Component library built on [xgpui](https://xgpui.dev/), with a lookless
 control SDK, Shadcn and Radix look adapters, color controls, and desktop example apps. Documentation is hosted at
-[gpui-luma.dev](https://gpui-luma.dev). Source lives at
+[gpui-luma.dev](https://xgpui-luma.dev). Source lives at
 [gpui-luma-dev/xgpui-luma](https://github.com/gpui-luma-dev/xgpui-luma).
 
 Requires a recent Rust stable toolchain (`rust-toolchain.toml` tracks `stable`).
