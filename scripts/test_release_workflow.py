@@ -77,6 +77,13 @@ class ReleaseWorkflowTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(any(call[:2] in (["release", "create"], ["release", "upload"]) for call in calls))
 
+    def test_step_scripts_stay_inside_their_yaml_blocks(self):
+        # A stray column-0 line in a `run: |` block makes GitHub reject the whole file.
+        workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/release.yml").read_text()
+        steps = workflow.split("    steps:\n", 1)[1]
+        stray = [line for line in steps.splitlines() if line.strip() and not line.startswith("      ")]
+        self.assertEqual(stray, [])
+
     def test_workflow_requires_pre_created_tag_and_creates_none(self):
         workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/release.yml").read_text()
         self.assertIn("release-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{12}", workflow)

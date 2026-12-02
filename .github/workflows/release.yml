@@ -163,12 +163,15 @@ jobs:
 
           # The reviewed draft (created before publishing) supplies the notes.
           is_draft=$(gh release view "${TAG}" --json isDraft --jq '.isDraft')
-          gh release upload "${TAG}"             "dist/xgpui-luma-${TAG}.tar.gz"             "dist/xgpui-luma-${TAG}.tar.gz.sha256"             dist/manifest.json             --clobber
+          gh release upload "${TAG}" \
+            "dist/xgpui-luma-${TAG}.tar.gz" \
+            "dist/xgpui-luma-${TAG}.tar.gz.sha256" \
+            dist/manifest.json \
+            --clobber
           if [[ "${is_draft}" == true ]]; then
             gh release view "${TAG}" --json body --jq '.body' > dist/release-notes.md
             if ! grep -q '^| Crate | Version | Result |' dist/release-notes.md; then
-              printf '
-' >> dist/release-notes.md
+              printf '\n' >> dist/release-notes.md
               cat dist/verification.md >> dist/release-notes.md
             fi
             gh release edit "${TAG}" --notes-file dist/release-notes.md --verify-tag --draft=false ${flags[@]+"${flags[@]}"}

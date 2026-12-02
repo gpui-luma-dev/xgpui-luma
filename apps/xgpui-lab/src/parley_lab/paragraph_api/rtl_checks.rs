@@ -1,10 +1,10 @@
-//! Local checks for the conditions behind gpui-luma-dev/xgpui#332: plain GPUI
-//! text stays on flat lines, and apps use `typeset()` or the paragraph API for
-//! wrapped right-to-left text.
+//! Local checks for the conditions behind gpui-luma-dev/xgpui#332 and #427:
+//! flat GPUI text wraps right-to-left text in logical row order, and apps use
+//! `typeset()` or the paragraph API when they need text-direction alignment.
 //!
 //! A failure here means that decision needs another look, not necessarily that
 //! something broke:
-//! - `plain_text_wraps_rtl_in_painting_order_*`: plain GPUI text (or upstream)
+//! - `plain_text_wraps_rtl_in_logical_order_*`: plain GPUI text (or upstream)
 //!   changed how right-to-left lines wrap.
 //! - `typeset_covers_styled_text_api`: `StyledText`, `TextStyle` or
 //!   `HighlightStyle` changed, so `typeset()` may have fallen behind.
@@ -40,10 +40,7 @@ fn native() -> Arc<dyn PlatformTextSystem> {
     backend
 }
 
-/// Plain GPUI text breaks right-to-left lines on the visual (painted) glyph
-/// order, so its wrap boundaries run backwards through the text and the
-/// sentence's first words land on the last line. The paragraph API, which
-/// `typeset()` uses, breaks in logical order.
+/// Verify that flat and paragraph rows follow the original text order.
 fn wrap_order_checks(backend: Arc<dyn PlatformTextSystem>) {
     let text = bidi::WRAPPED;
     let mut cx = TestAppContext::build_with_text_system(TestDispatcher::new(0), None, backend);
@@ -60,21 +57,22 @@ fn wrap_order_checks(backend: Arc<dyn PlatformTextSystem>) {
     });
 
     // Plain text: byte offsets of the soft-wrap boundaries, in line order.
-    // (`TextLayout::wrapped_text` slices with these and panics on them.)
     let lines = layout.line_layouts();
     assert_eq!(lines.len(), 1, "one hard line");
     let line = &lines[0];
-    let boundaries: Vec<usize> = line
-        .wrap_boundaries
-        .iter()
-        .map(|b| line.unwrapped_layout.runs[b.run_ix].glyphs[b.glyph_ix].index)
-        .collect();
+    let boundaries: Vec<usize> = line.soft_wrap_offsets().collect();
     assert!(boundaries.len() >= 2, "the sample must wrap to at least three lines: {boundaries:?}");
     assert!(
-        boundaries.windows(2).all(|pair| pair[0] > pair[1]),
-        "plain GPUI text now wraps right-to-left text in another order \
-         (boundaries {boundaries:?}); revisit gpui-luma-dev/xgpui#332"
+        boundaries.windows(2).all(|pair| pair[0] < pair[1]),
+        "plain rows follow logical order: {boundaries:?}"
     );
+    for (row, index) in std::iter::once(0).chain(boundaries.iter().copied()).enumerate() {
+        let caret = layout.position_for_index(index).unwrap();
+        assert_eq!((caret.y - layout.bounds().origin.y) / layout.line_height(), row as f32);
+    }
+    let wrapped = layout.wrapped_text();
+    assert_eq!(wrapped.lines().count(), boundaries.len() + 1, "{wrapped:?}");
+    assert_eq!(wrapped.replace('\n', ""), text);
 
     // Paragraph API: logical order, first character at the top right.
     window.update(|window, _| {
@@ -100,13 +98,13 @@ fn wrap_order_checks(backend: Arc<dyn PlatformTextSystem>) {
 }
 
 #[test]
-fn plain_text_wraps_rtl_in_painting_order_parley() {
+fn plain_text_wraps_rtl_in_logical_order_parley() {
     wrap_order_checks(parley());
 }
 
 #[cfg(target_os = "macos")]
 #[test]
-fn plain_text_wraps_rtl_in_painting_order_native() {
+fn plain_text_wraps_rtl_in_logical_order_native() {
     wrap_order_checks(native());
 }
 
