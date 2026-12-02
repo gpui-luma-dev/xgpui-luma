@@ -10,14 +10,14 @@ from ci_scope import detect_native, needs_native
 
 class ScopeTests(unittest.TestCase):
     def test_only_site_and_browser_runtime_changes_skip_native_suites(self):
-        self.assertFalse(needs_native(["docs/button.html", "apps/docs-embed/src/web.rs"]))
-        self.assertFalse(needs_native(["docs/examples/embed.js", "docs/site.css"]))
+        self.assertFalse(needs_native(["pages/button.html", "apps/docs-embed/src/web.rs"]))
+        self.assertFalse(needs_native(["pages/examples/embed.js", "pages/site.css"]))
 
     def test_shared_rust_dependencies_scripts_and_workflows_keep_full_ci(self):
         for path in ["crates/sdk/src/lib.rs", "Cargo.lock", "apps/common/assets/font.ttf",
                      ".github/workflows/ci.yml", ".github/workflows/docs.yml", "scripts/ci_scope.py"]:
             with self.subTest(path=path):
-                self.assertTrue(needs_native(["docs/button.html", path]))
+                self.assertTrue(needs_native(["pages/button.html", path]))
         self.assertTrue(needs_native([]))
 
     def test_git_comparison_preserves_deleted_source_and_falls_back_for_missing_history(self):

@@ -63,7 +63,7 @@ if __name__ == "__main__":
     parser.add_argument("--check", action="store_true", help="Validate the deployment without changing it")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
-    destination = root / "docs/examples/pkg"
+    destination = root / "pages/examples/pkg"
     if args.check:
         verify(destination)
     else:

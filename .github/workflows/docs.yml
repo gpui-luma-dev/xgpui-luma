@@ -31,11 +31,11 @@ jobs:
         run: python3 -B -m unittest discover -s apps/docs-embed -p 'test_*.py'
       - name: Check documentation JavaScript
         run: |
-          node --check docs/site.js
-          node --check docs/image-carousel.js
-          node --check docs/navigation.js
-          node --check docs/theme-init.js
-          node --check docs/examples/embed.js
+          node --check pages/site.js
+          node --check pages/image-carousel.js
+          node --check pages/navigation.js
+          node --check pages/theme-init.js
+          node --check pages/examples/embed.js
       - name: Check documentation images
         run: python3 -B scripts/check_site_images.py
 
@@ -75,15 +75,15 @@ jobs:
       - name: Verify deployment includes browser runtime
         run: |
           python3 -B apps/docs-embed/package_runtime.py --check
-          test -s docs/index.html
+          test -s pages/index.html
       - uses: actions/upload-artifact@v6
         with:
           name: docs-site
-          path: docs/
+          path: pages/
           if-no-files-found: error
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: docs/
+          path: pages/
 
   deploy:
     if: github.ref == 'refs/heads/main'

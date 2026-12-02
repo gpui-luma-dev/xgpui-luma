@@ -140,7 +140,7 @@ pages-check: _control-docs-check
 
 # Serve the documentation locally without opening a browser.
 pages-serve port="8766":
-    {{ python }} -m http.server "$1" --bind 127.0.0.1 --directory docs
+    {{ python }} -m http.server "$1" --bind 127.0.0.1 --directory pages
 
 # Test repository and embedded-demo Python helpers.
 scripts-check:
@@ -168,6 +168,10 @@ ci: fmt-check scripts-check workspace-clippy sdk-test sdk-doc-test _control-docs
 pre-pr: ci workflows-check pages-check wasm-check
     git diff --check
 
+# Print the latest completed release tag (read-only; needs gh).
+release-baseline:
+    {{ python }} -B scripts/release_record.py baseline
+
 # Verify crates.io candidates without uploading.
 preflight-release:
     cargo run --locked -p luma-release --bin luma-release -- --mode dry-run
@@ -177,7 +181,7 @@ preflight-pages: _preflight-source-check fmt-check scripts-check workflows-check
     just --justfile "{{ justfile() }}" _wasm-bindgen-check
     sh apps/docs-embed/build.sh release
     {{ python }} -B apps/docs-embed/package_runtime.py --check
-    test -s docs/index.html
+    test -s pages/index.html
     git diff --check
     @echo "Pages pre-flight passed. Deployment remains a separate action."
 

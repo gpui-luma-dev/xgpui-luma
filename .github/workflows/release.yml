@@ -9,6 +9,14 @@ on:
         type: choice
         options: [plan, dry-run, publish]
         default: plan
+      tag:
+        description: "publish only: reviewed release tag (release-YYYY-MM-DD-COMMIT) with a draft GitHub release"
+        required: false
+        type: string
+      confirmation:
+        description: "publish only: enter publish followed by a space and the full release commit SHA"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -38,6 +46,31 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify the release tag, draft release and confirmation
+        id: source
+        if: inputs.mode == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          RELEASE_CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^release-[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{12}$ ]]; then
+            echo "Expected a release-YYYY-MM-DD-COMMIT tag." >&2
+            exit 1
+          fi
+          commit=$(git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}")
+          git merge-base --is-ancestor "$commit" "$GITHUB_SHA"
+          if [[ "$RELEASE_TAG" != *"-${commit:0:12}" || "$RELEASE_CONFIRMATION" != "publish $commit" ]]; then
+            echo "The tag suffix and publication confirmation must match the release commit." >&2
+            exit 1
+          fi
+          # The draft record must exist before any upload; it is published at the end.
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft')" = true
+          git switch --detach "$commit"
+          test -z "$(git status --porcelain)"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -48,7 +81,7 @@ jobs:
         run: cargo fmt --all --check
       - name: Lint release tool
         run: cargo clippy --locked -p luma-release --all-targets -- -D warnings
-      - name: Resolve version and tag
+      - name: Resolve versions
         id: meta
         run: |
           set -euo pipefail
@@ -57,16 +90,6 @@ jobs:
           framework_id=$(cargo pkgid --locked -p xgpui)
           echo "workspace_version=$version" >> "$GITHUB_OUTPUT"
           echo "framework_version=${framework_id##*@}" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-      - name: Reject conflicting release tag
-        if: inputs.mode == 'publish'
-        env:
-          TAG: ${{ steps.meta.outputs.tag }}
-        run: |
-          set -euo pipefail
-          if git rev-parse "$TAG" >/dev/null 2>&1; then
-            test "$(git rev-list -n 1 "$TAG")" = "$GITHUB_SHA"
-          fi
       - name: Clippy library crates
         if: inputs.mode != 'plan'
         run: |
@@ -97,17 +120,18 @@ jobs:
       - name: Build source archive
         if: inputs.mode == 'publish'
         env:
-          TAG: ${{ steps.meta.outputs.tag }}
+          TAG: ${{ inputs.tag }}
+          RELEASE_COMMIT: ${{ steps.source.outputs.commit }}
         run: |
           set -euo pipefail
           mkdir -p dist
-          git archive --format=tar.gz --prefix="xgpui-luma-${TAG}/" -o "dist/xgpui-luma-${TAG}.tar.gz" "${GITHUB_SHA}"
+          git archive --format=tar.gz --prefix="xgpui-luma-${TAG}/" -o "dist/xgpui-luma-${TAG}.tar.gz" "${RELEASE_COMMIT}"
           shasum -a 256 "dist/xgpui-luma-${TAG}.tar.gz" | tee "dist/xgpui-luma-${TAG}.tar.gz.sha256"
           cat > dist/manifest.json <<EOF
           {
             "version": "${{ steps.meta.outputs.workspace_version }}",
             "tag": "${TAG}",
-            "commit": "${GITHUB_SHA}",
+            "commit": "${RELEASE_COMMIT}",
             "packages": [
               "xgpui-luma",
               "xgpui-luma-color",
@@ -120,75 +144,34 @@ jobs:
           EOF
           cat dist/manifest.json
 
-      - name: Create annotated tag
+      - name: Render verification table
         if: inputs.mode == 'publish'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.meta.outputs.tag }}
-        run: |
-          set -euo pipefail
-          if git rev-parse "${TAG}" >/dev/null 2>&1; then
-            echo "Tag ${TAG} already on this commit"
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -a "${TAG}" "${GITHUB_SHA}" -m "${TAG}"
-            gh auth setup-git
-            git push origin "refs/tags/${TAG}"
-          fi
+        run: python3 -B scripts/release_record.py table "$RUNNER_TEMP/luma-release/report.json" > dist/verification.md
 
-      - name: Create GitHub release
+      - name: Publish GitHub release
         if: inputs.mode == 'publish'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.meta.outputs.tag }}
+          TAG: ${{ inputs.tag }}
           VERSION: ${{ steps.meta.outputs.workspace_version }}
         run: |
           set -euo pipefail
-          cat > dist/release-notes.md <<EOF
-          ## ${VERSION}
-
-          The five library crates are published on crates.io.
-
-          \`\`\`sh
-          cargo add xgpui-luma@${VERSION}
-          cargo add xgpui-luma-look-shadcn@${VERSION}
-          # Or: cargo add xgpui-luma-look-radix@${VERSION}
-          # Optional: cargo add xgpui-luma-color@${VERSION}
-          # Optional: cargo add xgpui-luma-plot@${VERSION}
-          cargo add xgpui@${{ steps.meta.outputs.framework_version }} --rename gpui
-          \`\`\`
-
-          Imports use \`xgpui_luma\`, \`xgpui_luma_look_shadcn\`,
-          \`xgpui_luma_look_radix\`, \`xgpui_luma_color\`, and \`xgpui_luma_plot\`.
-
-          Source: https://github.com/${{ github.repository }}/tree/${TAG}
-          EOF
           flags=()
           if [[ "${VERSION}" == *-* ]]; then
             flags+=(--prerelease)
           fi
 
-          if gh release view "${TAG}" >/dev/null 2>&1; then
-            is_draft=$(gh release view "${TAG}" --json isDraft --jq '.isDraft')
-            echo "Release ${TAG} already exists; preserving its reviewed notes and uploading assets"
-            gh release upload "${TAG}" \
-              "dist/xgpui-luma-${TAG}.tar.gz" \
-              "dist/xgpui-luma-${TAG}.tar.gz.sha256" \
-              dist/manifest.json \
-              --clobber
-            if [[ "${is_draft}" == true ]]; then
-              gh release edit "${TAG}" --verify-tag --draft=false ${flags[@]+"${flags[@]}"}
+          # The reviewed draft (created before publishing) supplies the notes.
+          is_draft=$(gh release view "${TAG}" --json isDraft --jq '.isDraft')
+          gh release upload "${TAG}"             "dist/xgpui-luma-${TAG}.tar.gz"             "dist/xgpui-luma-${TAG}.tar.gz.sha256"             dist/manifest.json             --clobber
+          if [[ "${is_draft}" == true ]]; then
+            gh release view "${TAG}" --json body --jq '.body' > dist/release-notes.md
+            if ! grep -q '^| Crate | Version | Result |' dist/release-notes.md; then
+              printf '
+' >> dist/release-notes.md
+              cat dist/verification.md >> dist/release-notes.md
             fi
-          else
-            gh release create "${TAG}" \
-              --verify-tag \
-              --title "${TAG}" \
-              --notes-file dist/release-notes.md \
-              --generate-notes ${flags[@]+"${flags[@]}"} \
-              "dist/xgpui-luma-${TAG}.tar.gz" \
-              "dist/xgpui-luma-${TAG}.tar.gz.sha256" \
-              dist/manifest.json
+            gh release edit "${TAG}" --notes-file dist/release-notes.md --verify-tag --draft=false ${flags[@]+"${flags[@]}"}
           fi
 
       - name: Preserve per-crate reports, logs, and prepared archives

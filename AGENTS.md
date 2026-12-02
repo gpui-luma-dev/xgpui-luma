@@ -19,7 +19,8 @@ explicit user approval before editing it.
 | `crates/look-shadcn/` and `crates/look-radix/` | Look-specific implementations of the SDK contracts. |
 | `crates/luma-color/`, `crates/plot/`, `crates/style/`, and `crates/l10n/` | Color, plotting, styling, and localization. |
 | `apps/` | Luma Studio, Radix Studio, Plot Viz, XGPUI Lab, and shell examples. |
-| `docs/` and `apps/docs-embed/` | Documentation site and embedded examples. |
+| `pages/` and `apps/docs-embed/` | GitHub Pages documentation site and embedded examples. |
+| `docs/` | Internal Markdown notes, performance records and the release guide (`RELEASING.md`). Not deployed. |
 | `justfile`, `tools/release/`, and `.github/workflows/` | Development recipes, release tooling, and CI. Check the relevant workflow for targets, features, and display requirements. |
 
 ## Showcasing new UI features
