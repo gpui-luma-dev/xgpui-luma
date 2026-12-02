@@ -42,7 +42,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "plot-radar",
         "plot-radial",
     ] {
-        let page = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?).join(format!("../../docs/{name}.html"));
+        let page = PathBuf::from(env::var("CARGO_MANIFEST_DIR")?).join(format!("../../pages/{name}.html"));
         println!("cargo:rerun-if-changed={}", page.display());
         let html = fs::read_to_string(page)?;
         let marker = format!("<code class=\"language-rust\" data-live-example=\"{name}-basic\">");

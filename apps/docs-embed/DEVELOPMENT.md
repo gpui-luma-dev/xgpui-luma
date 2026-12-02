@@ -1,7 +1,7 @@
 # Live documentation examples
 
 The documentation runs primary controls, color controls, and plots in an xgpui-owned
-canvas. Each marked `data-live-example="<control>-basic"` Rust block in `docs/`
+canvas. Each marked `data-live-example="<control>-basic"` Rust block in `pages/`
 is the source of truth: `build.rs` decodes it into an include, so the browser runs
 the displayed constructor and callbacks. `src/web.rs` provides application setup,
 bounds, theme synchronization, and callback readouts.
@@ -38,7 +38,7 @@ Open <http://127.0.0.1:8766/button.html>. `just docs-build` builds the runtime;
 script clears `RUSTFLAGS` and `CARGO_ENCODED_RUSTFLAGS` so native-only linker flags
 such as `-lc++` do not reach the WASM linker.
 
-Generated files in `apps/docs-embed/pkg/` and `docs/examples/pkg/` are ignored.
+Generated files in `apps/docs-embed/pkg/` and `pages/examples/pkg/` are ignored.
 The packager publishes only one content-versioned JavaScript/WASM pair and an
 uncached manifest. Rebuilding prunes obsolete generated versions and unversioned
 copies. Reload local preview pages after rebuilding. Production deploys publish
@@ -103,7 +103,7 @@ remain available.
 
 The documentation workflow retains the build and GitHub Pages deployment steps
 for future re-enablement. It builds the WASM runtime, validates its package, and
-uploads the complete `docs/` directory, including ignored generated assets. A
+uploads the complete `pages/` directory, including ignored generated assets. A
 branch-based Pages deployment cannot publish those ignored runtime files.
 The configured documentation domain remains `gpui-luma.dev`.
 

@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 from urllib.parse import unquote, urlsplit
 
-ROOT = Path(__file__).resolve().parents[1] / "docs"
+ROOT = Path(__file__).resolve().parents[1] / "pages"
 
 
 class ImageSources(HTMLParser):

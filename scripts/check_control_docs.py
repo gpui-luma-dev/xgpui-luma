@@ -103,7 +103,7 @@ def example_source():
     for page, selection in EXAMPLES.items():
         indices = selection if isinstance(selection, list) else [selection]
         parser = CodeBlocks()
-        parser.feed((ROOT / "docs" / page).read_text())
+        parser.feed((ROOT / "pages" / page).read_text())
         if any(index >= len(parser.blocks) for index in indices):
             raise ValueError(f"Missing code examples {indices} in {page}")
         code = "\n".join(parser.blocks[index] for index in indices)

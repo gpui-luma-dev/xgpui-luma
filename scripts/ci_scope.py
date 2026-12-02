@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-DOCS_PREFIXES = ("docs/", "apps/docs-embed/")
+DOCS_PREFIXES = ("docs/", "pages/", "apps/docs-embed/")
 
 
 def needs_native(paths):
