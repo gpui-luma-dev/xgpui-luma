@@ -7733,9 +7733,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-color"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a42c0f68c3cba46b4889b53618d0bc5601128aff018467b547dd9953c8f6e72"
+checksum = "8c751522c5509a9464f525cc0cb73f02ac8f03eed7d028a093888573ac2efec5"
 dependencies = [
  "moxcms",
 ]
@@ -7752,9 +7752,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-gamut"
-version = "0.7.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "100cece430b15b197c4c53523c1044111296f9debaf710ecec91c77ed490944a"
+checksum = "6362189f7370e2084729c548876e259d04c769c5e62afb35785f449bb865f85d"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -8047,9 +8047,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-media"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce0afb7364752226d8963f27467227aadde1972651a2cd97cfcc8fc5d9dd22d0"
+checksum = "bcaabe5dda83e463dfbd149151def86f6039f8142003dc3815efb9382d786f51"
 dependencies = [
  "anyhow",
  "half",
