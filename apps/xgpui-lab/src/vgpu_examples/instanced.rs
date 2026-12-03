@@ -11,7 +11,7 @@ use xgpui_gpu_interop::wgpu;
 /// Cubes per side; the page offers 50³ and 100³.
 pub(super) const SIDES: [u32; 2] = [50, 100];
 
-const SHADER: &str = r#"
+pub(super) const SHADER: &str = r#"
 struct Uniforms {
   viewProjection: mat4x4f,
   light: vec3f,
@@ -55,20 +55,6 @@ fn vs_main(input: VertexIn) -> VertexOut {
   return out;
 }
 
-// 0: write as is; 1: pre-decode for a hardware sRGB-encoding target; 2: sRGB transfer to linear,
-// which is what the linear Display P3 float surface holds. Either way the same color numbers are
-// shown, so P3 reads them as Display P3 and the result is more saturated than sRGB.
-fn to_output(c: vec3f) -> vec3f {
-  if (uniforms.decode > 1.5) {
-    let lo = c / 12.92;
-    let hi = pow((c + 0.055) / 1.055, vec3f(2.4));
-    return select(hi, lo, c <= vec3f(0.04045));
-  }
-  if (uniforms.decode > 0.5) {
-    return pow(c, vec3f(2.2));
-  }
-  return c;
-}
 
 @fragment
 fn fs_main(input: VertexOut) -> @location(0) vec4f {

@@ -9,7 +9,12 @@ use xgpui_luma::style::lss::{ApplyStyle, Color, PartId};
 #[test]
 fn colors_convert_to_gpui_hsla() {
     let red: Hsla = Color::srgb(1.0, 0.0, 0.0, 1.0).into();
-    assert!((red.h - 0.0).abs() < 1e-3 && (red.s - 1.0).abs() < 1e-3 && (red.l - 0.5).abs() < 1e-3 && red.a == 1.0);
+    // Hue is a turn: red may come back just under 1.0 after its Oklch round trip.
+    let hue_distance = red.h.rem_euclid(1.0).min(1.0 - red.h.rem_euclid(1.0));
+    assert!(
+        hue_distance < 1e-3 && (red.s - 1.0).abs() < 1e-3 && (red.l - 0.5).abs() < 1e-3 && red.a == 1.0,
+        "{red:?}"
+    );
 }
 
 #[test]

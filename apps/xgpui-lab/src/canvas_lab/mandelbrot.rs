@@ -122,13 +122,8 @@ fn palette(n: u32, limit: u32) -> [f32; 4] {
         let t = f64::from(n) * 0.11;
         [t.sin() * 0.5 + 0.5, (t + 2.).sin() * 0.5 + 0.5, (t + 4.).sin() * 0.5 + 0.5]
     };
-    let linear = rgb.map(|v| {
-        if v <= 0.04045 {
-            v / 12.92
-        } else {
-            ((v + 0.055) / 1.055).powf(2.4)
-        }
-    });
+    let encoded = xgpui_color::EncodedRgb::new(xgpui_color::RgbSpace::Srgb, rgb);
+    let linear = encoded.and_then(xgpui_color::EncodedRgb::decode).map_or(rgb, |linear| linear.components());
     [linear[0] as f32, linear[1] as f32, linear[2] as f32, 1.]
 }
 fn render_cpu(request: Request, generation: &AtomicU64, token: u64) -> Option<Vec<[f32; 4]>> {

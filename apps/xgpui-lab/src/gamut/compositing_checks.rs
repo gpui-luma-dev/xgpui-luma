@@ -131,11 +131,7 @@ fn rect(x: f32, y: f32, w: f32, h: f32) -> Bounds<ScaledPixels> {
 }
 #[cfg(target_os = "macos")]
 fn encode(value: f32) -> u8 {
-    let value = value.clamp(0., 1.);
-    let encoded = if value <= 0.0031308 {
-        12.92 * value
-    } else {
-        1.055 * value.powf(1. / 2.4) - 0.055
-    };
+    let linear = xgpui_color::LinearRgb::new(xgpui_color::RgbSpace::Srgb, [f64::from(value.clamp(0., 1.)), 0., 0.]);
+    let encoded = linear.and_then(xgpui_color::LinearRgb::encode).map_or(0., |rgb| rgb.components()[0]);
     (encoded * 255.).round() as u8
 }
