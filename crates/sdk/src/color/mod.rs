@@ -12,7 +12,10 @@ pub mod gpui_bridge;
 mod css;
 mod lss;
 mod mapping;
+mod xgpui_bridge;
 pub use mapping::{Gamut, GamutMapping};
+/// The `xgpui-color` version the SDK adapter is built against; see [`ColorValue::to_linear_rgba`].
+pub use xgpui_color;
 
 /// Encoded Display P3 with D65 white point and the sRGB transfer function.
 pub type DisplayP3Color = Rgba<DisplayP3, f32>;

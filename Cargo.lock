@@ -7924,6 +7924,7 @@ dependencies = [
  "ttf-parser",
  "web-time",
  "xgpui",
+ "xgpui-color",
 ]
 
 [[package]]
