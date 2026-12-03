@@ -1,14 +1,16 @@
+use xgpui_color::{GamutMapping, RgbSpace};
 use std::ops::RangeInclusive;
 
 use gpui::Hsla;
-use xgpui_luma::color::{ColorValue, GamutMapping, gpui_bridge};
-use palette::{Clamp, FromColor, IsWithinBounds, Oklch as PaletteOklch, Srgb};
-use palette::convert::FromColorUnclamped;
+use xgpui_luma::color::{ColorValue, gpui_bridge};
 
 use super::color_spec::{ColorChannel, ColorSpecification};
 
 pub const CHROMA_MAX: f32 = 0.4;
 const SCAN_STEPS: u32 = 360;
+/// Spec components are f32, so a color on the sRGB cube's surface (such as one
+/// imported from GPUI) round-trips to within about 1e-7 of it in linear RGB.
+const GAMUT_TOLERANCE: f64 = 1e-6;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Oklch {
@@ -32,8 +34,11 @@ impl Oklch {
     ];
 
     pub fn is_in_srgb_gamut(l: f32, c: f32, h: f32) -> bool {
-        let oklch = PaletteOklch::new(l.clamp(0.0, 1.0), c.max(0.0), h.rem_euclid(360.0));
-        Srgb::<f32>::from_color_unclamped(oklch).is_within_bounds()
+        let source = ColorValue::oklch(l.clamp(0.0, 1.0), c.max(0.0), h.rem_euclid(360.0), 1.0);
+        let range = -GAMUT_TOLERANCE..=1.0 + GAMUT_TOLERANCE;
+        source
+            .to_linear_rgba(RgbSpace::Srgb)
+            .is_ok_and(|rgb| rgb.rgb().components().iter().all(|v| range.contains(v)))
     }
 
     pub fn max_in_gamut_chroma(l: f32, h: f32) -> f32 {
@@ -67,21 +72,24 @@ impl Oklch {
             return self;
         }
 
-        let oklch = PaletteOklch::new(self.l.clamp(0.0, 1.0), self.c.max(0.0), self.h.rem_euclid(360.0));
-        let clamped = Oklch::from_palette(PaletteOklch::from_color(Srgb::<f32>::from_color_unclamped(oklch).clamp()));
+        let source = ColorValue::oklch(self.l.clamp(0.0, 1.0), self.c.max(0.0), self.h.rem_euclid(360.0), 1.0);
+        let clipped = source
+            .map_gamut(RgbSpace::Srgb, GamutMapping::Clip)
+            .and_then(ColorValue::from_linear_rgba)
+            .and_then(Self::from_source_oklch);
+        let Ok(clamped) = clipped else {
+            return self;
+        };
         self.l = clamped.l;
         self.c = clamped.c;
         self.h = clamped.h;
         self
     }
 
-    fn from_palette(oklch: PaletteOklch) -> Self {
-        Self {
-            l: oklch.l.clamp(0.0, 1.0),
-            c: oklch.chroma.max(0.0),
-            h: oklch.hue.into_positive_degrees().rem_euclid(360.0),
-            a: 1.0,
-        }
+    /// Opaque, bounded spec from a source's Oklch.
+    fn from_source_oklch(source: ColorValue) -> anyhow::Result<Self> {
+        let [l, c, h] = source.to_oklch()?.0.components().map(|v| v as f32);
+        Ok(Self { l: l.clamp(0.0, 1.0), c: c.max(0.0), h: h.rem_euclid(360.0), a: 1.0 })
     }
 
     fn clamp_channel_to_gamut_internal(self, channel_name: &str, proposed: f32) -> f32 {
@@ -146,8 +154,9 @@ impl ColorSpecification for Oklch {
         ColorValue::oklch(self.l, self.c, self.h, self.a)
     }
     fn from_color_value(source: ColorValue) -> anyhow::Result<Self> {
-        let c = source.to_oklcha_unclamped()?;
-        Ok(Self { l: c.l, c: c.chroma, h: c.hue.into_raw_degrees(), a: c.alpha })
+        let (oklch, a) = source.to_oklch()?;
+        let [l, c, h] = oklch.components().map(|v| v as f32);
+        Ok(Self { l, c, h, a })
     }
     fn to_hsla(&self) -> Hsla {
         gpui_bridge::to_hsla(self.to_color_value(), GamutMapping::CssLocalMinde)
@@ -155,7 +164,8 @@ impl ColorSpecification for Oklch {
     }
     fn from_hsla(hsla: Hsla) -> Self {
         let rgba = gpui_bridge::preview_rgba(hsla);
-        let mut spec = Self::from_palette(PaletteOklch::from_color_unclamped(Srgb::new(rgba.r, rgba.g, rgba.b)));
+        let source = ColorValue::srgb(rgba.r, rgba.g, rgba.b, 1.0);
+        let mut spec = Self::from_source_oklch(source).unwrap_or(Self { l: 0.0, c: 0.0, h: 0.0, a: 1.0 });
         spec.a = rgba.a;
         spec
     }

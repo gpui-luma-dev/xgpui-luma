@@ -141,7 +141,7 @@ impl ThemeTokens {
     }
 
     /// Resolve once before passing tokens to control themes; invalid colors return a field-specific error.
-    pub fn from_source(source: LumaThemeMode, mapping: crate::color::GamutMapping) -> anyhow::Result<Self> {
+    pub fn from_source(source: LumaThemeMode, mapping: xgpui_color::GamutMapping) -> anyhow::Result<Self> {
         Ok(Self {
             stylesheet: std::sync::Arc::new(crate::theme::stylesheet::CommonStylesheet::sdk_default().clone()),
             palette: source.palette.snapshot_srgb(mapping)?,

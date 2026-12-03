@@ -197,7 +197,7 @@ fn render_control_icon(icon: ControlIcon, text_color: Hsla, stylesheet: &CommonS
     let is_windows = cfg!(target_os = "windows");
 
     let tokens = stylesheet
-        .theme_tokens(crate::theme::ThemeMode::Light, crate::color::GamutMapping::CssLocalMinde)
+        .theme_tokens(crate::theme::ThemeMode::Light, xgpui_color::GamutMapping::CssLocalMinde)
         .unwrap_or_default();
     let resolved_palette = stylesheet.recipes.palette("shell", &tokens.palette);
     let palette = &resolved_palette.shell;
@@ -319,7 +319,7 @@ impl RenderOnce for TitleBar {
         let is_macos = cfg!(target_os = "macos");
         let tokens = self
             .stylesheet
-            .theme_tokens(crate::theme::ThemeMode::Light, crate::color::GamutMapping::CssLocalMinde)
+            .theme_tokens(crate::theme::ThemeMode::Light, xgpui_color::GamutMapping::CssLocalMinde)
             .unwrap_or_default();
         let resolved_palette = self.stylesheet.recipes.palette("shell", &tokens.palette);
         let palette = &resolved_palette.shell;

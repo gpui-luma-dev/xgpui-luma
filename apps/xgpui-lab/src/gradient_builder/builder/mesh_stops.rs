@@ -13,10 +13,10 @@
 //! Colors stay source [`ColorValue`]s; pickers edit over Display P3, and each
 //! renderer encodes for its own output (see `gradient_builder::encode`).
 
+use xgpui_color::RgbSpace;
 use super::*;
 
 use gpui::{AnyView, App, IntoElement, Render, SharedString, Window, div, prelude::*};
-use xgpui_luma::color::Gamut;
 
 use super::super::color::format_percent;
 use super::view::compact_slider_row;
@@ -63,7 +63,7 @@ impl GradientBuilder {
     pub(super) fn spawn_background_stop(look: Arc<Look>, color: ColorValue, cx: &mut App) -> Entity<ColorStop> {
         ColorStopBuilder::new("color-viz-mesh-background", color)
             .look(look)
-            .edit_gamut(Gamut::DisplayP3)
+            .edit_gamut(RgbSpace::DisplayP3)
             .spawn(cx)
     }
 
@@ -86,7 +86,7 @@ impl GradientBuilder {
                 .removable(removable)
                 .reorderable(false)
                 .header_actions(HeaderActions::NONE)
-                .edit_gamut(Gamut::DisplayP3)
+                .edit_gamut(RgbSpace::DisplayP3)
         };
         [list("color-viz-mesh-points", false).spawn(cx), list("color-viz-freeform-points", true).spawn(cx)]
     }

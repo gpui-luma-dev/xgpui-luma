@@ -387,7 +387,7 @@ impl CommonStylesheet {
     ///
     /// ```
     /// use xgpui_luma::{
-    ///     color::GamutMapping,
+    ///     xgpui_color::GamutMapping,
     ///     theme::{ThemeMode, stylesheet::{CommonStylesheet, RowLimits}},
     /// };
     /// let sheet = CommonStylesheet::sdk_default().clone().with(|sheet| {
@@ -400,7 +400,7 @@ impl CommonStylesheet {
     pub fn theme_tokens(
         &self,
         mode: crate::theme::ThemeMode,
-        mapping: crate::color::GamutMapping,
+        mapping: xgpui_color::GamutMapping,
     ) -> anyhow::Result<crate::theme::ThemeTokens> {
         let sheet = self.with_sdk_defaults();
         // Token values come from the SDK's token tables; the sheet holds geometry, motion and recipes.

@@ -1,8 +1,9 @@
 //! Color picker composition shared by Studio and browser documentation demos.
 
+use xgpui_color::GamutMapping;
 use xgpui_luma::controls::slider::SliderEventExt;
 use xgpui_luma::controls::button::ButtonEventExt;
-use xgpui_luma::color::{ColorValue, GamutMapping, gpui_bridge};
+use xgpui_luma::color::{ColorValue, gpui_bridge};
 use std::sync::Arc;
 
 use gpui::{

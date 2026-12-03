@@ -4,7 +4,7 @@ use super::model::{ColorFieldModel2D, ColorFieldModelKind};
 use crate::color_slider::color_spec::Hsv;
 use gpui::Hsla;
 use xgpui_luma::color::gpui_bridge;
-use palette::convert::FromColorUnclamped;
+use xgpui_color::{EncodedRgb, LinearRgb, Oklch, RgbSpace};
 use std::f32::consts::TAU;
 
 const WHITE_MIX_HUE_WHEEL_CACHE_KEY: u64 = 0x1001;
@@ -47,7 +47,7 @@ pub struct WhiteMixHueWheelModel;
 
 impl_wheel_model!(WhiteMixHueWheelModel, WHITE_MIX_HUE_WHEEL_CACHE_KEY, |_hsv, uv| {
     let (hue, saturation) = wheel_hs_from_uv(uv);
-    let hue_rgb = gpui_bridge::preview_rgba(gpui_bridge::from_palette_hsla(palette::Hsla::new(hue, 1.0, 0.5, 1.0)));
+    let hue_rgb = gpui_bridge::preview_rgba(Hsla { h: hue / 360.0, s: 1.0, l: 0.5, a: 1.0 });
     let sat = saturation.clamp(0.0, 1.0);
 
     rgba_to_hsla(
@@ -63,7 +63,7 @@ pub struct HslWheelModel;
 
 impl_wheel_model!(HslWheelModel, HSL_WHEEL_CACHE_KEY, |hsv, uv| {
     let (hue, saturation) = wheel_hs_from_uv(uv);
-    gpui_bridge::from_palette_hsla(palette::Hsla::new(hue, saturation, hsv.v.clamp(0.0, 1.0), hsv.a.clamp(0.0, 1.0)))
+    Hsla { h: hue / 360.0, s: saturation, l: hsv.v.clamp(0.0, 1.0), a: hsv.a.clamp(0.0, 1.0) }
 });
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -125,11 +125,13 @@ fn rgba_to_hsla(r: f32, g: f32, b: f32, a: f32) -> Hsla {
 }
 
 fn srgb_to_linear(v: f32) -> f32 {
-    palette::Srgb::new(v.clamp(0.0, 1.0), 0.0, 0.0).into_linear().red
+    let encoded = EncodedRgb::new(RgbSpace::Srgb, [f64::from(v.clamp(0.0, 1.0)), 0.0, 0.0]);
+    encoded.and_then(EncodedRgb::decode).map_or(0.0, |rgb| rgb.components()[0] as f32)
 }
 
 fn linear_to_srgb(v: f32) -> f32 {
-    palette::Srgb::from_linear(palette::LinSrgb::new(v.clamp(0.0, 1.0), 0.0, 0.0)).red
+    let linear = LinearRgb::new(RgbSpace::Srgb, [f64::from(v.clamp(0.0, 1.0)), 0.0, 0.0]);
+    linear.and_then(LinearRgb::encode).map_or(0.0, |rgb| rgb.components()[0] as f32)
 }
 
 // Keep the existing wheel boundary-chroma policy; this only prepares its sRGB preview.
@@ -156,8 +158,11 @@ fn oklch_to_srgb_gamut_mapped(l: f32, c: f32, h_degrees: f32) -> (f32, f32, f32)
 }
 
 fn oklch_to_srgb_if_in_gamut(l: f32, c: f32, h_degrees: f32) -> Option<(f32, f32, f32)> {
-    let rgb = palette::LinSrgb::from_color_unclamped(palette::Oklch::new(l, c, h_degrees));
-    let (r_linear, g_linear, b_linear) = (rgb.red, rgb.green, rgb.blue);
+    let rgb = Oklch::new(l.into(), c.into(), h_degrees.into())
+        .and_then(Oklch::to_oklab)
+        .and_then(|lab| lab.to_linear(RgbSpace::Srgb))
+        .ok()?;
+    let [r_linear, g_linear, b_linear] = rgb.components().map(|v| v as f32);
 
     if !(0.0..=1.0).contains(&r_linear) || !(0.0..=1.0).contains(&g_linear) || !(0.0..=1.0).contains(&b_linear) {
         return None;
@@ -209,7 +214,7 @@ mod tests {
     }
 
     #[test]
-    fn palette_conversion_matches_existing_wheel_samples() {
+    fn oklch_conversion_matches_existing_wheel_samples() {
         for (l, c, h, expected) in [
             (0.7, 0.1, 45.0, [0.82511896, 0.54151577, 0.41329536]),
             (0.5, 0.08, 240.0, [0.20278569, 0.4117124, 0.5499151]),

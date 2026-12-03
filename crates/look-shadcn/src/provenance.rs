@@ -1,11 +1,12 @@
 //! Color resolution with source provenance. Paint-path code uses [`ResolvedColor::hsla`] only.
 
+use xgpui_color::GamutMapping;
 use gpui::{Hsla, hsla};
 
 use xgpui_luma::theme::{InteractionLayer, ThemeMode};
 
 use crate::catalog::CssTokenMap;
-use xgpui_luma::color::{ColorValue, GamutMapping, gpui_bridge};
+use xgpui_luma::color::{ColorValue, gpui_bridge};
 use crate::state_color::{algorithmic_state_source, catalog_state_color, catalog_state_source};
 
 #[derive(Clone, Debug)]

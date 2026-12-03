@@ -13,10 +13,10 @@
 //!
 //! Host setters (`set_*`) never emit; user edits emit [`ColorStopEvent`].
 
-pub(crate) mod hsl;
 mod picker;
 pub(crate) mod template;
 
+use xgpui_color::RgbSpace;
 use std::sync::Arc;
 
 use gpui::{
@@ -24,7 +24,7 @@ use gpui::{
     MouseButton, Pixels, Render, SharedString, Subscription, Window, div, prelude::*, px,
 };
 use lucide_svg_static::Icon as LucideIcon;
-use xgpui_luma::color::{ColorValue, Gamut};
+use xgpui_luma::color::ColorValue;
 use xgpui_luma::controls::button::{Button, ButtonEvent};
 use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma::controls::tooltip::Tooltip;
@@ -58,7 +58,7 @@ pub(crate) struct ColorStopBuilder {
     color: ColorValue,
     position: Option<f32>,
     removable: bool,
-    edit_gamut: Gamut,
+    edit_gamut: RgbSpace,
     template: Option<Arc<dyn ColorStopTemplate>>,
 }
 
@@ -70,14 +70,14 @@ impl ColorStopBuilder {
             color,
             position: None,
             removable: false,
-            edit_gamut: Gamut::Srgb,
+            edit_gamut: RgbSpace::Srgb,
             template: None,
         }
     }
 
     /// RGB gamut the picker's SV/hue plane spans (default sRGB). With Display
     /// P3, edits author P3 colors, including ones outside sRGB.
-    pub fn edit_gamut(mut self, gamut: Gamut) -> Self {
+    pub fn edit_gamut(mut self, gamut: RgbSpace) -> Self {
         self.edit_gamut = gamut;
         self
     }
@@ -479,10 +479,10 @@ const SWATCH_TOOLTIPS: [&str; 2] = ["Edit color", "Close color editor"];
 /// later out-of-gamut indicator can build on it.
 pub(crate) fn stop_label(color: ColorValue) -> String {
     color
-        .to_srgba_unclamped()
-        .map(|rgba| {
-            let [hue, saturation, lightness] = hsl::rgb_to_hsl([rgba.red, rgba.green, rgba.blue]);
-            format!("hsl({:.0} {:.0}% {:.0}% / {:.0}%)", hue, saturation * 100.0, lightness * 100.0, rgba.alpha * 100.0)
+        .to_encoded(RgbSpace::Srgb)
+        .and_then(|(rgb, alpha)| Ok((rgb.to_hsl()?.components(), alpha)))
+        .map(|([hue, saturation, lightness], alpha)| {
+            format!("hsl({:.0} {:.0}% {:.0}% / {:.0}%)", hue, saturation * 100.0, lightness * 100.0, alpha * 100.0)
         })
         .unwrap_or_else(|_| "Invalid color".into())
 }
@@ -501,9 +501,9 @@ pub(crate) enum StopGamut {
 impl StopGamut {
     pub fn of(color: ColorValue) -> Self {
         // Invalid colors are rendered transparent elsewhere; flag nothing.
-        if color.is_in_gamut(Gamut::Srgb).unwrap_or(true) {
+        if color.is_in_gamut(RgbSpace::Srgb).unwrap_or(true) {
             Self::Srgb
-        } else if color.is_in_gamut(Gamut::DisplayP3).unwrap_or(true) {
+        } else if color.is_in_gamut(RgbSpace::DisplayP3).unwrap_or(true) {
             Self::DisplayP3
         } else {
             Self::WiderThanP3
@@ -527,7 +527,8 @@ fn format_percent(position: f32) -> String {
 #[cfg(all(test, feature = "test-support"))]
 mod tests {
     use super::*;
-    use xgpui_luma::color::{GamutMapping, gpui_bridge};
+    use xgpui_color::GamutMapping;
+    use xgpui_luma::color::gpui_bridge;
     use std::cell::RefCell;
     use std::rc::Rc;
     use gpui::TestAppContext;
@@ -648,22 +649,23 @@ mod tests {
         // Full saturation/value red over P3 is P3 red: outside sRGB, unclipped.
         let red = color_from(
             xgpui_luma_color::color_slider::color_spec::Hsv { h: 0.0, s: 1.0, v: 1.0, a: 1.0 },
-            Gamut::DisplayP3,
+            RgbSpace::DisplayP3,
         );
         assert_eq!(red, ColorValue::display_p3(1.0, 0.0, 0.0, 1.0));
         assert_eq!(StopGamut::of(red), StopGamut::DisplayP3);
         // Round trip through the P3 plane is exact for P3 sources.
-        let hsv = hsv_from(red, Gamut::DisplayP3);
+        let hsv = hsv_from(red, RgbSpace::DisplayP3);
         assert_eq!((hsv.h, hsv.s, hsv.v), (0.0, 1.0, 1.0));
         // The sRGB plane maps it to the sRGB boundary instead.
-        assert!(hsv_from(red, Gamut::Srgb).s <= 1.0);
+        assert!(hsv_from(red, RgbSpace::Srgb).s <= 1.0);
     }
 
     #[test]
     fn p3_stop_keeps_wide_source_through_picker_sync() {
         let mut app = TestAppContext::single();
         let red = ColorValue::display_p3(1.0, 0.0, 0.0, 1.0);
-        let (stop, events) = spawn_with_events(&mut app, ColorStopBuilder::new("p3", red).edit_gamut(Gamut::DisplayP3));
+        let (stop, events) =
+            spawn_with_events(&mut app, ColorStopBuilder::new("p3", red).edit_gamut(RgbSpace::DisplayP3));
         let picker = stop.read_with(&app, |stop, _| stop.picker.clone());
         assert_eq!(picker.read_with(&app, |picker, _| picker.color()), red);
         let green = ColorValue::display_p3(0.0, 1.0, 0.0, 0.5);

@@ -76,7 +76,7 @@ impl ShadcnModeTokens {
             .palette
             .data
             .positive,
-            xgpui_luma::color::GamutMapping::CssLocalMinde,
+            xgpui_color::GamutMapping::CssLocalMinde,
         )?;
         let radii = radii_from_catalog(&catalog);
         // Metrics come from the look's `.lss`, bound to this catalog below. The theme's native

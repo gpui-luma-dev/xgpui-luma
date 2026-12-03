@@ -226,7 +226,7 @@ fn named_scale(palette: &'static str, mode: ThemeMode) -> ColorScale {
     family_source_steps(mode, palette)
         .ok()
         .flatten()
-        .and_then(|steps| ColorScale::named(palette, steps, xgpui_luma::color::GamutMapping::CssLocalMinde).ok())
+        .and_then(|steps| ColorScale::named(palette, steps, xgpui_color::GamutMapping::CssLocalMinde).ok())
         .unwrap_or_else(ColorScale::black)
 }
 

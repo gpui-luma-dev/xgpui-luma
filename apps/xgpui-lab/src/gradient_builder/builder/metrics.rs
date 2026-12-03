@@ -71,8 +71,8 @@ mod control_tests {
             let gray = view.render_stops(cx);
             assert_eq!(gray.len(), sources.len());
             for (_, color) in &gray {
-                let c = color.to_display_p3_unclamped().unwrap();
-                assert!((c.red - c.green).abs() < 1e-4 && (c.green - c.blue).abs() < 1e-4);
+                let [r, g, b, _] = crate::color_rgb::encoded_rgba(*color, xgpui_color::RgbSpace::DisplayP3).unwrap();
+                assert!((r - g).abs() < 1e-4 && (g - b).abs() < 1e-4);
             }
             // Shader and P3 renderers no longer force a CPU raster or reject adjustments.
             for renderer in [PreviewRenderer::ShaderPaint, PreviewRenderer::ShaderBrush] {

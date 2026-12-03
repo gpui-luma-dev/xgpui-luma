@@ -24,6 +24,7 @@ mod mini_app;
 mod gamut;
 mod gpu_interop;
 mod color_lab;
+mod color_rgb;
 mod color_stop;
 mod color_stop_list;
 mod color_demos;
