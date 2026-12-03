@@ -3,7 +3,7 @@
 //! Reference: radix-ui/website bb424082fd33fadc244a6dd276d3ced55caa6234,
 //! `components/generate-radix-colors.tsx`, @radix-ui/colors 3.0.0, Color.js 0.5.2.
 //! Uses the original P3 reference scales, Lab interpolation, OKLCH adjustments,
-//! background easing. Derived Oklch values and original seeds are retained; the
+//! background easing. Color conversions come from `xgpui-color`. Derived Oklch values and original seeds are retained; the
 //! SDK bridge supplies precomputed sRGB previews for GPUI.
 //! See LICENSES.txt and tools/generate-custom-colors.mjs for attribution/fixtures.
 
@@ -11,7 +11,6 @@
 #[allow(clippy::approx_constant)]
 mod catalog;
 mod color;
-mod matrices;
 
 use xgpui_color::GamutMapping;
 use std::sync::LazyLock;
