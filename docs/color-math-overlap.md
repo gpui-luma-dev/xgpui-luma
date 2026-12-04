@@ -1,6 +1,8 @@
 # Color math overlap audit
 
-Status: findings only (issue #143). Nothing has been changed yet.
+Status: superseded. This is the audit from issue #143, written before the switch.
+Issue #512 made `xgpui-color` Luma's only color math and removed `palette`; the
+tables below describe the code as it was then, not as it is now.
 
 `xgpui-color` (0.3.1) and `xgpui-gamut` (0.3.3) are published from
 `gpui-luma-dev/xgpui`, so both sides of the overlap are under our control.
