@@ -35,6 +35,7 @@ the other media tabs keep their own views. It added:
 - `Hero::compare(ComparePane, ComparePane)`. A pane's title, subtitle and badge
   share one heading line, and the visual sits in a card surface. The comparison
   viewports fill their pane width (measured on the previous frame) at 3:2.
+  `Hero::compare_all(panes)` lays out three or more panes the same way.
 - `LabCard::icon(lucide Icon)` for status cards: a plain 32 px line icon (`card_icon`),
   with no box or border, so it doesn't read as a button.
 - `LabScreen::action(..)`: buttons kept together at the right end of the control row.
@@ -258,7 +259,7 @@ pub(crate) enum Hero {
     /// Square-ish visual with a legend column (220) to its right; legend drops below when narrow.
     WithLegend { visual: AnyElement, legend: Legend },
     /// Two panes side by side, each with its own header. Image Filters.
-    Compare(ComparePane, ComparePane),
+    Compare(Vec<ComparePane>),
     /// Visual that owns its geometry, centered at a maximum size. Italy photo.
     Fixed { visual: AnyElement, max: Size<Pixels> },
 }

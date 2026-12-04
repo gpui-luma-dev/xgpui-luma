@@ -172,7 +172,7 @@ impl GamutPage {
 
     pub fn new(look: Arc<Look>, p3_error: Option<String>, cx: &mut Context<Self>) -> Self {
         let controls = [
-            (Action::Mapping, "Toggle clipping / chroma"),
+            (Action::Mapping, "Cycle mapping policy"),
             (Action::Presentation, "Toggle P3 / sRGB"),
             (Action::Opacity, "Toggle opacity"),
             (Action::Order, "Reverse surfaces"),
@@ -213,13 +213,7 @@ impl GamutPage {
                     if event.is_click() {
                         match action {
                             Action::Route | Action::Preset => unreachable!("selector setting"),
-                            Action::Mapping => {
-                                this.policy = if this.policy == GamutMapping::Clip {
-                                    GamutMapping::ReduceChroma
-                                } else {
-                                    GamutMapping::Clip
-                                }
-                            }
+                            Action::Mapping => this.policy = crate::gamut::reference::next_mapping(this.policy),
                             Action::Alpha => this.translucent = !this.translucent,
                             Action::Overlay => this.overlay = !this.overlay,
                             Action::Opacity => this.half_opacity = !this.half_opacity,

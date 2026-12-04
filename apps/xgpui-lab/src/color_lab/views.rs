@@ -136,7 +136,7 @@ impl ColorPage {
             ),
             "Gamut Mapping" => (
                 "color-gamut-mapping",
-                "Compare two ways to show a color that a screen cannot display: cut it off at the screen's limit, or make it a little less vivid until it fits.",
+                "Compare three ways to show a color that a screen cannot display: cut it off at the screen's limit, make it a little less vivid until it fits, or follow the CSS rule that stops once the clipped color looks the same.",
                 &[Action::Source, Action::Destination],
                 false,
                 true,
@@ -150,7 +150,7 @@ impl ColorPage {
             ),
         };
         // The hue policy only applies to OkLCh on the gradient tab.
-        let shown = |action: &&Action| !(**action == Action::Hue && tab == "CPU Gradients" && self.model_index != 2);
+        let shown = |action: &&Action| !(**action == Action::Hue && tab == "CPU Gradients" && !self.model_has_hue());
         let screen = selectors
             .iter()
             .filter(shown)
@@ -215,6 +215,10 @@ impl ColorPage {
         let lab = linear.to_oklab()?;
         let lch = lab.to_oklch()?.components();
         let xyz = linear.to_xyz()?.components();
+        let encoded_input = EncodedRgb::new(source, self.input)?;
+        let hsl = encoded_input.to_hsl()?.components();
+        let hsv = encoded_input.to_hsv()?.components();
+        let cielab = linear.to_lab(xgpui_color::WhitePoint::D50)?.components();
         let encoded = converted.encode()?.components();
         let roundtrip = converted.convert(source)?.encode()?.components();
         let error = roundtrip.into_iter().zip(self.input).map(|(a, b)| (a - b).abs()).fold(0., f64::max);
@@ -263,6 +267,17 @@ impl ColorPage {
                     ("C", format!("{:.4}", lch[1])),
                     ("H", format!("{:.1}°", lch[2])),
                 ]),
+                LabCard::new("HSL").subtitle("Of the encoded input, unclipped").values([
+                    ("H", format!("{:.1}°", hsl[0])),
+                    ("S", format!("{:.4}", hsl[1])),
+                    ("L", format!("{:.4}", hsl[2])),
+                ]),
+                LabCard::new("HSV").subtitle("Of the encoded input, unclipped").values([
+                    ("H", format!("{:.1}°", hsv[0])),
+                    ("S", format!("{:.4}", hsv[1])),
+                    ("V", format!("{:.4}", hsv[2])),
+                ]),
+                card("CIELAB", "D50, Bradford-adapted", ["L*", "a*", "b*"], cielab),
             ])
             .panels(self.input_parameters(false), round_trip)
             .note("Converting never clips: values outside 0–1 are kept. Changing the source space reinterprets the same encoded numbers.")
@@ -273,12 +288,16 @@ impl ColorPage {
         let rows = reference::rows(self.preset, self.policy, self.translucent)?;
         let hue = HUES[self.hue_index];
         let mut view = vstack! {}.gap_4().w_full();
-        for (index, sample) in rows.iter().enumerate() {
-            if index != 3 {
-                view = view.child(reference_bar(&self.look, sample.label, &sample.rgba, &sample.outside)?);
-                continue;
-            }
-            let model = ColorInterpolation::Oklch(hue);
+        for sample in &rows {
+            // The Hue control applies to every hue-based row.
+            let (model, name) = match sample.model {
+                ColorInterpolation::Oklch(_) => (ColorInterpolation::Oklch(hue), "OkLCh"),
+                ColorInterpolation::Hsl(_) => (ColorInterpolation::Hsl(hue), "HSL"),
+                _ => {
+                    view = view.child(reference_bar(&self.look, sample.label, &sample.rgba, &sample.outside)?);
+                    continue;
+                }
+            };
             let gradient = LinearGradient::new([0., 0.], [1., 0.], self.endpoints()?, RgbSpace::Srgb, model)?;
             let mut colors = Vec::new();
             let mut outside = Vec::new();
@@ -287,15 +306,16 @@ impl ColorPage {
                 outside.push(!color.rgb().is_in_gamut());
                 colors.push(preview(color.rgb(), self.policy, color.alpha())?);
             }
-            view = view.child(reference_bar(&self.look, format!("OkLCh · {hue:?} hue"), &colors, &outside)?);
+            view = view.child(reference_bar(&self.look, format!("{name} · {} hue", hue_name(hue)), &colors, &outside)?);
         }
         Ok(screen
             .hero(Hero::full(view))
             .caption(format!(
-                "{} · {} · end alpha {} · OkLCh {hue:?} hue",
+                "{} · {} · end alpha {} · {} hue",
                 reference::PRESETS[self.preset],
-                mapping_name(self.policy),
+                reference::mapping_label(self.policy),
                 if self.translucent { "25%" } else { "100%" },
+                hue_name(hue),
             ))
             .note(INTERPOLATION_NOTE)
             .credits(SRGB_REFERENCE_CREDITS))
@@ -312,9 +332,12 @@ impl ColorPage {
             let mapped = input.map_gamut(destination, policy)?;
             let changed = mapped.components().into_iter().zip(extended.components()).any(|(a, b)| (a - b).abs() > 1e-9);
             let swatch = display.fill(mapped, 1., GamutMapping::ReduceChroma, px(6.))?;
-            Ok(ComparePane::new(mapping_name(policy), swatch_with(look, swatch, channels(mapped.components(), 4)))
-                .subtitle(format!("Linear {}", space_name(destination)))
-                .badge(self.badge(if changed { verb } else { "Unchanged" }, changed)))
+            Ok(ComparePane::new(
+                reference::mapping_label(policy),
+                swatch_with(look, swatch, channels(mapped.components(), 4)),
+            )
+            .subtitle(format!("Linear {}", space_name(destination)))
+            .badge(self.badge(if changed { verb } else { "Unchanged" }, changed)))
         };
         // The color before mapping, drawn as far as the display allows (P3 on a wide window).
         let unmapped = PanelShell::new("Unmapped")
@@ -329,21 +352,25 @@ impl ColorPage {
                 ],
             ));
         Ok(screen
-            .hero(Hero::compare(pane(GamutMapping::Clip, "Clipped")?, pane(GamutMapping::ReduceChroma, "Reduced")?))
+            .hero(Hero::compare_all([
+                pane(GamutMapping::Clip, "Clipped")?,
+                pane(GamutMapping::ReduceChroma, "Reduced")?,
+                pane(GamutMapping::CssLocalMinde, "Mapped")?,
+            ]))
             .caption(format!(
                 "{} → {} · saturation ×{:.3} · {} · {}",
                 space_name(SPACES[self.source_index]),
                 space_name(destination),
                 self.saturation,
                 if extended.is_in_gamut() {
-                    "in gamut, so both policies agree".to_owned()
+                    "in gamut, so all policies agree".to_owned()
                 } else {
                     format!("outside by {excess:.4}")
                 },
                 display.label(),
             ))
             .panels(self.input_parameters(true), unmapped)
-.note("Raise Saturation to push the color out of the destination gamut and watch the two policies part: Clip moves each channel into 0–1 on its own, Reduce chroma lowers chroma until the color fits. Whole gradients through both policies, drawn natively in P3, are on xgpui-gamut → Gamut Mapping.")
+.note("Raise Saturation to push the color out of the destination gamut and watch the three policies part: Clip moves each channel into 0–1 on its own, Reduce chroma lowers chroma until the color fits, and CSS (local MINDE) lowers chroma only until the clipped color is within a just-noticeable difference. Whole gradients through all three policies, drawn natively in P3, are on xgpui-gamut → Gamut Mapping.")
             .credits(PREVIEW_CREDITS))
     }
 
@@ -376,9 +403,9 @@ impl ColorPage {
         let label =
             format!("{count} samples, mapped into {} · marker at t = {:.3}", space_name(destination), self.position);
         let model = match self.model() {
-            ColorInterpolation::Oklch(hue) => format!("OkLCh {hue:?} hue"),
-            ColorInterpolation::Oklab => "OkLab".to_owned(),
-            _ => "Linear RGB".to_owned(),
+            ColorInterpolation::Oklch(hue) => format!("OkLCh {} hue", hue_name(hue)),
+            ColorInterpolation::Hsl(hue) => format!("HSL {} hue", hue_name(hue)),
+            model => MODELS.iter().find(|(m, _)| *m == model).map_or("Interpolation", |(_, label)| label).to_owned(),
         };
         let sample_preview = PreviewPanel::new("Sample")
             .subtitle(format!("At t = {:.3} · {}", self.position, display.label()))
@@ -397,7 +424,7 @@ impl ColorPage {
                 "{} · {model} · output {} · {} · {}",
                 reference::PRESETS[self.preset],
                 space_name(destination),
-                mapping_name(self.policy),
+                reference::mapping_label(self.policy),
                 display.label(),
             ))
             .cards([
@@ -408,7 +435,7 @@ impl ColorPage {
                     .values(channels(sample.rgb().components(), 4)),
                 LabCard::new("Mapped sample")
                     .icon(Icon::Target)
-                    .subtitle(mapping_name(self.policy))
+                    .subtitle(reference::mapping_label(self.policy))
                     .badge(self.gamut_badge(mapped.rgb().is_in_gamut()))
                     .values(channels(mapped.rgb().components(), 4)),
                 LabCard::new("Premultiplied")
@@ -419,5 +446,15 @@ impl ColorPage {
             .panels(sampling, sample_preview)
             .note("Positions outside 0–1 extend the end colors. This page checks xgpui-color's CPU gradient API: sampling, extension, mapping and premultiplied output.")
             .credits("Sampling is CPU reference math; these previews do not measure GPU performance. On a wide-gamut window the bar and sample are drawn in Display P3, with colors outside P3 fitted using the selected mapping; otherwise they are sRGB previews. Bars with more than 32 samples draw every sample as its own band."))
+    }
+}
+
+/// Lowercase CSS hue-interpolation keyword, as in xgpui's sample labels.
+fn hue_name(hue: HueInterpolation) -> &'static str {
+    match hue {
+        HueInterpolation::Shorter => "shorter",
+        HueInterpolation::Longer => "longer",
+        HueInterpolation::Increasing => "increasing",
+        HueInterpolation::Decreasing => "decreasing",
     }
 }

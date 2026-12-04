@@ -2,8 +2,42 @@
 use xgpui_gamut::color::*;
 pub const SAMPLE_COUNT: usize = 32;
 pub const PRESETS: [&str; 3] = ["P3 blue → yellow", "P3 red → green", "P3 orange → violet"];
+/// Mapping policies offered by the demos, in control order, with their labels.
+pub const MAPPINGS: [(GamutMapping, &str); 3] = [
+    (GamutMapping::Clip, "Clip"),
+    (GamutMapping::ReduceChroma, "Reduce chroma"),
+    (GamutMapping::CssLocalMinde, "CSS (local MINDE)"),
+];
+/// Interpolation rows, in display order, with their labels.
+pub const MODELS: [(ColorInterpolation, &str); 6] = [
+    (ColorInterpolation::EncodedRgb, "Encoded sRGB"),
+    (ColorInterpolation::LinearRgb, "Linear RGB"),
+    (ColorInterpolation::Oklab, "OkLab"),
+    (ColorInterpolation::Oklch(HueInterpolation::Shorter), "OkLCh · shorter hue"),
+    (ColorInterpolation::Hsl(HueInterpolation::Shorter), "HSL · shorter hue"),
+    (ColorInterpolation::Lab(WhitePoint::D50), "CIELAB (D50)"),
+];
+/// The label of `policy`.
+pub fn mapping_label(policy: GamutMapping) -> &'static str {
+    MAPPINGS[mapping_index(policy)].1
+}
+/// The position of `policy` in [`MAPPINGS`]; unknown policies select the first.
+pub fn mapping_index(policy: GamutMapping) -> usize {
+    MAPPINGS.iter().position(|(m, _)| *m == policy).unwrap_or(0)
+}
+/// The policy after `policy`, for a cycling control.
+pub fn next_mapping(policy: GamutMapping) -> GamutMapping {
+    MAPPINGS[(mapping_index(policy) + 1) % MAPPINGS.len()].0
+}
+/// True when `xgpui-gamut`'s GPU gradient can draw `model` with `policy`. It has no
+/// encoded-RGB, HSL or CIELAB interpolation and no CSS local MINDE; those use CPU samples.
+pub fn gpu_gradient_supported(model: ColorInterpolation, policy: GamutMapping) -> bool {
+    policy != GamutMapping::CssLocalMinde
+        && matches!(model, ColorInterpolation::LinearRgb | ColorInterpolation::Oklab | ColorInterpolation::Oklch(_))
+}
 pub struct SampleRow {
     pub label: &'static str,
+    pub model: ColorInterpolation,
     pub rgba: Vec<[f32; 4]>,
     pub outside: Vec<bool>,
 }
@@ -25,28 +59,13 @@ pub fn rows_in_space(
     };
     let a = LinearRgba::new(LinearRgb::new(RgbSpace::DisplayP3, a)?, 1.)?;
     let b = LinearRgba::new(LinearRgb::new(RgbSpace::DisplayP3, b)?, if translucent { 0.25 } else { 1. })?;
-    let encoded_a = a.rgb().convert(RgbSpace::Srgb)?.encode()?.components();
-    let encoded_b = b.rgb().convert(RgbSpace::Srgb)?.encode()?.components();
     let mut rows = Vec::new();
-    for (index, label) in ["Encoded sRGB", "Linear RGB", "OkLab", "OkLCh · shorter hue"].into_iter().enumerate() {
-        let model = match index {
-            1 => ColorInterpolation::LinearRgb,
-            2 => ColorInterpolation::Oklab,
-            _ => ColorInterpolation::Oklch(HueInterpolation::Shorter),
-        };
+    for (model, label) in MODELS {
         let gradient = LinearGradient::new([0., 0.], [1., 0.], [a, b], RgbSpace::Srgb, model)?;
-        let mut row = SampleRow { label, rgba: Vec::new(), outside: Vec::new() };
+        let mut row = SampleRow { label, model, rgba: Vec::new(), outside: Vec::new() };
         for sample in 0..SAMPLE_COUNT {
             let t = sample as f64 / (SAMPLE_COUNT - 1) as f64;
-            let color = if index == 0 {
-                let alpha = a.alpha() * (1. - t) + b.alpha() * t;
-                let encoded = std::array::from_fn(|i| {
-                    (encoded_a[i] * a.alpha() * (1. - t) + encoded_b[i] * b.alpha() * t) / alpha
-                });
-                LinearRgba::new(EncodedRgb::new(RgbSpace::Srgb, encoded)?.decode()?, alpha)?
-            } else {
-                gradient.sample_at(t)?
-            };
+            let color = gradient.sample_at(t)?;
             // Ignore only numerical noise at the RGB cube boundary.
             row.outside.push(color.rgb().components().iter().any(|v| *v < -1e-7 || *v > 1. + 1e-7));
             let mapped = color.map_gamut(destination, policy)?;
@@ -64,10 +83,10 @@ mod tests {
     #[test]
     fn all_presets_produce_bounded_samples_with_shared_endpoints() {
         for preset in 0..PRESETS.len() {
-            for policy in [GamutMapping::Clip, GamutMapping::ReduceChroma] {
+            for (policy, _) in MAPPINGS {
                 for translucent in [false, true] {
                     let rows = rows(preset, policy, translucent).unwrap();
-                    assert_eq!(rows.len(), 4);
+                    assert_eq!(rows.len(), MODELS.len());
                     for row in &rows {
                         assert_eq!(row.rgba.len(), SAMPLE_COUNT);
                         assert_eq!(row.outside.len(), SAMPLE_COUNT);
@@ -101,6 +120,10 @@ mod tests {
     fn mapping_changes_preview_without_changing_outside_diagnostics() {
         let clip = rows(1, GamutMapping::Clip, false).unwrap();
         let reduce = rows(1, GamutMapping::ReduceChroma, false).unwrap();
+        let css = rows(1, GamutMapping::CssLocalMinde, false).unwrap();
+        for (a, b) in clip.iter().zip(&css) {
+            assert_eq!(a.outside, b.outside);
+        }
         let mut changes = 0;
         for (a, b) in clip.iter().zip(&reduce) {
             assert_eq!(a.outside, b.outside);
@@ -113,5 +136,17 @@ mod tests {
                 .count();
         }
         assert!(changes > 0);
+    }
+    #[test]
+    fn mapping_control_cycles_every_policy() {
+        let mut policy = MAPPINGS[0].0;
+        for (expected, label) in MAPPINGS {
+            assert_eq!((policy, mapping_label(policy)), (expected, label));
+            policy = next_mapping(policy);
+        }
+        assert_eq!(policy, MAPPINGS[0].0);
+        assert!(!gpu_gradient_supported(ColorInterpolation::Oklab, GamutMapping::CssLocalMinde));
+        assert!(!gpu_gradient_supported(ColorInterpolation::EncodedRgb, GamutMapping::Clip));
+        assert!(gpu_gradient_supported(ColorInterpolation::Oklab, GamutMapping::ReduceChroma));
     }
 }

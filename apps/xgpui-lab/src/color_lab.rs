@@ -17,6 +17,15 @@ use xgpui_color::{
 use crate::gamut::reference;
 
 const SPACES: [RgbSpace; 3] = [RgbSpace::Srgb, RgbSpace::DisplayP3, RgbSpace::Rec2020];
+/// Interpolation choices for the CPU gradient views. Hue-based entries take the Hue control.
+const MODELS: [(ColorInterpolation, &str); 6] = [
+    (ColorInterpolation::LinearRgb, "Linear RGB"),
+    (ColorInterpolation::Oklab, "OkLab"),
+    (ColorInterpolation::Oklch(HueInterpolation::Shorter), "OkLCh"),
+    (ColorInterpolation::EncodedRgb, "Encoded RGB"),
+    (ColorInterpolation::Hsl(HueInterpolation::Shorter), "HSL"),
+    (ColorInterpolation::Lab(xgpui_color::WhitePoint::D50), "CIELAB (D50)"),
+];
 const HUES: [HueInterpolation; 4] = [
     HueInterpolation::Shorter,
     HueInterpolation::Longer,
@@ -84,14 +93,6 @@ fn space_name(space: RgbSpace) -> &'static str {
         RgbSpace::DisplayP3 => "Display P3",
         RgbSpace::Rec2020 => "Rec2020",
         _ => "RGB",
-    }
-}
-
-fn mapping_name(policy: GamutMapping) -> &'static str {
-    if policy == GamutMapping::Clip {
-        "Clip"
-    } else {
-        "Reduce chroma"
     }
 }
 
@@ -164,12 +165,12 @@ impl ColorPage {
             Action::Preset => ("Color pair", reference::PRESETS.iter().map(|s| s.to_string()).collect(), self.preset),
             Action::Mapping => (
                 "Mapping",
-                crate::lab_controls::labels(&["Clip", "Reduce chroma"]),
-                usize::from(self.policy != GamutMapping::Clip),
+                reference::MAPPINGS.iter().map(|(_, label)| (*label).to_owned()).collect(),
+                reference::mapping_index(self.policy),
             ),
             Action::Hue => ("Hue", HUES.iter().map(|s| format!("{s:?}")).collect(), self.hue_index),
             Action::Model => {
-                ("Interpolation", crate::lab_controls::labels(&["Linear RGB", "OkLab", "OkLCh"]), self.model_index)
+                ("Interpolation", MODELS.iter().map(|(_, label)| (*label).to_owned()).collect(), self.model_index)
             }
             Action::Samples => ("Samples", crate::lab_controls::labels(&["32", "64", "128"]), self.sample_count_index),
             _ => unreachable!("action has no selector"),
@@ -187,7 +188,7 @@ impl ColorPage {
                 self.preset = index;
             }
             Action::Mapping => {
-                self.policy = [GamutMapping::Clip, GamutMapping::ReduceChroma][index];
+                self.policy = reference::MAPPINGS[index].0;
             }
             Action::Hue => {
                 self.hue_index = index;
@@ -377,11 +378,16 @@ impl ColorPage {
     }
 
     fn model(&self) -> ColorInterpolation {
-        match self.model_index {
-            0 => ColorInterpolation::LinearRgb,
-            1 => ColorInterpolation::Oklab,
-            _ => ColorInterpolation::Oklch(HUES[self.hue_index]),
+        match MODELS[self.model_index].0 {
+            ColorInterpolation::Oklch(_) => ColorInterpolation::Oklch(HUES[self.hue_index]),
+            ColorInterpolation::Hsl(_) => ColorInterpolation::Hsl(HUES[self.hue_index]),
+            model => model,
         }
+    }
+
+    /// True when the selected interpolation has a hue direction.
+    fn model_has_hue(&self) -> bool {
+        matches!(MODELS[self.model_index].0, ColorInterpolation::Oklch(_) | ColorInterpolation::Hsl(_))
     }
 
     fn endpoints(&self) -> Result<[LinearRgba; 2], xgpui_color::ColorError> {
