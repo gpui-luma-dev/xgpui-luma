@@ -427,3 +427,17 @@ fn hsv_preview_matches_existing_sector_colors() {
         assert_approx_eq!(actual.a, 0.3);
     }
 }
+
+#[test]
+fn hsl_spec_keeps_out_of_gamut_saturation() {
+    // Display P3 red lies outside sRGB: HSL saturation reads above 1 instead of
+    // clipping, and converting back restores the same color.
+    let p3_red = ColorValue::display_p3(1.0, 0.0, 0.0, 1.0);
+    let hsl = Hsl::from_color_value(p3_red).unwrap();
+    assert!(hsl.s > 1.0, "{hsl:?}");
+    let restored = hsl.to_color_value().to_linear_rgba(xgpui_color::RgbSpace::DisplayP3).unwrap();
+    let expected = p3_red.to_linear_rgba(xgpui_color::RgbSpace::DisplayP3).unwrap();
+    for (a, b) in restored.rgb().components().into_iter().zip(expected.rgb().components()) {
+        assert!((a - b).abs() < 1e-5, "{restored:?} vs {expected:?}");
+    }
+}
