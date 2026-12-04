@@ -17,8 +17,7 @@ use super::{XgpuiLabApp, shell_style::*};
 const BUTTON_SIZE: f32 = 28.0;
 const BUTTON_GAP: f32 = 6.0;
 const NAVIGATION_LEADING_INSET: f32 = 4.0;
-pub(super) const CLOSED_TITLEBAR_WIDTH: Pixels =
-    px(BUTTON_SIZE * 4.0 + BUTTON_GAP * 3.0 + NAVIGATION_LEADING_INSET + 12.0);
+pub(super) const CLOSED_TITLEBAR_WIDTH: Pixels = px(BUTTON_SIZE + NAVIGATION_LEADING_INSET + 12.0);
 
 pub(crate) fn open_shell(cx: &mut App, launch: &LaunchOptions) -> anyhow::Result<()> {
     open_shell_window(cx, launch)?;
@@ -87,16 +86,6 @@ fn open_configured_shell_window(
                                         .flex()
                                         .items_center()
                                         .gap(px(BUTTON_GAP))
-                                        .child(titlebar.button("shell-2026-back", cx, |cx| {
-                                            icon_button("shell-2026-back", Icon::ArrowLeft, &app.look)
-                                                .enabled(false)
-                                                .spawn(cx)
-                                        }))
-                                        .child(titlebar.button("shell-2026-forward", cx, |cx| {
-                                            icon_button("shell-2026-forward", Icon::ArrowRight, &app.look)
-                                                .enabled(false)
-                                                .spawn(cx)
-                                        }))
                                         .child(titlebar.button("shell-2026-toggle-sidebar", cx, |cx| {
                                             icon_button("shell-2026-toggle-sidebar", Icon::PanelLeft, &app.look)
                                                 .on_click(cx, |app: &mut XgpuiLabApp, cx| {
@@ -104,11 +93,6 @@ fn open_configured_shell_window(
                                                         panels.toggle_panel_hidden(0, PanelHideMode::Completely, cx)
                                                     });
                                                 })
-                                                .spawn(cx)
-                                        }))
-                                        .child(titlebar.button("shell-2026-compose", cx, |cx| {
-                                            icon_button("shell-2026-compose", Icon::SquarePen, &app.look)
-                                                .enabled(false)
                                                 .spawn(cx)
                                         })),
                                 )
@@ -141,58 +125,40 @@ fn open_configured_shell_window(
                                         .child(window.shell_title()),
                                 ),
                         ))
-                        .child(
-                            div()
-                                .flex_none()
-                                .flex()
-                                .items_center()
-                                .gap(px(BUTTON_GAP))
-                                .pr_2()
-                                .child(titlebar.button("shell-2026-theme", cx, |cx| {
-                                    icon_button("shell-2026-theme", Icon::Sun, &app.look)
-                                        .content({
-                                            let look = app.look.clone();
-                                            move |model, _| {
-                                                let icon = if look.mode() == ThemeMode::Dark {
-                                                    Icon::Sun
-                                                } else {
-                                                    Icon::Moon
-                                                };
-                                                xgpui_luma::infra::icon::lucide_icon(
-                                                    icon,
-                                                    model.foreground(),
-                                                    model.icon_size(),
-                                                )
-                                            }
-                                        })
-                                        .on_click(cx, |app: &mut XgpuiLabApp, cx| {
-                                            let mode = match app.look.mode() {
-                                                ThemeMode::Light => ThemeMode::Dark,
-                                                ThemeMode::Dark => ThemeMode::Light,
+                        .child(div().flex_none().flex().items_center().gap(px(BUTTON_GAP)).pr_2().child(
+                            titlebar.button("shell-2026-theme", cx, |cx| {
+                                icon_button("shell-2026-theme", Icon::Sun, &app.look)
+                                    .content({
+                                        let look = app.look.clone();
+                                        move |model, _| {
+                                            let icon = if look.mode() == ThemeMode::Dark {
+                                                Icon::Sun
+                                            } else {
+                                                Icon::Moon
                                             };
-                                            app.look.set_mode(mode);
-                                            if let Some(workshop) = &app.workshop {
-                                                workshop.update(cx, |workshop, cx| workshop.sync_theme(mode, cx));
-                                            }
-                                            super::sync_color_control_theme(&app.look);
-                                            cx.bump_luma_theme_revision();
-                                            cx.notify();
-                                        })
-                                        .spawn(cx)
-                                }))
-                                .child(titlebar.button("shell-2026-more", cx, |cx| {
-                                    icon_button("shell-2026-more", Icon::Ellipsis, &app.look).enabled(false).spawn(cx)
-                                }))
-                                .child(titlebar.button("shell-2026-layout", cx, |cx| {
-                                    icon_button("shell-2026-layout", Icon::LayoutGrid, &app.look)
-                                        .enabled(false)
-                                        .spawn(cx)
-                                }))
-                                .child(div().w(px(1.0)).h(px(16.0)).bg(chrome.border))
-                                .child(titlebar.button("shell-2026-new", cx, |cx| {
-                                    icon_button("shell-2026-new", Icon::Plus, &app.look).enabled(false).spawn(cx)
-                                })),
-                        )
+                                            xgpui_luma::infra::icon::lucide_icon(
+                                                icon,
+                                                model.foreground(),
+                                                model.icon_size(),
+                                            )
+                                        }
+                                    })
+                                    .on_click(cx, |app: &mut XgpuiLabApp, cx| {
+                                        let mode = match app.look.mode() {
+                                            ThemeMode::Light => ThemeMode::Dark,
+                                            ThemeMode::Dark => ThemeMode::Light,
+                                        };
+                                        app.look.set_mode(mode);
+                                        if let Some(workshop) = &app.workshop {
+                                            workshop.update(cx, |workshop, cx| workshop.sync_theme(mode, cx));
+                                        }
+                                        super::sync_color_control_theme(&app.look);
+                                        cx.bump_luma_theme_revision();
+                                        cx.notify();
+                                    })
+                                    .spawn(cx)
+                            }),
+                        ))
                         .into_any_element()
                 })
             });
