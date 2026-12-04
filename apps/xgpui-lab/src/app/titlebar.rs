@@ -17,6 +17,9 @@ use super::{XgpuiLabApp, shell_style::*};
 const BUTTON_SIZE: f32 = 28.0;
 const BUTTON_GAP: f32 = 6.0;
 const NAVIGATION_LEADING_INSET: f32 = 4.0;
+/// How long AppKit takes to finish a window appearance change before the Lab redraws.
+#[cfg(target_os = "macos")]
+const NATIVE_APPEARANCE_SETTLE: std::time::Duration = std::time::Duration::from_millis(150);
 pub(super) const CLOSED_TITLEBAR_WIDTH: Pixels = px(BUTTON_SIZE + NAVIGATION_LEADING_INSET + 12.0);
 
 pub(crate) fn open_shell(cx: &mut App, launch: &LaunchOptions) -> anyhow::Result<()> {
@@ -272,11 +275,21 @@ impl Render for LabTitlebar {
                 self.native_mode = Some(mode);
                 // Apply after rendering, outside AppKit's layout callbacks. This changes
                 // this window's native controls, never the system or other app windows.
-                _window.defer(cx, move |window, _cx| {
+                _window.defer(cx, move |window, cx| {
                     if let Err(error) = native_appearance::sync(window, mode) {
                         log::warn!("could not synchronize Lab native appearance: {error:#}");
                     }
                     window.refresh();
+                    // AppKit applies the appearance after this frame, and its redraw leaves
+                    // the title bar edges (traffic-light gutter, right inset) showing the
+                    // old appearance until GPUI presents again. A frame on the next vsync
+                    // is still too early on macOS 27, so redraw once AppKit has settled.
+                    window
+                        .spawn(cx, async move |cx| {
+                            cx.background_executor().timer(NATIVE_APPEARANCE_SETTLE).await;
+                            cx.update(|window, _| window.refresh()).ok();
+                        })
+                        .detach();
                 });
             }
         }
