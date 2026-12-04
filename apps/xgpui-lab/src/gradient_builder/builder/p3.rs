@@ -52,9 +52,9 @@ fn source(kind: GradientType, stops: &[(f32, ColorValue)]) -> String {
             (b.0 - a.0).max(0.000001)
         ));
     }
-    format!("struct Parameters {{ angle: f32, }}
-fn decode(v: vec3<f32>) -> vec3<f32> {{ return select(pow((v + vec3<f32>(0.055)) / 1.055, vec3<f32>(2.4)), v / 12.92, v <= vec3<f32>(0.04045)); }}
-fn shade(input: ShaderInput, p: Parameters) -> vec4<f32> {{ {position} {body} return vec4<f32>(decode(c.rgb / max(c.a, 0.000001)), c.a); }}")
+    format!("{}
+struct Parameters {{ angle: f32, }}
+fn shade(input: ShaderInput, p: Parameters) -> vec4<f32> {{ {position} {body} return vec4<f32>(gamut_decode(c.rgb / max(c.a, 0.000001), 0u), c.a); }}", xgpui_color::WGSL_COLOR_MATH)
 }
 impl Cache {
     pub(super) fn element(&mut self, kind: GradientType, stops: &[(f32, ColorValue)], angle: f32) -> AnyElement {

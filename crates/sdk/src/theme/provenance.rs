@@ -29,7 +29,7 @@ pub struct ResolvedSourceColor {
 }
 
 impl ResolvedSourceColor {
-    pub fn srgb_preview(self, mapping: crate::color::GamutMapping) -> anyhow::Result<ResolvedColor> {
+    pub fn srgb_preview(self, mapping: xgpui_color::GamutMapping) -> anyhow::Result<ResolvedColor> {
         Ok(ResolvedColor { value: crate::color::gpui_bridge::to_hsla(self.value, mapping)?, source: self.source })
     }
 }

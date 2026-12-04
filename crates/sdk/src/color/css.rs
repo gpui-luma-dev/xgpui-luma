@@ -1,6 +1,6 @@
 //! Concrete color syntax for SDK/theme values, not a complete CSS parser.
 use anyhow::{Context as _, Result, anyhow, bail, ensure};
-use palette::{Hsla, Srgba, convert::FromColorUnclamped};
+use xgpui_color::{Hsl, RgbSpace};
 
 use super::ColorValue;
 
@@ -75,14 +75,13 @@ fn parse_hsl(inner: &str) -> Result<ColorValue> {
         let (channels, alpha) = channels(inner)?;
         (three_channels(channels)?, alpha)
     };
-    let saturation = percent(parts[1])?;
+    // CSS Color 4 §7.1: negative saturation is clamped to 0% at parsed-value time.
+    let saturation = percent(parts[1])?.max(0.0);
     let lightness = percent(parts[2])?;
-    Ok(ColorValue::Srgb(Srgba::from_color_unclamped(Hsla::new(
-        hue(parts[0])?,
-        saturation,
-        lightness,
-        alpha,
-    ))))
+    let hsl = Hsl::new(RgbSpace::Srgb, hue(parts[0])?.into(), saturation.into(), lightness.into())
+        .and_then(Hsl::to_rgb)
+        .context("invalid HSL color")?;
+    ColorValue::from_encoded(hsl, alpha)
 }
 
 fn channels(inner: &str) -> Result<(&str, f32)> {
@@ -163,9 +162,10 @@ mod tests {
     #[test]
     fn hsl_units_and_hex_alpha() {
         for input in ["hsl(180 100% 50% / 50%)", "hsla(0.5turn, 100%, 50%, .5)", "hsl(200grad 100% 50% / .5)"] {
-            let c = ColorValue::parse_css(input).unwrap().to_srgba_unclamped().unwrap();
-            assert!(c.red.abs() < 0.00001 && (c.green - 1.0).abs() < 0.00001 && (c.blue - 1.0).abs() < 0.00001);
-            assert_eq!(c.alpha, 0.5);
+            let (c, alpha) = ColorValue::parse_css(input).unwrap().to_encoded(RgbSpace::Srgb).unwrap();
+            let [r, g, b] = c.components();
+            assert!(r.abs() < 0.00001 && (g - 1.0).abs() < 0.00001 && (b - 1.0).abs() < 0.00001);
+            assert_eq!(alpha, 0.5);
         }
         assert_eq!(ColorValue::parse_css("#f008").unwrap(), ColorValue::srgb(1.0, 0.0, 0.0, 136.0 / 255.0));
         assert_eq!(ColorValue::parse_css("#ff000080").unwrap().alpha(), 128.0 / 255.0);
@@ -174,10 +174,16 @@ mod tests {
     #[test]
     fn extended_hsl_exports_retain_rgb_beyond_srgb() {
         let color = ColorValue::parse_css("hsl(34.9187 147.5678% 35.6981%)").unwrap();
-        let rgb = color.to_srgba_unclamped().unwrap();
-        assert!(rgb.blue < 0.0);
-        assert!(!color.is_in_gamut(super::super::Gamut::Srgb).unwrap());
+        let (rgb, _) = color.to_encoded(RgbSpace::Srgb).unwrap();
+        assert!(rgb.components()[2] < 0.0);
+        assert!(!color.is_in_gamut(RgbSpace::Srgb).unwrap());
         assert_eq!(ColorValue::parse_css(&color.to_css().unwrap()).unwrap(), color);
+    }
+
+    #[test]
+    fn negative_hsl_saturation_clamps_to_zero() {
+        let color = ColorValue::parse_css("hsl(223.8136 -172.5242% 40%)").unwrap();
+        assert_eq!(color, ColorValue::parse_css("hsl(223.8136 0% 40%)").unwrap());
     }
 
     #[test]
@@ -205,10 +211,12 @@ mod tests {
         assert_eq!(derived.components(), ColorValue::oklch(0.67, 0.4, 725.0, 0.37).components());
         assert_eq!(source.components().1, [0.7, 0.4, 725.0, 0.37]);
         let p3 = ColorValue::display_p3(1.0, 0.0, 0.0, 0.5);
-        let before = p3.to_oklcha_unclamped().unwrap();
-        let after = p3.adjust_ui_lightness(-0.03).unwrap().to_oklcha_unclamped().unwrap();
-        assert_eq!(after.chroma, before.chroma);
-        assert_eq!(after.hue, before.hue);
-        assert_eq!(after.alpha, before.alpha);
+        let (before, before_alpha) = p3.to_oklch().unwrap();
+        let (after, after_alpha) = p3.adjust_ui_lightness(-0.03).unwrap().to_oklch().unwrap();
+        let [_, before_c, before_h] = before.components().map(|v| v as f32);
+        let [_, after_c, after_h] = after.components().map(|v| v as f32);
+        assert_eq!(after_c, before_c);
+        assert!((after_h - before_h).abs() < 1e-4, "{after_h} vs {before_h}");
+        assert_eq!(after_alpha, before_alpha);
     }
 }

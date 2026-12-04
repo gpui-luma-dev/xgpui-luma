@@ -1,11 +1,14 @@
-//! The Color.js operations used by the Radix generator, in f64 until source storage.
-//! Lab mixing uses D50; OKLab/OKLCH use D65. See LICENSES.txt for attribution.
+//! Colors for the Radix generator, with conversions from `xgpui-color` in f64
+//! until source storage. Lab mixing uses D50; OKLab/OKLCH use D65.
+//!
+//! Only the generator's Color.js behavior that `xgpui-color` doesn't define
+//! stays here: a missing (NaN) hue for achromatic colors, and the APCA
+//! contrast choice in [`Color::text_color`]. See LICENSES.txt for attribution.
+use anyhow::Context;
+use xgpui_color::{EncodedRgb, Lab, LinearRgb, Oklab, RgbSpace, WhitePoint};
 use xgpui_luma::color::ColorValue;
-use super::matrices::*;
 
 type Triple = [f64; 3];
-const D50: Triple = [0.3457 / 0.3585, 1.0, (1.0 - 0.3457 - 0.3585) / 0.3585];
-const KAPPA: f64 = 24389.0 / 27.0;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Color {
@@ -15,33 +18,14 @@ pub(super) struct Color {
     pub h: f64,
 }
 
-fn multiply(matrix: [[f64; 3]; 3], values: Triple) -> Triple {
-    matrix.map(|row| row.iter().zip(values).map(|(a, b)| a * b).sum())
-}
-fn linearize(v: f64) -> f64 {
-    if v.abs() <= 0.04045 {
-        v / 12.92
-    } else {
-        v.signum() * ((v.abs() + 0.055) / 1.055).powf(2.4)
-    }
-}
-fn encode(v: f64) -> f64 {
-    if v.abs() <= 0.0031308 {
-        v * 12.92
-    } else {
-        v.signum() * (1.055 * v.abs().powf(1.0 / 2.4) - 0.055)
-    }
-}
 impl Color {
     pub fn from_source(source: ColorValue) -> anyhow::Result<Self> {
-        source.validate()?;
         let color = match source {
-            ColorValue::Srgb(c) => Self::from_rgb([c.red as f64, c.green as f64, c.blue as f64]),
-            ColorValue::LinearSrgb(c) => {
-                Self::from_xyz(multiply(RGB_TO_XYZ, [c.red as f64, c.green as f64, c.blue as f64]))
+            ColorValue::Oklch([l, c, h, _]) => {
+                source.validate()?;
+                Self { l: l.into(), c: c.into(), h: h.into() }
             }
-            ColorValue::DisplayP3(c) => Self::from_p3([c.red as f64, c.green as f64, c.blue as f64]),
-            ColorValue::Oklch(c) => Self { l: c.l as f64, c: c.chroma as f64, h: c.hue.into_raw_degrees() as f64 },
+            _ => Self::from_linear(source.to_linear_rgba(RgbSpace::Srgb)?.rgb())?,
         };
         color.source().validate()?;
         Ok(color)
@@ -51,70 +35,68 @@ impl Color {
     pub fn source(self) -> ColorValue {
         ColorValue::oklch(self.l as f32, self.c as f32, if self.h.is_nan() { 0.0 } else { self.h as f32 }, 1.0)
     }
-    pub fn from_rgb(rgb: Triple) -> Self {
-        Self::from_xyz(multiply(RGB_TO_XYZ, rgb.map(linearize)))
-    }
+
+    /// Encoded Display P3 coordinates, as the reference catalog stores them.
     pub fn from_p3(rgb: Triple) -> Self {
-        Self::from_xyz(multiply(P3_TO_XYZ, rgb.map(linearize)))
+        let linear = EncodedRgb::new(RgbSpace::DisplayP3, rgb).and_then(EncodedRgb::decode);
+        // Catalog constants are finite; a failure would surface as NaN, which
+        // `reference_seeds_and_extremes_stay_finite` rejects.
+        let nan = Self { l: f64::NAN, c: f64::NAN, h: f64::NAN };
+        linear.map_err(anyhow::Error::from).and_then(Self::from_linear).unwrap_or(nan)
     }
-    fn from_xyz(xyz: Triple) -> Self {
-        let [l, a, b] = multiply(LMS_TO_OKLAB, multiply(XYZ_TO_LMS, xyz).map(f64::cbrt));
-        Self {
+
+    fn from_linear(rgb: LinearRgb) -> anyhow::Result<Self> {
+        let [l, a, b] = rgb.to_oklab().context("xgpui-color conversion to Oklab")?.components();
+        Ok(Self {
             l,
             c: a.hypot(b),
+            // Color.js marks a near-neutral hue as missing.
             h: if a.abs() < 0.0002 && b.abs() < 0.0002 {
                 f64::NAN
             } else {
                 b.atan2(a).to_degrees().rem_euclid(360.0)
             },
-        }
+        })
     }
+
     fn oklab(self) -> Triple {
         // Color.js resolves missing coordinates to zero before space conversion.
         let hue = if self.h.is_nan() { 0.0 } else { self.h.to_radians() };
-        let (a, b) = (self.c * hue.cos(), self.c * hue.sin());
-        [self.l, a, b]
+        [self.l, self.c * hue.cos(), self.c * hue.sin()]
     }
-    fn xyz(self) -> Triple {
-        multiply(LMS_TO_XYZ, multiply(OKLAB_TO_LMS, self.oklab()).map(|v| v.powi(3)))
+
+    fn linear(self) -> Option<LinearRgb> {
+        Oklab::new(self.oklab()).and_then(|lab| lab.to_linear(RgbSpace::Srgb)).ok()
     }
+
+    /// Unclamped encoded sRGB; non-finite colors give NaN channels.
     pub fn rgb(self) -> Triple {
-        multiply(XYZ_TO_RGB, self.xyz()).map(encode)
+        self.linear().and_then(|rgb| rgb.encode().ok()).map_or([f64::NAN; 3], EncodedRgb::components)
     }
+
+    /// deltaEOK.
     pub fn distance(self, other: Self) -> f64 {
         self.oklab().iter().zip(other.oklab()).map(|(a, b)| (a - b).powi(2)).sum::<f64>().sqrt()
     }
-    fn lab(self) -> Triple {
-        let xyz = multiply(D65_TO_D50, self.xyz());
-        let f: Triple = std::array::from_fn(|i| {
-            let v = xyz[i] / D50[i];
-            if v > 216.0 / 24389.0 {
-                v.cbrt()
-            } else {
-                (KAPPA * v + 16.0) / 116.0
-            }
-        });
-        [116.0 * f[1] - 16.0, 500.0 * (f[0] - f[1]), 200.0 * (f[1] - f[2])]
+
+    fn lab(self) -> Option<Triple> {
+        self.linear().and_then(|rgb| rgb.to_lab(WhitePoint::D50).ok()).map(Lab::components)
     }
-    /// Color.mix in Color.js defaults to CIE Lab, not OKLCH.
+
+    /// Color.mix in Color.js defaults to CIE Lab (D50), not OKLCH.
     pub fn mix(self, other: Self, ratio: f64) -> Self {
-        let a = self.lab();
-        let b = other.lab();
-        let [l, a, b] = std::array::from_fn(|i| a[i] + (b[i] - a[i]) * ratio);
-        let fy = (l + 16.0) / 116.0;
-        let f = [a / 500.0 + fy, fy, fy - b / 200.0];
-        let xyz = std::array::from_fn(|i| {
-            let v = if i == 1 {
-                if l > 8.0 { fy.powi(3) } else { l / KAPPA }
-            } else if f[i] > 24.0 / 116.0 {
-                f[i].powi(3)
-            } else {
-                (116.0 * f[i] - 16.0) / KAPPA
-            };
-            v * D50[i]
-        });
-        Self::from_xyz(multiply(D50_TO_D65, xyz))
+        let (Some(a), Some(b)) = (self.lab(), other.lab()) else {
+            return self;
+        };
+        let mixed = std::array::from_fn(|i| a[i] + (b[i] - a[i]) * ratio);
+        Lab::new(WhitePoint::D50, mixed)
+            .and_then(|lab| lab.to_linear(RgbSpace::Srgb))
+            .map_err(anyhow::Error::from)
+            .and_then(Self::from_linear)
+            .unwrap_or(self)
     }
+
+    /// Foreground for a solid accent, chosen by APCA contrast against white.
     pub fn text_color(self) -> Self {
         // Preserve upstream's white.contrastAPCA(source) call order (white background).
         let rgb = self.rgb();
@@ -142,5 +124,30 @@ impl Color {
         } else {
             Self { l: 1.0, c: 0.0, h: f64::NAN }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn oklch_round_trip_keeps_hue_and_marks_neutrals_missing() {
+        let color = Color::from_source(ColorValue::srgb(0.2, 0.5, 0.8, 1.0)).unwrap();
+        let back = Color::from_source(color.source()).unwrap();
+        assert!((color.h - back.h).abs() < 1e-4 && color.c > 0.1);
+        assert!(Color::from_source(ColorValue::srgb(0.5, 0.5, 0.5, 1.0)).unwrap().h.is_nan());
+        let [r, g, b] = color.rgb();
+        assert!((r - 0.2).abs() < 1e-6 && (g - 0.5).abs() < 1e-6 && (b - 0.8).abs() < 1e-6);
+    }
+
+    #[test]
+    fn lab_mix_endpoints_and_midpoint() {
+        let red = Color::from_source(ColorValue::srgb(1.0, 0.0, 0.0, 1.0)).unwrap();
+        let blue = Color::from_source(ColorValue::srgb(0.0, 0.0, 1.0, 1.0)).unwrap();
+        assert!(red.mix(blue, 0.0).distance(red) < 1e-9);
+        assert!(red.mix(blue, 1.0).distance(blue) < 1e-9);
+        let mid = red.mix(blue, 0.5);
+        assert!(mid.distance(red) > 0.1 && mid.distance(blue) > 0.1);
     }
 }

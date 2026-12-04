@@ -1,4 +1,5 @@
-use xgpui_luma::color::{ColorValue, GamutMapping, gpui_bridge::SrgbRenderCache};
+use xgpui_color::GamutMapping;
+use xgpui_luma::color::{ColorValue, gpui_bridge::SrgbRenderCache};
 use gpui::*;
 
 use super::color_spec::{self, ColorChannel, ColorSpecification};
@@ -854,9 +855,11 @@ mod tests {
         let swatch = spec.to_hsla();
         let context = test_track_context(0.0..1.0);
         let value_channel = spec.channels()[2];
-        let preview = channel_color_at_position(spec, Hsv::VALUE, value_channel, &context, 0.86);
+        let preview = channel_color_at_position(spec, Hsv::VALUE, value_channel, &context, 0.3);
+        let track = Hsv { v: 0.3, ..spec }.to_hsla();
 
         assert_ne!(preview, swatch);
+        assert!((preview.l - track.l).abs() < 1e-4 && (preview.s - track.s).abs() < 1e-4, "{preview:?} vs {track:?}");
     }
 
     #[::core::prelude::v1::test]
@@ -903,7 +906,7 @@ mod gradient_source_tests {
             !mapped
                 .source_at_position(0.5, ColorInterpolation::Rgb)
                 .unwrap()
-                .is_in_gamut(xgpui_luma::color::Gamut::Srgb)
+                .is_in_gamut(xgpui_color::RgbSpace::Srgb)
                 .unwrap()
         );
     }

@@ -6,7 +6,7 @@ use std::time::Instant;
 
 #[test]
 fn wgsl_validates_and_upload_layout_matches() {
-    let module = naga::front::wgsl::parse_str(SHADER).unwrap();
+    let module = naga::front::wgsl::parse_str(&shader()).unwrap();
     naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
         .validate(&module)
         .unwrap();

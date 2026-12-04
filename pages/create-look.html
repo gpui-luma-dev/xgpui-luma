@@ -36,10 +36,8 @@ fn action_button&lt;M: &#x27;static&gt;(cx: &amp;mut Context&lt;M&gt;) -&gt; Ent
 <li><strong>Shared tokens and behaviour</strong> come from <code>CommonStylesheet::sdk_default()</code>: palette, metrics, typography, elevation, motion profiles and the behaviour settings <code>.lss</code> does not cover (row limits, popover placement, scroll models).</li>
 </ul>
 <p>Clone the common baseline and configure only your differences:</p>
-<div class="codebox"><div class="codebar"><span>Rust · common token snapshot</span><button class="copy" aria-label="Copy common token snapshot">Copy</button></div><pre><code class="language-rust">use xgpui_luma::{
-    color::GamutMapping,
-    theme::{ThemeMode, stylesheet::CommonStylesheet},
-};
+<div class="codebox"><div class="codebar"><span>Rust · common token snapshot</span><button class="copy" aria-label="Copy common token snapshot">Copy</button></div><pre><code class="language-rust">use xgpui_color::GamutMapping;
+use xgpui_luma::theme::{ThemeMode, stylesheet::CommonStylesheet};
 
 fn custom_sheet() -&gt; Result&lt;CommonStylesheet, Box&lt;dyn std::error::Error&gt;&gt; {
     let sheet = CommonStylesheet::sdk_default().clone().with(|sheet| {

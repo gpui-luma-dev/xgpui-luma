@@ -15,6 +15,7 @@
 mod model;
 pub(crate) mod template;
 
+use xgpui_color::RgbSpace;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -23,7 +24,7 @@ use gpui::{
     Window, div, prelude::*,
 };
 use lucide_svg_static::Icon as LucideIcon;
-use xgpui_luma::color::{ColorValue, Gamut};
+use xgpui_luma::color::ColorValue;
 use xgpui_luma::controls::button::{Button, ButtonEvent};
 use xgpui_luma::controls::listbox::{
     ListBoxControl, ListBoxDragDrop, ListBoxDropProposal, ListBoxEvent, ListBoxFlow, ListBoxInput,
@@ -88,7 +89,7 @@ pub(crate) struct ColorStopListBuilder {
     removable: bool,
     reorderable: bool,
     actions: HeaderActions,
-    edit_gamut: Gamut,
+    edit_gamut: RgbSpace,
     template: Option<Arc<dyn ColorStopListTemplate>>,
     stop_template: Option<Arc<dyn ColorStopTemplate>>,
 }
@@ -104,14 +105,14 @@ impl ColorStopListBuilder {
             removable: true,
             reorderable: true,
             actions: HeaderActions::NONE,
-            edit_gamut: Gamut::Srgb,
+            edit_gamut: RgbSpace::Srgb,
             template: None,
             stop_template: None,
         }
     }
 
     /// Picker edit gamut for every stop; see [`ColorStopBuilder::edit_gamut`].
-    pub fn edit_gamut(mut self, gamut: Gamut) -> Self {
+    pub fn edit_gamut(mut self, gamut: RgbSpace) -> Self {
         self.edit_gamut = gamut;
         self
     }
@@ -200,7 +201,7 @@ pub(crate) struct ColorStopList {
     /// Host content under one row's picker (see [`ColorStopList::set_editor_extra`]).
     editor_extra: Option<(StopKey, AnyView)>,
     removable: bool,
-    edit_gamut: Gamut,
+    edit_gamut: RgbSpace,
     list: ListBoxControl<Self, StopData, StopKey>,
     header: HeaderButtons,
     template: Arc<dyn ColorStopListTemplate>,

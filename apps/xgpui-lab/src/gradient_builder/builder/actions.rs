@@ -751,7 +751,7 @@ impl GradientBuilder {
 }
 
 /// Fallback for a stop with no stored or slider color.
-const NEUTRAL_STOP: ColorValue = ColorValue::Srgb(palette::Srgba::new(0.5, 0.5, 0.5, 1.0));
+const NEUTRAL_STOP: ColorValue = ColorValue::Srgb([0.5, 0.5, 0.5, 1.0]);
 
 /// Source color at `position` along sorted stops, interpolated without gamut
 /// mapping (see [`crate::color_stop_list::mix_colors`]).

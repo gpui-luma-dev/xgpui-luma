@@ -15,6 +15,7 @@ categories = ["gui"]
 test-support = ["xgpui-luma/test-support"]
 
 [dependencies]
+xgpui-color.workspace = true
 gpui.workspace = true
 xgpui-luma.workspace = true
 xgpui-luma-color.workspace = true

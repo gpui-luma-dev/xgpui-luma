@@ -17,7 +17,7 @@ impl TreeViewTheme for ShadcnTreeViewTheme {
         self.theme
             .stylesheet()
             .common
-            .theme_tokens(self.theme.mode(), xgpui_luma::color::GamutMapping::CssLocalMinde)
+            .theme_tokens(self.theme.mode(), xgpui_color::GamutMapping::CssLocalMinde)
             .map(|tokens| tokens.elevation.drag_preview.to_box_shadows())
             .unwrap_or_default()
     }

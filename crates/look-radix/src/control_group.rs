@@ -493,8 +493,11 @@ mod tests {
                         }
                         let divider = look.resolve_step(ScaleFamily::Gray, 6).hsla();
                         let mut separator_faces = Vec::new();
+                        // Item faces only: the group's outer border may share the divider color.
+                        let items = [a, b, c].map(|item| item.scale(window.scale_factor()));
                         for quad in quads.iter().filter(|quad| {
                             quad.border_color == divider
+                                && items.contains(&quad.bounds)
                                 && if vertical {
                                     quad.border_widths.bottom > px(0.0).scale(window.scale_factor())
                                 } else {

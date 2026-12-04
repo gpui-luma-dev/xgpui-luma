@@ -1,5 +1,6 @@
 use super::CommonStylesheet;
-use crate::{color::GamutMapping, theme::ThemeMode};
+use crate::theme::ThemeMode;
+use xgpui_color::GamutMapping;
 
 #[test]
 fn sparse_sheet_prepares_a_complete_sdk_theme_and_preserves_zero() {

@@ -1,8 +1,11 @@
 # SDK color values and GPUI previews
 
-`xgpui_luma::color::ColorValue` retains tagged Palette values: encoded sRGB,
-linear sRGB, encoded Display P3, or Oklch. Display P3 support requires Palette
-0.7.7; SDK dependencies use the workspace version.
+`xgpui_luma::color::ColorValue` retains a tagged source color: encoded sRGB,
+linear sRGB, encoded Display P3, or Oklch. Each variant holds plain `[f32; 4]`
+components with alpha last. All color math comes from `xgpui-color`; public
+conversions take and return its types (`RgbSpace`, `GamutMapping`, `EncodedRgb`,
+`LinearRgba`, `Oklch`). The SDK does not re-export `xgpui-color`: depend on it
+directly to name those types.
 
 ## Source contract
 
@@ -14,7 +17,7 @@ conversion. Alpha is straight (not premultiplied), finite, and in `0..=1`.
 
 Constructors retain their arguments. `validate`, rendering, serialization, and
 deserialization reject nonfinite components and invalid alpha/chroma. Equality
-compares the tagged Palette values, not perceptual equivalence across spaces.
+compares the tagged components, not perceptual equivalence across spaces.
 Cache keys use the original component bits and source-space tag; NaN is rejected
 before caching.
 
@@ -32,32 +35,45 @@ independently of UI tokens. See [stylesheet authoring](shared-stylesheet.md).
 ## Preview bridge
 
 ```rust
-use xgpui_luma::color::{ColorValue, GamutMapping, gpui_bridge};
+use xgpui_color::GamutMapping;
+use xgpui_luma::color::{ColorValue, gpui_bridge};
 
 let source = ColorValue::display_p3(1.0, 0.0, 0.0, 0.5);
 let preview = gpui_bridge::to_rgba(source, GamutMapping::CssLocalMinde)?;
 // Keep source in the model; preview is only for the current GPUI backend.
 ```
 
-`to_srgba_unclamped` converts without gamut mapping. `is_in_gamut` distinguishes
-sRGB from Display P3. `to_srgba_fallback` maps a copy to bounded encoded sRGB.
-The current GPUI bridge uses this fallback, with straight alpha; raster paths
+Conversions never change the source:
+
+- `to_encoded(space)` gives unclamped encoded RGB plus alpha. A source already
+  encoded in `space` keeps its exact components.
+- `to_linear_rgba(space)` gives unclamped linear RGB with alpha.
+- `to_oklch()` gives Oklch plus alpha. `xgpui-color` normalizes hue to 0..360
+  (zero at zero chroma); `adjust_ui_lightness` keeps an Oklch source's
+  authored hue.
+- `is_in_gamut(space)` checks the closed RGB cube of any `RgbSpace`.
+- `map_gamut(space, policy)` gives bounded linear RGB; encode it with
+  `.rgb().encode()`. Use Display P3 only where output is actually Display P3
+  (`xgpui-gamut`, custom P3 shaders): GPUI paints remain sRGB.
+- `from_encoded`, `from_linear_rgba` and `from_oklch` import `xgpui-color`
+  values. sRGB and Display P3 keep their encoded components; other spaces
+  become extended-range linear sRGB.
+
+HSL, HSV and CIELAB are composed from these, for example
+`to_encoded(RgbSpace::Srgb)?.0.to_hsl()`. Encoded RGB decodes with the CSS
+Color 4 sign-preserving transfer, so negative channels stay negative.
+
+The GPUI bridge (`gpui_bridge::to_rgba`) maps to bounded encoded sRGB with
+straight alpha; in-gamut sRGB sources pass through exactly. Raster paths
 requiring premultiplication must perform it separately. `preview_rgba` and
 `preview_hsla` adapt already prepared backend colors without source mapping.
-HSL editor views use `from_palette_hsla` / `to_palette_hsla` to isolate degrees
-versus turns while retaining authored achromatic hue and the 360° endpoint.
 
-`to_display_p3_unclamped` converts to encoded Display P3 without clipping
-(Display P3 sources are returned unchanged). `to_display_p3_fallback` maps a copy
-into the Display P3 cube with the same policies, for wide-gamut SDR producers
-(`xgpui-gamut`, custom P3 shaders); in-gamut P3 sources keep exact components.
-Use it only where output is actually Display P3: GPUI paints remain sRGB.
-
-Mapping is explicit: `Clip` clips RGB channels; `CssLocalMinde` implements the
+Mapping is explicit and uses `xgpui_color::GamutMapping`: `Clip` clips linear
+channels, `ReduceChroma` lowers Oklch chroma, and `CssLocalMinde` implements the
 binary-search/local-MINDE UI policy from the
 [30 September 2026 CSS Color 4 draft, section 14.2.2](https://www.w3.org/TR/2026/CRD-css-color-4-20260930/#binsearch).
-Reference-sample tests allow `0.001` RGB error for f32 conversions. This policy
-does not define an image-document rendering intent.
+The SDK's reference-sample tests run against it with `0.001` RGB tolerance.
+This policy does not define an image-document rendering intent.
 
 `cached_rgba` shares a bounded, 256-entry sRGB cache in the GPUI App. Exact source
 components, source-space tag, and mapping policy identify entries. Source/policy
@@ -89,11 +105,11 @@ This is a documented subset of [CSS Color 4](https://www.w3.org/TR/css-color-4/)
 not a complete CSS parser. Named colors, RGB functions, `none`, relative syntax,
 and expressions are unsupported. Source RGB and Oklch lightness remain extended
 range; invalid alpha/chroma are rejected. Extended HSL percentages in theme
-exports convert to extended sRGB through Palette rather than being clipped.
+exports convert to extended sRGB through `xgpui_color::Hsl` rather than being clipped.
 Bare alpha `50` is invalid: use `50%` or `0.5`.
 
 `to_css` writes the original space/components with round-trip f32 precision.
-HSL inputs become encoded sRGB through Palette, without gamut mapping. Source
+HSL inputs become encoded sRGB through `xgpui_color::Hsl`, without gamut mapping. Source
 CSS formatting does not implement CSSOM serialization or normalize Oklch hue.
 `adjust_ui_lightness` derives Oklch lightness into 0–1, preserving chroma, hue,
 and alpha; it never clips RGB or mutates the original.
@@ -112,7 +128,7 @@ Shadcn color override APIs now take `HashMap<String, ColorValue>`; copying via
 storage retains the space and precision instead of rounded HSL. GPUI callers
 must explicitly convert at ingress if they only have a preview. Studio retains
 source overrides and unchanged CSS colors. HSL adjustments convert an unclamped
-source through Palette; the HS palette generator retains its derived Oklch values.
+source through `xgpui-color`; the HS palette generator retains its derived Oklch values.
 
 GPUI-valued look/inspect fields describe the current rendering preview. Retrieve
 source values through the source APIs when editing, persisting, or deriving colors.
@@ -214,7 +230,7 @@ is internal and does not appear in those UI values.
 converts spaces without gamut mapping. `to_hsla` describes a rendering preview.
 Oklch imports retain raw lightness/chroma/hue/alpha, and channel editing does not
 implicitly force the model into sRGB gamut. Gamut indicators remain useful for
-previewing the current display boundary. Lab editor conversion uses Palette with
+previewing the current display boundary. Lab editor conversion uses `xgpui_color::Lab` with
 an explicit D65 white point, exporting extended linear sRGB; this preserves color
 information without mislabeling D65 data as CSS `lab()` (which uses D50).
 
@@ -228,7 +244,7 @@ Paint sampling continues to interpolate the prepared preview stops to preserve
 existing gradient appearance. HSL interpolation uses the shortest hue arc and
 retains the existing half-turn tie (0° ↔ 180° passes through 90°).
 
-HSV and wheel color calculations use Palette. Editor channel bounds and the
+HSV and wheel color calculations use `xgpui-color`. Editor channel bounds and the
 Oklch wheel's existing boundary-chroma reduction remain explicit UI policies.
 Raster fields, rings, and arcs convert prepared previews through the GPUI bridge;
 their encoded-sRGB sampling, coverage, byte order, and premultiplication remain

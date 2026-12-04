@@ -17,7 +17,7 @@ use super::{Core, Pipe, Scene, bytes, framed, group_digits, view_projection};
 use anyhow::Result;
 use xgpui_gpu_interop::wgpu;
 
-const COMMON: &str = r#"
+pub(super) const COMMON: &str = r#"
 struct Uniforms {
   viewProjection: mat4x4f,
   light: vec3f,
@@ -71,7 +71,7 @@ fn cs_main(@builtin(global_invocation_id) id: vec3u) {
 }
 "#;
 
-const RENDER: &str = r#"
+pub(super) const RENDER: &str = r#"
 @group(0) @binding(1) var<storage, read> rotations: array<vec4f>;
 
 struct VertexIn {
@@ -113,18 +113,6 @@ fn vs_main(input: VertexIn) -> VertexOut {
   return out;
 }
 
-// 0: write as is; 1: pre-decode for a hardware sRGB-encoding target; 2: sRGB transfer to linear.
-fn to_output(c: vec3f) -> vec3f {
-  if (uniforms.decode > 1.5) {
-    let lo = c / 12.92;
-    let hi = pow((c + 0.055) / 1.055, vec3f(2.4));
-    return select(hi, lo, c <= vec3f(0.04045));
-  }
-  if (uniforms.decode > 0.5) {
-    return pow(c, vec3f(2.2));
-  }
-  return c;
-}
 
 @fragment
 fn fs_main(input: VertexOut) -> @location(0) vec4f {

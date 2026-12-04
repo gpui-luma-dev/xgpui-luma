@@ -10,13 +10,14 @@
 //! a new color, tagged with the edit gamut. The picker's own field and sliders
 //! are ordinary GPUI (sRGB) previews of that plane.
 
+use xgpui_color::{GamutMapping, RgbSpace};
 use std::sync::Arc;
 
 use gpui::{
     App, AppContext, Context, Entity, EventEmitter, IntoElement, Render, SharedString, Subscription, Window, div,
     prelude::*, px,
 };
-use xgpui_luma::color::{ColorValue, Gamut, GamutMapping};
+use xgpui_luma::color::ColorValue;
 use xgpui_luma::controls::slider::SliderControl;
 use xgpui_luma_color::ColorControlSize;
 use xgpui_luma_color::color_field::{ColorFieldEvent, ColorFieldState};
@@ -36,7 +37,7 @@ pub(crate) enum InlineColorPickerEvent {
 }
 
 pub(crate) struct InlineColorPicker {
-    gamut: Gamut,
+    gamut: RgbSpace,
     /// The color as the host gave it, or as last authored by an SV/hue edit.
     source: ColorValue,
     hsv: Hsv,
@@ -55,7 +56,7 @@ impl InlineColorPicker {
         id: impl Into<SharedString>,
         look: &Look,
         color: ColorValue,
-        gamut: Gamut,
+        gamut: RgbSpace,
         cx: &mut App,
     ) -> Entity<Self> {
         let id = id.into();
@@ -63,7 +64,7 @@ impl InlineColorPicker {
         cx.new(|cx| Self::new(id, radius, color, gamut, cx))
     }
 
-    fn new(id: SharedString, radius: gpui::Pixels, color: ColorValue, gamut: Gamut, cx: &mut Context<Self>) -> Self {
+    fn new(id: SharedString, radius: gpui::Pixels, color: ColorValue, gamut: RgbSpace, cx: &mut Context<Self>) -> Self {
         let hsv = hsv_from(color, gamut);
         let field = cx.new(|_| {
             ColorFieldState::saturation_value(format!("{id}-field"), hsv, FIELD_THUMB).rounded(radius).vector()
@@ -196,14 +197,9 @@ impl Render for InlineColorPicker {
 
 /// HSV of `color`'s encoded RGB in the edit gamut. A source outside that gamut
 /// is placed at its CSS local-MINDE fallback; the source itself is not changed.
-pub(crate) fn hsv_from(color: ColorValue, gamut: Gamut) -> Hsv {
-    let encoded = match gamut {
-        Gamut::Srgb => color.to_srgba_fallback(GamutMapping::CssLocalMinde).map(|c| (c.red, c.green, c.blue, c.alpha)),
-        Gamut::DisplayP3 => {
-            color.to_display_p3_fallback(GamutMapping::CssLocalMinde).map(|c| (c.red, c.green, c.blue, c.alpha))
-        }
-    };
-    encoded.map(|(r, g, b, a)| Hsv::from_rgba(gpui::Rgba { r, g, b, a })).unwrap_or(Hsv {
+pub(crate) fn hsv_from(color: ColorValue, gamut: RgbSpace) -> Hsv {
+    let encoded = crate::color_rgb::mapped_rgba(color, gamut, GamutMapping::CssLocalMinde);
+    encoded.map(|[r, g, b, a]| Hsv::from_rgba(gpui::Rgba { r, g, b, a })).unwrap_or(Hsv {
         h: 0.0,
         s: 0.0,
         v: 0.0,
@@ -214,11 +210,11 @@ pub(crate) fn hsv_from(color: ColorValue, gamut: Gamut) -> Hsv {
 /// Author a source color from an HSV position over the edit gamut's encoded RGB.
 /// HSV↔RGB is independent of primaries, so the same math serves both gamuts;
 /// only the resulting tag differs.
-pub(crate) fn color_from(hsv: Hsv, gamut: Gamut) -> ColorValue {
-    use palette::convert::FromColorUnclamped;
-    let rgb = palette::Srgba::from_color_unclamped(palette::Hsva::new(hsv.h, hsv.s, hsv.v, hsv.a));
-    match gamut {
-        Gamut::Srgb => ColorValue::Srgb(rgb),
-        Gamut::DisplayP3 => ColorValue::display_p3(rgb.red, rgb.green, rgb.blue, rgb.alpha),
-    }
+/// Invalid HSV (non-finite, negative saturation) gives transparent black.
+pub(crate) fn color_from(hsv: Hsv, gamut: RgbSpace) -> ColorValue {
+    xgpui_color::Hsv::new(gamut, hsv.h.into(), hsv.s.into(), hsv.v.into())
+        .and_then(xgpui_color::Hsv::to_rgb)
+        .map_err(anyhow::Error::from)
+        .and_then(|rgb| ColorValue::from_encoded(rgb, hsv.a))
+        .unwrap_or(ColorValue::srgb(0.0, 0.0, 0.0, 0.0))
 }

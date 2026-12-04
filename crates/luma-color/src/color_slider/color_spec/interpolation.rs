@@ -33,7 +33,7 @@ pub fn interpolate_hsl(start: Hsla, end: Hsla, t: f32) -> Hsla {
     gpui::hsla(h, s, l, a)
 }
 
-/// Interpolate prepared sRGB previews through Palette D65 Lab.
+/// Interpolate prepared sRGB previews through D65 CIELAB.
 pub fn interpolate_lab(start: Hsla, end: Hsla, t: f32) -> Hsla {
     let start_rgb = gpui_bridge::preview_rgba(start);
     let end_rgb = gpui_bridge::preview_rgba(end);
@@ -49,16 +49,18 @@ pub fn interpolate_lab(start: Hsla, end: Hsla, t: f32) -> Hsla {
     gpui_bridge::preview_hsla(super::lab_to_rgb(l, a, b, alpha))
 }
 
-/// Interpolate source colors in an explicitly selected space, before preview mapping.
-/// Alpha is straight and interpolated separately; this is a UI gradient operation.
+/// Interpolate source colors in an explicitly selected space, before preview mapping,
+/// with `xgpui-color`'s gradient math (encoded sRGB output). Alpha is straight.
+/// This is a UI gradient operation.
 pub fn interpolate_source(
     start: xgpui_luma::color::ColorValue,
     end: xgpui_luma::color::ColorValue,
     t: f32,
     space: super::super::types::ColorInterpolation,
 ) -> anyhow::Result<xgpui_luma::color::ColorValue> {
+    use xgpui_color::{ColorInterpolation, HueInterpolation, LinearGradient, RgbSpace, WhitePoint};
     use xgpui_luma::color::ColorValue;
-    use super::{ColorSpecification, Hsl, Lab};
+    use super::super::types::ColorInterpolation as Space;
     start.validate()?;
     end.validate()?;
     anyhow::ensure!(t.is_finite() && (0.0..=1.0).contains(&t), "gradient position must be in 0..=1");
@@ -68,40 +70,16 @@ pub fn interpolate_source(
     if t == 1.0 {
         return Ok(end);
     }
-    let mix = |a: f32, b: f32| a + (b - a) * t;
-    let result = match space {
-        super::super::types::ColorInterpolation::Rgb => {
-            let a = start.to_srgba_unclamped()?;
-            let b = end.to_srgba_unclamped()?;
-            ColorValue::srgb(mix(a.red, b.red), mix(a.green, b.green), mix(a.blue, b.blue), mix(a.alpha, b.alpha))
-        }
-        super::super::types::ColorInterpolation::Hsl => {
-            let a = Hsl::from_color_value(start)?;
-            let b = Hsl::from_color_value(end)?;
-            let mut delta = b.h.rem_euclid(360.0) - a.h.rem_euclid(360.0);
-            // Preserve the existing HSL half-turn tie: both directions pass through 90°.
-            if delta > 180.0 {
-                delta -= 360.0;
-            } else if delta < -180.0 {
-                delta += 360.0;
-            }
-            Hsl { h: (a.h + delta * t).rem_euclid(360.0), s: mix(a.s, b.s), l: mix(a.l, b.l), a: mix(a.a, b.a) }
-                .to_color_value()
-        }
-        super::super::types::ColorInterpolation::Lab => {
-            let a = Lab::from_color_value(start)?;
-            let b = Lab::from_color_value(end)?;
-            Lab {
-                l: mix(a.l, b.l),
-                a: mix(a.a, b.a),
-                b: mix(a.b, b.b),
-                alpha: mix(a.alpha, b.alpha),
-                auto_clamp: false,
-                dynamic_range: false,
-            }
-            .to_color_value()
-        }
+    let interpolation = match space {
+        Space::Rgb => ColorInterpolation::EncodedRgb,
+        Space::Hsl => ColorInterpolation::Hsl(HueInterpolation::Shorter),
+        // Matches the D65 Lab channels of the slider's Lab specification.
+        Space::Lab => ColorInterpolation::Lab(WhitePoint::D65),
     };
+    let colors = [start.to_linear_rgba(RgbSpace::Srgb)?, end.to_linear_rgba(RgbSpace::Srgb)?];
+    let sample = LinearGradient::new([0.0, 0.0], [1.0, 0.0], colors, RgbSpace::Srgb, interpolation)
+        .and_then(|gradient| gradient.sample_at(t.into()))?;
+    let result = ColorValue::from_encoded(sample.rgb().encode()?, sample.alpha() as f32)?;
     result.validate()?;
     Ok(result)
 }

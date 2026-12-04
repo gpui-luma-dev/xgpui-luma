@@ -289,13 +289,13 @@ pub(super) mod tests {
                                     field.sample([(x as f32 + 0.5) / width as f32, (y as f32 + 0.5) / height as f32]);
                                 let offset = y * row + x * bpp;
                                 let actual = if output == Output::DisplayP3 {
+                                    let encoded = [0, 1, 2].map(|i| f64::from(expected[i].clamp(0., 1.)));
+                                    let linear = xgpui_color::EncodedRgb::new(xgpui_color::RgbSpace::Srgb, encoded)
+                                        .and_then(xgpui_color::EncodedRgb::decode)
+                                        .unwrap()
+                                        .components();
                                     for i in 0..3 {
-                                        let v = expected[i].clamp(0., 1.);
-                                        expected[i] = if v <= 0.04045 {
-                                            v / 12.92
-                                        } else {
-                                            ((v + 0.055) / 1.055).powf(2.4)
-                                        } * expected[3];
+                                        expected[i] = linear[i] as f32 * expected[3];
                                     }
                                     std::array::from_fn(|i| {
                                         half(u16::from_le_bytes([pixels[offset + i * 2], pixels[offset + i * 2 + 1]]))

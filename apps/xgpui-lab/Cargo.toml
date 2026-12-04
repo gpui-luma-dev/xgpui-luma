@@ -31,14 +31,14 @@ xgpui-parley = { version = "0.11.0", features = ["system-fonts"] }
 parley = { version = "=0.12.0", default-features = false, features = ["std", "complex-scripts"] }
 skrifa = "=0.44.0"
 unicode-segmentation = "1"
-xgpui-media = { version = "0.9.0" }
+xgpui-media = { version = "0.10.0" }
 xgpui-svg = { version = "0.6.0" }
 xgpui-curve = { version = "0.5.0", default-features = false, features = ["measure", "fit", "gpui", "svg-path"] }
 tempfile = "3"
-xgpui-color = { version = "0.4.0", features = ["icc"] }
+xgpui-color = { workspace = true, features = ["icc"] }
 xgpui-shader = { version = "0.7.0", features = ["portable-shaders"] }
 xgpui-gpu-interop = { version = "0.5.0", features = ["wgpu"] }
-xgpui-gamut = { version = "0.7.0", features = ["instanced"] }
+xgpui-gamut = { version = "0.8.0", features = ["instanced"] }
 anyhow = "1"
 serde_json = "1"
 sha2 = "0.10"
@@ -51,7 +51,6 @@ image = "0.25"
 xgpui-luma-look-radix = { workspace = true }
 xgpui-luma-plot = { workspace = true }
 lucide-svg-static = { package = "lucide-static-svg", version = "1.45.0" }
-palette = "0.7.7"
 smallvec = "1"
 tiny-skia = "0.11"
 tracing = "0.1"

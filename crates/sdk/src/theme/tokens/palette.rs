@@ -1,5 +1,6 @@
+use xgpui_color::GamutMapping;
 use gpui::Hsla;
-use crate::color::{ColorValue, GamutMapping, gpui_bridge::SrgbRenderCache};
+use crate::color::{ColorValue, gpui_bridge::SrgbRenderCache};
 use anyhow::{Context as _, Result};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -328,7 +329,7 @@ mod tests {
         let mapped = restored.snapshot_srgb(GamutMapping::CssLocalMinde).unwrap();
         assert_eq!(mapped.source(), &source);
         assert_eq!(mapped.app.background.a, 0.37);
-        assert!(!mapped.source().app.background.is_in_gamut(crate::color::Gamut::Srgb).unwrap());
+        assert!(!mapped.source().app.background.is_in_gamut(xgpui_color::RgbSpace::Srgb).unwrap());
     }
 
     #[test]

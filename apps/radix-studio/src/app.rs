@@ -1,10 +1,11 @@
 //! Radix Studio app shell — shared state, page routing, and window chrome.
 
+use xgpui_color::GamutMapping;
 use xgpui_luma::controls::radio_group::RadioGroupEventExt;
 use xgpui_luma::controls::popup_menu::PopupMenuEventExt;
 use xgpui_luma::controls::button::ButtonEventExt;
 use xgpui_luma::prelude::TooltipEntityExt;
-use xgpui_luma::color::{ColorValue, GamutMapping, gpui_bridge};
+use xgpui_luma::color::{ColorValue, gpui_bridge};
 
 use std::sync::Arc;
 
@@ -737,7 +738,8 @@ mod palette_edit_tests {
         assert_eq!(edits.colors(&theme).background, ColorValue::srgb(0.0, 0.0, 0.0, 1.0));
         let draft = theme.fork();
         edits.apply(&theme, &draft);
-        assert_eq!(draft.resolve_step(ScaleFamily::Gray, 1).hsla().l, 0.0);
+        // xgpui-color's f64 round trip leaves black within a few millionths of zero.
+        assert!(draft.resolve_step(ScaleFamily::Gray, 1).hsla().l < 1e-5);
         theme.set_mode(ThemeMode::Light);
         assert!(editor_preview(edits.colors(&theme).background).l > 0.9);
     }

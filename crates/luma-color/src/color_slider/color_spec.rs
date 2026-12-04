@@ -1,6 +1,6 @@
-use xgpui_luma::color::{ColorValue, GamutMapping, gpui_bridge};
+use xgpui_color::{EncodedRgb, GamutMapping, LinearRgba, RgbSpace, WhitePoint};
+use xgpui_luma::color::{ColorValue, gpui_bridge};
 use anyhow::Result;
-use palette::convert::FromColorUnclamped;
 use gpui::{Hsla, Rgba};
 
 mod interpolation;
@@ -9,6 +9,38 @@ pub use super::oklch_spec::Oklch;
 
 #[cfg(test)]
 mod tests;
+
+/// Unclamped encoded sRGB of a source, with its alpha.
+fn encoded_srgb(source: ColorValue) -> Result<(EncodedRgb, f32)> {
+    source.to_encoded(RgbSpace::Srgb)
+}
+
+/// Encoded sRGB source from HSL (hue in degrees). Editors keep hue across grays.
+/// Invalid components (non-finite, negative saturation) give transparent black.
+fn hsl_source(h: f32, s: f32, l: f32, a: f32) -> ColorValue {
+    xgpui_color::Hsl::new(RgbSpace::Srgb, h.into(), s.into(), l.into())
+        .and_then(xgpui_color::Hsl::to_rgb)
+        .map_err(anyhow::Error::from)
+        .and_then(|rgb| ColorValue::from_encoded(rgb, a))
+        .unwrap_or(ColorValue::srgb(0.0, 0.0, 0.0, 0.0))
+}
+
+/// GPUI HSL preview of HSL components (hue in degrees), without an RGB round trip,
+/// so hue survives at grays and at 360°.
+fn hsl_preview(h: f32, s: f32, l: f32, a: f32) -> Hsla {
+    Hsla { h: h / 360.0, s, l, a }
+}
+
+/// HSL or HSV `[hue, saturation, third]` components of a source's encoded sRGB, as f32.
+fn cylinder(source: ColorValue, hsv: bool) -> Result<([f32; 3], f32)> {
+    let (rgb, alpha) = encoded_srgb(source)?;
+    let components = if hsv {
+        rgb.to_hsv()?.components()
+    } else {
+        rgb.to_hsl()?.components()
+    };
+    Ok((components.map(|v| v as f32), alpha))
+}
 
 pub mod constants {
     /// The size of the checkerboard squares for alpha slider tracks.
@@ -51,11 +83,11 @@ impl HueAlpha {
 
 impl ColorSpecification for HueAlpha {
     fn to_color_value(&self) -> ColorValue {
-        ColorValue::Srgb(palette::Srgba::from_color_unclamped(palette::Hsla::new(self.h, 1.0, 0.5, self.a)))
+        hsl_source(self.h, 1.0, 0.5, self.a)
     }
     fn from_color_value(source: ColorValue) -> Result<Self> {
-        let hsl = palette::Hsla::from_color_unclamped(source.to_srgba_unclamped()?);
-        Ok(Self { h: hsl.hue.into_raw_degrees(), a: hsl.alpha })
+        let ([h, ..], a) = cylinder(source, false)?;
+        Ok(Self { h, a })
     }
 
     fn name(&self) -> &'static str {
@@ -83,12 +115,11 @@ impl ColorSpecification for HueAlpha {
     }
 
     fn to_hsla(&self) -> Hsla {
-        gpui_bridge::from_palette_hsla(palette::Hsla::new(self.h, 1.0, 0.5, self.a))
+        hsl_preview(self.h, 1.0, 0.5, self.a)
     }
 
     fn from_hsla(hsla: Hsla) -> Self {
-        let color = gpui_bridge::to_palette_hsla(hsla);
-        Self { h: color.hue.into_raw_degrees(), a: color.alpha }
+        Self { h: hsla.h * 360.0, a: hsla.a }
     }
 
     fn uses_rainbow_hue_track(&self) -> bool {
@@ -252,11 +283,11 @@ impl Hsl {
 
 impl ColorSpecification for Hsl {
     fn to_color_value(&self) -> ColorValue {
-        ColorValue::Srgb(palette::Srgba::from_color_unclamped(palette::Hsla::new(self.h, self.s, self.l, self.a)))
+        hsl_source(self.h, self.s, self.l, self.a)
     }
     fn from_color_value(source: ColorValue) -> Result<Self> {
-        let hsl = palette::Hsla::from_color_unclamped(source.to_srgba_unclamped()?);
-        Ok(Self { h: hsl.hue.into_raw_degrees(), s: hsl.saturation, l: hsl.lightness, a: hsl.alpha })
+        let ([h, s, l], a) = cylinder(source, false)?;
+        Ok(Self { h, s, l, a })
     }
 
     fn name(&self) -> &'static str {
@@ -288,12 +319,11 @@ impl ColorSpecification for Hsl {
     }
 
     fn to_hsla(&self) -> Hsla {
-        gpui_bridge::from_palette_hsla(palette::Hsla::new(self.h, self.s, self.l, self.a))
+        hsl_preview(self.h, self.s, self.l, self.a)
     }
 
     fn from_hsla(hsla: Hsla) -> Self {
-        let color = gpui_bridge::to_palette_hsla(hsla);
-        Self { h: color.hue.into_raw_degrees(), s: color.saturation, l: color.lightness, a: color.alpha }
+        Self { h: hsla.h * 360.0, s: hsla.s, l: hsla.l, a: hsla.a }
     }
 }
 
@@ -324,8 +354,9 @@ impl Hsv {
     }
 
     pub fn from_rgba(rgba: Rgba) -> Self {
-        let hsv = palette::Hsva::from_color_unclamped(palette::Srgba::new(rgba.r, rgba.g, rgba.b, rgba.a));
-        Self { h: hsv.hue.into_positive_degrees(), s: hsv.saturation, v: hsv.value, a: hsv.alpha }
+        let hsv = EncodedRgb::new(RgbSpace::Srgb, [rgba.r, rgba.g, rgba.b].map(f64::from)).and_then(EncodedRgb::to_hsv);
+        let [h, s, v] = hsv.map_or([0.0; 3], |hsv| hsv.components().map(|c| c as f32));
+        Self { h, s, v, a: rgba.a }
     }
 
     pub fn to_hsla_ext(self) -> Hsla {
@@ -335,11 +366,15 @@ impl Hsv {
 
 impl ColorSpecification for Hsv {
     fn to_color_value(&self) -> ColorValue {
-        ColorValue::Srgb(palette::Srgba::from_color_unclamped(palette::Hsva::new(self.h, self.s, self.v, self.a)))
+        xgpui_color::Hsv::new(RgbSpace::Srgb, self.h.into(), self.s.into(), self.v.into())
+            .and_then(xgpui_color::Hsv::to_rgb)
+            .map_err(anyhow::Error::from)
+            .and_then(|rgb| ColorValue::from_encoded(rgb, self.a))
+            .unwrap_or(ColorValue::srgb(0.0, 0.0, 0.0, 0.0))
     }
     fn from_color_value(source: ColorValue) -> Result<Self> {
-        let hsv = palette::Hsva::from_color_unclamped(source.to_srgba_unclamped()?);
-        Ok(Self { h: hsv.hue.into_raw_degrees(), s: hsv.saturation, v: hsv.value, a: hsv.alpha })
+        let ([h, s, v], a) = cylinder(source, true)?;
+        Ok(Self { h, s, v, a })
     }
 
     fn name(&self) -> &'static str {
@@ -406,8 +441,9 @@ impl ColorSpecification for RgbaSpec {
         ColorValue::srgb(self.r / 255.0, self.g / 255.0, self.b / 255.0, self.a)
     }
     fn from_color_value(source: ColorValue) -> Result<Self> {
-        let rgb = source.to_srgba_unclamped()?;
-        Ok(Self { r: rgb.red * 255.0, g: rgb.green * 255.0, b: rgb.blue * 255.0, a: rgb.alpha })
+        let (rgb, a) = encoded_srgb(source)?;
+        let [r, g, b] = rgb.components().map(|v| v as f32 * 255.0);
+        Ok(Self { r, g, b, a })
     }
 
     fn name(&self) -> &'static str {
@@ -650,13 +686,17 @@ impl Lab {
 
 impl ColorSpecification for Lab {
     fn to_color_value(&self) -> ColorValue {
-        ColorValue::LinearSrgb(palette::LinSrgba::from_color_unclamped(
-            palette::Laba::<palette::white_point::D65, f32>::new(self.l, self.a, self.b, self.alpha),
-        ))
+        xgpui_color::Lab::new(WhitePoint::D65, [self.l, self.a, self.b].map(f64::from))
+            .and_then(|lab| lab.to_linear(RgbSpace::Srgb))
+            .and_then(|rgb| LinearRgba::new(rgb, self.alpha.into()))
+            .map_err(anyhow::Error::from)
+            .and_then(ColorValue::from_linear_rgba)
+            .unwrap_or(ColorValue::srgb(0.0, 0.0, 0.0, 0.0))
     }
     fn from_color_value(source: ColorValue) -> Result<Self> {
-        let lab = palette::Laba::<palette::white_point::D65, f32>::from_color_unclamped(source.to_srgba_unclamped()?);
-        Ok(Self { l: lab.l, a: lab.a, b: lab.b, alpha: lab.alpha, auto_clamp: false, dynamic_range: false })
+        let linear = source.to_linear_rgba(RgbSpace::Srgb)?;
+        let [l, a, b] = linear.rgb().to_lab(WhitePoint::D65)?.components().map(|v| v as f32);
+        Ok(Self { l, a, b, alpha: linear.alpha() as f32, auto_clamp: false, dynamic_range: false })
     }
 
     fn name(&self) -> &'static str {
@@ -763,9 +803,11 @@ impl ColorSpecification for Lab {
 }
 
 fn rgb_to_lab(rgb: Rgba) -> (f32, f32, f32) {
-    let lab =
-        palette::Lab::<palette::white_point::D65, f32>::from_color_unclamped(palette::Srgb::new(rgb.r, rgb.g, rgb.b));
-    (lab.l, lab.a, lab.b)
+    let lab = EncodedRgb::new(RgbSpace::Srgb, [rgb.r, rgb.g, rgb.b].map(f64::from))
+        .and_then(EncodedRgb::decode)
+        .and_then(|rgb| rgb.to_lab(WhitePoint::D65));
+    let [l, a, b] = lab.map_or([0.0; 3], |lab| lab.components().map(|v| v as f32));
+    (l, a, b)
 }
 fn lab_to_rgb(l: f32, a: f32, b: f32, alpha: f32) -> Rgba {
     lab_to_rgb_checked(l, a, b, alpha).0
@@ -773,7 +815,7 @@ fn lab_to_rgb(l: f32, a: f32, b: f32, alpha: f32) -> Rgba {
 fn lab_to_rgb_checked(l: f32, a: f32, b: f32, alpha: f32) -> (Rgba, bool) {
     let spec = Lab { l, a, b, alpha, auto_clamp: false, dynamic_range: false };
     let source = spec.to_color_value();
-    let in_gamut = source.is_in_gamut(xgpui_luma::color::Gamut::Srgb).unwrap_or(false);
+    let in_gamut = source.is_in_gamut(RgbSpace::Srgb).unwrap_or(false);
     (
         gpui_bridge::to_rgba(source, GamutMapping::CssLocalMinde)
             .unwrap_or_else(|_| gpui::transparent_black().to_rgb()),
