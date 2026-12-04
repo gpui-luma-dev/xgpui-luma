@@ -7,7 +7,10 @@ use std::sync::{
 };
 use xgpui_gpu_interop::{AcquireError, EngineSurface, SurfaceDesc, SurfaceFormat, WgpuSurfaceTarget, wgpu};
 
-pub(super) const SHADER: &str = include_str!("field.wgsl");
+/// The field shader with the `xgpui-color` WGSL it calls.
+pub(super) fn shader() -> String {
+    format!("{}\n{}", xgpui_color::WGSL_COLOR_MATH, include_str!("field.wgsl"))
+}
 #[cfg(target_os = "macos")]
 const BACKEND: wgpu::Backends = wgpu::Backends::METAL;
 #[cfg(target_os = "linux")]
@@ -97,7 +100,7 @@ impl Engine {
         let errors = device.push_error_scope(wgpu::ErrorFilter::Validation);
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("Freeform"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+            source: wgpu::ShaderSource::Wgsl(shader().into()),
         });
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("Freeform"),

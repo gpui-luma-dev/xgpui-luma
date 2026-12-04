@@ -18,12 +18,6 @@ fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
     return vec4<f32>(p * 2.0 - 1.0, 0.0, 1.0);
 }
 
-fn encode_srgb(c: vec3<f32>) -> vec3<f32> {
-    let lo = c * 12.92;
-    let hi = 1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055;
-    return select(hi, lo, c <= vec3<f32>(0.0031308));
-}
-
 @fragment
 fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let uv = pos.xy / vec2<f32>(u.width, u.height);
@@ -46,7 +40,7 @@ fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     if u.wide > 0.5 {
         return vec4<f32>(color, 1.0);
     }
-    return vec4<f32>(encode_srgb(clamp(color, vec3<f32>(0.0), vec3<f32>(1.0))), 1.0);
+    return vec4<f32>(gamut_encode(clamp(color, vec3<f32>(0.0), vec3<f32>(1.0)), 0u), 1.0);
 }
 "#;
 
@@ -91,7 +85,7 @@ impl WaveEngine {
         let target = WgpuSurfaceTarget::new(desc, &device, &queue)?;
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("engine_waves"),
-            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+            source: wgpu::ShaderSource::Wgsl(format!("{}{SHADER}", xgpui_color::WGSL_COLOR_MATH).into()),
         });
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("engine_uniforms"),

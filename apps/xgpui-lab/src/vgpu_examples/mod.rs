@@ -254,12 +254,31 @@ fn fit_eye(eye: [f32; 3], far: f32, bound: f32, aspect: f32) -> ([f32; 3], f32) 
     ([eye[0] * scale, eye[1] * scale, eye[2] * scale], far * scale)
 }
 
-fn srgb_to_linear(c: f64) -> f64 {
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
+/// Shared by every example's render shader, which declares `uniforms.decode`.
+/// 0: write as is; 1: pre-decode for a hardware sRGB-encoding target; 2: sRGB transfer to linear,
+/// which is what the linear Display P3 float surface holds. Either way the same color numbers are
+/// shown, so P3 reads them as Display P3 and the result is more saturated than sRGB.
+const OUTPUT_WGSL: &str = r#"
+fn to_output(c: vec3f) -> vec3f {
+  if (uniforms.decode > 1.5) {
+    return gamut_decode(c, 0u);
+  }
+  if (uniforms.decode > 0.5) {
+    return pow(c, vec3f(2.2));
+  }
+  return c;
+}
+"#;
+
+/// A render shader with the color math and `to_output` it calls.
+fn render_shader(shader: &str) -> String {
+    format!("{}{OUTPUT_WGSL}{shader}", xgpui_color::WGSL_COLOR_MATH)
+}
+
+/// The sRGB transfer of `to_output` mode 2, on the CPU (`xgpui-color`).
+fn srgb_to_linear(rgb: [f64; 3]) -> [f64; 3] {
+    let encoded = xgpui_color::EncodedRgb::new(xgpui_color::RgbSpace::Srgb, rgb);
+    encoded.and_then(xgpui_color::EncodedRgb::decode).map_or(rgb, |linear| linear.components())
 }
 
 fn bytes(values: &[f32]) -> Vec<u8> {
@@ -544,10 +563,11 @@ impl Core {
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear({
                             // The clear color goes through the same transfer as the shaders.
-                            let [r, g, b] = [0, 1, 2].map(|i| match self.mode {
-                                Mode::P3 => srgb_to_linear(CLEAR[i]),
-                                Mode::Srgb => CLEAR[i],
-                            });
+                            let srgb = [CLEAR[0], CLEAR[1], CLEAR[2]];
+                            let [r, g, b] = match self.mode {
+                                Mode::P3 => srgb_to_linear(srgb),
+                                Mode::Srgb => srgb,
+                            };
                             wgpu::Color { r, g, b, a: CLEAR[3] }
                         }),
                         // With MSAA only the resolved image is kept.
@@ -604,7 +624,7 @@ impl Pipe {
         let device = &core.device;
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(label),
-            source: wgpu::ShaderSource::Wgsl(shader.into()),
+            source: wgpu::ShaderSource::Wgsl(render_shader(shader).into()),
         });
         let mut layout_entries = vec![wgpu::BindGroupLayoutEntry {
             binding: 0,
@@ -1177,6 +1197,31 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         Box::new(cx.new(|cx| Page::new(services.look.clone(), cx)))
     },
 };
+
+#[cfg(test)]
+mod shader_tests {
+    use super::*;
+
+    #[::core::prelude::v1::test]
+    fn render_shaders_compile_with_shared_color_math() {
+        let fast = format!("{}{}", fast::COMMON, fast::RENDER);
+        for (name, shader) in [("batch", batch::SHADER), ("instanced", instanced::SHADER), ("fast", fast.as_str())] {
+            let module = naga::front::wgsl::parse_str(&render_shader(shader))
+                .unwrap_or_else(|error| panic!("{name}: {}", error.emit_to_string(shader)));
+            naga::valid::Validator::new(naga::valid::ValidationFlags::all(), naga::valid::Capabilities::all())
+                .validate(&module)
+                .unwrap_or_else(|error| panic!("{name}: {error:?}"));
+        }
+    }
+
+    #[::core::prelude::v1::test]
+    fn clear_color_decode_matches_srgb_transfer() {
+        let [r, g, b] = srgb_to_linear([0.04045, 0.5, 1.0]);
+        assert!((r - 0.04045 / 12.92).abs() < 1e-12);
+        assert!((g - ((0.5_f64 + 0.055) / 1.055).powf(2.4)).abs() < 1e-12);
+        assert!((b - 1.0).abs() < 1e-12);
+    }
+}
 
 #[cfg(test)]
 mod tests {

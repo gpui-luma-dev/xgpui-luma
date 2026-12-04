@@ -55,7 +55,7 @@ fn hsl_rgb(hsl: vec3<f32>) -> vec3<f32> {
     // BGRA8 slots use straight encoded sRGB. RGBA16F slots use associated linear P3.
     // For wide output the editor has already encoded the inputs in P3 primaries.
     if (p.shape.y > 0.5) {
-        rgb = select(pow((rgb+0.055)/1.055, vec3<f32>(2.4)), rgb/12.92, rgb <= vec3<f32>(0.04045));
+        rgb = gamut_decode(rgb, 0u);
         rgb *= alpha;
     }
     return vec4<f32>(rgb, alpha);
