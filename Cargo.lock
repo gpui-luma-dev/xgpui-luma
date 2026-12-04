@@ -7689,9 +7689,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-color"
-version = "0.5.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8c751522c5509a9464f525cc0cb73f02ac8f03eed7d028a093888573ac2efec5"
+checksum = "8e25063c97bdc913096978e73ac6e7469e484a94c5a6fd08b9b6340a2eac7a1b"
 dependencies = [
  "moxcms",
 ]

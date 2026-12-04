@@ -48,12 +48,12 @@ pub fn preview_hsla(rgb: gpui::Rgba) -> gpui::Hsla {
     color
 }
 
-/// Exact source identity. The mapping policy is not part of the key: each source
-/// keeps a short list of previews, one per policy, found by `==`.
+/// Exact source identity plus the mapping policy.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct CacheKey {
     space: SourceSpace,
     components: [u32; 4],
+    policy: GamutMapping,
 }
 
 const CACHE_CAPACITY: usize = 256;
@@ -63,9 +63,7 @@ const CACHE_CAPACITY: usize = 256;
 /// configuration in the key rather than reuse this sRGB cache.
 #[derive(Default)]
 pub struct SrgbRenderCache {
-    entries: HashMap<CacheKey, Vec<(GamutMapping, gpui::Rgba)>>,
-    /// Previews held across all sources, bounded by `CACHE_CAPACITY`.
-    previews: usize,
+    entries: HashMap<CacheKey, gpui::Rgba>,
 }
 
 impl Global for SrgbRenderCache {}
@@ -74,17 +72,15 @@ impl SrgbRenderCache {
     pub fn resolve(&mut self, color: ColorValue, policy: GamutMapping) -> Result<gpui::Rgba> {
         color.validate()?;
         let (space, components) = color.components();
-        let key = CacheKey { space, components: components.map(f32::to_bits) };
-        let cached = self.entries.get(&key).and_then(|previews| previews.iter().find(|(p, _)| *p == policy));
-        if let Some((_, value)) = cached {
+        let key = CacheKey { space, components: components.map(f32::to_bits), policy };
+        if let Some(value) = self.entries.get(&key) {
             return Ok(*value);
         }
         let value = to_rgba(color, policy)?;
-        if self.previews >= CACHE_CAPACITY {
+        if self.entries.len() >= CACHE_CAPACITY {
             self.clear();
         }
-        self.entries.entry(key).or_default().push((policy, value));
-        self.previews += 1;
+        self.entries.insert(key, value);
         Ok(value)
     }
 
@@ -95,12 +91,11 @@ impl SrgbRenderCache {
 
     pub fn clear(&mut self) {
         self.entries.clear();
-        self.previews = 0;
     }
 
     #[cfg(test)]
     pub(super) fn len(&self) -> usize {
-        self.previews
+        self.entries.len()
     }
 }
 
