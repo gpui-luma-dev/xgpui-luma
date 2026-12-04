@@ -36,12 +36,10 @@ impl Color {
     pub fn from_source(source: ColorValue) -> anyhow::Result<Self> {
         source.validate()?;
         let color = match source {
-            ColorValue::Srgb(c) => Self::from_rgb([c.red as f64, c.green as f64, c.blue as f64]),
-            ColorValue::LinearSrgb(c) => {
-                Self::from_xyz(multiply(RGB_TO_XYZ, [c.red as f64, c.green as f64, c.blue as f64]))
-            }
-            ColorValue::DisplayP3(c) => Self::from_p3([c.red as f64, c.green as f64, c.blue as f64]),
-            ColorValue::Oklch(c) => Self { l: c.l as f64, c: c.chroma as f64, h: c.hue.into_raw_degrees() as f64 },
+            ColorValue::Srgb([r, g, b, _]) => Self::from_rgb([r, g, b].map(f64::from)),
+            ColorValue::LinearSrgb([r, g, b, _]) => Self::from_xyz(multiply(RGB_TO_XYZ, [r, g, b].map(f64::from))),
+            ColorValue::DisplayP3([r, g, b, _]) => Self::from_p3([r, g, b].map(f64::from)),
+            ColorValue::Oklch([l, c, h, _]) => Self { l: l.into(), c: c.into(), h: h.into() },
         };
         color.source().validate()?;
         Ok(color)

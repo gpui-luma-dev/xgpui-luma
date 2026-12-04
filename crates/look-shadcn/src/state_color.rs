@@ -1,9 +1,10 @@
+use xgpui_color::GamutMapping;
 use gpui::Hsla;
 
 use xgpui_luma::theme::{InteractionLayer, ThemeMode};
 
 use crate::catalog::CssTokenMap;
-use xgpui_luma::color::{ColorValue, GamutMapping, gpui_bridge};
+use xgpui_luma::color::{ColorValue, gpui_bridge};
 use crate::palette::ShadcnPalette;
 use crate::tokens::ShadcnToken;
 

@@ -1,5 +1,6 @@
 //! Palette-step details and equivalent alpha colors over the selected background.
 
+use xgpui_color::{GamutMapping, RgbSpace};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use gpui::{Animation, AnimationExt};
@@ -16,10 +17,9 @@ use xgpui_luma::controls::button::ButtonEventExt;
 use xgpui_luma::prelude::{HasPresenter, TooltipEntityExt};
 use xgpui_luma::controls::overlay_window::{OverlayWindow, OverlayWindowMode, OverlayWindowPosition};
 use xgpui_luma_look_radix as radix;
-use xgpui_luma::color::{ColorValue, DisplayP3Color, GamutMapping};
+use xgpui_luma::color::ColorValue;
 use xgpui_luma::controls::button::Button;
 use xgpui_luma_look_radix::{Look, LookControlExt, ScaleFamily, SemanticRole};
-use palette::convert::FromColorUnclamped;
 
 use crate::color_hex::format_hex;
 
@@ -49,12 +49,12 @@ impl SwatchSelection {
     }
 
     pub fn from_alpha(name: &str, step: u8, source: ColorValue, background: ColorValue) -> anyhow::Result<Self> {
-        let rgb = source.to_srgba_unclamped()?;
-        let bg = background.to_srgba_unclamped()?;
+        let [red, green, blue, alpha] = encoded(source, RgbSpace::Srgb)?;
+        let [bg_red, bg_green, bg_blue, _] = encoded(background, RgbSpace::Srgb)?;
         let solid = ColorValue::srgb(
-            rgb.red * rgb.alpha + bg.red * (1.0 - rgb.alpha),
-            rgb.green * rgb.alpha + bg.green * (1.0 - rgb.alpha),
-            rgb.blue * rgb.alpha + bg.blue * (1.0 - rgb.alpha),
+            red * alpha + bg_red * (1.0 - alpha),
+            green * alpha + bg_green * (1.0 - alpha),
+            blue * alpha + bg_blue * (1.0 - alpha),
             1.0,
         );
         let mut selection = Self::from_source(name, step, solid, background)?;
@@ -62,23 +62,21 @@ impl SwatchSelection {
         // above is only the equivalent color shown in the details text.
         selection.color = xgpui_luma::color::gpui_bridge::to_hsla(source, GamutMapping::CssLocalMinde)?;
         selection.hsla = format_hsl(selection.color, true);
-        selection.alpha =
-            format!("#{:02X}{:02X}{:02X}{:02X}", byte(rgb.red), byte(rgb.green), byte(rgb.blue), byte(rgb.alpha));
-        let p3 = DisplayP3Color::from_color_unclamped(rgb);
-        selection.p3_alpha =
-            format!("color(display-p3 {:.4} {:.4} {:.4} / {:.4})", p3.red, p3.green, p3.blue, p3.alpha);
+        selection.alpha = format!("#{:02X}{:02X}{:02X}{:02X}", byte(red), byte(green), byte(blue), byte(alpha));
+        let [p3_red, p3_green, p3_blue, p3_alpha] = encoded(source, RgbSpace::DisplayP3)?;
+        selection.p3_alpha = format!("color(display-p3 {p3_red:.4} {p3_green:.4} {p3_blue:.4} / {p3_alpha:.4})");
         Ok(selection)
     }
 
     pub fn from_source(name: &str, step: u8, source: ColorValue, background: ColorValue) -> anyhow::Result<Self> {
         let color = xgpui_luma::color::gpui_bridge::to_hsla(source, GamutMapping::CssLocalMinde)?;
-        let rgb = source.to_srgba_fallback(GamutMapping::CssLocalMinde)?;
-        let bg = background.to_srgba_fallback(GamutMapping::CssLocalMinde)?;
-        let (alpha_rgb, alpha) = equivalent_alpha([rgb.red, rgb.green, rgb.blue], [bg.red, bg.green, bg.blue]);
-        let p3 = DisplayP3Color::from_color_unclamped(source.to_srgba_unclamped()?);
-        let p3_bg = DisplayP3Color::from_color_unclamped(background.to_srgba_unclamped()?);
-        let (p3_rgb, p3_alpha) = equivalent_alpha([p3.red, p3.green, p3.blue], [p3_bg.red, p3_bg.green, p3_bg.blue]);
-        let oklch = source.to_oklcha_unclamped()?;
+        let [r, g, b, _] = mapped(source)?;
+        let [bg_r, bg_g, bg_b, _] = mapped(background)?;
+        let (alpha_rgb, alpha) = equivalent_alpha([r, g, b], [bg_r, bg_g, bg_b]);
+        let [p3_r, p3_g, p3_b, _] = encoded(source, RgbSpace::DisplayP3)?;
+        let [p3_bg_r, p3_bg_g, p3_bg_b, _] = encoded(background, RgbSpace::DisplayP3)?;
+        let (p3_rgb, p3_alpha) = equivalent_alpha([p3_r, p3_g, p3_b], [p3_bg_r, p3_bg_g, p3_bg_b]);
+        let [oklch_l, oklch_c, oklch_h] = source.to_oklch()?.0.components();
         let alpha_color = xgpui_luma::color::gpui_bridge::to_hsla(
             ColorValue::srgb(alpha_rgb[0], alpha_rgb[1], alpha_rgb[2], alpha),
             GamutMapping::CssLocalMinde,
@@ -97,10 +95,24 @@ impl SwatchSelection {
                 byte(alpha_rgb[2]),
                 byte(alpha)
             ),
-            p3: format!("oklch({:.1}% {:.4} {:.1})", oklch.l * 100.0, oklch.chroma, oklch.hue.into_positive_degrees()),
+            p3: format!("oklch({:.1}% {oklch_c:.4} {oklch_h:.1})", oklch_l * 100.0),
             p3_alpha: format!("color(display-p3 {:.4} {:.4} {:.4} / {:.4})", p3_rgb[0], p3_rgb[1], p3_rgb[2], p3_alpha),
         })
     }
+}
+
+/// Unclamped encoded RGB in `space` with alpha, as f32.
+fn encoded(color: ColorValue, space: RgbSpace) -> anyhow::Result<[f32; 4]> {
+    let (rgb, alpha) = color.to_encoded(space)?;
+    let [r, g, b] = rgb.components().map(|v| v as f32);
+    Ok([r, g, b, alpha])
+}
+
+/// Encoded sRGB with alpha, bounded by CSS local MINDE.
+fn mapped(color: ColorValue) -> anyhow::Result<[f32; 4]> {
+    let linear = color.map_gamut(RgbSpace::Srgb, GamutMapping::CssLocalMinde)?;
+    let [r, g, b] = linear.rgb().encode()?.components().map(|v| v as f32);
+    Ok([r, g, b, linear.alpha() as f32])
 }
 
 /// Local control owning the reusable modal, selected color and close action.

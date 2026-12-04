@@ -115,7 +115,7 @@ pub(super) fn token_color_with_fallback(
         .copied()
         .or_else(|| look.token_source_color(token).ok())
         .and_then(|source| {
-            xgpui_luma::color::gpui_bridge::to_hsla(source, xgpui_luma::color::GamutMapping::CssLocalMinde).ok()
+            xgpui_luma::color::gpui_bridge::to_hsla(source, xgpui_color::GamutMapping::CssLocalMinde).ok()
         })
         .unwrap_or(fallback)
 }

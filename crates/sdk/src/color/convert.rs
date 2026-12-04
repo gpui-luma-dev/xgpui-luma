@@ -1,11 +1,11 @@
-//! Explicit boundary between [`ColorValue`] and `xgpui-color` (f64, unclamped).
+//! Conversions between [`ColorValue`] and `xgpui-color` (f64, unclamped unless mapped).
 //!
-//! These conversions use `xgpui-color` math only and never gamut-map: extended
-//! RGB and out-of-range chroma pass through. Alpha is carried unchanged. f64
-//! results are narrowed to f32 and rejected if they no longer fit.
+//! All math is `xgpui-color`'s. Alpha is carried unchanged and returned beside
+//! types that do not hold it. f64 results are narrowed to f32 and rejected if
+//! they no longer fit.
 
 use anyhow::{Context, Result, ensure};
-use xgpui_color::{ColorError, EncodedRgb, LinearRgb, LinearRgba, Oklab, Oklch, RgbSpace};
+use xgpui_color::{ColorError, EncodedRgb, GamutMapping, LinearRgb, LinearRgba, Oklab, Oklch, RgbSpace};
 
 use super::ColorValue;
 
@@ -28,6 +28,26 @@ impl ColorValue {
         convert().context("xgpui-color conversion to linear RGB")
     }
 
+    /// Encoded RGB in `space` plus straight alpha, without clipping. A source
+    /// already encoded in `space` is returned with its exact components.
+    pub fn to_encoded(self, space: RgbSpace) -> Result<(EncodedRgb, f32)> {
+        self.validate()?;
+        let alpha = self.alpha();
+        let exact = match (self, space) {
+            (Self::Srgb([r, g, b, _]), RgbSpace::Srgb) | (Self::DisplayP3([r, g, b, _]), RgbSpace::DisplayP3) => {
+                Some([r, g, b].map(f64::from))
+            }
+            _ => None,
+        };
+        let encoded = match exact {
+            Some(components) => EncodedRgb::new(space, components),
+            None => self.to_linear_rgba(space)?.rgb().encode(),
+        }
+        .context("xgpui-color conversion to encoded RGB")?;
+        ensure!(encoded.components().iter().all(|v| (*v as f32).is_finite()), "color component overflows f32");
+        Ok((encoded, alpha))
+    }
+
     /// Oklch plus straight alpha, which `xgpui_color::Oklch` does not carry.
     /// Hue is normalized to 0..360 and is zero when chroma is exactly zero.
     pub fn to_oklch(self) -> Result<(Oklch, f32)> {
@@ -39,6 +59,38 @@ impl ColorValue {
         }
         .context("xgpui-color conversion to Oklch")?;
         Ok((color, alpha))
+    }
+
+    /// True when every channel lies in the closed RGB cube of `space`.
+    pub fn is_in_gamut(self, space: RgbSpace) -> Result<bool> {
+        Ok(self.to_linear_rgba(space)?.rgb().is_in_gamut())
+    }
+
+    /// Bounded linear RGB in `space`, mapped by `policy`. The source is unchanged;
+    /// already in-gamut colors are returned unmapped. Encode with `.rgb().encode()`.
+    pub fn map_gamut(self, space: RgbSpace, policy: GamutMapping) -> Result<LinearRgba> {
+        self.to_linear_rgba(space)?.map_gamut(space, policy).context("xgpui-color gamut mapping")
+    }
+
+    /// Import encoded RGB without clipping. sRGB and Display P3 keep their encoded
+    /// components; spaces `ColorValue` cannot hold (Rec. 2020, Adobe RGB, …) become
+    /// extended-range [`ColorValue::LinearSrgb`].
+    pub fn from_encoded(color: EncodedRgb, alpha: f32) -> Result<Self> {
+        let value = match color.space() {
+            RgbSpace::Srgb | RgbSpace::DisplayP3 => {
+                let [r, g, b] = narrow(color.components())?;
+                match color.space() {
+                    RgbSpace::Srgb => Self::srgb(r, g, b, alpha),
+                    _ => Self::display_p3(r, g, b, alpha),
+                }
+            }
+            _ => {
+                let linear = color.decode().and_then(|rgb| LinearRgba::new(rgb, alpha.into()));
+                return Self::from_linear_rgba(linear.context("xgpui-color conversion from encoded RGB")?);
+            }
+        };
+        value.validate()?;
+        Ok(value)
     }
 
     /// Import linear RGB without clipping. Display P3 becomes [`ColorValue::DisplayP3`]
@@ -71,7 +123,7 @@ impl ColorValue {
 }
 
 /// Narrow f64 channels to f32, rejecting values that overflow to infinity.
-fn narrow(components: [f64; 3]) -> Result<[f32; 3]> {
+pub(super) fn narrow(components: [f64; 3]) -> Result<[f32; 3]> {
     let narrowed = components.map(|v| v as f32);
     ensure!(narrowed.iter().all(|v| v.is_finite()), "color component overflows f32");
     Ok(narrowed)

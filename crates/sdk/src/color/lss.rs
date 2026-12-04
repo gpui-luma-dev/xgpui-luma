@@ -17,7 +17,13 @@ impl From<crate::style::lss::Color> for ColorValue {
 mod tests {
     use crate::style::lss::{Color, RgbSpace};
 
-    use crate::color::{ColorValue, GamutMapping, gpui_bridge::to_rgba};
+    use crate::color::{ColorValue, gpui_bridge::to_rgba};
+    use xgpui_color::GamutMapping;
+
+    /// Unclamped encoded RGB in `space`, as f32.
+    fn encoded(color: ColorValue, space: xgpui_color::RgbSpace) -> [f32; 3] {
+        color.to_encoded(space).expect("converts").0.components().map(|v| v as f32)
+    }
 
     fn rgba(color: ColorValue) -> [f32; 4] {
         let c = to_rgba(color, GamutMapping::CssLocalMinde).expect("maps");
@@ -76,9 +82,10 @@ mod tests {
     #[test]
     fn srgb_colors_round_trip_closely() {
         for (what, lss, native) in samples().into_iter().filter(|(what, ..)| what.starts_with("srgb ")) {
-            let converted = ColorValue::from(lss).to_srgba_unclamped().expect("converts");
-            let original = native.to_srgba_unclamped().expect("converts");
-            let [a, b] = [converted, original].map(|c| [c.red, c.green, c.blue, c.alpha]);
+            let [a, b] = [ColorValue::from(lss), native].map(|c| {
+                let [r, g, b] = encoded(c, xgpui_color::RgbSpace::Srgb);
+                [r, g, b, c.alpha()]
+            });
             assert!(near(a, b, 1e-4), "{what}: {a:?} vs {b:?}");
         }
     }
@@ -89,14 +96,8 @@ mod tests {
     #[test]
     fn wide_gamut_colors_keep_their_gamut() {
         let inside = |c: [f32; 3]| c.iter().all(|v| (-1e-3..=1.0 + 1e-3).contains(v));
-        let srgb = |c: ColorValue| {
-            let c = c.to_srgba_unclamped().expect("converts");
-            [c.red, c.green, c.blue]
-        };
-        let p3 = |c: ColorValue| {
-            let c = c.to_display_p3_unclamped().expect("converts");
-            [c.red, c.green, c.blue]
-        };
+        let srgb = |c: ColorValue| encoded(c, xgpui_color::RgbSpace::Srgb);
+        let p3 = |c: ColorValue| encoded(c, xgpui_color::RgbSpace::DisplayP3);
         for (what, lss, native) in samples() {
             let converted = ColorValue::from(lss);
             assert_eq!(inside(srgb(converted)), inside(srgb(native)), "{what} in sRGB");

@@ -25,7 +25,6 @@ lucide-svg-static.workspace = true
 serde = { workspace = true, features = ["derive"] }
 ttf-parser = "0.25"
 web-time = "1.1"
-palette.workspace = true
 xgpui-color.workspace = true
 smallvec.workspace = true
 toml.workspace = true

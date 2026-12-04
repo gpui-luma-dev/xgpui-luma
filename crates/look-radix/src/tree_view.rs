@@ -30,7 +30,7 @@ impl TreeViewTheme for RadixTreeViewTheme {
     fn drag_preview_shadow(&self) -> Vec<gpui::BoxShadow> {
         self.look
             .common_stylesheet()
-            .theme_tokens(self.look.mode(), xgpui_luma::color::GamutMapping::CssLocalMinde)
+            .theme_tokens(self.look.mode(), xgpui_color::GamutMapping::CssLocalMinde)
             .map(|tokens| tokens.elevation.drag_preview.to_box_shadows())
             .unwrap_or_default()
     }

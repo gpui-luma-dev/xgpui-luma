@@ -1,6 +1,7 @@
 mod metrics;
 mod parse;
 
+use xgpui_color::GamutMapping;
 use std::collections::BTreeMap;
 
 use anyhow::{Context as _, Result, anyhow};
@@ -8,7 +9,7 @@ use gpui::Hsla;
 
 pub use parse::{CssMode, CssTokenCatalog, parse_css_catalog};
 
-use xgpui_luma::color::{ColorValue, GamutMapping, gpui_bridge};
+use xgpui_luma::color::{ColorValue, gpui_bridge};
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CssTokenMap {

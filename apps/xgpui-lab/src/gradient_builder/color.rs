@@ -1,8 +1,9 @@
-use gpui::{Hsla, hsla};
-use palette::{FromColor, Hsl, Mix, Srgba};
+use xgpui_color::RgbSpace;
+use gpui::{Hsla, Rgba};
+use xgpui_luma::color::gpui_bridge::{preview_hsla, preview_rgba};
 
 use super::paint::GradientType;
-use xgpui_luma::color::{ColorValue, Gamut};
+use xgpui_luma::color::ColorValue;
 
 #[allow(dead_code)]
 pub fn parse_hex_color(raw: &str) -> Option<Hsla> {
@@ -12,22 +13,24 @@ pub fn parse_hex_color(raw: &str) -> Option<Hsla> {
             let r = u8::from_str_radix(&hex[0..1].repeat(2), 16).ok()?;
             let g = u8::from_str_radix(&hex[1..2].repeat(2), 16).ok()?;
             let b = u8::from_str_radix(&hex[2..3].repeat(2), 16).ok()?;
-            Srgba::new(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0)
+            Rgba { r: r as f32 / 255.0, g: g as f32 / 255.0, b: b as f32 / 255.0, a: 1.0 }
         }
         6 => {
             let r = u8::from_str_radix(&hex[0..2], 16).ok()?;
             let g = u8::from_str_radix(&hex[2..4], 16).ok()?;
             let b = u8::from_str_radix(&hex[4..6], 16).ok()?;
-            Srgba::new(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0)
+            Rgba { r: r as f32 / 255.0, g: g as f32 / 255.0, b: b as f32 / 255.0, a: 1.0 }
         }
         _ => return None,
     };
-    Some(srgba_to_hsla(rgba))
+    Some(preview_hsla(rgba))
 }
 
 pub fn interpolate_rgb(start: Hsla, end: Hsla, t: f32) -> Hsla {
-    let mixed = hsla_to_srgba(start).mix(hsla_to_srgba(end), t.clamp(0.0, 1.0));
-    srgba_to_hsla(mixed)
+    let t = t.clamp(0.0, 1.0);
+    let (a, b) = (preview_rgba(start), preview_rgba(end));
+    let lerp = |x: f32, y: f32| x + (y - x) * t;
+    preview_hsla(Rgba { r: lerp(a.r, b.r), g: lerp(a.g, b.g), b: lerp(a.b, b.b), a: lerp(a.a, b.a) })
 }
 
 pub fn format_percent(position: f32) -> String {
@@ -38,12 +41,14 @@ pub fn format_percent(position: f32) -> String {
 /// CSS (e.g. `color(display-p3 1 0 0)`) so wide colors are not clipped.
 pub fn format_css_color(color: ColorValue) -> String {
     match color {
-        ColorValue::Srgb(c) if color.is_in_gamut(Gamut::Srgb).unwrap_or(false) && c.alpha >= 1.0 => format!(
-            "#{:02x}{:02x}{:02x}",
-            (c.red * 255.0).round() as u8,
-            (c.green * 255.0).round() as u8,
-            (c.blue * 255.0).round() as u8,
-        ),
+        ColorValue::Srgb([r, g, b, alpha]) if color.is_in_gamut(RgbSpace::Srgb).unwrap_or(false) && alpha >= 1.0 => {
+            format!(
+                "#{:02x}{:02x}{:02x}",
+                (r * 255.0).round() as u8,
+                (g * 255.0).round() as u8,
+                (b * 255.0).round() as u8
+            )
+        }
         _ => color.to_css().unwrap_or_else(|_| "transparent".into()),
     }
 }
@@ -83,16 +88,6 @@ pub fn format_css_gradient(gradient_type: GradientType, stops: &[(f32, ColorValu
         GradientType::Radial => format_css_radial_gradient(stops),
         GradientType::Conic => format_css_conic_gradient(stops, rotation_deg),
     }
-}
-
-fn hsla_to_srgba(color: Hsla) -> Srgba {
-    let rgb = color.to_rgb();
-    Srgba::new(rgb.r, rgb.g, rgb.b, color.a)
-}
-
-fn srgba_to_hsla(rgba: Srgba) -> Hsla {
-    let hsl: Hsl = Hsl::from_color(rgba);
-    hsla(hsl.hue.into_positive_degrees() / 360.0, hsl.saturation, hsl.lightness, rgba.alpha)
 }
 
 #[cfg(test)]

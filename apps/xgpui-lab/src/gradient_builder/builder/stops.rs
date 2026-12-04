@@ -9,10 +9,10 @@
 //! slider track ↔ renderers); nothing here maps them to a gamut. The pickers
 //! edit over Display P3, so stops can be wider than sRGB.
 
+use xgpui_color::RgbSpace;
 use super::*;
 
 use gpui::{App, Focusable, Window};
-use xgpui_luma::color::Gamut;
 
 use crate::color_stop_list::{ColorStopListBuilder, ColorStopListEvent, HeaderActions, StopData, StopKey};
 
@@ -23,7 +23,7 @@ impl GradientBuilder {
             .positioned_stops(std::iter::empty())
             .count_limits(STOP_LIMITS.0, STOP_LIMITS.1)
             .header_actions(HeaderActions::ALL)
-            .edit_gamut(Gamut::DisplayP3)
+            .edit_gamut(RgbSpace::DisplayP3)
             .spawn(cx)
     }
 

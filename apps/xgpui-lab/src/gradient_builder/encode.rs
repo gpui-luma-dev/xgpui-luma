@@ -11,8 +11,9 @@
 //! interpolation math). A P3-encoded `Hsla` is created only here and only for
 //! P3 consumers; it must never be passed to a GPUI paint.
 
+use xgpui_color::GamutMapping;
 use gpui::Hsla;
-use xgpui_luma::color::{ColorValue, GamutMapping, gpui_bridge};
+use xgpui_luma::color::{ColorValue, gpui_bridge};
 
 use super::paint::{ControlPoint, PaintPoint};
 
@@ -37,13 +38,11 @@ impl OutputSpace {
 /// Encoded RGBA (straight alpha) in `space`, bounded to its gamut. Invalid
 /// sources encode as transparent, as SDK swatches do.
 pub(crate) fn encode_rgba(color: ColorValue, space: OutputSpace) -> [f32; 4] {
-    let encoded = match space {
-        OutputSpace::Srgb => color.to_srgba_fallback(OUTPUT_MAPPING).map(|c| [c.red, c.green, c.blue, c.alpha]),
-        OutputSpace::DisplayP3 => {
-            color.to_display_p3_fallback(OUTPUT_MAPPING).map(|c| [c.red, c.green, c.blue, c.alpha])
-        }
+    let space = match space {
+        OutputSpace::Srgb => xgpui_color::RgbSpace::Srgb,
+        OutputSpace::DisplayP3 => xgpui_color::RgbSpace::DisplayP3,
     };
-    encoded.unwrap_or([0.0; 4])
+    crate::color_rgb::mapped_rgba(color, space, OUTPUT_MAPPING).unwrap_or([0.0; 4])
 }
 
 /// [`encode_rgba`] in the paint layer's `Hsla` carrier.

@@ -18,7 +18,7 @@ gpui.workspace = true
 xgpui-luma.workspace = true
 anyhow.workspace = true
 tiny-skia.workspace = true
-palette.workspace = true
+xgpui-color.workspace = true
 image.workspace = true
 smallvec.workspace = true
 

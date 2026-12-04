@@ -1,3 +1,4 @@
+use xgpui_color::RgbSpace;
 use gpui::RenderImage;
 use xgpui_luma::color::ColorValue;
 
@@ -19,20 +20,22 @@ impl ImageAdjustments {
     /// Saturation never rises above 100% unless the source already did.
     /// Neutral settings return the source unchanged (space and components).
     pub fn adjust_color(self, color: ColorValue) -> ColorValue {
-        use crate::color_stop::hsl::{hsl_to_rgb, rgb_to_hsl};
+        use xgpui_color::Hsl;
         if self.is_neutral() {
             return color;
         }
-        let Ok(p3) = color.to_display_p3_unclamped() else {
-            return color;
+        let adjust = || -> anyhow::Result<ColorValue> {
+            let (p3, alpha) = color.to_encoded(RgbSpace::DisplayP3)?;
+            // Extended-range HSL over the P3-encoded values (no clipping).
+            let [hue, original, lightness] = p3.to_hsl()?.components();
+            let muted = original.clamp(0.0, 1.0);
+            let vibrance = f64::from(self.vibrance.clamp(-100.0, 100.0)) / 100.0;
+            let mut saturation = original + vibrance * muted * (1.0 - muted);
+            saturation *= 1.0 + f64::from(self.saturation.clamp(-100.0, 100.0)) / 100.0;
+            let hsl = Hsl::new(RgbSpace::DisplayP3, hue, saturation.clamp(0.0, original.max(1.0)), lightness)?;
+            ColorValue::from_encoded(hsl.to_rgb()?, alpha)
         };
-        // Extended-range HSL over the P3-encoded values (no clipping).
-        let [hue, original, lightness] = rgb_to_hsl([p3.red, p3.green, p3.blue]);
-        let muted = original.clamp(0.0, 1.0);
-        let mut saturation = original + self.vibrance.clamp(-100.0, 100.0) / 100.0 * muted * (1.0 - muted);
-        saturation *= 1.0 + self.saturation.clamp(-100.0, 100.0) / 100.0;
-        let [r, g, b] = hsl_to_rgb([hue, saturation.clamp(0.0, original.max(1.0)), lightness]);
-        ColorValue::display_p3(r, g, b, p3.alpha)
+        adjust().unwrap_or(color)
     }
 }
 
@@ -61,7 +64,6 @@ pub fn save_preview_png(source: &RenderImage, path: &std::path::Path) -> anyhow:
 #[cfg(test)]
 mod tests {
     use super::*;
-    use xgpui_luma::color::Gamut;
 
     #[test]
     fn png_export_writes_straight_rgba_pixels() {
@@ -77,8 +79,7 @@ mod tests {
     }
 
     fn p3(color: ColorValue) -> [f32; 4] {
-        let c = color.to_display_p3_unclamped().unwrap();
-        [c.red, c.green, c.blue, c.alpha]
+        crate::color_rgb::encoded_rgba(color, RgbSpace::DisplayP3).unwrap()
     }
 
     #[test]
@@ -98,7 +99,7 @@ mod tests {
     #[test]
     fn vibrance_boosts_muted_colors_and_preserves_saturated_colors() {
         let settings = ImageAdjustments { saturation: 0.0, vibrance: 100.0 };
-        let chroma = |c: ColorValue| c.to_oklcha_unclamped().unwrap().chroma;
+        let chroma = |c: ColorValue| c.to_oklch().unwrap().0.components()[1];
         let muted = ColorValue::display_p3(0.5, 0.4, 0.45, 1.0);
         assert!(chroma(settings.adjust_color(muted)) > chroma(muted) + 0.01);
         let saturated = ColorValue::display_p3(1.0, 0.0, 0.0, 1.0);
@@ -111,11 +112,11 @@ mod tests {
         // +100% saturation of sRGB red lands on P3 red, outside sRGB.
         let boosted =
             ImageAdjustments { saturation: 100.0, vibrance: 0.0 }.adjust_color(ColorValue::srgb(1.0, 0.0, 0.0, 1.0));
-        assert!(!boosted.is_in_gamut(Gamut::Srgb).unwrap());
-        assert!(boosted.is_in_gamut(Gamut::DisplayP3).unwrap());
+        assert!(!boosted.is_in_gamut(RgbSpace::Srgb).unwrap());
+        assert!(boosted.is_in_gamut(RgbSpace::DisplayP3).unwrap());
         // Already-wide colors are not pulled back to 100% by a boost.
         let wide = ColorValue::oklch(0.65, 0.4, 145.0, 1.0);
         let boosted = ImageAdjustments { saturation: 10.0, vibrance: 50.0 }.adjust_color(wide);
-        assert!(!boosted.is_in_gamut(Gamut::DisplayP3).unwrap());
+        assert!(!boosted.is_in_gamut(RgbSpace::DisplayP3).unwrap());
     }
 }

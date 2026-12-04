@@ -1,5 +1,6 @@
+use xgpui_color::GamutMapping;
 use gpui::Hsla;
-use xgpui_luma::color::{ColorValue, GamutMapping, gpui_bridge};
+use xgpui_luma::color::{ColorValue, gpui_bridge};
 
 /// Project only the Studio readout; the model retains its original source.
 pub(crate) fn preview_color(color: ColorValue) -> Hsla {

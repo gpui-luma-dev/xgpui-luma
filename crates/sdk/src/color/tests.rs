@@ -1,5 +1,21 @@
 use super::*;
 use super::gpui_bridge::{SrgbRenderCache, from_hsla, to_hsla, to_rgba};
+use xgpui_color::{GamutMapping, RgbSpace};
+
+/// Bounded encoded RGB plus alpha in `space`, as f32.
+fn mapped(source: ColorValue, space: RgbSpace, policy: GamutMapping) -> [f32; 4] {
+    let linear = source.map_gamut(space, policy).unwrap();
+    let [r, g, b] = linear.rgb().encode().unwrap().components().map(|v| v as f32);
+    [r, g, b, linear.alpha() as f32]
+}
+
+fn encoded(source: ColorValue, space: RgbSpace) -> [f64; 3] {
+    source.to_encoded(space).unwrap().0.components()
+}
+
+fn chroma(source: ColorValue) -> f64 {
+    source.to_oklch().unwrap().0.components()[1]
+}
 
 #[test]
 fn persistence_preserves_source_space_and_extended_components() {
@@ -14,7 +30,7 @@ fn persistence_preserves_source_space_and_extended_components() {
         let restored: ColorValue = toml::from_str(&text).unwrap();
         assert_eq!(restored.components(), source.components());
         let before = source.components();
-        let _preview = source.to_srgba_fallback(GamutMapping::CssLocalMinde).unwrap();
+        let _preview = mapped(source, RgbSpace::Srgb, GamutMapping::CssLocalMinde);
         assert_eq!(source.components(), before);
     }
     let encoded = toml::to_string(&colors[0]).unwrap();
@@ -24,17 +40,17 @@ fn persistence_preserves_source_space_and_extended_components() {
 #[test]
 fn p3_red_is_retained_beyond_srgb() {
     let source = ColorValue::display_p3(1.0, 0.0, 0.0, 0.4);
-    assert!(source.is_in_gamut(Gamut::DisplayP3).unwrap());
-    assert!(!source.is_in_gamut(Gamut::Srgb).unwrap());
-    let extended = source.to_srgba_unclamped().unwrap();
-    assert!(extended.red > 1.0);
-    assert!(extended.green < 0.0);
-    let clipped = source.to_srgba_fallback(GamutMapping::Clip).unwrap();
-    let mapped = source.to_srgba_fallback(GamutMapping::CssLocalMinde).unwrap();
-    assert_eq!(mapped.alpha, 0.4);
-    assert!(mapped.green > clipped.green);
-    for v in [mapped.red, mapped.green, mapped.blue] {
-        assert!((0.0..=1.0).contains(&v));
+    assert!(source.is_in_gamut(RgbSpace::DisplayP3).unwrap());
+    assert!(!source.is_in_gamut(RgbSpace::Srgb).unwrap());
+    let [red, green, _] = encoded(source, RgbSpace::Srgb);
+    assert!(red > 1.0);
+    assert!(green < 0.0);
+    let clipped = mapped(source, RgbSpace::Srgb, GamutMapping::Clip);
+    let minde = mapped(source, RgbSpace::Srgb, GamutMapping::CssLocalMinde);
+    assert_eq!(minde[3], 0.4);
+    assert!(minde[1] > clipped[1]);
+    for v in &minde[..3] {
+        assert!((0.0..=1.0).contains(v));
     }
     assert_eq!(source, ColorValue::display_p3(1.0, 0.0, 0.0, 0.4));
 }
@@ -42,9 +58,8 @@ fn p3_red_is_retained_beyond_srgb() {
 #[test]
 fn in_gamut_srgb_is_unchanged_by_either_policy() {
     let source = ColorValue::srgb(0.2, 0.4, 0.7, 0.3);
-    for policy in [GamutMapping::Clip, GamutMapping::CssLocalMinde] {
-        let result = source.to_srgba_fallback(policy).unwrap();
-        assert_eq!(result, Srgba::new(0.2, 0.4, 0.7, 0.3));
+    for policy in [GamutMapping::Clip, GamutMapping::ReduceChroma, GamutMapping::CssLocalMinde] {
+        assert!(source.is_in_gamut(RgbSpace::Srgb).unwrap());
         let gpui = to_rgba(source, policy).unwrap();
         assert_eq!([gpui.r, gpui.g, gpui.b, gpui.a], [0.2, 0.4, 0.7, 0.3]);
     }
@@ -62,10 +77,9 @@ fn linear_rgb_is_encoded_only_at_the_bridge() {
 fn hue_units_and_achromatic_source_hue_survive() {
     let source = ColorValue::oklch(0.6, 0.1, 30.0, 1.0);
     let wrapped = ColorValue::oklch(0.6, 0.1, 390.0, 1.0);
-    let a = source.to_srgba_unclamped().unwrap();
-    let b = wrapped.to_srgba_unclamped().unwrap();
-    assert!((a.red - b.red).abs() < 0.00001);
-    assert!((a.green - b.green).abs() < 0.00001);
+    let a = encoded(source, RgbSpace::Srgb);
+    let b = encoded(wrapped, RgbSpace::Srgb);
+    assert!(a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.00001));
     let gray = ColorValue::oklch(0.6, 0.0, 275.0, 1.0);
     let text = toml::to_string(&gray).unwrap();
     let restored: ColorValue = toml::from_str(&text).unwrap();
@@ -80,26 +94,26 @@ fn hue_units_and_achromatic_source_hue_survive() {
 fn mapping_lightness_extremes_preserves_alpha() {
     for (lightness, expected) in [(-0.1, 0.0), (1.1, 1.0)] {
         let source = ColorValue::oklch(lightness, 0.3, 90.0, 0.2);
-        let result = source.to_srgba_fallback(GamutMapping::CssLocalMinde).unwrap();
-        assert_eq!(result, Srgba::new(expected, expected, expected, 0.2));
+        let result = mapped(source, RgbSpace::Srgb, GamutMapping::CssLocalMinde);
+        assert_eq!(result, [expected, expected, expected, 0.2]);
     }
 }
 
 #[test]
 fn css_local_minde_matches_independent_f64_reference_samples() {
     // Evaluated independently using the published Oklab matrices and CSS §14.2.2
-    // pseudocode in f64. A tolerance accommodates Palette's f32 conversion matrices.
+    // pseudocode in f64. Run against xgpui-color's implementation.
     let samples = [
         ([0.7, 0.3, 30.0], [1.0, 0.34513507, 0.2645751]),
         ([0.6, 0.3, 145.0], [0.0, 0.6236596, 0.0]),
         ([0.8, 0.25, 280.0], [0.6822987, 0.7073379, 1.0]),
     ];
     for ([l, c, h], expected) in samples {
-        let result = ColorValue::oklch(l, c, h, 0.7).to_srgba_fallback(GamutMapping::CssLocalMinde).unwrap();
-        for (actual, expected) in [result.red, result.green, result.blue].into_iter().zip(expected) {
+        let result = mapped(ColorValue::oklch(l, c, h, 0.7), RgbSpace::Srgb, GamutMapping::CssLocalMinde);
+        for (actual, expected) in result[..3].iter().zip(expected) {
             assert!((actual - expected).abs() < 0.001, "{l}/{c}/{h}: {actual} != {expected}");
         }
-        assert_eq!(result.alpha, 0.7);
+        assert_eq!(result[3], 0.7);
     }
 }
 
@@ -141,57 +155,61 @@ fn cache_reuses_source_and_separates_space_alpha_and_policy() {
 }
 
 #[test]
-fn editor_hsl_bridge_retains_achromatic_hue_and_turn_endpoint() {
-    for hue in [0.0, 30.0, 360.0] {
-        for lightness in [0.0, 0.5, 1.0] {
-            let color = palette::Hsla::new(hue, 0.0, lightness, 0.4);
-            let preview = gpui_bridge::from_palette_hsla(color);
-            assert_eq!(preview.h, hue / 360.0);
-            let restored = gpui_bridge::to_palette_hsla(preview);
-            assert_eq!(restored, color);
-        }
-    }
-}
-
-#[test]
-fn display_p3_fallback_keeps_p3_sources_exact_and_maps_wider_sources() {
-    // In-gamut P3, including P3-only red, is returned with its exact components.
+fn display_p3_mapping_keeps_p3_sources_exact_and_maps_wider_sources() {
+    // In-gamut P3, including P3-only red, keeps its exact encoded components.
     let p3_red = ColorValue::display_p3(1.0, 0.0, 0.0, 0.4);
+    assert_eq!(encoded(p3_red, RgbSpace::DisplayP3), [1.0, 0.0, 0.0]);
     for policy in [GamutMapping::Clip, GamutMapping::CssLocalMinde] {
-        assert_eq!(p3_red.to_display_p3_fallback(policy).unwrap(), DisplayP3Color::new(1.0, 0.0, 0.0, 0.4));
+        let [r, g, b, a] = mapped(p3_red, RgbSpace::DisplayP3, policy);
+        assert!((r - 1.0).abs() < 1e-6 && g.abs() < 1e-6 && b.abs() < 1e-6 && a == 0.4, "{policy:?}");
     }
     // sRGB red lies inside P3: no mapping, just a primaries conversion.
-    let srgb_red = ColorValue::srgb(1.0, 0.0, 0.0, 1.0).to_display_p3_fallback(GamutMapping::CssLocalMinde).unwrap();
-    assert!(srgb_red.red < 1.0 && srgb_red.green > 0.0, "{srgb_red:?}");
-    let back = ColorValue::DisplayP3(srgb_red).to_srgba_unclamped().unwrap();
-    assert!((back.red - 1.0).abs() < 1e-4 && back.green.abs() < 1e-4 && back.blue.abs() < 1e-4);
+    let srgb_red = encoded(ColorValue::srgb(1.0, 0.0, 0.0, 1.0), RgbSpace::DisplayP3);
+    assert!(srgb_red[0] < 1.0 && srgb_red[1] > 0.0, "{srgb_red:?}");
+    let [r, g, b] = srgb_red.map(|v| v as f32);
+    let back = encoded(ColorValue::display_p3(r, g, b, 1.0), RgbSpace::Srgb);
+    assert!((back[0] - 1.0).abs() < 1e-4 && back[1].abs() < 1e-4 && back[2].abs() < 1e-4);
     // Rec. 2020-like chroma beyond P3 is bounded into the P3 cube by either policy.
     let wide = ColorValue::oklch(0.65, 0.4, 145.0, 1.0);
-    assert!(!wide.is_in_gamut(Gamut::DisplayP3).unwrap());
+    assert!(!wide.is_in_gamut(RgbSpace::DisplayP3).unwrap());
     for policy in [GamutMapping::Clip, GamutMapping::CssLocalMinde] {
-        let mapped = wide.to_display_p3_fallback(policy).unwrap();
-        for v in [mapped.red, mapped.green, mapped.blue] {
-            assert!((0.0..=1.0).contains(&v), "{policy:?}: {mapped:?}");
-        }
+        let result = mapped(wide, RgbSpace::DisplayP3, policy);
+        assert!(result[..3].iter().all(|v| (0.0..=1.0).contains(v)), "{policy:?}: {result:?}");
     }
     // Unclamped conversion retains channels outside P3; the source is untouched.
-    let unclamped = wide.to_display_p3_unclamped().unwrap();
-    assert!([unclamped.red, unclamped.green, unclamped.blue].iter().any(|v| !(0.0..=1.0).contains(v)));
+    assert!(encoded(wide, RgbSpace::DisplayP3).iter().any(|v| !(0.0..=1.0).contains(v)));
     assert_eq!(wide, ColorValue::oklch(0.65, 0.4, 145.0, 1.0));
 }
 
 #[test]
-fn display_p3_fallback_retains_more_chroma_than_srgb_fallback() {
+fn display_p3_mapping_retains_more_chroma_than_srgb_mapping() {
     let source = ColorValue::display_p3(0.0, 1.0, 0.0, 1.0);
-    let srgb = ColorValue::Srgb(source.to_srgba_fallback(GamutMapping::CssLocalMinde).unwrap());
-    let p3 = ColorValue::DisplayP3(source.to_display_p3_fallback(GamutMapping::CssLocalMinde).unwrap());
-    let chroma = |c: ColorValue| c.to_oklcha_unclamped().unwrap().chroma;
-    assert!(chroma(p3) > chroma(srgb) + 0.02, "{} vs {}", chroma(p3), chroma(srgb));
+    let from = |space: RgbSpace| {
+        ColorValue::from_linear_rgba(source.map_gamut(space, GamutMapping::CssLocalMinde).unwrap()).unwrap()
+    };
+    let (srgb, p3) = (chroma(from(RgbSpace::Srgb)), chroma(from(RgbSpace::DisplayP3)));
+    assert!(p3 > srgb + 0.02, "{p3} vs {srgb}");
+}
+
+#[test]
+fn encoded_import_keeps_srgb_and_p3_and_linearizes_other_spaces() {
+    let cases = [
+        (RgbSpace::Srgb, SourceSpace::Srgb),
+        (RgbSpace::DisplayP3, SourceSpace::DisplayP3),
+        (RgbSpace::Rec2020, SourceSpace::LinearSrgb),
+    ];
+    for (space, stored) in cases {
+        let source = ColorValue::oklch(0.7, 0.15, 40.0, 0.5);
+        let (rgb, alpha) = source.to_encoded(space).unwrap();
+        let restored = ColorValue::from_encoded(rgb, alpha).unwrap();
+        assert_eq!(restored.components().0, stored, "{space:?}");
+        assert_eq!(restored.alpha(), 0.5);
+        let expected = adapter_linear_srgb(source);
+        assert_close(adapter_linear_srgb(restored), expected, 1e-5, &format!("{space:?}"));
+    }
 }
 
 /// Sources covering every variant, with extended RGB and out-of-range hue.
-/// Encoded inputs stay nonnegative: palette and xgpui-color decode negative
-/// encoded channels differently (see `xgpui_adapter_decodes_negative_channels_like_css`).
 fn adapter_sources() -> [ColorValue; 5] {
     [
         ColorValue::srgb(1.2, 0.1, 0.4, 0.5),
@@ -208,38 +226,25 @@ fn assert_close(actual: [f64; 3], expected: [f64; 3], tolerance: f64, context: &
 }
 
 fn adapter_linear_srgb(source: ColorValue) -> [f64; 3] {
-    source.to_linear_rgba(xgpui_color::RgbSpace::Srgb).unwrap().rgb().components()
+    source.to_linear_rgba(RgbSpace::Srgb).unwrap().rgb().components()
 }
 
 #[test]
-fn xgpui_adapter_matches_palette_unclamped_conversions() {
-    use palette::{LinSrgba, convert::FromColorUnclamped};
+fn conversions_carry_alpha_and_keep_p3_exact() {
     for source in adapter_sources() {
-        let palette = match source {
-            ColorValue::LinearSrgb(c) => c,
-            _ => LinSrgba::from_color_unclamped(source.to_srgba_unclamped().unwrap()),
-        };
-        let expected = [palette.red, palette.green, palette.blue].map(f64::from);
-        assert_close(adapter_linear_srgb(source), expected, 1e-4, &format!("{source:?} linear sRGB"));
-        let linear = source.to_linear_rgba(xgpui_color::RgbSpace::Srgb).unwrap();
+        let linear = source.to_linear_rgba(RgbSpace::Srgb).unwrap();
         assert_eq!(linear.alpha() as f32, source.alpha());
-        let oklch = source.to_oklcha_unclamped().unwrap();
-        let (color, alpha) = source.to_oklch().unwrap();
-        let expected = [oklch.l, oklch.chroma, oklch.hue.into_positive_degrees()].map(f64::from);
-        assert_close(color.components(), expected, 1e-3, &format!("{source:?} Oklch"));
+        let (_, alpha) = source.to_oklch().unwrap();
         assert_eq!(alpha, source.alpha());
     }
     // A P3 source encoded back into P3 keeps its exact components.
-    let p3 = ColorValue::display_p3(1.0, 0.0, 0.0, 0.37)
-        .to_linear_rgba(xgpui_color::RgbSpace::DisplayP3)
-        .unwrap();
+    let p3 = ColorValue::display_p3(1.0, 0.0, 0.0, 0.37).to_linear_rgba(RgbSpace::DisplayP3).unwrap();
     assert_close(p3.rgb().encode().unwrap().components(), [1.0, 0.0, 0.0], 1e-6, "P3 red in P3");
 }
 
 #[test]
 fn xgpui_adapter_decodes_negative_channels_like_css() {
-    // CSS Color 4 extended transfer is sign-preserving; palette instead extends
-    // the linear segment (-0.1 / 12.92 ≈ -0.00774).
+    // CSS Color 4 extended transfer is sign-preserving.
     let [_, green, _] = adapter_linear_srgb(ColorValue::srgb(1.2, -0.1, 0.4, 1.0));
     let css = -((0.1_f64 + 0.055) / 1.055).powf(2.4);
     assert!((green - css).abs() < 1e-6, "{green} vs {css}");
@@ -247,7 +252,6 @@ fn xgpui_adapter_decodes_negative_channels_like_css() {
 
 #[test]
 fn xgpui_adapter_round_trips_and_picks_source_space() {
-    use xgpui_color::RgbSpace;
     let cases = [
         (RgbSpace::Srgb, SourceSpace::LinearSrgb),
         (RgbSpace::DisplayP3, SourceSpace::DisplayP3),
@@ -277,7 +281,7 @@ fn xgpui_adapter_round_trips_and_picks_source_space() {
 
 #[test]
 fn xgpui_adapter_rejects_unrepresentable_values() {
-    use xgpui_color::{LinearRgb, LinearRgba, Oklch, RgbSpace};
+    use xgpui_color::{LinearRgb, LinearRgba, Oklch};
     let huge = LinearRgba::new(LinearRgb::new(RgbSpace::Srgb, [1e300, 0.0, 0.0]).unwrap(), 1.0).unwrap();
     assert!(ColorValue::from_linear_rgba(huge).is_err());
     let oklch = Oklch::new(0.5, 0.1, 30.0).unwrap();

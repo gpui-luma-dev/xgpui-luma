@@ -263,23 +263,15 @@ impl StopModel {
 /// space, so P3 stops are never clipped to sRGB here.
 pub(crate) fn mix_colors(a: ColorValue, b: ColorValue, t: f32) -> ColorValue {
     let lerp = |x: f32, y: f32| x + (y - x) * t;
+    let mix = |a: [f32; 4], b: [f32; 4]| std::array::from_fn::<f32, 4, _>(|i| lerp(a[i], b[i]));
     if let (ColorValue::Srgb(a), ColorValue::Srgb(b)) = (a, b) {
-        return ColorValue::srgb(
-            lerp(a.red, b.red),
-            lerp(a.green, b.green),
-            lerp(a.blue, b.blue),
-            lerp(a.alpha, b.alpha),
-        );
+        return ColorValue::Srgb(mix(a, b));
     }
-    let (Ok(pa), Ok(pb)) = (a.to_display_p3_unclamped(), b.to_display_p3_unclamped()) else {
+    let p3 = |c| crate::color_rgb::encoded_rgba(c, xgpui_color::RgbSpace::DisplayP3);
+    let (Ok(pa), Ok(pb)) = (p3(a), p3(b)) else {
         return a;
     };
-    ColorValue::display_p3(
-        lerp(pa.red, pb.red),
-        lerp(pa.green, pb.green),
-        lerp(pa.blue, pb.blue),
-        lerp(pa.alpha, pb.alpha),
-    )
+    ColorValue::DisplayP3(mix(pa, pb))
 }
 
 #[cfg(test)]
@@ -413,7 +405,7 @@ mod tests {
         let key = model.add(None).unwrap();
         let color = model.get(key).unwrap().color;
         assert_eq!(color, ColorValue::display_p3(1.0, 0.0, 0.0, 1.0));
-        assert!(!color.is_in_gamut(xgpui_luma::color::Gamut::Srgb).unwrap());
+        assert!(!color.is_in_gamut(xgpui_color::RgbSpace::Srgb).unwrap());
         // Two sRGB stops keep producing sRGB.
         assert!(matches!(mix_colors(gray(0.0), gray(1.0), 0.5), ColorValue::Srgb(_)));
     }

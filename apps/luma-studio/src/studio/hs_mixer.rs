@@ -42,8 +42,8 @@ pub fn derive_palette_hs_color_overrides(
         return Ok(HashMap::new());
     }
 
-    let source = primary.to_oklcha_unclamped()?;
-    let base = BaseHueChroma { hue: source.hue.into_raw_degrees(), chroma: source.chroma };
+    let [_, chroma, hue] = primary.to_oklch()?.0.components().map(|v| v as f32);
+    let base = BaseHueChroma { hue, chroma };
     let hue = adjusted_hue(base.hue, palette_hs.temperature_amount);
     let chroma = adjusted_chroma(base.chroma, palette_hs.vividness_amount);
 
@@ -226,9 +226,9 @@ mod tests {
             &ThemePaletteHsOverride { active: true, vividness_amount: 0.0, temperature_amount: 0.0 },
         )
         .unwrap();
-        let generated = overrides["--primary"].to_oklcha_unclamped().unwrap();
-        assert_eq!(generated.chroma, 0.345678);
-        assert!(!overrides["--primary"].is_in_gamut(xgpui_luma::color::Gamut::Srgb).unwrap());
+        let generated = overrides["--primary"].to_oklch().unwrap().0.components()[1] as f32;
+        assert_eq!(generated, 0.345678);
+        assert!(!overrides["--primary"].is_in_gamut(xgpui_color::RgbSpace::Srgb).unwrap());
     }
 
     #[test]

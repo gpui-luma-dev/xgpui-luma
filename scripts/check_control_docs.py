@@ -128,7 +128,7 @@ def main():
         package = Path(directory)
         manifest = ['[package]', 'name = "luma-control-doc-check"', 'version = "0.0.0"',
                     'edition = "2024"', '[dependencies]']
-        for name in ["gpui", "gpui_platform"]:
+        for name in ["gpui", "gpui_platform", "xgpui-color"]:
             spec = dependencies[name]
             fields = [f'package = {json.dumps(spec["name"])}',
                       f'version = {json.dumps(spec["req"])}',

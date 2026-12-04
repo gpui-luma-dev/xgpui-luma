@@ -1,5 +1,6 @@
+use xgpui_color::GamutMapping;
 use gpui::{BoxShadow, Hsla, point, px};
-use crate::color::{ColorValue, GamutMapping, gpui_bridge::SrgbRenderCache};
+use crate::color::{ColorValue, gpui_bridge::SrgbRenderCache};
 use anyhow::{Context as _, Result};
 use serde::{Serialize, Deserialize};
 use std::{

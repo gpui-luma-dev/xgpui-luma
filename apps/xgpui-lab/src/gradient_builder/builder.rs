@@ -969,10 +969,11 @@ mod tests {
     fn p3_colors_stay_unclipped_from_controls_to_shader_inputs() {
         use crate::color_stop_list::ColorStopListEvent;
         use super::super::encode::{OutputSpace, encode_points, encode_rgba};
-        use xgpui_luma::color::{ColorValue, Gamut};
+        use xgpui_color::RgbSpace;
+        use xgpui_luma::color::ColorValue;
 
         let p3_red = ColorValue::display_p3(1.0, 0.0, 0.0, 1.0);
-        assert!(!p3_red.is_in_gamut(Gamut::Srgb).unwrap());
+        assert!(!p3_red.is_in_gamut(RgbSpace::Srgb).unwrap());
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
         let (view, cx) = app.add_window_view(|_, cx| GradientBuilder::new(Look::built_in().into(), cx));
@@ -1141,7 +1142,8 @@ mod tests {
     #[test]
     fn mesh_background_is_a_color_stop_that_follows_tab_swaps() {
         use crate::color_stop::ColorStopEvent;
-        use xgpui_luma::color::{ColorValue, GamutMapping, gpui_bridge};
+        use xgpui_color::GamutMapping;
+        use xgpui_luma::color::{ColorValue, gpui_bridge};
 
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));

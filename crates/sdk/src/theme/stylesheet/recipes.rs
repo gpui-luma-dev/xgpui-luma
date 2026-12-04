@@ -173,7 +173,8 @@ impl FontFeaturesStylesheet {
 
 #[cfg(test)]
 mod tests {
-    use crate::{color::GamutMapping, theme::ThemeMode};
+    use crate::theme::ThemeMode;
+    use xgpui_color::GamutMapping;
     use super::super::CommonStylesheet;
 
     #[test]

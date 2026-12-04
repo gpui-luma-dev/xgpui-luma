@@ -5,13 +5,14 @@
 //! painted in one place, which avoids the corner bleeding and sub-pixel gaps
 //! caused by layered rounded `div`s in GPUI.
 
+use xgpui_color::GamutMapping;
 use gpui::{prelude::*, *};
 
 use crate::checkerboard_paint::{DEFAULT_CHECKERBOARD_SQUARE_SIZE, paint_masked_checkerboard};
 use crate::chrome_tokens::swatch_checkerboard_colors;
 use crate::style::ActiveTheme;
 use xgpui_luma::controls::button::{ButtonRenderModel, ButtonTemplate};
-use xgpui_luma::color::{ColorValue, GamutMapping, gpui_bridge};
+use xgpui_luma::color::{ColorValue, gpui_bridge};
 use crate::size::ColorControlSize;
 
 /// Typed payload for a button-backed color swatch.

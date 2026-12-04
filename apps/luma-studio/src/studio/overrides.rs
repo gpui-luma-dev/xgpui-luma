@@ -366,7 +366,7 @@ mod tests {
             ThemePaletteHslOverride { hue_deg: 10.0, saturation_multiplier: 1.2, lightness_multiplier: 1.0 };
         let adjusted = adjustment.apply(source).unwrap();
         assert_eq!(adjusted.alpha(), source.alpha());
-        assert!(!adjusted.is_in_gamut(xgpui_luma::color::Gamut::Srgb).unwrap());
+        assert!(!adjusted.is_in_gamut(xgpui_color::RgbSpace::Srgb).unwrap());
     }
 
     #[test]
