@@ -105,11 +105,11 @@ This is a documented subset of [CSS Color 4](https://www.w3.org/TR/css-color-4/)
 not a complete CSS parser. Named colors, RGB functions, `none`, relative syntax,
 and expressions are unsupported. Source RGB and Oklch lightness remain extended
 range; invalid alpha/chroma are rejected. Extended HSL percentages in theme
-exports convert to extended sRGB through Palette rather than being clipped.
+exports convert to extended sRGB through `xgpui_color::Hsl` rather than being clipped.
 Bare alpha `50` is invalid: use `50%` or `0.5`.
 
 `to_css` writes the original space/components with round-trip f32 precision.
-HSL inputs become encoded sRGB through Palette, without gamut mapping. Source
+HSL inputs become encoded sRGB through `xgpui_color::Hsl`, without gamut mapping. Source
 CSS formatting does not implement CSSOM serialization or normalize Oklch hue.
 `adjust_ui_lightness` derives Oklch lightness into 0–1, preserving chroma, hue,
 and alpha; it never clips RGB or mutates the original.
@@ -230,7 +230,7 @@ is internal and does not appear in those UI values.
 converts spaces without gamut mapping. `to_hsla` describes a rendering preview.
 Oklch imports retain raw lightness/chroma/hue/alpha, and channel editing does not
 implicitly force the model into sRGB gamut. Gamut indicators remain useful for
-previewing the current display boundary. Lab editor conversion uses Palette with
+previewing the current display boundary. Lab editor conversion uses `xgpui_color::Lab` with
 an explicit D65 white point, exporting extended linear sRGB; this preserves color
 information without mislabeling D65 data as CSS `lab()` (which uses D50).
 
@@ -244,7 +244,7 @@ Paint sampling continues to interpolate the prepared preview stops to preserve
 existing gradient appearance. HSL interpolation uses the shortest hue arc and
 retains the existing half-turn tie (0° ↔ 180° passes through 90°).
 
-HSV and wheel color calculations use Palette. Editor channel bounds and the
+HSV and wheel color calculations use `xgpui-color`. Editor channel bounds and the
 Oklch wheel's existing boundary-chroma reduction remain explicit UI policies.
 Raster fields, rings, and arcs convert prepared previews through the GPUI bridge;
 their encoded-sRGB sampling, coverage, byte order, and premultiplication remain

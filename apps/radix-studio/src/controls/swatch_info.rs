@@ -1,6 +1,6 @@
 //! Palette-step details and equivalent alpha colors over the selected background.
 
-use xgpui_color::{GamutMapping, RgbSpace};
+use xgpui_color::{EncodedRgb, GamutMapping, RgbSpace};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use gpui::{Animation, AnimationExt};
@@ -364,17 +364,14 @@ pub(crate) fn swatch<M: 'static>(
         .spawn(cx)
 }
 
-// Choose the greater black/white contrast from linear sRGB relative luminance.
+// Choose the greater black/white contrast from relative luminance (XYZ Y of the sRGB color).
 fn close_foreground(color: Hsla) -> Hsla {
     let rgb = color.to_rgb();
-    let linear = |channel: f32| {
-        if channel <= 0.04045 {
-            channel / 12.92
-        } else {
-            ((channel + 0.055) / 1.055).powf(2.4)
-        }
-    };
-    let luminance = 0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b);
+    // A GPUI color always decodes; an error would only come from non-finite channels.
+    let luminance = EncodedRgb::new(RgbSpace::Srgb, [rgb.r, rgb.g, rgb.b].map(f64::from))
+        .and_then(EncodedRgb::decode)
+        .and_then(|linear| linear.to_xyz())
+        .map_or(0.0, |xyz| xyz.components()[1]);
     if (luminance + 0.05) / 0.05 >= 1.05 / (luminance + 0.05) {
         gpui::black()
     } else {
