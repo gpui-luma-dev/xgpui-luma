@@ -12,8 +12,8 @@ pub(crate) enum Hero {
     Full(AnyElement),
     /// Visual with a legend column to its right; the legend wraps below when narrow. Chromaticity.
     WithLegend { visual: AnyElement, legend: Legend },
-    /// Two panes side by side, each with its own heading; they wrap below each other when narrow.
-    Compare(ComparePane, ComparePane),
+    /// Panes side by side, each with its own heading; they wrap below each other when narrow.
+    Compare(Vec<ComparePane>),
     /// A visual that owns its geometry, centered at up to `max_width`. Italy photo.
     /// The screen's caption sits under it and the control row centers.
     Fixed { visual: AnyElement, max_width: Pixels },
@@ -39,7 +39,12 @@ impl Hero {
     }
 
     pub fn compare(left: ComparePane, right: ComparePane) -> Self {
-        Self::Compare(left, right)
+        Self::Compare(vec![left, right])
+    }
+
+    /// Like [`Hero::compare`], for three or more panes. Gamut Mapping's three policies.
+    pub fn compare_all(panes: impl IntoIterator<Item = ComparePane>) -> Self {
+        Self::Compare(panes.into_iter().collect())
     }
 
     /// `caption` is placed under a fixed visual; the other heroes leave it to the screen.
@@ -56,12 +61,16 @@ impl Hero {
                 .gap(metrics.part_gap)
                 .child(div().flex_1().min_w(metrics.hero_min_width).child(visual))
                 .child(legend.render(look, metrics)),
-            Self::Compare(left, right) => div()
-                .flex()
-                .flex_wrap()
-                .gap(metrics.section_gap)
-                .child(left.render(look, metrics).flex_1().flex_basis(px(0.)).min_w(metrics.hero_min_width))
-                .child(right.render(look, metrics).flex_1().flex_basis(px(0.)).min_w(metrics.hero_min_width)),
+            Self::Compare(panes) => {
+                // Two panes keep the hero minimum; more panes share two panes' worth so
+                // three still sit on one row at the usual window width.
+                let min_width = metrics.hero_min_width * (2.0 / panes.len().max(2) as f32);
+                div().flex().flex_wrap().gap(metrics.section_gap).children(
+                    panes
+                        .into_iter()
+                        .map(|pane| pane.render(look, metrics).flex_1().flex_basis(px(0.)).min_w(min_width)),
+                )
+            }
             Self::Stage(pane) => pane.render(look, metrics).w_full(),
         }
     }

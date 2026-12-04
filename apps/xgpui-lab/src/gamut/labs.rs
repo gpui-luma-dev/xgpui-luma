@@ -4,7 +4,7 @@ use super::palette;
 use crate::screen::{Hero, LabScreen, TextRole, labeled_control, text};
 use gpui::{AnyElement, IntoElement, rgba, rgb};
 use xgpui_gamut::{
-    color::{ColorInterpolation, EncodedRgb, HueInterpolation, LinearRgba},
+    color::{ColorInterpolation, EncodedRgb, LinearRgba},
     instanced::WideGradient,
 };
 
@@ -64,8 +64,8 @@ impl GamutPage {
         } else if mapping {
             (
                 "gamut-mapping",
-                "Compare two ways to fit a color blend into the colors a Display P3 screen can show.",
-                "Clip limits each channel separately; Reduce chroma lowers vividness until the color fits. On wide-gamut output, each shader bar is followed by CPU reference samples. Numeric conversions are on xgpui-color → Gamut Mapping.",
+                "Compare three ways to fit a color blend into the colors a Display P3 screen can show.",
+                "Clip limits each channel separately; Reduce chroma lowers vividness until the color fits; CSS (local MINDE) stops at the first clipped color within a just-noticeable difference. On wide-gamut output, each shader bar is followed by CPU reference samples; CSS mapping and encoded-RGB, HSL and CIELAB rows are CPU samples only. Numeric conversions are on xgpui-color → Gamut Mapping.",
             )
         } else {
             (
@@ -115,11 +115,9 @@ impl GamutPage {
                 "{} · {} · end alpha {} · {output}",
                 reference::PRESETS[self.preset],
                 if mapping {
-                    "Clip vs Reduce chroma"
-                } else if self.policy == GamutMapping::Clip {
-                    "Clip"
+                    "Clip vs Reduce chroma vs CSS (local MINDE)"
                 } else {
-                    "Reduce chroma"
+                    reference::mapping_label(self.policy)
                 },
                 if self.translucent { "25%" } else { "100%" }
             )
@@ -158,9 +156,9 @@ impl GamutPage {
         let srgb = reference::rows(self.preset, self.policy, self.translucent)?;
         let p3 = reference::rows_in_space(self.preset, self.policy, self.translucent, RgbSpace::DisplayP3)?;
         let mut view = div().flex().flex_col().gap_4();
-        for (index, (srgb, p3)) in srgb.iter().zip(&p3).enumerate() {
+        for (srgb, p3) in srgb.iter().zip(&p3) {
             let mut row = div().flex().flex_col().gap_2().child(text(&self.look, TextRole::Label, srgb.label));
-            if wide && index > 0 {
+            if wide && reference::gpu_gradient_supported(srgb.model, self.policy) {
                 let painter = self.painter.as_ref().map_err(|error| anyhow::anyhow!("{error:#}"))?;
                 let decode = |rgba: [f32; 4]| -> anyhow::Result<LinearRgba> {
                     Ok(LinearRgba::new(
@@ -169,16 +167,11 @@ impl GamutPage {
                         rgba[3] as f64,
                     )?)
                 };
-                let model = match index {
-                    1 => ColorInterpolation::LinearRgb,
-                    2 => ColorInterpolation::Oklab,
-                    _ => ColorInterpolation::Oklch(HueInterpolation::Shorter),
-                };
                 let gradient = WideGradient::linear(
                     [0.0, 0.0],
                     [1.0, 0.0],
                     [decode(p3.rgba[0])?, decode(p3.rgba[reference::SAMPLE_COUNT - 1])?],
-                    model,
+                    srgb.model,
                     self.policy,
                 )?;
                 let painter = painter.clone();
@@ -208,19 +201,22 @@ impl GamutPage {
 
     fn mapping(&self, wide: bool) -> anyhow::Result<AnyElement> {
         let mut view = div().flex().flex_col().gap_3();
-        for policy in [GamutMapping::Clip, GamutMapping::ReduceChroma] {
+        for (policy, policy_label) in reference::MAPPINGS {
             let rows = reference::rows_in_space(self.preset, policy, self.translucent, RgbSpace::DisplayP3)?;
-            for (index, row) in rows.iter().enumerate().skip(1) {
+            for row in &rows {
                 view = view.child(text(
                     &self.look,
                     TextRole::Detail,
                     format!(
-                        "{} · {policy:?} · {} source samples outside Display P3",
+                        "{} · {policy_label} · {} source samples outside Display P3",
                         row.label,
                         row.outside.iter().filter(|v| **v).count()
                     ),
                 ));
-                if wide {
+                if wide && !reference::gpu_gradient_supported(row.model, policy) {
+                    view =
+                        view.child(text(&self.look, TextRole::Label, "CPU P3 samples")).child(strip(&row.rgba, true)?);
+                } else if wide {
                     let decode = |rgba: [f32; 4]| -> anyhow::Result<LinearRgba> {
                         Ok(LinearRgba::new(
                             EncodedRgb::new(RgbSpace::DisplayP3, [rgba[0] as f64, rgba[1] as f64, rgba[2] as f64])?
@@ -228,16 +224,11 @@ impl GamutPage {
                             rgba[3] as f64,
                         )?)
                     };
-                    let model = match index {
-                        1 => ColorInterpolation::LinearRgb,
-                        2 => ColorInterpolation::Oklab,
-                        _ => ColorInterpolation::Oklch(HueInterpolation::Shorter),
-                    };
                     let gradient = WideGradient::linear(
                         [0., 0.],
                         [1., 0.],
                         [decode(row.rgba[0])?, decode(*row.rgba.last().unwrap())?],
-                        model,
+                        row.model,
                         policy,
                     )?;
                     let painter = self.painter.as_ref().map_err(|e| anyhow::anyhow!("{e:#}"))?.clone();
@@ -267,7 +258,7 @@ impl GamutPage {
                             let rgb =
                                 EncodedRgb::new(RgbSpace::DisplayP3, [rgba[0] as f64, rgba[1] as f64, rgba[2] as f64])?
                                     .decode()?
-                                    .map_gamut(RgbSpace::Srgb, GamutMapping::ReduceChroma)?
+                                    .map_gamut(RgbSpace::Srgb, policy)?
                                     .encode()?
                                     .components();
                             Ok([rgb[0] as f32, rgb[1] as f32, rgb[2] as f32, rgba[3]])
