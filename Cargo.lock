@@ -7698,9 +7698,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-curve"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9b31e4e7b1180d52689babb43ede9b4182c6af4332678f611148a68d7a9186ca"
+checksum = "752b3ab8ac827cf84ee05318a0230621dbc9f2333d9a10727b018fe97b043e3a"
 dependencies = [
  "kurbo",
  "xgpui",
@@ -8087,9 +8087,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-svg"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f1075c4b9bfc067b5b4c4ac591d81b87b342e3b225723a5fd791ca0a2ad8a67f"
+checksum = "d2b7c8ee4722817d89981ab48fa5c68621b0930774e74850d5cc6ebfaac7c0ec"
 dependencies = [
  "anyhow",
  "web-time",
