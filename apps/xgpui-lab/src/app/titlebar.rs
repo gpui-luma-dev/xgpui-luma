@@ -30,16 +30,27 @@ pub(super) fn open_shell_window(
     cx: &mut App,
     launch: &LaunchOptions,
 ) -> anyhow::Result<(WindowHandle<ShellWindow>, Entity<XgpuiLabApp>)> {
-    open_configured_shell_window(cx, launch, false)
+    open_configured_shell_window(cx, launch, &TestWindow::default())
+}
+
+/// A separate Lab window opened from the Shell Lab page.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct TestWindow {
+    pub(crate) fixed_size: bool,
+    /// The Windows caption row height; `None` keeps the platform default. Other platforms ignore it.
+    pub(crate) windows_titlebar_height: Option<Pixels>,
+    /// Where to open it; `None` centers it on the screen.
+    pub(crate) bounds: Option<Bounds<Pixels>>,
 }
 
 fn open_configured_shell_window(
     cx: &mut App,
     launch: &LaunchOptions,
-    fixed_size: bool,
+    request: &TestWindow,
 ) -> anyhow::Result<(WindowHandle<ShellWindow>, Entity<XgpuiLabApp>)> {
+    let fixed_size = request.fixed_size;
     let window_size = launch.size.unwrap_or(size(px(1400.0), px(1000.0)));
-    let bounds = Bounds::centered(None, window_size, cx);
+    let bounds = request.bounds.unwrap_or_else(|| Bounds::centered(None, window_size, cx));
     let mut content = None;
     let window = cx.open_shell_window_with_titlebar(
         WindowOptions {
@@ -50,7 +61,7 @@ fn open_configured_shell_window(
             is_resizable: !fixed_size,
             ..Default::default()
         },
-        ShellOptions::default(),
+        ShellOptions { windows_titlebar_height: request.windows_titlebar_height, ..Default::default() },
         |window, cx| {
             window.set_shell_title("XGPUI Lab");
             let app = cx.new(|cx| XgpuiLabApp::with_launch(launch, window, cx));
@@ -180,15 +191,18 @@ fn open_configured_shell_window(
 }
 
 /// Open another full Lab with independent view/theme/preview state, directly on Shell Lab.
-pub(crate) fn open_shell_test_window(cx: &mut App, fixed_size: bool) -> anyhow::Result<()> {
+pub(crate) fn open_shell_test_window(cx: &mut App, request: TestWindow) -> anyhow::Result<()> {
     use std::sync::atomic::{AtomicUsize, Ordering};
     static NEXT_WINDOW: AtomicUsize = AtomicUsize::new(1);
-    let (handle, app) = open_configured_shell_window(cx, &LaunchOptions::default(), fixed_size)?;
+    let (handle, app) = open_configured_shell_window(cx, &LaunchOptions::default(), &request)?;
     app.update(cx, |app, cx| app.activate(crate::shell_lab::APP.id, "Shell Lab", cx));
     let number = NEXT_WINDOW.fetch_add(1, Ordering::Relaxed);
-    let kind = if fixed_size { "Fixed-size" } else { "Resizable" };
+    let kind = if request.fixed_size { "Fixed-size" } else { "Resizable" };
+    let caption = request
+        .windows_titlebar_height
+        .map_or(String::new(), |height| format!(" · {}px caption", f32::from(height)));
     handle.update(cx, |_, window, _| {
-        window.set_shell_title(&format!("XGPUI Shell Lab — {kind} window {number}"));
+        window.set_shell_title(&format!("XGPUI Shell Lab — {kind} window {number}{caption}"));
         window.activate_window();
     })?;
     Ok(())

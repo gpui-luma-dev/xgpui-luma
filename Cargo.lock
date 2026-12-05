@@ -7808,6 +7808,7 @@ dependencies = [
  "xgpui-luma-color",
  "xgpui-luma-look-radix",
  "xgpui-luma-plot",
+ "xgpui-macos",
  "xgpui-media",
  "xgpui-parley",
  "xgpui-platform",

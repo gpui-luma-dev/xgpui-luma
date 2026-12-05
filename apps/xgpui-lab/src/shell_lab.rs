@@ -13,7 +13,17 @@ use crate::{
     theme::ColorVizLookExt,
 };
 
-pub(crate) const PAGES: &[(&str, &str)] = &[("Shell Lab", "Shell Lab"), ("Desktop Preferences", "Desktop Preferences")];
+mod cursor_gallery;
+
+pub(crate) const PAGES: &[(&str, &str)] = &[
+    ("Shell Lab", "Shell Lab"),
+    ("Desktop Preferences", "Desktop Preferences"),
+    ("Cursor Gallery", "Cursor Gallery"),
+];
+
+/// Windows caption row heights for new Lab windows: the platform default, or xgpui#463's 48 px.
+const CAPTION_HEIGHTS: [(&str, Option<f32>); 2] = [("Default", None), ("48 px", Some(48.))];
+const CAPTION_GAP: Pixels = px(16.);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(usize)]
@@ -83,6 +93,10 @@ pub(crate) struct ShellPage {
     choices: Vec<(Setting, Choice)>,
     reset: Entity<xgpui_luma::controls::button::Button>,
     new_windows: Vec<Entity<xgpui_luma::controls::button::Button>>,
+    /// The caption height new windows get, an index into `CAPTION_HEIGHTS`.
+    caption_height: usize,
+    caption: Choice,
+    compare_captions: Entity<xgpui_luma::controls::button::Button>,
     events: VecDeque<String>,
     subscriptions: Vec<Subscription>,
     observing_window: bool,
@@ -137,7 +151,7 @@ impl ShellPage {
                         .content(move |_, _| label)
                         .with_template_modifier(move |root, _| root.debug_selector(move || id.into()))
                         .on_click(cx, move |page: &mut Self, cx| {
-                            match crate::app::open_shell_test_window(cx, fixed) {
+                            match crate::app::open_shell_test_window(cx, page.test_window(fixed)) {
                                 Ok(()) => page.record(format!(
                                     "Opened {} window with independent defaults",
                                     if fixed { "fixed-size" } else { "resizable" }
@@ -149,6 +163,34 @@ impl ShellPage {
                         .spawn(cx)
                 })
                 .collect();
+        let windows = cx.platform_info().os == OperatingSystem::Windows;
+        let caption = Choice::new(
+            "shell-caption-height",
+            "Caption height",
+            &look,
+            CAPTION_HEIGHTS.iter().map(|(label, _)| (*label).to_owned()).collect(),
+            0,
+            cx,
+            |page: &mut Self, index, cx| {
+                page.caption_height = index;
+                page.record(format!("New windows: {} caption", CAPTION_HEIGHTS[index].0));
+                cx.notify();
+            },
+        );
+        caption.selector.update(cx, |selector, cx| selector.set_enabled(windows, cx));
+        let compare_captions = xgpui_luma_look_radix::Button::new("shell-compare-captions")
+            .look(&look)
+            .enabled(windows)
+            .content(|_, _| "Compare caption heights")
+            .with_template_modifier(|root, _| root.debug_selector(|| "shell-compare-captions".into()))
+            .on_click(cx, |page: &mut Self, cx| {
+                match compare_caption_heights(cx) {
+                    Ok(()) => page.record("Opened default and 48 px caption windows side by side"),
+                    Err(error) => page.record(format!("Could not compare caption heights: {error:#}")),
+                }
+                cx.notify();
+            })
+            .spawn(cx);
         let weak = cx.entity().downgrade();
         let desktop = cx.observe_desktop_preferences(move |app| {
             let _ = weak.update(app, |page, cx| {
@@ -163,9 +205,20 @@ impl ShellPage {
             choices,
             reset,
             new_windows,
+            caption_height: 0,
+            caption,
+            compare_captions,
             events: VecDeque::from(["Following desktop preferences; overrides affect the preview only".into()]),
             subscriptions: vec![desktop],
             observing_window: false,
+        }
+    }
+    /// The request for a new Lab window from this page.
+    fn test_window(&self, fixed_size: bool) -> crate::app::TestWindow {
+        crate::app::TestWindow {
+            fixed_size,
+            windows_titlebar_height: CAPTION_HEIGHTS[self.caption_height].1.map(px),
+            bounds: None,
         }
     }
     fn sync_preview_controls(&self, cx: &mut App) {
@@ -451,6 +504,32 @@ impl ShellPage {
         })
     }
 }
+/// Two windows side by side in the middle of `work_area`, each at most 650 × 700; `None` when the
+/// area is too small for two usable windows.
+fn caption_pair(work_area: Bounds<Pixels>) -> Option<[Bounds<Pixels>; 2]> {
+    let width = ((work_area.size.width - CAPTION_GAP * 3.) / 2.).min(px(650.));
+    let height = (work_area.size.height - CAPTION_GAP * 2.).min(px(700.));
+    if width < px(280.) || height < px(280.) {
+        return None;
+    }
+    let pair = Bounds::centered_at(work_area.center(), size(width * 2. + CAPTION_GAP, height));
+    Some([0., 1.].map(|i| Bounds::new(pair.origin + point((width + CAPTION_GAP) * i, px(0.)), size(width, height))))
+}
+
+/// Open a default-caption and a 48 px-caption Lab window side by side (Windows only).
+fn compare_caption_heights(cx: &mut App) -> anyhow::Result<()> {
+    use anyhow::Context as _;
+    anyhow::ensure!(cx.platform_info().os == OperatingSystem::Windows, "Caption height comparison requires Windows");
+    let display = cx.primary_display().context("No primary display")?;
+    let pair = caption_pair(display.visible_bounds()).context("The primary display is too small for two windows")?;
+    for (bounds, (_, height)) in pair.into_iter().zip(CAPTION_HEIGHTS) {
+        crate::app::open_shell_test_window(
+            cx,
+            crate::app::TestWindow { fixed_size: false, windows_titlebar_height: height.map(px), bounds: Some(bounds) },
+        )?;
+    }
+    Ok(())
+}
 fn detected<T: std::fmt::Debug>(value: Option<T>) -> String {
     value.map(|v| format!("{v:?}")).unwrap_or_else(|| "not reported".into())
 }
@@ -459,6 +538,20 @@ impl Render for ShellPage {
         self.observe_window(window, cx);
         let resolved = self.options().resolved_preferences(&cx.desktop_preferences());
         let look = resolved.resolved_look(self.appearance(window), self.values[Setting::Active as usize] == 1);
+        if self.active_page == "Cursor Gallery" {
+            let os = cx.platform_info().os;
+            let panels = cursor_gallery::style_panels(&self.look, os)
+                .into_iter()
+                .chain(cursor_gallery::native_panels(&self.look, os));
+            return panels.fold(
+                LabScreen::new("cursor-gallery", self.look.clone())
+                    .crumb("xgpui-shell", "Cursor Gallery")
+                    .title("Cursor Gallery")
+                    .lede("Hover a tile to see its cursor: every xgpui cursor style, then this platform's native system cursors."),
+                LabScreen::section_panel,
+            )
+            .note("xgpui styles map to the platform's nearest cursor; Windows has no native grab, copy or context-menu cursors, so those fall back. Native tiles load the cursor straight from AppKit or Win32 and show when one is unavailable on this OS version.");
+        }
         let desktop = self.active_page == "Desktop Preferences";
         let title = if desktop { "Desktop Preferences" } else { "Shell Lab" };
         let screen = LabScreen::new("shell-lab", self.look.clone())
@@ -487,10 +580,12 @@ impl Render for ShellPage {
         self.new_windows
             .iter()
             .fold(screen, |screen, button| screen.action(button.clone()))
+            .action(labeled_control(&self.look, self.caption.clone().into_element()))
+            .action(self.compare_captions.clone())
             .panels(self.overrides(), self.inspector(window, cx))
             .section_panel(self.events())
             .note(format!(
-                "This window is {this_window}. Each new-window button opens a separate Lab on this page with its own theme and preview state. Close a test window with its native traffic lights; no restart is needed."
+                "This window is {this_window}. Each new-window button opens a separate Lab on this page with its own theme and preview state. Close a test window with its native traffic lights; no restart is needed. Caption height and Compare caption heights apply to Windows' caption row (xgpui#463) and are disabled elsewhere."
             ))
     }
 }
@@ -527,6 +622,63 @@ mod tests {
                 assert_eq!(page.read(cx).values, ShellPage::defaults());
             });
         }
+    }
+
+    #[test]
+    fn the_cursor_gallery_shows_each_style_group_and_this_platforms_native_cursors() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (page, cx) = app.add_window_view(|_, cx| ShellPage::new(crate::theme::default_look(), cx));
+        page.update(cx, |page, cx| page.activate("Cursor Gallery".into(), cx));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("cursor-gallery-title").is_some(), "the gallery page renders");
+        let (styles, native) = cx.update(|_, cx| {
+            let look = page.read(cx).look.clone();
+            let os = cx.platform_info().os;
+            (cursor_gallery::style_panels(&look, os).len(), cursor_gallery::native_panels(&look, os).len())
+        });
+        assert_eq!(styles, cursor_gallery::STYLE_GROUPS.len());
+        let expected = if cfg!(target_os = "macos") {
+            4
+        } else if cfg!(target_os = "windows") {
+            2
+        } else {
+            1
+        };
+        assert_eq!(native, expected, "native cursor sections for this platform");
+    }
+
+    #[test]
+    fn the_caption_height_reaches_new_windows_and_the_compare_pair_sits_side_by_side() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (page, cx) = app.add_window_view(|_, cx| ShellPage::new(crate::theme::default_look(), cx));
+        let windows = cx.update(|_, cx| cx.platform_info().os == OperatingSystem::Windows);
+        cx.update(|_, cx| {
+            let page = page.read(cx);
+            assert_eq!(page.test_window(false).windows_titlebar_height, None, "the platform default first");
+            assert_eq!(page.caption.selector.read(cx).is_enabled(), windows, "Windows only");
+            assert_eq!(page.compare_captions.read(cx).is_enabled(), windows, "Windows only");
+        });
+        let caption = cx.update(|_, cx| page.read(cx).caption.clone());
+        cx.update(|_, cx| caption.select(1, cx));
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let request = page.read(cx).test_window(true);
+            assert_eq!(
+                request,
+                crate::app::TestWindow { fixed_size: true, windows_titlebar_height: Some(px(48.)), bounds: None }
+            );
+        });
+
+        let screen = Bounds::new(point(px(0.), px(25.)), size(px(1440.), px(875.)));
+        let [left, right] = caption_pair(screen).expect("a laptop screen fits two windows");
+        assert_eq!(left.size, right.size);
+        assert_eq!(left.size, size(px(650.), px(700.)));
+        assert_eq!(right.origin.x - left.right(), CAPTION_GAP, "side by side, one gap apart");
+        assert_eq!(left.origin.y, right.origin.y);
+        assert!(screen.contains(&left.origin) && screen.contains(&right.bottom_right()));
+        assert_eq!(caption_pair(Bounds::new(point(px(0.), px(0.)), size(px(500.), px(400.)))), None, "too small");
     }
 
     #[test]
