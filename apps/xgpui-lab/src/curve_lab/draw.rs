@@ -4,7 +4,7 @@ use std::{cell::Cell, rc::Rc};
 
 use gpui::{Background, Bounds, Pixels, Window, fill, hsla, point, px, size};
 use xgpui_curve::{
-    geom::{Affine, BezPath, Point as P, Rect},
+    geom::{Affine, BezPath, PathEl, Point as P, Rect},
     gpui_paint,
 };
 
@@ -68,6 +68,21 @@ pub(super) fn fit_rect(bounds: Bounds<Pixels>, content: Rect, padding: f32) -> A
         size((bounds.size.width - pad * 2.).max(px(1.)), (bounds.size.height - pad * 2.).max(px(1.))),
     );
     fit(inner, content.width().max(1e-6), content.height().max(1e-6)) * Affine::translate((-content.x0, -content.y0))
+}
+
+/// The smallest rect holding every point and control point of `paths`: a bound on the curves.
+pub(super) fn control_bounds<'a>(paths: impl IntoIterator<Item = &'a BezPath>) -> Option<Rect> {
+    paths
+        .into_iter()
+        .flat_map(|path| path.elements().iter())
+        .flat_map(|element| match *element {
+            PathEl::MoveTo(p) | PathEl::LineTo(p) => vec![p],
+            PathEl::QuadTo(a, p) => vec![a, p],
+            PathEl::CurveTo(a, b, p) => vec![a, b, p],
+            PathEl::ClosePath => vec![],
+        })
+        .map(|p| Rect::new(p.x, p.y, p.x, p.y))
+        .reduce(union)
 }
 
 /// The smallest rect holding both `a` and `b`.

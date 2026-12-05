@@ -10,9 +10,11 @@
 //! * `controls.rs`: the Radix controls and the screen they sit in.
 //! * `draw.rs`: painting helpers shared by every page.
 //! * `stroke_pick.rs`: the Stroke Picking page.
+//! * `frames.rs`: the Contour Frames page.
 mod camera;
 mod controls;
 mod draw;
+mod frames;
 mod graph;
 mod palette;
 mod stroke_pick;
@@ -43,7 +45,11 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
     id: crate::mini_app::Workspace::new("xgpui-curve"),
     label: "xgpui-curve",
     group: crate::mini_app::Group::Extension,
-    pages: &[("Zeta Mapping", "Zeta Mapping"), ("Stroke Picking", "Stroke Picking")],
+    pages: &[
+        ("Zeta Mapping", "Zeta Mapping"),
+        ("Stroke Picking", "Stroke Picking"),
+        ("Contour Frames", "Contour Frames"),
+    ],
     warm: None,
     mount: |services, cx| {
         use gpui::AppContext as _;
@@ -56,12 +62,14 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
 enum Slot {
     Zeta,
     StrokePicking,
+    ContourFrames,
 }
 
 impl crate::mini_app::PageSet for Slot {
     fn for_page(page: &'static str) -> Self {
         match page {
             "Stroke Picking" => Self::StrokePicking,
+            "Contour Frames" => Self::ContourFrames,
             _ => Self::Zeta,
         }
     }
@@ -72,6 +80,7 @@ impl crate::mini_app::PageSet for Slot {
         match self {
             Self::Zeta => Box::new(cx.new(|cx| ZetaLab::new(look, cx))),
             Self::StrokePicking => Box::new(cx.new(|cx| stroke_pick::StrokePickLab::new(look, cx))),
+            Self::ContourFrames => Box::new(cx.new(|cx| frames::ContourFramesLab::new(look, cx))),
         }
     }
 }

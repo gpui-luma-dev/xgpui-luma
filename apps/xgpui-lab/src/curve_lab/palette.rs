@@ -35,3 +35,14 @@ pub(super) const MISS: u32 = 0xff6b6b;
 pub(super) const BOUNDS: u32 = 0xffd166;
 /// The connector's centerline.
 pub(super) const CENTERLINE: u32 = 0x9fb0cc;
+
+// Contour Frames: the path and the frames sampled along it.
+
+/// The sampled path.
+pub(super) const PATH: u32 = 0x8fa3c3;
+/// Tangent arrows.
+pub(super) const TANGENT_ARROW: u32 = 0x4dd2a8;
+/// Normal ticks.
+pub(super) const NORMAL_TICK: u32 = 0xffd166;
+/// The point each frame sits on.
+pub(super) const FRAME_POINT: u32 = 0xf0f5ff;
