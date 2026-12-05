@@ -33,7 +33,7 @@ skrifa = "=0.44.0"
 unicode-segmentation = "1"
 xgpui-media = { version = "0.10.0" }
 xgpui-svg = { version = "0.6.0" }
-xgpui-curve = { version = "0.5.0", default-features = false, features = ["measure", "fit", "gpui", "svg-path"] }
+xgpui-curve = { version = "0.5.0", default-features = false, features = ["measure", "fit", "gpui", "stroke", "svg-path"] }
 tempfile = "3"
 xgpui-color = { workspace = true, features = ["icc"] }
 xgpui-shader = { version = "0.7.0", features = ["portable-shaders"] }

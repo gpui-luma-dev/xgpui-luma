@@ -22,3 +22,16 @@ pub(super) const TIP: u32 = 0xffd166;
 pub(super) const TANGENT: u32 = 0x70e6ff;
 /// Sample markers and the original-sample overlay.
 pub(super) const SAMPLE: u32 = 0xffffff;
+
+// Stroke Picking: the stroke footprint and its guides, on the same plate.
+
+/// The painted footprint while the pointer misses it.
+pub(super) const FOOTPRINT: u32 = 0x5aa9ff;
+/// The footprint, and the pointer dot, on a hit.
+pub(super) const HIT: u32 = 0x4dd2a8;
+/// The pointer dot on a miss.
+pub(super) const MISS: u32 = 0xff6b6b;
+/// The footprint's bounding box.
+pub(super) const BOUNDS: u32 = 0xffd166;
+/// The connector's centerline.
+pub(super) const CENTERLINE: u32 = 0x9fb0cc;
