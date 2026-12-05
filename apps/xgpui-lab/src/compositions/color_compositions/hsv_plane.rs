@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui::{Context, Entity, Render, Subscription, Window, div, prelude::*, px};
+use gpui::{Context, Entity, Hsla, Render, Subscription, Window, div, prelude::*, px};
 use xgpui_luma_color::color_field::{ColorFieldEvent, ColorFieldState};
 use xgpui_luma_color::color_slider::color_spec::Hsv;
 use xgpui_luma_color::color_slider::{ChannelDelegate, ColorSliderBuilder, ColorSliderDomainRenderer, primary_slider_value};
@@ -12,7 +12,7 @@ use xgpui_luma_color::ColorControlSize;
 use crate::theme::{Look, TextSize};
 
 use super::super::color_exposition_common::{
-    composition_demo_card_width, render_composition_readout_footer, slider_labeled_row_compact_sized,
+    composition_demo_card_width, render_composition_swatch, slider_labeled_row_compact_sized,
     COMPOSITION_PRIMARY_READOUT_GAP,
 };
 
@@ -46,6 +46,11 @@ impl HsvPlaneMetrics {
 }
 
 impl HsvPlaneDemo {
+    /// The color the page caption reports.
+    pub fn color(&self) -> Hsla {
+        self.hsv.to_hsla_ext()
+    }
+
     pub fn card_width() -> f32 {
         HsvPlaneMetrics::new().card_width()
     }
@@ -218,6 +223,6 @@ impl Render for HsvPlaneDemo {
             .child(slider_labeled_row_compact_sized(look, "H", self.slider_h.clone(), text_size))
             .child(slider_labeled_row_compact_sized(look, "S", self.slider_s.clone(), text_size))
             .child(slider_labeled_row_compact_sized(look, "V", self.slider_v.clone(), text_size))
-            .child(render_composition_readout_footer(look, hsla, text_size, Some(plane_size)))
+            .child(render_composition_swatch(look, hsla, plane_size))
     }
 }

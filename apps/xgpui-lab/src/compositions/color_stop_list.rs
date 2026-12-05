@@ -16,9 +16,9 @@ use crate::color_stop::{
 use crate::color_stop_list::{ColorStopList, ColorStopListBuilder, ColorStopListEvent, HeaderActions};
 use crate::theme::{ColorVizLookExt, Look, TextSize, TypographyExt};
 
-use super::color_exposition_common::{render_demo_card, render_demo_section};
 use super::event_stream::ControlEventStream;
-use super::template::render_composition_exposition;
+use super::template::composition_screen;
+use crate::screen::{ComparePane, Hero};
 
 /// Matches the Gradients inspector panel so the card previews the real fit.
 const CARD_WIDTH: f32 = 320.0;
@@ -76,7 +76,7 @@ impl ColorStopListExposition {
                 cx,
                 look.clone(),
                 "composition-color-stops-event-log",
-                "Edit either list; ColorStopListEvent variants appear below.",
+                "Edit any list or the single stop; ColorStopListEvent and ColorStopEvent variants appear below.",
             )
         });
 
@@ -112,48 +112,27 @@ impl ColorStopListExposition {
 }
 
 impl Render for ColorStopListExposition {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        let look = self.look.as_ref();
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap(px(28.0))
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .items_start()
-                    .gap(px(28.0))
-                    .child(render_demo_section(
-                        look,
-                        "Gradient stops",
-                        "Positioned, sorted, 2–8 stops. Click a swatch to edit its color; drag rows to move colors between stops.",
-                        render_demo_card(look, CARD_WIDTH, self.gradient.clone()),
-                    ))
-                    .child(render_demo_section(
-                        look,
-                        "Palette",
-                        "Unpositioned colors, as used by mesh points. Drag rows to reorder.",
-                        render_demo_card(look, CARD_WIDTH, self.palette.clone()),
-                    ))
-                    .child(render_demo_section(
-                        look,
-                        "Custom stop template",
-                        "The same list with a numbered row layout supplied by this page.",
-                        render_demo_card(look, CARD_WIDTH, self.numbered.clone()),
-                    ))
-                    .child(render_demo_section(
-                        look,
-                        "Single ColorStop",
-                        "One stop without a list. Click the swatch to edit.",
-                        render_demo_card(look, CARD_WIDTH, self.background.clone()),
-                    )),
-            )
-            .child(self.event_stream.clone());
-
-        render_composition_exposition("color-stop-list", preview.into_any_element())
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // Each control keeps the Gradients inspector's width, so the pane previews the real fit.
+        let pane = |title: &'static str, subtitle: &'static str, control: AnyElement| {
+            let control = div().w(px(CARD_WIDTH)).max_w_full().child(control);
+            ComparePane::new(title, control.debug_selector(move || format!("color-stop-list-pane-{title}")))
+                .subtitle(subtitle)
+                .without_surface()
+        };
+        let lede = "Edit the colors of a gradient or a palette. Click a swatch to change its color, and drag rows to reorder them.";
+        composition_screen("color-stop-list", &self.look, "Color Stop List", lede, &self.event_stream, cx).hero(
+            Hero::compare_pairs([
+                pane("Gradient stops", "Positioned and sorted, 2–8 stops", self.gradient.clone().into_any_element()),
+                pane("Palette", "Unpositioned, as used by mesh points", self.palette.clone().into_any_element()),
+                pane(
+                    "Custom stop template",
+                    "Numbered rows supplied by this page",
+                    self.numbered.clone().into_any_element(),
+                ),
+                pane("Single ColorStop", "One stop without a list", self.background.clone().into_any_element()),
+            ]),
+        )
     }
 }
 

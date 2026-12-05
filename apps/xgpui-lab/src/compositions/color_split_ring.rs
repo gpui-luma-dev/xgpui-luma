@@ -2,14 +2,14 @@
 
 use std::sync::Arc;
 
-use gpui::{Context, Entity, Render, Subscription, Window, div, prelude::*, px};
+use gpui::{Context, Entity, Render, Subscription, Window, prelude::*};
 use xgpui_luma::controls::slider::SliderEvent;
 use xgpui_luma_look_radix::Look;
 
 use super::color_compositions::split_ring::SplitRingDemo;
-use super::color_exposition_common::{format_slider_event, render_demo_section, render_demo_card};
+use super::color_exposition_common::{format_slider_event};
 use super::event_stream::ControlEventStream;
-use super::template::render_composition_exposition;
+use super::template::{color_caption, composition_screen, control_hero};
 
 pub struct ColorSplitRingControlExposition {
     look: Arc<Look>,
@@ -47,24 +47,18 @@ impl ColorSplitRingControlExposition {
 }
 
 impl Render for ColorSplitRingControlExposition {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl gpui::IntoElement {
-        let look = &self.look;
-
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap(px(28.0))
-            .child(render_demo_section(
-                look,
-                "Split Ring",
-                "Offset saturation and lightness arcs with an inner hue ring.",
-                render_demo_card(look, SplitRingDemo::card_width(), self.state.clone()),
-            ))
-            .child(self.event_stream.clone());
-
-        render_composition_exposition("color-split-ring", preview.into_any_element())
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+        let color = self.state.read(cx).color();
+        composition_screen(
+            "color-split-ring",
+            &self.look,
+            "Split Ring",
+            "Set hue on the inner ring, and saturation and lightness on the two arcs around it.",
+            &self.event_stream,
+            cx,
+        )
+        .hero(control_hero(&self.look, SplitRingDemo::card_width(), self.state.clone()))
+        .caption(color_caption(color))
     }
 }
 

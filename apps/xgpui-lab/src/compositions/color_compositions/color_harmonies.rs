@@ -120,6 +120,11 @@ impl ColorHarmoniesMetrics {
 }
 
 impl ColorHarmoniesDemo {
+    /// The color the page caption reports: the base of the harmony.
+    pub fn color(&self) -> Hsla {
+        self.color
+    }
+
     pub fn card_width() -> f32 {
         ColorHarmoniesMetrics::new().card_width()
     }
