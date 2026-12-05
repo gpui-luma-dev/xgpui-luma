@@ -17,6 +17,7 @@
 //! * `func.rs`: the Functions & Easing page.
 //! * `aces_log.rs`: the ACES Log page.
 //! * `mesh.rs`: the Mesh Lattice page.
+//! * `spine.rs`: the Spine Inspector page.
 //! * `surface.rs`: a canvas that edits with the left button and pans and zooms otherwise.
 mod aces_log;
 mod camera;
@@ -30,6 +31,7 @@ mod nodes;
 mod palette;
 mod series;
 mod shapes;
+mod spine;
 mod stroke_pick;
 mod surface;
 mod zeta;
@@ -69,6 +71,7 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Functions & Easing", "Functions & Easing"),
         ("ACES Log", "ACES Log"),
         ("Mesh Lattice", "Mesh Lattice"),
+        ("Spine Inspector", "Spine Inspector"),
     ],
     warm: None,
     mount: |services, cx| {
@@ -89,6 +92,7 @@ enum Slot {
     Functions,
     AcesLog,
     Mesh,
+    Spine,
 }
 
 impl crate::mini_app::PageSet for Slot {
@@ -102,6 +106,7 @@ impl crate::mini_app::PageSet for Slot {
             "Functions & Easing" => Self::Functions,
             "ACES Log" => Self::AcesLog,
             "Mesh Lattice" => Self::Mesh,
+            "Spine Inspector" => Self::Spine,
             _ => Self::Zeta,
         }
     }
@@ -119,6 +124,7 @@ impl crate::mini_app::PageSet for Slot {
             Self::Functions => Box::new(cx.new(|cx| func::FunctionsLab::new(look, cx))),
             Self::AcesLog => Box::new(cx.new(|cx| aces_log::AcesLogLab::new(look, cx))),
             Self::Mesh => Box::new(cx.new(|cx| mesh::MeshLab::new(look, cx))),
+            Self::Spine => Box::new(cx.new(|cx| spine::SpineLab::new(look, cx))),
         }
     }
 }
