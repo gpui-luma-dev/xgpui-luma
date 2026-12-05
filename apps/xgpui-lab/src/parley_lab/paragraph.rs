@@ -1,6 +1,8 @@
 //! Source text-lab paragraph editor, isolated Parley cache and retained CPU raster preview.
 #[path = "paragraph/input.rs"]
 mod input;
+#[path = "paragraph/labels.rs"]
+mod labels;
 
 use anyhow::{Result, ensure};
 use crate::screen::{Hero, LabScreen, PanelShell, properties, labeled_control, text as label_text, TextRole};
@@ -8,7 +10,8 @@ use super::palette;
 use gpui::{
     App, Bounds, Context, ElementInputHandler, FocusHandle, Focusable, Font, FontFallbacks, FontRun, KeyDownEvent,
     MouseButton, MouseDownEvent, MouseMoveEvent, ParagraphPosition, Pixels, PlatformParagraphLayout, Point, Render,
-    TextAffinity, TextSystem, VisualDirection, Window, WindowTextSystem, canvas, div, fill, prelude::*, px, rgb,
+    ParagraphShapeOptions, TextAffinity, TextDirection, TextSystem, VisualDirection, Window, WindowTextSystem, canvas,
+    div, fill, prelude::*, px, rgb,
 };
 #[cfg(not(target_family = "wasm"))]
 use std::time::Instant;
@@ -20,7 +23,7 @@ pub const FONTS: [&[u8]; 2] = [
     include_bytes!("../../assets/samples/fonts/NotoSansArabic.ttf"),
     include_bytes!("../../assets/samples/fonts/NotoSansHebrew.ttf"),
 ];
-pub(super) const TEXTS: [(&str, &str); 3] = [
+pub(super) const TEXTS: [(&str, &str); 4] = [
     (
         "LTR base / mixed scripts",
         "office café אבג 123 مرحبا e\u{301} — mixed text wraps across lines, with Latin, Hebrew and Arabic fallback. Select across script boundaries.",
@@ -33,6 +36,31 @@ pub(super) const TEXTS: [(&str, &str); 3] = [
         "Explicit break / NBSP / ZWSP",
         "abc אבג مرحبا\u{2028}Keep A\u{a0}B together; allow zero\u{200b}width breaks. office affine e\u{301} אבג 123 مرحبا\u{2028}",
     ),
+    (
+        "Language-sensitive digits",
+        "۴۵۶۷ اعداد ۱۲۳ — choose fa or ur to compare Persian and Urdu digit forms.",
+    ),
+];
+/// Base directions for the paragraph, in choice order; the default comes first.
+const DIRECTIONS: [(&str, TextDirection); 3] = [
+    ("Auto", TextDirection::Auto),
+    ("Right to left", TextDirection::RightToLeft),
+    ("Left to right", TextDirection::LeftToRight),
+];
+/// Content languages in choice order; `None` leaves the language unspecified.
+const LANGUAGES: [(&str, Option<&str>); 5] = [
+    ("Unspecified", None),
+    ("Arabic (ar)", Some("ar")),
+    ("Persian (fa)", Some("fa")),
+    ("Urdu (ur)", Some("ur")),
+    ("Hebrew (he)", Some("he")),
+];
+/// IBM Plex weights and italics for the styled `typeset()` samples; synthetic bold and italic are
+/// unsupported, so without them those runs would draw in the regular face.
+const STYLE_FONTS: [&[u8]; 3] = [
+    include_bytes!("../../assets/samples/fonts/IBMPlexSans-SemiBold.ttf"),
+    include_bytes!("../../assets/samples/fonts/IBMPlexSans-Italic.ttf"),
+    include_bytes!("../../assets/samples/fonts/IBMPlexSans-SemiBoldItalic.ttf"),
 ];
 
 pub(super) fn font() -> Font {
@@ -104,12 +132,18 @@ pub struct ParagraphLab {
     engine: Rc<super::Engine>,
     buttons: Vec<gpui::Entity<xgpui_luma::controls::button::Button>>,
     sample_choice: crate::lab_controls::Choice,
+    direction_choice: crate::lab_controls::Choice,
+    language_choice: crate::lab_controls::Choice,
     look: Arc<xgpui_luma_look_radix::Look>,
-    raster: Option<(String, Pixels, f32, Arc<gpui::RenderImage>)>,
+    /// The CPU preview and what it was drawn for: text, wrap width, scale and shaping options.
+    raster: Option<(String, Pixels, f32, ParagraphShapeOptions, Arc<gpui::RenderImage>)>,
     raster_error: Option<String>,
     line_mode: bool,
     native_atlas: bool,
     sample: usize,
+    /// Indices into `DIRECTIONS` and `LANGUAGES`: the paragraph's base direction and content language.
+    direction: usize,
+    language: usize,
     content: String,
     marked: Option<std::ops::Range<usize>>,
     preferred_x: Option<Pixels>,
@@ -150,6 +184,37 @@ impl ParagraphLab {
                 cx.notify();
             },
         );
+        let mut choice = |id: &str, label: &str, options: Vec<String>, set: fn(&mut Self, usize)| {
+            crate::lab_controls::Choice::new(
+                id.to_owned(),
+                label,
+                &look,
+                options,
+                0,
+                cx,
+                move |this: &mut Self, index, cx| {
+                    set(this, index);
+                    // Shaping changes, so caret and selection geometry must be rebuilt.
+                    this.geometry = None;
+                    this.preferred_x = None;
+                    this.dragging = false;
+                    cx.notify();
+                },
+            )
+        };
+        let direction_choice = choice(
+            "text-paragraph-direction",
+            "Direction",
+            DIRECTIONS.iter().map(|(label, _)| label.to_string()).collect(),
+            |this, index| this.direction = index,
+        );
+        let language_choice = choice(
+            "text-paragraph-language",
+            "Language",
+            LANGUAGES.iter().map(|(label, _)| label.to_string()).collect(),
+            |this, index| this.language = index,
+        );
+        let _ = cx.text_system().add_fonts(STYLE_FONTS.iter().map(|data| (*data).into()).collect());
         let buttons = vec![
             xgpui_luma_look_radix::Button::new("paragraph-control-width")
                 .look(look.as_ref())
@@ -167,12 +232,16 @@ impl ParagraphLab {
             engine,
             buttons,
             sample_choice,
+            direction_choice,
+            language_choice,
             look,
             raster: None,
             raster_error: None,
             line_mode: false,
             native_atlas: false,
             sample: 0,
+            direction: 0,
+            language: 0,
             content: TEXTS[0].1.to_owned(),
             marked: None,
             preferred_x: None,
@@ -199,13 +268,28 @@ impl ParagraphLab {
     fn width(&self, window: &Window) -> Pixels {
         px(if self.wide { 480.0 } else { 240.0 }).min((window.viewport_size().width - px(180.0)).max(px(80.0)))
     }
+    /// The paragraph's base direction and content language.
+    fn options(&self) -> ParagraphShapeOptions {
+        let options = ParagraphShapeOptions::default().with_direction(DIRECTIONS[self.direction].1);
+        match LANGUAGES[self.language].1 {
+            Some(tag) => options.with_language(tag),
+            None => options,
+        }
+    }
     fn layout(&self, window: &Window) -> Result<Arc<dyn PlatformParagraphLayout>> {
         let system = if self.native_atlas {
             window.text_system().as_ref()
         } else {
             &self.engine.cache
         };
-        system.layout_paragraph(self.content.clone().into(), px(24.0), &runs(&self.content, system), self.width(window))
+        let runs = runs(&self.content, system);
+        system.layout_paragraph_with_options(
+            self.content.clone().into(),
+            px(24.0),
+            &runs,
+            &self.options(),
+            self.width(window),
+        )
     }
     fn select_point(&mut self, point: Point<Pixels>) {
         if let Some((bounds, layout)) = &self.geometry
@@ -278,8 +362,11 @@ impl Render for ParagraphLab {
             && let Ok(layout) = &layout
         {
             let scale = window.scale_factor();
-            let fresh =
-                self.raster.as_ref().is_none_or(|(source, w, s, _)| source != &text || *w != width || *s != scale);
+            let options = self.options();
+            let fresh = self
+                .raster
+                .as_ref()
+                .is_none_or(|(source, w, s, o, _)| source != &text || *w != width || *s != scale || *o != options);
             if fresh {
                 let rendered = super::raster::render(
                     &*self.engine.backend,
@@ -291,7 +378,7 @@ impl Render for ParagraphLab {
                 );
                 match rendered {
                     Ok(image) => {
-                        self.raster = Some((text.clone(), width, scale, image));
+                        self.raster = Some((text.clone(), width, scale, options, image));
                         self.raster_error = None;
                     }
                     Err(error) => {
@@ -302,18 +389,24 @@ impl Render for ParagraphLab {
             }
         }
         let native_atlas = self.native_atlas;
-        let raster = self.raster.as_ref().map(|(_, _, _, image)| image.clone());
+        let raster = self.raster.as_ref().map(|(_, _, _, _, image)| image.clone());
         let mut root = LabScreen::new("parley-paragraph", self.look.clone())
             .crumb("xgpui-parley", "Paragraphs").title("Paragraphs")
             .lede("Explore editing, selection and mixed-direction text as a paragraph reflows.")
             .caption(format!("{label} · {:.0} px wrap · {} bytes · {}", f32::from(width), self.content.len(), if native_atlas {"native glyph atlas"} else {"CPU raster preview"}))
             .control(labeled_control(&self.look, self.sample_choice.clone().into_element()))
+            .control(labeled_control(&self.look, self.direction_choice.clone().into_element()))
+            .control(labeled_control(&self.look, self.language_choice.clone().into_element()))
             .panels(PanelShell::new("Selection / live").child(properties(&self.look, [
                 ("Anchor",format!("{} {:?}",self.anchor.byte_index,self.anchor.affinity)),
                 ("Caret",format!("{} {:?}",self.caret.byte_index,self.caret.affinity)),
                 ("Composition",format!("{:?}", self.marked)),
             ])),PanelShell::new("CPU seed timings").child(label_text(&self.look,TextRole::Value,
                 self.timings.get(self.sample).map_or_else(|| "Not measured yet".to_owned(), Timing::label))))
+            .section_panel(self.labels_panel())
+            .notice((!super::paragraph_api::typeset_installed(cx)).then_some(
+                "typeset() needs the Parley text system, so the labels below fall back to plain text; relaunch without --text-system=native to see them as intended.",
+            ))
             .note("Click or drag to select; Left/Right move visually and Shift extends selection. Type or use IME; Enter adds a line break. Clipboard shortcuts and grapheme deletion use the retained paragraph model.")
             .credits("Run CPU diagnostics on Text Shaping to refresh seed timings: first layout, warm cache hit and new-width reflow median. Backend state is shared; these are not frame or GPU measurements.");
         for button in &self.buttons {
@@ -563,5 +656,108 @@ mod tests {
             assert_eq!(state.geometry.as_ref().unwrap().1.source(), TEXTS[1].1);
         });
         Ok(())
+    }
+
+    /// The page on its own window, drawn at `size`, with `typeset()` on the window's Parley backend.
+    fn parley_page(cx: &mut TestAppContext) -> (gpui::Entity<ParagraphLab>, VisualTestContext) {
+        cx.update(|cx| xgpui_luma::init(cx).unwrap());
+        let window = cx.open_window(size(px(1100.0), px(1600.0)), |_, cx| {
+            ParagraphLab::new(
+                crate::parley_lab::Engine::new().unwrap(),
+                vec![Timing { first: 0.0, warm: 0.0, reflow: 0.0 }; TEXTS.len()],
+                crate::theme::default_look(),
+                cx,
+            )
+        });
+        let lab = window.root(cx).unwrap();
+        let visual = VisualTestContext::from_window(window.into(), cx);
+        (lab, visual)
+    }
+
+    fn draw(lab: &gpui::Entity<ParagraphLab>, visual: &mut VisualTestContext) {
+        let lab = lab.clone();
+        visual.draw(point(px(0.0), px(0.0)), size(px(1100.0), px(1600.0)), move |_, _| {
+            div().size_full().child(lab.clone())
+        });
+    }
+
+    #[test]
+    fn direction_and_language_reshape_the_paragraph() {
+        let mut cx = TestAppContext::single();
+        let (lab, mut visual) = parley_page(&mut cx);
+        draw(&lab, &mut visual);
+        let start_x = |visual: &mut VisualTestContext| {
+            let (_, layout) = visual.update(|_, cx| lab.read(cx).geometry.clone().unwrap());
+            let caret = layout.caret_bounds(start()).unwrap();
+            (f32::from(caret.left()), f32::from(layout.size().width))
+        };
+        let (auto, width) = start_x(&mut visual);
+        assert!(auto < width / 2., "the Latin sample starts at the left under Auto");
+        let direction = visual.update(|_, cx| lab.read(cx).direction_choice.clone());
+        visual.update(|_, cx| direction.select(1, cx));
+        draw(&lab, &mut visual);
+        let (rtl, width) = start_x(&mut visual);
+        assert!(rtl > width / 2., "a right-to-left base starts the paragraph at the right: {rtl} of {width}");
+
+        // The digits sample shapes differently for Persian and Urdu.
+        let (sample, language) =
+            visual.update(|_, cx| (lab.read(cx).sample_choice.clone(), lab.read(cx).language_choice.clone()));
+        visual.update(|_, cx| sample.select(3, cx));
+        let shaped = |index: usize, visual: &mut VisualTestContext| {
+            visual.update(|_, cx| language.select(index, cx));
+            draw(&lab, visual);
+            let (_, layout) = visual.update(|_, cx| lab.read(cx).geometry.clone().unwrap());
+            format!("{:?}", layout.runs())
+        };
+        let persian = shaped(2, &mut visual);
+        let urdu = shaped(3, &mut visual);
+        assert_ne!(persian, urdu, "fa and ur pick different digit glyphs");
+        visual.update(|_, cx| assert_eq!(lab.read(cx).options().language.as_deref(), Some("ur")));
+    }
+
+    #[test]
+    fn the_labels_panel_keeps_fixed_cells_and_clamps_the_tooltip() {
+        let backend = crate::parley_lab::application_text_system().unwrap();
+        let mut cx = TestAppContext::build_with_text_system(gpui::TestDispatcher::new(0), None, backend.clone());
+        cx.update(|cx| crate::parley_lab::paragraph_api::install_typeset(backend, cx));
+        let (lab, mut visual) = parley_page(&mut cx);
+        draw(&lab, &mut visual);
+        for row in 0..labels::CELLS.len() {
+            for (_, cut) in labels::CUTS {
+                let name: &'static str = Box::leak(format!("paragraph-cell-{row}-{cut}").into_boxed_str());
+                let cell = visual.debug_bounds(name).unwrap_or_else(|| panic!("{name}"));
+                assert!((f32::from(cell.size.width) - 150.).abs() < 1., "{name} keeps its width: {:?}", cell.size);
+            }
+        }
+        let tooltip = visual.debug_bounds("paragraph-tooltip").unwrap();
+        let clamp = visual.debug_bounds("paragraph-clamp").unwrap();
+        assert!(tooltip.size.height > clamp.size.height, "the clamp stops at two lines");
+        for slot in ["paragraph-styled", "paragraph-styled-cell"] {
+            assert!(visual.debug_bounds(slot).is_some(), "{slot}");
+        }
+    }
+
+    #[test]
+    fn the_styled_samples_find_real_plex_weights() {
+        let backend = crate::parley_lab::application_text_system().unwrap();
+        let mut cx = TestAppContext::build_with_text_system(gpui::TestDispatcher::new(0), None, backend);
+        let (_lab, mut visual) = parley_page(&mut cx);
+        visual.update(|window, _| {
+            for (weight, style) in [
+                (gpui::FontWeight::SEMIBOLD, gpui::FontStyle::Normal),
+                (gpui::FontWeight::NORMAL, gpui::FontStyle::Italic),
+                (gpui::FontWeight::SEMIBOLD, gpui::FontStyle::Italic),
+            ] {
+                let mut font = gpui::font("IBM Plex Sans");
+                font.weight = weight;
+                font.style = style;
+                let id = window.text_system().resolve_font(&font);
+                let resolved = window.text_system().get_font_for_id(id).unwrap();
+                assert_eq!(
+                    (resolved.family.as_ref(), resolved.weight, resolved.style),
+                    ("IBM Plex Sans", weight, style)
+                );
+            }
+        });
     }
 }

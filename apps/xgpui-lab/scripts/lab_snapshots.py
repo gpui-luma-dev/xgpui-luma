@@ -61,7 +61,7 @@ DEFAULT_PAGES = [
     "xgpui-shader/Gradient Paints",
     "xgpui-shader/WGSL Paints",
     "xgpui-shader/Instancing",
-    "xgpui-shader/Mesh Editor",
+    "xgpui-shader/Mesh Brush Editor",
     "xgpui-shader/Shader Depot: Grid",
     "xgpui-shader/Shadertoy: Seascape",
     "xgpui-shader/Pastel Waves",

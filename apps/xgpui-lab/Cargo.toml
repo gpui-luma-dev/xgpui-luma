@@ -31,9 +31,11 @@ xgpui-parley = { version = "0.11.0", features = ["system-fonts"] }
 parley = { version = "=0.12.0", default-features = false, features = ["std", "complex-scripts"] }
 skrifa = "=0.44.0"
 unicode-segmentation = "1"
+# ICU line breaking (with Thai, Khmer, Lao and Burmese dictionaries) for the L10n QA checks.
+icu_segmenter = { version = "2.3.0", default-features = false, features = ["compiled_data"] }
 xgpui-media = { version = "0.10.0" }
-xgpui-svg = { version = "0.6.0" }
-xgpui-curve = { version = "0.5.0", default-features = false, features = ["measure", "fit", "gpui", "svg-path"] }
+xgpui-svg = { version = "0.6.1" }
+xgpui-curve = { version = "0.6.0", default-features = false, features = ["measure", "fit", "func", "gpui", "mesh", "node", "series", "shape", "spine", "stroke", "svg-path"] }
 tempfile = "3"
 xgpui-color = { workspace = true, features = ["icc"] }
 xgpui-shader = { version = "0.7.0", features = ["portable-shaders"] }
@@ -72,6 +74,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = ["s
 objc2-core-foundation = "0.3.2"
 objc2-core-video = "0.3.2"
 gpui-apple = { package = "xgpui-apple", version = "7.0.0", features = ["test-support"] }
+gpui-macos = { package = "xgpui-macos", version = "7.0.1" }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 gpui-windows = { package = "xgpui-windows", version = "5.0.0" }

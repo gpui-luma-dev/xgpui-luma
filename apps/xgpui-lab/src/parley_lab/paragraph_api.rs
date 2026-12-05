@@ -75,6 +75,11 @@ pub(crate) fn install_typeset(backend: Arc<xgpui_parley::ParleyTextSystem>, cx: 
     cx.set_global(TypesetInstalled);
 }
 
+/// Whether `typeset()` runs on the application's Parley backend.
+pub(crate) fn typeset_installed(cx: &gpui::App) -> bool {
+    cx.try_global::<TypesetInstalled>().is_some()
+}
+
 pub struct ParagraphApiPage {
     look: Arc<Look>,
     tooltip_buttons: Vec<gpui::Entity<xgpui_luma::controls::button::Button>>,
@@ -166,7 +171,7 @@ impl ParagraphApiPage {
             },
         )
         .detach();
-        let typeset_active = cx.try_global::<TypesetInstalled>().is_some();
+        let typeset_active = typeset_installed(cx);
         let tooltip_buttons = examples::tooltip_buttons(&look, cx);
         Self {
             look,

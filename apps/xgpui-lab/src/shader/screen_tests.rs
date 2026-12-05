@@ -182,7 +182,7 @@ fn remaining_shader_screens_render_in_both_themes_and_fit_narrow_windows() {
         let (page, cx) = app.add_window_view(|_, _| ShaderLab::new(crate::mini_app::Services { look, p3_error: None }));
         for (tab, slots) in [
             (
-                "Mesh Editor",
+                "Mesh Brush Editor",
                 [
                     "shader-mesh-crumb",
                     "shader-mesh-header",

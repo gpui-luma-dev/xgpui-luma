@@ -37,7 +37,8 @@ xgpui/apps/svg-lab/src/{scene,main,gallery,benchmark}.rs; path-effect fixtures
 and panels are adapted from xgpui/apps/media-lab/src/paths.rs.
 Source revision: 73262f80be7e2b9bb8fa5cdc333f1bb3e7421b9e (Apache-2.0).
 Application navigation and controls are adapted to Luma. The embedded gallery
-uses the original ribbon/leaf scene, with a redistributable benchmark subset in assets/samples/svg.
+starts with the original ribbon/leaf scene and the redistributable subset in
+assets/samples/svg (credited below), labelled with each artwork's creator.
 
 Restored Media modes also adapt media-lab/src/float_lab.rs and the shared
 apps/web-support/tiled_demo.rs. SVG camera gestures adapt svg-lab/src/camera.rs
@@ -51,6 +52,41 @@ grapheme editing and UTF-16 IME handling. Controls use Luma; Parley font IDs
 and raster previews are isolated from the shell's native text backend.
 Embedded IBM Plex, Inter Variable and Noto Arabic/Hebrew font fixtures are
 licensed under the SIL Open Font License; see licenses/fonts/.
+The Paragraphs page's direction and language choices, language-sensitive
+digits sample and typeset() labels panel (truncated cells, mixed styles,
+tooltip and clamp, with read-only selection) adapt
+apps/xgpui-ext-lab/text-lab/src/paragraph.rs at revision
+a91def8e21296ba5d7fdcdf9a3961bcc812f85c3 (Apache-2.0). The IBM Plex Sans
+SemiBold, Italic and SemiBold Italic faces come unchanged from xgpui's
+gpui/crates/gpui/assets/fonts/ibm-plex-sans (SIL Open Font License).
+The Variable Axes page adapts apps/xgpui-ext-lab/text-lab/src/axes.rs and
+axes/tests.rs, and the font inspection in main.rs, at revision
+a91def8e21296ba5d7fdcdf9a3961bcc812f85c3 (Apache-2.0). The axis model,
+preview budget and presets are retained; sliders and buttons use Luma.
+Roboto Flex (SIL Open Font License) is copied unchanged from xgpui-parley's
+test fonts; see licenses/fonts/RobotoFlex.txt.
+The Localization QA page adapts apps/xgpui-ext-lab/text-lab/src/l10n.rs and
+l10n_tests.rs at the same revision (Apache-2.0); src/parley_lab/l10n/locales.rs
+is copied unchanged. The checks and the settings-screen specimen are retained;
+the page frame uses Luma.
+
+The Alignment, Run Styles, Inline Icons, Inline Badges, Inline Chips, Color
+Glyphs and Bitmap Strikes pages adapt apps/xgpui-ext-lab/text-lab/src/
+{alignment,run_styles,inline_icons,inline_badges,inline_chips,color_glyphs,
+bitmap_strikes}.rs at revision a91def8e21296ba5d7fdcdf9a3961bcc812f85c3
+(Apache-2.0). Samples and typeset() usage are retained; controls and page
+layout use Luma. The Cozette bitmap font (MIT) and the COLRv1 Static Test
+Glyphs font (Apache-2.0) are copied unchanged from xgpui-parley's test fonts;
+see licenses/fonts/ and assets/samples/README.md.
+
+The xgpui-curve pages (Stroke Picking, Contour Frames, Node Editor, Series
+Curves, Shapes & Strokes, Functions & Easing, ACES Log, Mesh Lattice and Spine
+Inspector) adapt apps/xgpui-ext-lab/extensions-web/src/curve/
+{stroke_pick,frames,nodes,series,shapes,func,aces_log,mesh,spine,common}.rs at
+revision a91def8e21296ba5d7fdcdf9a3961bcc812f85c3 (Apache-2.0).
+src/curve_lab/spine_field.wgsl is copied unchanged from that directory.
+Samples, geometry and shading are retained; controls, page layout and canvas
+fitting use Luma.
 
 Shader Typography adapts xgpui/apps/shader-examples/src/typography.rs at
 revision 73262f80be7e2b9bb8fa5cdc333f1bb3e7421b9e (Apache-2.0). The original
@@ -62,6 +98,9 @@ paint-lab/src/{brushes,hermite_editor,mesh_tangent}.rs; shadow and border
 comparisons adapt shader-examples/src/shadows.rs. Native text diagnostics
 and scrolling workloads adapt text-lab/src/workload.rs. Source revision:
 73262f80be7e2b9bb8fa5cdc333f1bb3e7421b9e (Apache-2.0).
+The Mesh Brush Editor's curved patch edges and wire dragging adapt
+apps/xgpui-ext-lab/paint-lab/src/{hermite_editor,brushes}.rs at revision
+a91def8e21296ba5d7fdcdf9a3961bcc812f85c3 (Apache-2.0).
 Interactive application controls are adapted to Luma. All benchmark workloads
 are embedded in this application. Parley text backends and SVG corpus cases use
 fresh copies of this executable for isolation; no source application is built
@@ -108,6 +147,18 @@ Original JPEGs retained unchanged; linear Display P3 pixel buffers prepared
 with macOS CoreGraphics/ColorSync. The highlighted version is supplied by WebKit.
 These third-party image assets are separate from the application's code license.
 
+WebKit Flowers photographic comparison
+--------------------------------------
+Flowers-ProPhoto.jpg, Flowers-sRGB.jpg and Flowers-oog.jpg from WebKit's Wide
+Gamut demo: https://webkit.org/blog-files/color-gamut/
+Original JPEGs retained unchanged in assets/color-labs/flowers, copied from
+xgpui's apps/xgpui-ext-lab/extensions-web/assets/flowers. These third-party
+image assets are separate from the application's code license.
+The Flowers Photo Comparison page adapts the decoding, analysis, overlay,
+preparation, inspection and views of apps/xgpui-ext-lab/color-lab/src/
+chromaticity/flowers.rs at revision a91def8e21296ba5d7fdcdf9a3961bcc812f85c3
+(Apache-2.0); its verification checks stay in xgpui. Controls and layout use Luma.
+
 Video source, moving BGRA/NV12 fixture, platform adapters and lifecycle checks
 are synchronized from apps/xgpui-ext-lab/media-lab/src/video_lab{.rs,/} at
 74b8e4e6c40bff94d12af94e71ce5014c7d8d49c (Apache-2.0). Luma controls and
@@ -122,6 +173,16 @@ workloads adapt apps/xgpui-ext-lab/canvas-lab/src/ and shared/mandelbrot.rs at
 74b8e4e6c40bff94d12af94e71ce5014c7d8d49c (Apache-2.0). Pastel Waves composition
 adapts paint-lab/src/pastel_waves.rs at that revision. Controls, shell integration,
 suspension, result management and native page capture are app-owned.
+The Shape Editor page adapts apps/xgpui-ext-lab/canvas-lab/src/editor.rs at
+revision a91def8e21296ba5d7fdcdf9a3961bcc812f85c3 (Apache-2.0). The scene,
+picking, grouping, snapping, lock/hide and re-centering are retained; its
+smoke check becomes headless tests, and controls and layout use Luma.
+The Cursor Gallery page adapts apps/xgpui-ext-lab/shell-lab/src/
+{cursor_gallery,macos_cursor_gallery}.rs, and the Shell Lab caption-height
+comparison adapts compare_caption_heights in shell-lab/src/main.rs, at revision
+a91def8e21296ba5d7fdcdf9a3961bcc812f85c3 (Apache-2.0). The cursor lists are
+retained; the separate gallery windows become one Lab page, and the Linux
+gallery stays upstream because it needs its own platform setup.
 The embedded quad, color-field and dense Metal producer benchmarks adapt
 quad-bench/src/main.rs, color-field-bench/src/{main,workload}.rs, and
 metal-producer-regression/src/main.rs at the same revision. The SV workload

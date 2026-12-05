@@ -1,6 +1,6 @@
 /// Polar controls are retained independently of the vector so editing the angle
 /// at zero length still takes effect when the handle is extended again.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MeshTangent {
     pub angle: f32,
     pub length: f32,

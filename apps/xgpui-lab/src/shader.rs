@@ -41,7 +41,7 @@ impl crate::mini_app::MiniApp for ShaderPage {
 /// The workspace's pages as `(id, label)`, in navigation order.
 pub(crate) const PAGES: &[(&str, &str)] = &[
     ("Gradients", "Gradients"),
-    ("Mesh Editor", "Mesh Editor"),
+    ("Mesh Brush Editor", "Mesh Brush Editor"),
     ("Gradient Paints", "Gradient Paints"),
     ("WGSL Paints", "WGSL Paints"),
     ("Shader Depot: Grid", "Shader Depot: Grid"),
@@ -624,7 +624,7 @@ impl ShaderPage {
                     Action::Add => s.add(),
                     Action::Duplicate => s.duplicate(),
                     Action::Remove => s.remove(),
-                    Action::Reset if self.active_tab == "Mesh Editor" => self.mesh = initial_mesh(),
+                    Action::Reset if self.active_tab == "Mesh Brush Editor" => self.mesh = initial_mesh(),
                     Action::Reset => *s = Settings::new(Self::EFFECTS[self.effect_index]),
                     _ => {}
                 }
@@ -677,7 +677,7 @@ impl ShaderPage {
     }
 
     fn producer(&self) -> anyhow::Result<Arc<dyn CustomContent>> {
-        let effect = if self.active_tab == "Mesh Editor" {
+        let effect = if self.active_tab == "Mesh Brush Editor" {
             Effect::Mesh
         } else {
             Self::EFFECTS[self.effect_index]
@@ -741,7 +741,7 @@ mod tests {
         cx.update(|_, cx| assert!(page.read(cx).programs.is_ok(), "lab WGSL must validate"));
         for tab in [
             "Gradients",
-            "Mesh Editor",
+            "Mesh Brush Editor",
             "Gradient Paints",
             "WGSL Paints",
             "Shader Depot: Grid",
@@ -756,7 +756,7 @@ mod tests {
             page.update(cx, |page, cx| page.activate(tab.into(), cx));
             cx.run_until_parked();
         }
-        page.update(cx, |page, cx| page.activate("Mesh Editor".into(), cx));
+        page.update(cx, |page, cx| page.activate("Mesh Brush Editor".into(), cx));
         let (next_point, x_slider) = cx.update(|_, cx| {
             let page = page.read(cx);
             (

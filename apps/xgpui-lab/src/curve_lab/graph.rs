@@ -1,26 +1,19 @@
 //! Painting the graph (the deforming grid, the fitted trace, the guides and the axes) and the source
 //! inset. The functions here only paint: they take a snapshot of the lab's state and draw it.
-use std::{cell::Cell, rc::Rc};
+use std::rc::Rc;
 
-use gpui::{Background, Bounds, Hsla, Pixels, SharedString, TextAlign, Window, App, fill, hsla, point, px, rgb, size};
+use gpui::{Bounds, Hsla, Pixels, SharedString, TextAlign, Window, App, fill, hsla, point, px, rgb, size};
 use xgpui_curve::{
     geom::{Affine, BezPath, Point as P, Rect, circle_path, clip_to_rect},
-    gpui_paint,
     measure::PathEffect,
 };
 
 use super::{
     camera::Camera,
+    draw::{dot, fit, handle, line, stroke},
     palette,
     zeta::{TRACE_MAX, TRACE_STEPS, Trace, Wire, paths, tick_step, tick_text},
 };
-
-/// Bounds of a painted canvas, recorded during paint so pointer input can map back into it.
-pub(super) type Area = Rc<Cell<Bounds<Pixels>>>;
-
-pub(super) fn area() -> Area {
-    Rc::new(Cell::new(Bounds::default()))
-}
 
 /// Everything one frame of the graph needs.
 pub(super) struct Frame {
@@ -50,39 +43,6 @@ pub(super) struct Inset {
     pub phase: f64,
     pub source_width: f32,
     pub mono: SharedString,
-}
-
-fn dot(window: &mut Window, center: P, radius: f32, color: impl Into<Background>) {
-    let r = px(radius);
-    let center = point(px(center.x as f32), px(center.y as f32));
-    window.paint_quad(fill(Bounds::centered_at(center, size(r * 2., r * 2.)), color).corner_radii(r));
-}
-
-/// A marker with a dark ring, readable on any background.
-fn handle(window: &mut Window, center: P, radius: f32, color: impl Into<Background>) {
-    dot(window, center, radius + 2., hsla(0., 0., 0., 0.75));
-    dot(window, center, radius, color);
-}
-
-fn stroke(window: &mut Window, path: &BezPath, width: f32, color: impl Into<Background>) {
-    if let Some(path) = gpui_paint::stroke_path(path, Affine::IDENTITY, width) {
-        window.paint_path(path, color);
-    }
-}
-
-fn line(a: P, b: P) -> BezPath {
-    let mut path = BezPath::new();
-    path.move_to(a);
-    path.line_to(b);
-    path
-}
-
-/// Uniformly fit a `w × h` design space into `bounds`, centered.
-fn fit(bounds: Bounds<Pixels>, w: f64, h: f64) -> Affine {
-    let (bx, by) = (f64::from(f32::from(bounds.origin.x)), f64::from(f32::from(bounds.origin.y)));
-    let (bw, bh) = (f64::from(f32::from(bounds.size.width)), f64::from(f32::from(bounds.size.height)));
-    let scale = (bw / w).min(bh / h).max(1e-6);
-    Affine::new([scale, 0., 0., scale, bx + (bw - w * scale) / 2., by + (bh - h * scale) / 2.])
 }
 
 fn rect_of(bounds: Bounds<Pixels>) -> Rect {

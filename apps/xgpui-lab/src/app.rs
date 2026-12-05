@@ -33,7 +33,7 @@ use nav_section::{NavSection, NavigationEntry};
 mod shell_style;
 mod titlebar;
 use shell_style::*;
-pub(crate) use titlebar::{open_shell, open_shell_test_window};
+pub(crate) use titlebar::{TestWindow, open_shell, open_shell_test_window};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Destination {
@@ -778,7 +778,8 @@ mod tests {
                     "Interpolation",
                     "Gamut Mapping",
                     "CPU Gradients",
-                    "Italy Photo Comparison"
+                    "Italy Photo Comparison",
+                    "Flowers Photo Comparison"
                 ]
             );
         });

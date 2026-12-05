@@ -1,17 +1,39 @@
-//! Zeta Mapping, the `xgpui-curve` lab: an animated Riemann zeta mapping drawn with fitted Béziers.
+//! The `xgpui-curve` workspace, ported from `xgpui-ext-lab`'s curve lab one panel per page.
 //!
-//! A straight grid deforms into ζ(z), then the critical-line image ζ(½ + it) draws on top as a
-//! fitted, measured curve you can scrub, navigate and inspect. The graph is the page's hero; the
-//! rest is the lab's usual screen around it. Ported from `xgpui-ext-lab`'s curve lab (zeta panel).
+//! Zeta Mapping lives here: a straight grid deforms into ζ(z), then the critical-line image
+//! ζ(½ + it) draws on top as a fitted, measured curve you can scrub, navigate and inspect. The
+//! graph is the page's hero; the rest is the lab's usual screen around it.
 //!
 //! * `zeta.rs`: the model (evaluator, grid, trace, fitting, zero detection), free of any window.
 //! * `graph.rs`: painting the graph and the source inset.
 //! * `camera.rs`: the graph's pan and zoom.
 //! * `controls.rs`: the Radix controls and the screen they sit in.
+//! * `draw.rs`: painting helpers shared by every page.
+//! * `stroke_pick.rs`: the Stroke Picking page.
+//! * `frames.rs`: the Contour Frames page.
+//! * `nodes.rs`: the Node Editor page.
+//! * `series.rs`: the Series Curves page.
+//! * `shapes.rs`: the Shapes & Strokes page.
+//! * `func.rs`: the Functions & Easing page.
+//! * `aces_log.rs`: the ACES Log page.
+//! * `mesh.rs`: the Mesh Lattice page.
+//! * `spine.rs`: the Spine Inspector page.
+//! * `surface.rs`: a canvas that edits with the left button and pans and zooms otherwise.
+mod aces_log;
 mod camera;
 mod controls;
+mod draw;
+mod frames;
+mod func;
 mod graph;
+mod mesh;
+mod nodes;
 mod palette;
+mod series;
+mod shapes;
+mod spine;
+mod stroke_pick;
+mod surface;
 mod zeta;
 
 use std::{rc::Rc, sync::Arc, time::Instant};
@@ -25,7 +47,8 @@ use xgpui_luma_look_radix::Look;
 use crate::mini_app::{MiniApp, Presentation};
 use camera::Camera;
 use controls::Controls;
-use graph::{Area, Frame, Inset, area};
+use draw::{Area, area};
+use graph::{Frame, Inset};
 use zeta::{FIT_TOLERANCE, TRACE_MAX, TRACE_STEPS, Trace, Wire, grid, trace_t};
 
 /// Height of the graph. Wide monitors show the graph, its caption and the controls above the fold.
@@ -38,13 +61,73 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
     id: crate::mini_app::Workspace::new("xgpui-curve"),
     label: "xgpui-curve",
     group: crate::mini_app::Group::Extension,
-    pages: &[("Zeta Mapping", "Zeta Mapping")],
+    pages: &[
+        ("Zeta Mapping", "Zeta Mapping"),
+        ("Stroke Picking", "Stroke Picking"),
+        ("Contour Frames", "Contour Frames"),
+        ("Node Editor", "Node Editor"),
+        ("Series Curves", "Series Curves"),
+        ("Shapes & Strokes", "Shapes & Strokes"),
+        ("Functions & Easing", "Functions & Easing"),
+        ("ACES Log", "ACES Log"),
+        ("Mesh Lattice", "Mesh Lattice"),
+        ("Spine Inspector", "Spine Inspector"),
+    ],
     warm: None,
     mount: |services, cx| {
         use gpui::AppContext as _;
-        Box::new(cx.new(|cx| ZetaLab::new(services.look.clone(), cx)))
+        Box::new(cx.new(|_| crate::mini_app::Router::<Slot>::new(services.clone())))
     },
 };
+
+/// The workspace's pages, each an entity of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Slot {
+    Zeta,
+    StrokePicking,
+    ContourFrames,
+    NodeEditor,
+    Series,
+    Shapes,
+    Functions,
+    AcesLog,
+    Mesh,
+    Spine,
+}
+
+impl crate::mini_app::PageSet for Slot {
+    fn for_page(page: &'static str) -> Self {
+        match page {
+            "Stroke Picking" => Self::StrokePicking,
+            "Contour Frames" => Self::ContourFrames,
+            "Node Editor" => Self::NodeEditor,
+            "Series Curves" => Self::Series,
+            "Shapes & Strokes" => Self::Shapes,
+            "Functions & Easing" => Self::Functions,
+            "ACES Log" => Self::AcesLog,
+            "Mesh Lattice" => Self::Mesh,
+            "Spine Inspector" => Self::Spine,
+            _ => Self::Zeta,
+        }
+    }
+
+    fn build(self, services: &crate::mini_app::Services, cx: &mut gpui::App) -> Box<dyn crate::mini_app::Mounted> {
+        use gpui::AppContext as _;
+        let look = services.look.clone();
+        match self {
+            Self::Zeta => Box::new(cx.new(|cx| ZetaLab::new(look, cx))),
+            Self::StrokePicking => Box::new(cx.new(|cx| stroke_pick::StrokePickLab::new(look, cx))),
+            Self::ContourFrames => Box::new(cx.new(|cx| frames::ContourFramesLab::new(look, cx))),
+            Self::NodeEditor => Box::new(cx.new(|cx| nodes::NodeEditorLab::new(look, cx))),
+            Self::Series => Box::new(cx.new(|cx| series::SeriesLab::new(look, cx))),
+            Self::Shapes => Box::new(cx.new(|cx| shapes::ShapesLab::new(look, cx))),
+            Self::Functions => Box::new(cx.new(|cx| func::FunctionsLab::new(look, cx))),
+            Self::AcesLog => Box::new(cx.new(|cx| aces_log::AcesLogLab::new(look, cx))),
+            Self::Mesh => Box::new(cx.new(|cx| mesh::MeshLab::new(look, cx))),
+            Self::Spine => Box::new(cx.new(|cx| spine::SpineLab::new(look, cx))),
+        }
+    }
+}
 
 pub(crate) struct ZetaLab {
     look: Arc<Look>,

@@ -136,7 +136,7 @@ impl SvgPage {
             format!(
                 "{} tiles · {} documents · {} · {:.2}× zoom",
                 self.tiles,
-                self.gallery_docs.len().max(1),
+                self.gallery_len(),
                 if self.eager { "eager" } else { "visible + overscan" },
                 self.values[0]
             )
