@@ -70,3 +70,14 @@ pub(super) const VIEWPORT: u32 = 0xf2a65a;
 pub(super) const SQUIRCLE: u32 = 0x3a6bc4;
 /// The freehand stroke's outline.
 pub(super) const FREEHAND: u32 = 0xe8eefc;
+
+// ACES Log: the two encodings and the landmarks behind them.
+
+/// ACEScct.
+pub(super) const ACESCCT: u32 = 0x8fd3ff;
+/// The 48-nit log2 shaper.
+pub(super) const LOG2_SHAPER: u32 = 0xf2a65a;
+/// Code value 1.0 and linear 1.0.
+pub(super) const ACES_ONE: u32 = 0xa8643a;
+/// ACEScct's linear break, 2⁻⁷.
+pub(super) const ACES_BREAK: u32 = 0x4f8c96;
