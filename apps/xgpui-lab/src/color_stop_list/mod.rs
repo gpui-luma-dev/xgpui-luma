@@ -231,7 +231,10 @@ impl ColorStopList {
             |key: &StopKey| ("color-stop", *key as usize).into(),
             |stop: &StopData| stop_label(stop.color).into(),
             cx,
-        );
+        )
+        // The viewport always fits every row (`viewport_height`), so the list never scrolls
+        // itself; wheel input goes to whatever scrolls around it, such as a settings panel.
+        .wheel_scroll_policy(xgpui_luma::interaction::WheelScrollPolicy::PassThrough);
         // Every row is built (the SDK default, eager): stop lists are short and
         // the viewport always fits them. Measured virtualization re-anchors its
         // scroll offset when an open editor collapses, which could leave every

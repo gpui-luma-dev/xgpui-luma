@@ -5,22 +5,19 @@
 //! shader), so the hidden renderer selector and P3 switch stay the single source of state.
 
 use super::*;
-use super::view::compact_slider_row;
+use super::page_kit::{self, MatrixRow, Stats};
 
 use gpui::{AnyElement, Div, IntoElement, ParentElement, Styled, div, prelude::*, px};
 use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupEvent, ControlGroupItem};
 use xgpui_luma::controls::switch::Switch;
 
-use crate::screen::{Hero, LabScreen, PanelShell, TextRole, text};
-use crate::theme::ColorVizLookExt;
+use crate::screen::{Hero, LabScreen, PanelShell};
 
-/// The canvas's minimum height; beside a taller settings panel it grows to match.
-pub(super) const CANVAS_HEIGHT: f32 = 380.0;
+/// The canvas height. The settings panel matches the canvas column and scrolls.
+pub(super) const CANVAS_HEIGHT: f32 = 460.0;
 /// The shared preview frame reserves padding and room for Mesh's point handles on every side.
 /// Linear has no handles, so its frame extends by this much to fill the canvas exactly.
 pub(super) const FRAME_INSET: f32 = super::mesh::MESH_PREVIEW_PADDING + super::mesh::MESH_HANDLE_SIZE * 0.5;
-/// Width of the settings panel beside the canvas.
-const SETTINGS_WIDTH: f32 = 300.0;
 
 /// Who draws the canvas. Each maps onto an existing builder path.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -117,20 +114,13 @@ fn native_strategy(kind: GradientType, stops: usize, angle: f32) -> &'static str
     }
 }
 
-/// The last measured cost of one renderer on this page.
-#[derive(Clone, Copy, Default)]
-pub(super) struct Stats {
-    cpu_ms: f64,
-    fps: Option<f64>,
-    raster_ms: Option<f32>,
-}
-
 /// The Linear page's own controls and state.
 pub(super) struct LinearPage {
     pub engine: Engine,
     pub compare: bool,
     cpu_background: bool,
     stats: [Option<Stats>; 5],
+    settings: xgpui_luma::controls::scroll_container::ScrollContainer,
     engine_group: ControlGroup<ControlGroupItem>,
     background_switch: Switch,
     compare_switch: Switch,
@@ -138,17 +128,8 @@ pub(super) struct LinearPage {
 
 impl LinearPage {
     pub fn new(look: &Look, cx: &mut Context<GradientBuilder>) -> Self {
-        let engine_group = radix::control_group_builder(look, "gradient-renderer", look.size())
-            .horizontal()
-            .single_required()
-            .items(
-                Engine::ALL
-                    .iter()
-                    .enumerate()
-                    .map(|(index, engine)| ControlGroupItem::new(index.to_string()).label(engine.label())),
-            )
-            .selected_ids([Engine::Native.index().to_string()])
-            .spawn(cx);
+        let labels = Engine::ALL.map(Engine::label);
+        let engine_group = page_kit::renderer_switch(look, "gradient-renderer", &labels, cx);
         cx.subscribe(&engine_group, |this: &mut GradientBuilder, _, event: &ControlGroupEvent, cx| {
             if let ControlGroupEvent::Change { selected_ids, .. } = event
                 && let Some(engine) =
@@ -186,6 +167,7 @@ impl LinearPage {
             engine_group,
             background_switch,
             compare_switch,
+            settings: page_kit::settings_scroll(look, "gradient-linear-settings", |this| &this.linear.settings, cx),
         }
     }
 
@@ -251,6 +233,7 @@ impl GradientBuilder {
     /// The page around `canvas` (the preview frame built by the render).
     pub(super) fn render_linear_page(&mut self, canvas: AnyElement, cx: &mut Context<Self>) -> AnyElement {
         let stops = self.preview_stops(cx).len();
+        self.linear.settings.sync_scrollbar(cx);
         // Only the renderer choice sits above the canvas; its options live in the settings
         // panel and stay in place whichever renderer is chosen.
         let renderer_row = div().flex().items_center().child(self.linear.engine_group.clone());
@@ -266,8 +249,7 @@ impl GradientBuilder {
                 div()
                     .w_full()
                     // The canvas takes the height the settings panel leaves, never less than its minimum.
-                    .flex_1()
-                    .min_h(px(CANVAS_HEIGHT))
+                    .h(px(CANVAS_HEIGHT))
                     .flex()
                     .flex_col()
                     .on_mouse_down(
@@ -313,161 +295,93 @@ impl GradientBuilder {
 
     /// One flat panel: groups divided by rules, each a short list of labeled settings.
     fn settings_panel(&self, stops: usize) -> Div {
-        let look = &self.look;
-        let chrome = look.chrome();
-        let style = look.typography_scale(TextSize::Sm);
-        let slider = |label, slider: &Entity<SliderControl>, value: String| {
-            compact_slider_row(label, slider.clone(), value, style, chrome).into_any_element()
-        };
-        let setting = |label: &'static str, control: AnyElement| {
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .gap_3()
-                .child(text(look, TextRole::Label, label))
-                .child(control)
-                .into_any_element()
-        };
-        let group = |title: &'static str, first: bool, rows: Vec<AnyElement>| {
-            div()
-                .flex()
-                .flex_col()
-                .gap_2()
-                .p_3()
-                .when(!first, |group| group.border_t_1().border_color(chrome.border))
-                .child(text(look, TextRole::Name, title))
-                .children(rows)
-        };
+        let look = &*self.look;
         let angled = self.gradient_type != GradientType::Radial;
-        let mut gradient = vec![setting("Type", self.type_selector.clone().into_any_element())];
+        let mut gradient = vec![page_kit::setting(look, "Type", self.type_selector.clone())];
         if angled {
-            gradient.push(slider("Angle", &self.rotation_slider, format!("{:.0}°", self.rotation_deg)));
+            gradient.push(page_kit::slider_setting(
+                look,
+                "Angle",
+                &self.rotation_slider,
+                format!("{:.0}°", self.rotation_deg),
+            ));
         }
-        gradient.push(setting("Aspect", self.mesh_aspect_ratio_selector.clone().into_any_element()));
-        div()
-            .w(px(SETTINGS_WIDTH))
-            .flex_shrink_0()
-            .flex()
-            .flex_col()
-            .rounded_lg()
-            .bg(chrome.panel_background)
-            .border_1()
-            .border_color(chrome.border)
-            .debug_selector(|| "gradient-settings".into())
-            .child(group(
-                "Renderer",
-                true,
+        gradient.push(page_kit::setting(look, "Aspect", self.mesh_aspect_ratio_selector.clone()));
+        let renderer = vec![
+            self.linear.compare_switch.clone().into_any_element(),
+            self.linear.background_switch.clone().into_any_element(),
+        ];
+        let adjust = vec![
+            page_kit::slider_setting(
+                look,
+                "Saturation",
+                &self.saturation_slider,
+                format!("{:+.0}", self.image_adjustments.saturation),
+            ),
+            page_kit::slider_setting(
+                look,
+                "Vibrance",
+                &self.vibrance_slider,
+                format!("{:+.0}", self.image_adjustments.vibrance),
+            ),
+        ];
+        let motion = angled.then(|| {
+            page_kit::settings_group(
+                look,
+                "Motion",
+                None,
                 vec![
-                    self.linear.compare_switch.clone().into_any_element(),
-                    self.linear.background_switch.clone().into_any_element(),
-                ],
-            ))
-            .child(group("Gradient", false, gradient))
-            .child(group("Colors", false, vec![self.stop_list.clone().into_any_element()]))
-            .child(group(
-                "Adjust",
-                false,
-                vec![
-                    slider("Saturation", &self.saturation_slider, format!("{:+.0}", self.image_adjustments.saturation)),
-                    slider("Vibrance", &self.vibrance_slider, format!("{:+.0}", self.image_adjustments.vibrance)),
-                ],
-            ))
-            .when(angled, |panel| {
-                panel.child(group(
-                    "Motion",
-                    false,
-                    vec![
-                        slider("Speed", &self.angle_speed_slider, format!("{:.0}°/s", self.angle_speed)),
-                        self.animate_angle_button.clone().into_any_element(),
-                    ],
-                ))
-            })
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .gap_2()
-                    .p_3()
-                    .border_t_1()
-                    .border_color(chrome.border)
-                    .child(text(look, TextRole::Detail, format!("{stops} stops")))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .child(self.copy_css_button.clone())
-                            .child(self.export_button()),
+                    page_kit::slider_setting(
+                        look,
+                        "Speed",
+                        &self.angle_speed_slider,
+                        format!("{:.0}°/s", self.angle_speed),
                     ),
-            )
-    }
-
-    /// Renderers by features, with the active renderer and current feature named,
-    /// and each renderer's last measured cost on this page.
-    fn renderer_matrix(&self, stops: usize) -> PanelShell {
-        let look = &self.look;
-        let chrome = look.chrome();
-        let active = self.linear.engine;
-        let current = self.current_feature(stops);
-        let cell = |content: Div| div().flex_1().min_w(px(0.)).px_2().child(content);
-        let row = |label: Div, cells: Vec<Div>| {
-            div()
-                .flex()
-                .items_center()
-                .py_2()
-                .border_b_1()
-                .border_color(chrome.border)
-                .child(div().w(px(190.)).flex_shrink_0().child(label))
-                .children(cells.into_iter().map(cell))
-        };
-        // One size throughout: foreground for what is supported or in use, muted otherwise,
-        // and a dot on the renderer in use and the gradient on the canvas.
-        let shown = |on: bool, words: String| text(look, if on { TextRole::Detail } else { TextRole::Label }, words);
-        let marked = |on: bool, words: &str| shown(on, if on { format!("● {words}") } else { words.to_string() });
-        let header = row(
-            text(look, TextRole::Label, "Feature"),
-            Engine::ALL.iter().map(|engine| marked(*engine == active, engine.label())).collect(),
-        );
-        let features = Feature::ALL.iter().map(|feature| {
-            row(
-                marked(*feature == current, feature.label()),
-                Engine::ALL
-                    .iter()
-                    .map(|engine| {
-                        let (words, supported) = support(*engine, *feature, self.wide_output_available);
-                        shown(supported, words.to_string())
-                    })
-                    .collect(),
+                    self.animate_angle_button.clone().into_any_element(),
+                ],
             )
         });
-        let cost = row(
-            text(look, TextRole::Label, "CPU prep · fps"),
-            Engine::ALL
-                .iter()
-                .map(|engine| {
-                    let words = match self.linear.stats[engine.index()] {
-                        Some(stats) => {
-                            let fps = stats.fps.map(|fps| format!(" · {fps:.0}")).unwrap_or_default();
-                            let raster = stats.raster_ms.map(|ms| format!(" · raster {ms:.1} ms")).unwrap_or_default();
-                            format!("{:.2} ms{fps}{raster}", stats.cpu_ms)
-                        }
-                        None => "not drawn yet".into(),
-                    };
-                    shown(*engine == active, words)
-                })
-                .collect(),
-        );
-        PanelShell::new("Renderers")
-            .subtitle(
-                "What each renderer can draw, and its last measured cost on this page. A dot marks the renderer in \
-                 use and the gradient on the canvas.",
-            )
-            .child(div().flex().flex_col().child(header).children(features).child(cost))
-            .footer(
-                "Fps is measured while the angle animates. Native GPUI is not timed while it draws the compare half.",
-            )
+        page_kit::settings_panel(
+            look,
+            &self.linear.settings,
+            [
+                page_kit::settings_group(look, "Renderer", None, renderer),
+                page_kit::settings_group(look, "Gradient", None, gradient),
+                page_kit::settings_group(look, "Colors", None, vec![self.stop_list.clone().into_any_element()]),
+                page_kit::settings_group(look, "Adjust", None, adjust),
+            ]
+            .into_iter()
+            .chain(motion),
+            page_kit::settings_footer(
+                look,
+                format!("{stops} stops"),
+                vec![self.copy_css_button.clone().into_any_element(), self.export_button().into_any_element()],
+            ),
+        )
+    }
+
+    /// Renderers by features, with the active renderer and current feature marked.
+    fn renderer_matrix(&self, stops: usize) -> PanelShell {
+        let current = self.current_feature(stops);
+        let rows = Feature::ALL
+            .iter()
+            .map(|feature| MatrixRow {
+                label: feature.label(),
+                current: *feature == current,
+                cells: Engine::ALL
+                    .iter()
+                    .map(|engine| support(*engine, *feature, self.wide_output_available))
+                    .collect(),
+            })
+            .collect();
+        page_kit::renderer_matrix(
+            &self.look,
+            &Engine::ALL.map(Engine::label),
+            self.linear.engine.index(),
+            rows,
+            &self.linear.stats,
+            "Fps is measured while the angle animates. Native GPUI is not timed while it draws the compare half.",
+        )
     }
 }
 
@@ -593,6 +507,12 @@ mod tests {
                 let (canvas, bar) =
                     (cx.debug_bounds("gradient-canvas").unwrap(), cx.debug_bounds("gradient-stop-bar").unwrap());
                 assert_eq!((canvas.left(), canvas.size.width), (bar.left(), bar.size.width));
+                if width == 1280. {
+                    // Beside the canvas, the settings panel ends with the stop bar and scrolls
+                    // instead of stretching the page.
+                    let settings = cx.debug_bounds("gradient-settings").unwrap();
+                    assert!((settings.bottom() - bar.bottom()).abs() < px(1.), "{settings:?} vs {bar:?}");
+                }
             }
         }
     }

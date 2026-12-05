@@ -51,6 +51,8 @@ mod metrics;
 mod mesh;
 mod view;
 mod linear_page;
+mod page_kit;
+mod mesh_page;
 mod freeform;
 mod sections;
 mod stops;
@@ -173,6 +175,7 @@ pub struct GradientBuilder {
     mesh_preview_bounds: Option<Bounds<Pixels>>,
     render_task: Option<gpui::Task<()>>,
     linear: linear_page::LinearPage,
+    mesh_page: mesh_page::MeshPage,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -428,6 +431,7 @@ impl GradientBuilder {
         let [mesh_point_list, freeform_point_list] = Self::spawn_point_lists(look.clone(), cx);
         let point_extras = Self::spawn_point_extras(look.clone(), point_spread_slider.clone(), cx);
         let linear = linear_page::LinearPage::new(&look, cx);
+        let mesh_page = mesh_page::MeshPage::new(&look, cx);
         let mut builder = Self {
             look: look.clone(),
             section_accordions: Vec::new(),
@@ -541,6 +545,7 @@ impl GradientBuilder {
             mesh_preview_bounds: None,
             render_task: None,
             linear,
+            mesh_page,
             _subscriptions: Vec::new(),
         };
 
@@ -1263,17 +1268,22 @@ mod tests {
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
         let (view, cx) = app.add_window_view(|_, cx| GradientBuilder::new(Look::built_in().into(), cx));
-        // Linear has no collapsible sections; Mesh and Freeform keep them.
+        // Linear and Mesh have their own pages; Freeform keeps the collapsible sections.
         view.update(cx, |builder, cx| {
-            builder.handle_top_tabs_event(&TabsEvent::Activate { tab_id: "mesh".into(), label: "mesh".into() }, cx)
+            builder
+                .handle_top_tabs_event(&TabsEvent::Activate { tab_id: "freeform".into(), label: "freeform".into() }, cx)
         });
-        let sections = cx.update(|_, cx| view.read(cx).section_accordions[1].clone());
+        let sections = cx.update(|_, cx| view.read(cx).section_accordions[2].clone());
         for section in sections {
             section.update(cx, |section, cx| section.toggle_item(0, cx));
         }
         cx.run_until_parked();
-        let bounds = ["color-viz-mesh-section-CANVAS", "color-viz-mesh-section-FIELDS", "color-viz-mesh-section-COLOR"]
-            .map(|selector| cx.debug_bounds(selector).expect("collapsed section header"));
+        let bounds = [
+            "color-viz-freeform-section-CANVAS",
+            "color-viz-freeform-section-FIELDS",
+            "color-viz-freeform-section-COLOR",
+        ]
+        .map(|selector| cx.debug_bounds(selector).expect("collapsed section header"));
         let step = bounds[1].top() - bounds[0].top();
         assert!(step > px(0.0) && step < px(50.0));
         for pair in bounds.windows(2) {
@@ -1283,15 +1293,15 @@ mod tests {
     }
 
     #[test]
-    fn gradient_sections_collapse_independently_and_preserve_controls() {
+    fn freeform_sections_collapse_independently_and_preserve_controls() {
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
         let (view, cx) = app.add_window_view(|_, cx| GradientBuilder::new(Look::built_in().into(), cx));
         cx.run_until_parked();
-        for (index, id, selector, row_selector) in [
-            (1, "mesh", "color-viz-mesh-section-FIELDS", "color-stop-rows-item-0"),
-            (2, "freeform", "color-viz-freeform-section-FIELDS", "color-stop-rows-item-0"),
-        ] {
+        // Freeform is the one tab that still has collapsible sections.
+        let (index, id, selector, row_selector) =
+            (2, "freeform", "color-viz-freeform-section-FIELDS", "color-stop-rows-item-0");
+        {
             view.update(cx, |builder, cx| {
                 builder.handle_top_tabs_event(&TabsEvent::Activate { tab_id: id.into(), label: id.into() }, cx)
             });
