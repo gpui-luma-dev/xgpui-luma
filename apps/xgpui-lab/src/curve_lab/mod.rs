@@ -14,11 +14,13 @@
 //! * `nodes.rs`: the Node Editor page.
 //! * `series.rs`: the Series Curves page.
 //! * `shapes.rs`: the Shapes & Strokes page.
+//! * `func.rs`: the Functions & Easing page.
 //! * `surface.rs`: a canvas that edits with the left button and pans and zooms otherwise.
 mod camera;
 mod controls;
 mod draw;
 mod frames;
+mod func;
 mod graph;
 mod nodes;
 mod palette;
@@ -60,6 +62,7 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Node Editor", "Node Editor"),
         ("Series Curves", "Series Curves"),
         ("Shapes & Strokes", "Shapes & Strokes"),
+        ("Functions & Easing", "Functions & Easing"),
     ],
     warm: None,
     mount: |services, cx| {
@@ -77,6 +80,7 @@ enum Slot {
     NodeEditor,
     Series,
     Shapes,
+    Functions,
 }
 
 impl crate::mini_app::PageSet for Slot {
@@ -87,6 +91,7 @@ impl crate::mini_app::PageSet for Slot {
             "Node Editor" => Self::NodeEditor,
             "Series Curves" => Self::Series,
             "Shapes & Strokes" => Self::Shapes,
+            "Functions & Easing" => Self::Functions,
             _ => Self::Zeta,
         }
     }
@@ -101,6 +106,7 @@ impl crate::mini_app::PageSet for Slot {
             Self::NodeEditor => Box::new(cx.new(|cx| nodes::NodeEditorLab::new(look, cx))),
             Self::Series => Box::new(cx.new(|cx| series::SeriesLab::new(look, cx))),
             Self::Shapes => Box::new(cx.new(|cx| shapes::ShapesLab::new(look, cx))),
+            Self::Functions => Box::new(cx.new(|cx| func::FunctionsLab::new(look, cx))),
         }
     }
 }
