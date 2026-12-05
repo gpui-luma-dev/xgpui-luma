@@ -4,6 +4,7 @@ use gpui::{AppContext, Entity, Hsla, SharedString};
 
 use xgpui_luma::controls::slider::{SliderBuilder, SliderControl, SliderInputStrategy, new as new_slider};
 use xgpui_luma::infra::value::{ControlRange, value_from_input};
+use xgpui_luma::style::StyleBinding;
 use crate::style::Size;
 
 use super::delegates::{HueArcDelegate, LightnessArcDelegate, SaturationArcDelegate};
@@ -25,9 +26,12 @@ pub struct ColorArcBuilder {
 
 impl ColorArcBuilder {
     pub fn new(id: impl Into<SharedString>, value: f32, delegate: Arc<dyn ColorArcDelegate>) -> Self {
-        let template_config = Arc::new(RwLock::new(ColorArcTemplateConfig::default()));
         let track_context = ColorArcTrackContext::default();
         let domain_renderer = Arc::new(ColorArcDomainRenderer::new(delegate, track_context.clone()));
+        let template_config = Arc::new(RwLock::new(ColorArcTemplateConfig {
+            renderer: Some(domain_renderer.clone()),
+            ..ColorArcTemplateConfig::default()
+        }));
         let (min_angle, max_angle) = arc_angle_range(track_context.start_degrees, track_context.sweep_degrees);
 
         Self {
@@ -35,7 +39,7 @@ impl ColorArcBuilder {
                 .angular(min_angle, max_angle)
                 .domain()
                 .domain_track(domain_renderer.clone())
-                .radial_hit_target(Arc::new(ColorArcHitTarget::new(track_context.clone(), None)))
+                .radial_hit_target(Arc::new(ColorArcHitTarget::new(domain_renderer.clone())))
                 .template(color_arc_template(Arc::clone(&template_config))),
             template_config,
             domain_renderer,
@@ -153,8 +157,8 @@ impl ColorArcBuilder {
         self
     }
 
-    pub fn thumb_size(self, size: f32) -> Self {
-        self.template_config.write().expect("color arc template config").thumb_size = Some(size.max(4.0));
+    pub fn thumb_size(mut self, size: f32) -> Self {
+        self.track_context.thumb_size = Some(size.max(4.0));
         self
     }
 
@@ -170,8 +174,15 @@ impl ColorArcBuilder {
         self
     }
 
+    /// The edge's color in place of the `.lss` `edge` border.
     pub fn border_color(mut self, color: Hsla) -> Self {
-        self.track_context.border_color = color;
+        self.track_context.border_color = Some(color);
+        self
+    }
+
+    /// Where the arc's `.lss` (`color_arc`) comes from; by default the active look's theme, or the SDK alone.
+    pub fn style(self, binding: StyleBinding) -> Self {
+        self.template_config.write().expect("color arc template config").style = Some(binding);
         self
     }
 
@@ -183,14 +194,8 @@ impl ColorArcBuilder {
         self.track_context.clone()
     }
 
-    pub fn spawn(mut self, cx: &mut impl AppContext) -> Entity<SliderControl> {
-        let thumb_size = {
-            let mut config = self.template_config.write().expect("color arc template config");
-            config.context = self.track_context.clone();
-            config.thumb_size
-        };
-        self.slider
-            .set_radial_hit_target(Arc::new(ColorArcHitTarget::new(self.track_context.clone(), thumb_size)));
+    pub fn spawn(self, cx: &mut impl AppContext) -> Entity<SliderControl> {
+        self.template_config.write().expect("color arc template config").context = self.track_context.clone();
         self.domain_renderer.set_context(self.track_context);
         self.slider.value(self.initial_value).spawn(cx)
     }

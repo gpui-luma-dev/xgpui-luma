@@ -1,6 +1,5 @@
 use super::track_context::ColorArcTrackContext;
 use super::types::ColorArcDelegate;
-use crate::style::active_color_control_theme;
 use crate::color_slider::color_spec::Hsv;
 use crate::shape::{Arc, ArcData};
 use crate::style::Size;
@@ -129,13 +128,12 @@ fn paint_vector_arc_spectrum(
     let start_turn = context.start_turns();
     let sweep_turns = context.sweep_turns();
     let reversed = context.reversed;
-    let border_color = active_color_control_theme().border;
+    let (border_color, border_width) = context.edge();
     if sweep_turns <= f32::EPSILON {
         return;
     }
 
     let arc_thickness = context.arc_thickness_px();
-    let border_width = 1.6;
     let fill_thickness = (arc_thickness - border_width * 2.0).max(0.0);
 
     paint_arc_border_underlay(window, bounds, start_turn, sweep_turns, arc_thickness, border_color);

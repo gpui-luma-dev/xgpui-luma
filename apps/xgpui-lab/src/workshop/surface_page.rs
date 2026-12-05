@@ -862,10 +862,20 @@ impl ControlSide {
     /// The live control's size on the stage at actual size: the page's on each axis it gives one, or
     /// what it was dragged to.
     fn stage_size(&self) -> (Option<f32>, Option<f32>) {
+        let (width, height) = self.page_size();
         (
-            self.surface.stage_width().map(|width| self.resized.0.unwrap_or(width)),
-            self.surface.stage_height().map(|height| self.resized.1.unwrap_or(height)),
+            width.map(|width| self.resized.0.unwrap_or(width)),
+            height.map(|height| self.resized.1.unwrap_or(height)),
         )
+    }
+
+    /// The size the page gives the live control at actual size, on each axis it gives one: a square control's
+    /// side on both.
+    fn page_size(&self) -> (Option<f32>, Option<f32>) {
+        match self.surface.stage_square() {
+            Some(side) => (Some(side), Some(side)),
+            None => (self.surface.stage_width(), self.surface.stage_height()),
+        }
     }
 
     fn start_resize(&mut self, width: bool, height: bool, position: Point<Pixels>) {
@@ -882,6 +892,15 @@ impl ControlSide {
             return;
         };
         let moved = position - drag.start;
+        if self.surface.stage_square().is_some() {
+            // A square follows the drag's mean move along the diagonal, on both axes.
+            let moved = (f32::from(moved.x) + f32::from(moved.y)) / 2.;
+            let side = (drag.size.0 + moved / self.zoom).max(MIN_STAGE_SIZE).round();
+            self.resized = (Some(side), Some(side));
+            self.surface.set_stage_size(side, side, cx);
+            cx.notify();
+            return;
+        }
         if drag.width {
             let width = (drag.size.0 + f32::from(moved.x) / self.zoom).max(MIN_STAGE_SIZE).round();
             self.resized.0 = Some(width);
@@ -1071,7 +1090,7 @@ impl ControlSide {
     fn control_stage(&self, cx: &mut Context<Self>) -> AnyElement {
         let chrome = self.look.chrome();
         let (width, height) = self.stage_size();
-        let (anchor_width, anchor_height) = (self.surface.stage_width(), self.surface.stage_height());
+        let (anchor_width, anchor_height) = self.page_size();
         let tag = match self.work_mode {
             WorkMode::Test => "Live",
             WorkMode::Design => "Picked states · not live",
@@ -1118,6 +1137,7 @@ impl ControlSide {
     /// them, with its resize handles and the canvas that measures it.
     fn stage_control(&self, width: Option<f32>, height: Option<f32>, cx: &mut Context<Self>) -> AnyElement {
         let guides = self.show_guides;
+        let square = self.surface.stage_square().is_some();
         div()
             .debug_selector(|| "workshop-surface-control".into())
             .relative()
@@ -1126,8 +1146,9 @@ impl ControlSide {
             .child(self.surface.view())
             // A handle on each axis the control can be sized on, over the control. They are guides
             // too: they hide with the grid, box and rulers.
-            .when(guides && width.is_some(), |control| control.child(self.resize_handle(true, false, cx)))
-            .when(guides && height.is_some(), |control| control.child(self.resize_handle(false, true, cx)))
+            // A square control has only the corner handle, which keeps it square.
+            .when(guides && width.is_some() && !square, |control| control.child(self.resize_handle(true, false, cx)))
+            .when(guides && height.is_some() && !square, |control| control.child(self.resize_handle(false, true, cx)))
             .when(guides && width.is_some() && height.is_some(), |control| {
                 control.child(self.resize_handle(true, true, cx))
             })
@@ -1381,6 +1402,12 @@ impl ControlSide {
                     },
                 ))
             })
+            .children(self.surface.design_options().map(|options| {
+                row()
+                    .debug_selector(|| "workshop-surface-design-options".into())
+                    .child(heading("Override"))
+                    .child(options)
+            }))
             .when(!unreachable.is_empty(), |panel| {
                 panel.child(
                     row()
@@ -1515,6 +1542,14 @@ impl ControlSide {
     #[cfg(all(test, feature = "test-support"))]
     pub(super) fn choose_interaction(&mut self, id: &str, cx: &mut Context<Self>) {
         self.pick_interaction(id, cx);
+    }
+
+    /// Drag the corner resize handle `by` (window pixels), for tests.
+    #[cfg(all(test, feature = "test-support"))]
+    pub(super) fn drag_corner(&mut self, by: Point<Pixels>, cx: &mut Context<Self>) {
+        self.start_resize(true, true, gpui::point(px(0.), px(0.)));
+        self.drag_resize(by, cx);
+        self.resize_drag = None;
     }
 
     /// Zoom the stage control as the slider would, for tests.
