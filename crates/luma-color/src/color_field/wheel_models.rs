@@ -4,7 +4,7 @@ use super::model::{ColorFieldModel2D, ColorFieldModelKind};
 use crate::color_slider::color_spec::Hsv;
 use gpui::Hsla;
 use xgpui_luma::color::gpui_bridge;
-use xgpui_color::{EncodedRgb, LinearRgb, Oklch, RgbSpace};
+use xgpui_color::{EncodedRgb, GamutMapping, LinearRgb, Oklch, RgbSpace};
 use std::f32::consts::TAU;
 
 const WHITE_MIX_HUE_WHEEL_CACHE_KEY: u64 = 0x1001;
@@ -134,45 +134,21 @@ fn linear_to_srgb(v: f32) -> f32 {
     linear.and_then(LinearRgb::encode).map_or(0.0, |rgb| rgb.components()[0] as f32)
 }
 
-// Keep the existing wheel boundary-chroma policy; this only prepares its sRGB preview.
+/// sRGB preview of an Oklch wheel pixel. Out-of-gamut colors keep lightness and hue
+/// and lose chroma (`GamutMapping::ReduceChroma`); lightness at or below 0 becomes
+/// black and at or above 1 becomes white. Inputs xgpui-color rejects (non-finite
+/// components or negative chroma) fall back to white, the wheel's center color.
 fn oklch_to_srgb_gamut_mapped(l: f32, c: f32, h_degrees: f32) -> (f32, f32, f32) {
-    if let Some(rgb) = oklch_to_srgb_if_in_gamut(l, c, h_degrees) {
-        return rgb;
-    }
-
-    let mut lo = 0.0;
-    let mut hi = c.max(0.0);
-    let mut best = (1.0, 1.0, 1.0);
-
-    for _ in 0..12 {
-        let mid = (lo + hi) * 0.5;
-        if let Some(rgb) = oklch_to_srgb_if_in_gamut(l, mid, h_degrees) {
-            lo = mid;
-            best = rgb;
-        } else {
-            hi = mid;
-        }
-    }
-
-    best
-}
-
-fn oklch_to_srgb_if_in_gamut(l: f32, c: f32, h_degrees: f32) -> Option<(f32, f32, f32)> {
-    let rgb = Oklch::new(l.into(), c.into(), h_degrees.into())
+    let encoded = Oklch::new(l.into(), c.into(), h_degrees.into())
         .and_then(Oklch::to_oklab)
         .and_then(|lab| lab.to_linear(RgbSpace::Srgb))
-        .ok()?;
-    let [r_linear, g_linear, b_linear] = rgb.components().map(|v| v as f32);
-
-    if !(0.0..=1.0).contains(&r_linear) || !(0.0..=1.0).contains(&g_linear) || !(0.0..=1.0).contains(&b_linear) {
-        return None;
-    }
-
-    Some((
-        linear_to_srgb(r_linear).clamp(0.0, 1.0),
-        linear_to_srgb(g_linear).clamp(0.0, 1.0),
-        linear_to_srgb(b_linear).clamp(0.0, 1.0),
-    ))
+        .and_then(|rgb| rgb.map_gamut(RgbSpace::Srgb, GamutMapping::ReduceChroma))
+        .and_then(LinearRgb::encode);
+    let Ok(rgb) = encoded else {
+        return (1.0, 1.0, 1.0);
+    };
+    let [r, g, b] = rgb.components().map(|v| (v as f32).clamp(0.0, 1.0));
+    (r, g, b)
 }
 
 #[cfg(test)]
@@ -214,13 +190,13 @@ mod tests {
     }
 
     #[test]
-    fn oklch_conversion_matches_existing_wheel_samples() {
+    fn oklch_in_gamut_colors_pass_through_unchanged() {
         for (l, c, h, expected) in [
             (0.7, 0.1, 45.0, [0.82511896, 0.54151577, 0.41329536]),
             (0.5, 0.08, 240.0, [0.20278569, 0.4117124, 0.5499151]),
             (0.8, 0.05, 120.0, [0.72615576, 0.7646376, 0.6243464]),
         ] {
-            let (r, g, b) = oklch_to_srgb_if_in_gamut(l, c, h).unwrap();
+            let (r, g, b) = oklch_to_srgb_gamut_mapped(l, c, h);
             for (actual, expected) in [r, g, b].into_iter().zip(expected) {
                 approx_eq(actual, expected);
             }
@@ -233,5 +209,35 @@ mod tests {
         assert!((0.0..=1.0).contains(&r));
         assert!((0.0..=1.0).contains(&g));
         assert!((0.0..=1.0).contains(&b));
+    }
+
+    #[test]
+    fn oklch_gamut_mapping_reduces_chroma_and_handles_edges() {
+        let mapped = |l: f32, c: f32, h: f32| -> [f32; 3] {
+            let (r, g, b) = oklch_to_srgb_gamut_mapped(l, c, h);
+            [r, g, b]
+        };
+        let oklch_of = |[r, g, b]: [f32; 3]| -> [f64; 3] {
+            EncodedRgb::new(RgbSpace::Srgb, [r, g, b].map(f64::from))
+                .and_then(EncodedRgb::decode)
+                .and_then(LinearRgb::to_oklab)
+                .and_then(|lab| lab.to_oklch())
+                .unwrap()
+                .components()
+        };
+
+        // Out of gamut: lightness and hue stay, chroma drops below the request.
+        let [l, c, h] = oklch_of(mapped(0.7, 0.33, 45.0));
+        assert!((l - 0.7).abs() < 1e-3, "lightness {l}");
+        assert!((h - 45.0).abs() < 0.5, "hue {h}");
+        assert!(c > 0.0 && c < 0.33, "chroma {c}");
+
+        for ((l, c, h), expected) in
+            [((1.2, 0.2, 45.0), [1.0; 3]), ((-0.1, 0.2, 45.0), [0.0; 3]), ((f32::NAN, 0.2, 45.0), [1.0; 3])]
+        {
+            for (actual, expected) in mapped(l, c, h).into_iter().zip(expected) {
+                approx_eq(actual, expected);
+            }
+        }
     }
 }
