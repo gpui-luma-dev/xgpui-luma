@@ -97,6 +97,9 @@ paint-lab/src/{brushes,hermite_editor,mesh_tangent}.rs; shadow and border
 comparisons adapt shader-examples/src/shadows.rs. Native text diagnostics
 and scrolling workloads adapt text-lab/src/workload.rs. Source revision:
 73262f80be7e2b9bb8fa5cdc333f1bb3e7421b9e (Apache-2.0).
+The Mesh Brush Editor's curved patch edges and wire dragging adapt
+apps/xgpui-ext-lab/paint-lab/src/{hermite_editor,brushes}.rs at revision
+a91def8e21296ba5d7fdcdf9a3961bcc812f85c3 (Apache-2.0).
 Interactive application controls are adapted to Luma. All benchmark workloads
 are embedded in this application. Parley text backends and SVG corpus cases use
 fresh copies of this executable for isolation; no source application is built
