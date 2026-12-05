@@ -22,3 +22,36 @@ pub(super) const TIP: u32 = 0xffd166;
 pub(super) const TANGENT: u32 = 0x70e6ff;
 /// Sample markers and the original-sample overlay.
 pub(super) const SAMPLE: u32 = 0xffffff;
+
+// Stroke Picking: the stroke footprint and its guides, on the same plate.
+
+/// The painted footprint while the pointer misses it.
+pub(super) const FOOTPRINT: u32 = 0x5aa9ff;
+/// The footprint, and the pointer dot, on a hit.
+pub(super) const HIT: u32 = 0x4dd2a8;
+/// The pointer dot on a miss.
+pub(super) const MISS: u32 = 0xff6b6b;
+/// The footprint's bounding box.
+pub(super) const BOUNDS: u32 = 0xffd166;
+/// The connector's centerline.
+pub(super) const CENTERLINE: u32 = 0x9fb0cc;
+
+// Contour Frames: the path and the frames sampled along it.
+
+/// The sampled path.
+pub(super) const PATH: u32 = 0x8fa3c3;
+/// Tangent arrows.
+pub(super) const TANGENT_ARROW: u32 = 0x4dd2a8;
+/// Normal ticks.
+pub(super) const NORMAL_TICK: u32 = 0xffd166;
+/// The point each frame sits on.
+pub(super) const FRAME_POINT: u32 = 0xf0f5ff;
+
+// Node Editor: anchors by mode, and the selected node's handles.
+
+/// Corner anchors.
+pub(super) const NODE_CORNER: u32 = 0xff9f43;
+/// Smooth and symmetric anchors, and handles.
+pub(super) const NODE_HANDLE: u32 = 0x9ecbff;
+/// Automatic (Catmull-Rom, natural, Hobby) anchors.
+pub(super) const NODE_AUTO: u32 = 0x7ee0a1;
