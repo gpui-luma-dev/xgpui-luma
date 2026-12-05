@@ -7,10 +7,9 @@ use xgpui_luma_color::color_field::ColorFieldEvent;
 use xgpui_luma::controls::slider::SliderEvent;
 use crate::theme::{Look, ColorVizLookExt, TypographyExt, TextSize};
 
-/// Inner demo-card horizontal padding (`render_demo_card` default).
+/// Horizontal padding the demos reserve around their primary control.
 pub(super) const COMPOSITION_DEMO_CARD_PADDING_X: f32 = 18.0;
 pub(super) const COMPOSITION_PRIMARY_READOUT_GAP: f32 = 10.0;
-pub(super) const COMPOSITION_READOUT_ROW_GAP: f32 = 4.0;
 pub(super) const COMPOSITION_READOUT_SWATCH_HEIGHT: f32 = 24.0;
 
 pub(super) fn composition_demo_card_width(content_width: f32) -> f32 {
@@ -21,143 +20,24 @@ pub(super) fn composition_card_width(content_width: f32, horizontal_padding: f32
     content_width + horizontal_padding * 2.0
 }
 
-pub(super) fn composition_card_radius(look: &Look) -> f32 {
-    look.radii().small
-}
-
 pub(super) fn composition_inset_radius(look: &Look) -> f32 {
     look.radii().small
 }
 
-pub(super) fn render_demo_section(
-    look: &Look,
-    title: &'static str,
-    description: &'static str,
-    content: gpui::AnyElement,
-) -> gpui::AnyElement {
-    let chrome = look.chrome();
-    let title_style = look.typography_scale(TextSize::Sm);
-    let description_style = look.typography_scale(TextSize::Sm);
-
-    div()
-        .flex()
-        .flex_col()
-        .items_start()
-        .gap(px(12.0))
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .items_start()
-                .gap(px(2.0))
-                .child(
-                    div()
-                        .typography_style(title_style)
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(chrome.title_text)
-                        .child(title),
-                )
-                .child(div().typography_style(description_style).text_color(chrome.muted_text).child(description)),
-        )
-        .child(content)
-        .into_any_element()
-}
-
-pub(super) fn render_demo_card(look: &Look, width_px: f32, content: impl IntoElement) -> gpui::AnyElement {
-    render_demo_card_with_padding(look, width_px, 18.0, 18.0, content)
-}
-
-pub(super) fn render_demo_card_with_padding(
-    look: &Look,
-    width_px: f32,
-    horizontal_padding: f32,
-    vertical_padding: f32,
-    content: impl IntoElement,
-) -> gpui::AnyElement {
-    let chrome = look.chrome();
-
-    div()
-        .w(px(width_px))
-        .max_w_full()
-        .flex()
-        .flex_col()
-        .gap(px(14.0))
-        .rounded(px(composition_card_radius(look)))
-        .border_1()
-        .border_color(chrome.border)
-        .bg(chrome.panel_background)
-        .px(px(horizontal_padding))
-        .py(px(vertical_padding))
-        .child(div().w_full().min_w(px(0.0)).pb(px(2.0)).child(content))
-        .into_any_element()
-}
-
-pub(super) fn detail_row_sized(
-    look: &Look,
-    label: &'static str,
-    value: String,
-    text_size: TextSize,
-) -> gpui::AnyElement {
-    let chrome = look.chrome();
-    let text_style = look.typography_scale(text_size);
-
+/// The selected color as a thin strip as wide as the primary control. Its values are the page caption.
+pub(super) fn render_composition_swatch(look: &Look, color: Hsla, width: f32) -> gpui::AnyElement {
     div()
         .w_full()
         .flex()
-        .items_center()
-        .gap(px(12.0))
+        .justify_center()
         .child(
-            div()
-                .flex_shrink_0()
-                .typography_style(text_style)
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(chrome.muted_text)
-                .whitespace_nowrap()
-                .child(label),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w(px(0.0))
-                .typography_style(text_style)
-                .text_color(chrome.body_text)
-                .whitespace_nowrap()
-                .child(value),
-        )
-        .into_any_element()
-}
-
-/// Compact Hex/HSLA footer shared by ring/plane compositions.
-///
-/// `preview_width`: when set, renders a thin swatch strip matching the primary control width.
-pub(super) fn render_composition_readout_footer(
-    look: &Look,
-    color: Hsla,
-    text_size: TextSize,
-    preview_width: Option<f32>,
-) -> gpui::AnyElement {
-    let radius = px(composition_inset_radius(look));
-    let hex = format_hex_color(color);
-    let hsla = format_compact_hsla(color);
-
-    let mut footer = div().w_full().flex().flex_col().gap(px(COMPOSITION_READOUT_ROW_GAP));
-
-    if let Some(width) = preview_width {
-        footer = footer.child(
-            div().w_full().flex().justify_center().child(
-                div().w(px(width)).child(
-                    ColorSwatch::new(from_hsla(color))
-                        .checkerboard(false)
-                        .height(px(COMPOSITION_READOUT_SWATCH_HEIGHT))
-                        .rounded(radius),
-                ),
+            div().w(px(width)).child(
+                ColorSwatch::new(from_hsla(color))
+                    .checkerboard(false)
+                    .height(px(COMPOSITION_READOUT_SWATCH_HEIGHT))
+                    .rounded(px(composition_inset_radius(look))),
             ),
-        );
-    }
-
-    footer
-        .child(detail_row_sized(look, "Hex", hex, text_size))
-        .child(detail_row_sized(look, "HSLA", hsla, text_size))
+        )
         .into_any_element()
 }
 

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use gpui::{Context, Entity, Render, Subscription, Window, div, hsla, prelude::*, px};
+use gpui::{Context, Entity, Hsla, Render, Subscription, Window, div, hsla, prelude::*, px};
 use xgpui_luma_color::color_arc::{
     ColorArcBuilder, ColorArcDomainRenderer, ColorArcRenderer, ColorArcTrackContext, RasterArcDelegate,
 };
@@ -12,10 +12,10 @@ use xgpui_luma_color::color_ring::{
 use xgpui_luma_color::color_slider::color_spec::Hsv;
 use xgpui_luma_color::composition::ColorCompositionSync;
 use xgpui_luma::controls::slider::SliderControl;
-use crate::theme::{Look, ColorVizLookExt, TextSize};
+use crate::theme::{Look, ColorVizLookExt};
 
 use super::super::color_exposition_common::{
-    composition_demo_card_width, render_composition_readout_footer, COMPOSITION_PRIMARY_READOUT_GAP,
+    composition_demo_card_width, render_composition_swatch, COMPOSITION_PRIMARY_READOUT_GAP,
 };
 
 pub struct SplitRingDemo {
@@ -98,6 +98,11 @@ impl SplitRingMetrics {
 }
 
 impl SplitRingDemo {
+    /// The color the page caption reports.
+    pub fn color(&self) -> Hsla {
+        hsla((self.color.hue_degrees / 360.0).rem_euclid(1.0), self.color.saturation, self.color.lightness, 1.0)
+    }
+
     pub fn card_width() -> f32 {
         SplitRingMetrics::new().card_width()
     }
@@ -265,15 +270,13 @@ impl SplitRingDemo {
 
 impl Render for SplitRingDemo {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl gpui::IntoElement {
-        let swatch_color =
-            hsla((self.color.hue_degrees / 360.0).rem_euclid(1.0), self.color.saturation, self.color.lightness, 1.0);
+        let swatch_color = self.color();
         let ring_size = self.metrics.ring_size();
         let swatch_size = self.metrics.swatch_size();
         let primary_width = self.metrics.primary_width();
         let group_width = self.metrics.frame_size();
         let arc_offset = self.metrics.arc_horizontal_offset;
         let look = &self.look;
-        let text_size = TextSize::Base;
 
         let group_left = (primary_width - group_width) * 0.5;
         let group_top = (primary_width - self.metrics.outer_size) * 0.5;
@@ -326,6 +329,6 @@ impl Render for SplitRingDemo {
                             .border_color(look.chrome().border),
                     ),
             )
-            .child(render_composition_readout_footer(look, swatch_color, text_size, Some(primary_width)))
+            .child(render_composition_swatch(look, swatch_color, primary_width))
     }
 }

@@ -36,6 +36,9 @@ the other media tabs keep their own views. It added:
   share one heading line, and the visual sits in a card surface. The comparison
   viewports fill their pane width (measured on the previous frame) at 3:2.
   `Hero::compare_all(panes)` lays out three or more panes the same way.
+  `Hero::compare_pairs(panes)` keeps every pane at the two-pane minimum, so they sit two to a
+  row; Color Stop List uses it for four lists that need their full width.
+  `ComparePane::without_surface()` leaves out the card surface for a control that draws its own frame.
 - `LabCard::icon(lucide Icon)` for status cards: a plain 32 px line icon (`card_icon`),
   with no box or border, so it doesn't read as a button.
 - `LabScreen::action(..)`: buttons kept together at the right end of the control row.

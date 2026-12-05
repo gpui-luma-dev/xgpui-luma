@@ -13,7 +13,8 @@ pub(crate) enum Hero {
     /// Visual with a legend column to its right; the legend wraps below when narrow. Chromaticity.
     WithLegend { visual: AnyElement, legend: Legend },
     /// Panes side by side, each with its own heading; they wrap below each other when narrow.
-    Compare(Vec<ComparePane>),
+    /// With `pairs`, every pane keeps the two-pane minimum, so four panes sit in two rows.
+    Compare { panes: Vec<ComparePane>, pairs: bool },
     /// A visual that owns its geometry, centered at up to `max_width`. Italy photo.
     /// The screen's caption sits under it and the control row centers.
     Fixed { visual: AnyElement, max_width: Pixels },
@@ -39,12 +40,18 @@ impl Hero {
     }
 
     pub fn compare(left: ComparePane, right: ComparePane) -> Self {
-        Self::Compare(vec![left, right])
+        Self::Compare { panes: vec![left, right], pairs: false }
     }
 
     /// Like [`Hero::compare`], for three or more panes. Gamut Mapping's three policies.
     pub fn compare_all(panes: impl IntoIterator<Item = ComparePane>) -> Self {
-        Self::Compare(panes.into_iter().collect())
+        Self::Compare { panes: panes.into_iter().collect(), pairs: false }
+    }
+
+    /// Panes two to a row (one when narrow), for visuals that need a pane's full width.
+    /// Color Stop List's four lists.
+    pub fn compare_pairs(panes: impl IntoIterator<Item = ComparePane>) -> Self {
+        Self::Compare { panes: panes.into_iter().collect(), pairs: true }
     }
 
     /// `caption` is placed under a fixed visual; the other heroes leave it to the screen.
@@ -61,10 +68,11 @@ impl Hero {
                 .gap(metrics.part_gap)
                 .child(div().flex_1().min_w(metrics.hero_min_width).child(visual))
                 .child(legend.render(look, metrics)),
-            Self::Compare(panes) => {
+            Self::Compare { panes, pairs } => {
                 // Two panes keep the hero minimum; more panes share two panes' worth so
-                // three still sit on one row at the usual window width.
-                let min_width = metrics.hero_min_width * (2.0 / panes.len().max(2) as f32);
+                // three still sit on one row at the usual window width, unless they go in pairs.
+                let share = if pairs { 1.0 } else { 2.0 / panes.len().max(2) as f32 };
+                let min_width = metrics.hero_min_width * share;
                 div().flex().flex_wrap().gap(metrics.section_gap).children(
                     panes
                         .into_iter()
@@ -82,13 +90,14 @@ pub(crate) struct ComparePane {
     subtitle: Option<SharedString>,
     badge: Option<AnyElement>,
     visual: AnyElement,
+    surface: bool,
 }
 
 impl gpui::prelude::FluentBuilder for ComparePane {}
 
 impl ComparePane {
     pub fn new(title: impl Into<SharedString>, visual: impl IntoElement) -> Self {
-        Self { title: title.into(), subtitle: None, badge: None, visual: visual.into_any_element() }
+        Self { title: title.into(), subtitle: None, badge: None, visual: visual.into_any_element(), surface: true }
     }
 
     pub fn subtitle(mut self, text: impl Into<SharedString>) -> Self {
@@ -97,6 +106,12 @@ impl ComparePane {
     }
 
     /// Any element at the right of the heading. The screen decides what a badge is.
+    /// Leave the visual without the card surface, for a control that draws its own frame.
+    pub fn without_surface(mut self) -> Self {
+        self.surface = false;
+        self
+    }
+
     pub fn badge(mut self, badge: impl IntoElement) -> Self {
         self.badge = Some(badge.into_any_element());
         self
@@ -118,12 +133,11 @@ impl ComparePane {
             .gap_2()
             .child(heading)
             .children(self.badge.map(|badge| div().flex().flex_shrink_0().child(badge)));
-        div()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .child(header)
-            .child(super::card_surface(div(), look).child(self.visual))
+        div().flex().flex_col().gap_2().child(header).child(if self.surface {
+            super::card_surface(div(), look).child(self.visual)
+        } else {
+            div().child(self.visual)
+        })
     }
 }
 

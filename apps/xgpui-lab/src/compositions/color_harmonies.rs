@@ -2,15 +2,15 @@
 
 use std::sync::Arc;
 
-use gpui::{Context, Entity, Render, Subscription, Window, div, prelude::*, px};
+use gpui::{Context, Entity, Render, Subscription, Window, prelude::*};
 use xgpui_luma_color::color_field::ColorFieldEvent;
 use xgpui_luma::controls::slider::SliderEvent;
 use xgpui_luma_look_radix::Look;
 
 use super::color_compositions::color_harmonies::ColorHarmoniesDemo;
-use super::color_exposition_common::{format_color_field_event, format_slider_event, render_demo_section, render_demo_card};
+use super::color_exposition_common::{format_color_field_event, format_slider_event};
 use super::event_stream::ControlEventStream;
-use super::template::render_composition_exposition;
+use super::template::{color_caption, composition_screen, control_hero};
 
 pub struct ColorHarmoniesControlExposition {
     look: Arc<Look>,
@@ -48,24 +48,18 @@ impl ColorHarmoniesControlExposition {
 }
 
 impl Render for ColorHarmoniesControlExposition {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl gpui::IntoElement {
-        let look = &self.look;
-
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap(px(28.0))
-            .child(render_demo_section(
-                look,
-                "Color Harmonies",
-                "Hue wheel and lightness ring with harmony selector and palette readout.",
-                render_demo_card(look, ColorHarmoniesDemo::card_width(), self.state.clone()),
-            ))
-            .child(self.event_stream.clone());
-
-        render_composition_exposition("color-harmonies", preview.into_any_element())
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+        let color = self.state.read(cx).color();
+        composition_screen(
+            "color-harmonies",
+            &self.look,
+            "Color Harmonies",
+            "Pick a base color and a harmony to get a matching palette. The wheel marks each palette color.",
+            &self.event_stream,
+            cx,
+        )
+        .hero(control_hero(&self.look, ColorHarmoniesDemo::card_width(), self.state.clone()))
+        .caption(color_caption(color))
     }
 }
 

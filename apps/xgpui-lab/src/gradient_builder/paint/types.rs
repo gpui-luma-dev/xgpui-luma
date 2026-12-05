@@ -10,16 +10,6 @@ pub enum GradientType {
     Conic,
 }
 
-impl GradientType {
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Linear => "linear",
-            Self::Radial => "radial",
-            Self::Conic => "conic",
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PreviewRenderer {
     Quads,

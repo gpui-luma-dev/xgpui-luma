@@ -1,7 +1,5 @@
 //! Local copies of Studio's color composition examples and their event streams.
 
-use crate::theme::ColorVizLookExt;
-
 mod color_compositions;
 mod color_exposition_common;
 mod color_harmonies;
@@ -18,9 +16,7 @@ mod template;
 
 use std::sync::Arc;
 
-use gpui::{AnyView, Context, Render, Subscription, Window, div, prelude::*, px};
-use xgpui_luma::controls::scroll_container::ScrollContainer;
-use xgpui_luma::controls::scrollbar::ScrollbarEvent;
+use gpui::{AnyView, Context, Render, Window, div, prelude::*};
 use xgpui_luma_look_radix::Look;
 
 use color_harmonies::ColorHarmoniesControlExposition;
@@ -44,11 +40,8 @@ const EXAMPLES: [(&str, &str); 8] = [
 ];
 
 pub struct ColorCompositions {
-    look: Arc<Look>,
     pages: [AnyView; 8],
-    scrolls: [ScrollContainer; 8],
     active: usize,
-    _subscriptions: Vec<Subscription>,
 }
 
 impl ColorCompositions {
@@ -71,20 +64,7 @@ impl ColorCompositions {
             cx.new(|cx| ColorHarmoniesControlExposition::new(cx, look.clone())).into(),
             cx.new(|cx| ColorStopListExposition::new(cx, look.clone())).into(),
         ];
-        let scrolls = EXAMPLES.map(|(id, _)| {
-            ScrollContainer::new(format!("color-viz-composition-{id}-scroll"), look.scrollbar_template(), cx)
-                .overlay(true)
-                .auto_hide(true)
-        });
-        let mut subscriptions = Vec::new();
-        for (index, scroll) in scrolls.iter().enumerate() {
-            subscriptions.push(cx.subscribe(&scroll.scrollbar(), move |this, _, event: &ScrollbarEvent, cx| {
-                if let ScrollbarEvent::Change { value } = event {
-                    this.scrolls[index].set_vertical_offset(*value, cx);
-                }
-            }));
-        }
-        Self { look, pages, scrolls, active: 0, _subscriptions: subscriptions }
+        Self { pages, active: 0 }
     }
 }
 
@@ -98,19 +78,9 @@ impl crate::mini_app::MiniApp for ColorCompositions {
 }
 
 impl Render for ColorCompositions {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let chrome = self.look.chrome();
-        let scroll = &self.scrolls[self.active];
-        scroll.sync_scrollbar(cx);
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .text_color(chrome.body_text)
-            .bg(chrome.content_background)
-            .child(div().flex_1().min_h_0().child(
-                scroll.render(div().w_full().pt(px(16.0)).child(self.pages[self.active].clone()).into_any_element()),
-            ))
+    /// Each page is a `LabScreen`, which scrolls itself and keeps its own scroll position.
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div().size_full().child(self.pages[self.active].clone())
     }
 }
 
@@ -134,3 +104,83 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         Box::new(cx.new(|cx| ColorCompositions::new(services.look.clone(), cx)))
     },
 };
+
+#[cfg(all(test, feature = "test-support"))]
+mod screen_tests {
+    //! Headless layout regressions; no native application is launched.
+    use super::*;
+    use gpui::{TestAppContext, px, size};
+    use xgpui_luma::theme::ThemeMode;
+
+    /// A page id, its `LabScreen` slots that must fit, and its caption selector.
+    /// `debug_bounds` takes `'static` selectors, so they are spelled out with `concat!`.
+    macro_rules! screen {
+        ($page:literal, $id:literal) => {
+            (
+                $page,
+                [
+                    concat!($id, "-crumb"),
+                    concat!($id, "-title"),
+                    concat!($id, "-lede"),
+                    concat!($id, "-hero"),
+                    concat!($id, "-section"),
+                ],
+                concat!($id, "-caption"),
+            )
+        };
+    }
+
+    const SCREENS: [(&str, [&str; 5], &str); 8] = [
+        screen!("picker", "color-picker"),
+        screen!("hsv-plane", "color-hsv-plane"),
+        screen!("hsv-wheel", "color-hsv-wheel"),
+        screen!("wheel-models", "color-wheel-models"),
+        screen!("sv-triangle", "color-sv-triangle"),
+        screen!("split-ring", "color-split-ring"),
+        screen!("harmonies", "color-harmonies"),
+        screen!("color-stops", "color-stop-list"),
+    ];
+
+    #[test]
+    fn composition_screens_fit_both_themes_and_widths() {
+        for mode in [ThemeMode::Dark, ThemeMode::Light] {
+            let mut app = TestAppContext::single();
+            app.update(|cx| xgpui_luma::init(cx).unwrap());
+            let look = crate::theme::default_look();
+            look.set_mode(mode);
+            let (gallery, cx) = app.add_window_view(|_, cx| ColorCompositions::new(look, cx));
+            for (page, slots, caption) in SCREENS {
+                gallery.update(cx, |gallery, cx| gallery.activate_page(page, cx));
+                for width in [1280., 720.] {
+                    cx.simulate_resize(size(px(width), px(1800.)));
+                    cx.run_until_parked();
+                    for slot in slots {
+                        let bounds = cx.debug_bounds(slot).unwrap_or_else(|| panic!("{slot}"));
+                        assert!(bounds.right() <= px(width), "{slot} overflows at {width}");
+                    }
+                    // Every single-control page reports its color; the stop lists have no one color.
+                    assert_eq!(cx.debug_bounds(caption).is_some(), page != "color-stops", "{caption}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn color_stop_lists_sit_two_to_a_row_at_full_width() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (gallery, cx) = app.add_window_view(|_, cx| ColorCompositions::new(crate::theme::default_look(), cx));
+        gallery.update(cx, |gallery, cx| gallery.activate_page("color-stops", cx));
+        cx.simulate_resize(size(px(1280.), px(1800.)));
+        cx.run_until_parked();
+        let mut pane = |selector: &'static str| cx.debug_bounds(selector).unwrap_or_else(|| panic!("{selector}"));
+        let gradient = pane("color-stop-list-pane-Gradient stops");
+        let palette = pane("color-stop-list-pane-Palette");
+        let numbered = pane("color-stop-list-pane-Custom stop template");
+        let single = pane("color-stop-list-pane-Single ColorStop");
+        assert_eq!(gradient.top(), palette.top(), "first row");
+        assert_eq!(numbered.top(), single.top(), "second row");
+        assert!(numbered.top() > gradient.bottom(), "two rows");
+        assert!(gradient.size.width >= px(320.), "a list keeps the inspector width");
+    }
+}

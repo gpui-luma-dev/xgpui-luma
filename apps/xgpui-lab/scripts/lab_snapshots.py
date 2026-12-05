@@ -83,6 +83,17 @@ DEFAULT_PAGES = [
     "xgpui-svg/Benchmarks",
     "xgpui-canvas/Spatial Canvas",
     "xgpui-canvas/Mandelbrot",
+    "Compositions/Color Picker",
+    "Compositions/HSV Plane",
+    "Compositions/HSV Wheel",
+    "Compositions/Wheel Models",
+    "Compositions/SV Triangle",
+    "Compositions/Split Ring",
+    "Compositions/Color Harmonies",
+    "Compositions/Color Stop List",
+    "Gradients/Linear",
+    "Gradients/Mesh",
+    "Gradients/Freeform",
 ]
 THEMES = ["dark", "light"]
 REPO = Path(__file__).resolve().parents[3]

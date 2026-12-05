@@ -376,7 +376,20 @@ fn mesh_tangent_position(
     col: usize,
     horizontal: bool,
 ) -> (f32, f32) {
-    let raw = if horizontal {
+    let raw = full_mesh_tangent(points, rows, cols, row, col, horizontal);
+    clamp_vec2_length(raw, tangent_position_limit(points, rows, cols, row, col, horizontal) * GEOMETRY_TANGENT_LIMIT)
+}
+
+/// The unshortened tangent: the central difference of the neighbors (one-sided at the edges).
+fn full_mesh_tangent(
+    points: &[PaintPoint],
+    rows: usize,
+    cols: usize,
+    row: usize,
+    col: usize,
+    horizontal: bool,
+) -> (f32, f32) {
+    if horizontal {
         if col == 0 {
             sub2(point2(mesh_point(points, row, col + 1)), point2(mesh_point(points, row, col)))
         } else if col + 1 == cols {
@@ -390,9 +403,7 @@ fn mesh_tangent_position(
         sub2(point2(mesh_point(points, row, col)), point2(mesh_point(points, row - 1, col)))
     } else {
         scale2(sub2(point2(mesh_point(points, row + 1, col)), point2(mesh_point(points, row - 1, col))), 0.5)
-    };
-
-    clamp_vec2_length(raw, tangent_position_limit(points, rows, cols, row, col, horizontal) * GEOMETRY_TANGENT_LIMIT)
+    }
 }
 
 fn mesh_tangent_color(
@@ -665,7 +676,22 @@ fn _paint_mesh_debug_overlay(_window: &mut Window, _bounds: Bounds<Pixels>, _cor
 }
 
 /// Adapt the editor's row/column points and existing geometry tangents to xgpui.
+/// The mesh for xgpui-shader's `MeshGradient`, with the builder's shortened tangents
+/// (`GEOMETRY_TANGENT_LIMIT`), so its curves match the CPU raster's.
 pub fn shader_mesh_grid(points: &[PaintPoint]) -> anyhow::Result<xgpui_shader::MeshGrid> {
+    mesh_grid(points, mesh_tangent_position)
+}
+
+/// The mesh for xgpui-shader's Hermite brush. The brush certifies its inverse only for tangents
+/// of at least about 0.8 × the point spacing and rejects the builder's 0.7, so it takes the
+/// unshortened central differences: a regular grid maps to itself, and gentle drags stay drawable.
+pub fn brush_mesh_grid(points: &[PaintPoint]) -> anyhow::Result<xgpui_shader::MeshGrid> {
+    mesh_grid(points, full_mesh_tangent)
+}
+
+type Tangent = fn(&[PaintPoint], usize, usize, usize, usize, bool) -> (f32, f32);
+
+fn mesh_grid(points: &[PaintPoint], tangent: Tangent) -> anyhow::Result<xgpui_shader::MeshGrid> {
     let (rows, cols) = mesh_dimensions(points).ok_or_else(|| anyhow::anyhow!("Invalid mesh grid"))?;
     let mut controls = Vec::with_capacity(points.len());
     for row in 0..rows {
@@ -678,8 +704,8 @@ pub fn shader_mesh_grid(points: &[PaintPoint]) -> anyhow::Result<xgpui_shader::M
                 point.color.a == 1.,
                 "Shader mesh supports opaque point colors only; select CPU for transparency."
             );
-            let u = mesh_tangent_position(points, rows, cols, row, col, true);
-            let v = mesh_tangent_position(points, rows, cols, row, col, false);
+            let u = tangent(points, rows, cols, row, col, true);
+            let v = tangent(points, rows, cols, row, col, false);
             let rgb = point.color.to_rgb();
             controls.push(xgpui_shader::ControlPoint {
                 position: [point.u, point.v],

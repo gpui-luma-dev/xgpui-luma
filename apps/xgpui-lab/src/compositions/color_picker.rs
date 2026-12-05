@@ -11,17 +11,15 @@ use xgpui_luma_color::color_slider::{AlphaDelegate, ColorSliderBuilder, ColorSli
 use xgpui_luma_color::composition::ColorCompositionSync;
 use xgpui_luma::controls::slider::{SliderControl, SliderEvent};
 use xgpui_luma_color::ColorControlSize;
-use crate::theme::{Look, TextSize};
+use crate::theme::Look;
 
 use super::color_exposition_common::{
-    composition_card_width, composition_inset_radius, detail_row_sized, format_color_field_event, format_compact_hsla,
-    format_hex_color, format_slider_event, render_demo_section, render_demo_card_with_padding,
+    composition_card_width, composition_inset_radius, format_color_field_event, format_slider_event,
 };
 use super::event_stream::ControlEventStream;
-use super::template::render_composition_exposition;
+use super::template::{color_caption, composition_screen, control_hero};
 
 const PICKER_HORIZONTAL_PADDING: f32 = 25.0;
-const PICKER_VERTICAL_PADDING: f32 = 18.0;
 
 pub struct ColorPickerControlExposition {
     look: Arc<Look>,
@@ -59,30 +57,12 @@ impl ColorPickerControlExposition {
 }
 
 impl Render for ColorPickerControlExposition {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl gpui::IntoElement {
-        let look = &self.look;
-
-        let preview = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap(px(28.0))
-            .child(render_demo_section(
-                look,
-                "Photoshop-style Picker",
-                "A composed picker built from the migrated field and slider primitives.",
-                render_demo_card_with_padding(
-                    look,
-                    ColorPickerDemo::card_width(PICKER_HORIZONTAL_PADDING),
-                    PICKER_HORIZONTAL_PADDING,
-                    PICKER_VERTICAL_PADDING,
-                    self.state.clone(),
-                ),
-            ))
-            .child(self.event_stream.clone());
-
-        render_composition_exposition("color-picker", preview.into_any_element())
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+        let color = self.state.read(cx).hsv.to_hsla_ext();
+        let lede = "A picker composed from the saturation and value field, a hue slider and an alpha slider.";
+        composition_screen("color-picker", &self.look, "Color Picker", lede, &self.event_stream, cx)
+            .hero(control_hero(&self.look, ColorPickerDemo::card_width(PICKER_HORIZONTAL_PADDING), self.state.clone()))
+            .caption(color_caption(color))
     }
 }
 
@@ -231,8 +211,6 @@ impl Render for ColorPickerDemo {
         let control_width = self.metrics.control_width;
         let swatch_height = self.metrics.swatch_height;
         let look = &self.look;
-        let text_size = TextSize::Base;
-
         div()
             .w_full()
             .flex()
@@ -243,19 +221,12 @@ impl Render for ColorPickerDemo {
             .child(div().w(px(control_width)).child(self.hue_slider.clone()))
             .child(div().w(px(control_width)).child(self.alpha_slider.clone()))
             .child(
-                div()
-                    .w_full()
-                    .flex()
-                    .flex_col()
-                    .gap(px(10.0))
-                    .child(
-                        ColorSwatch::new(from_hsla(selected))
-                            .checkerboard(true)
-                            .height(px(swatch_height))
-                            .rounded(px(composition_inset_radius(look))),
-                    )
-                    .child(detail_row_sized(look, "Hex", format_hex_color(selected), text_size))
-                    .child(detail_row_sized(look, "HSLA", format_compact_hsla(selected), text_size)),
+                div().w_full().flex().flex_col().gap(px(10.0)).child(
+                    ColorSwatch::new(from_hsla(selected))
+                        .checkerboard(true)
+                        .height(px(swatch_height))
+                        .rounded(px(composition_inset_radius(look))),
+                ),
             )
     }
 }
