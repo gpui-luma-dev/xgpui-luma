@@ -10,6 +10,7 @@ mod line;
 mod screens;
 mod palette;
 pub(crate) mod text_field;
+mod typeset_views;
 
 use std::{rc::Rc, sync::Arc};
 use anyhow::Result;
@@ -455,6 +456,8 @@ mod screen_tests;
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Slot {
     Tabs,
+    /// The typeset() feature pages, one entity for all of them.
+    TypesetViews,
     Benchmarks,
 }
 
@@ -462,6 +465,7 @@ impl crate::mini_app::PageSet for Slot {
     fn for_page(page: &'static str) -> Self {
         match page {
             "Benchmarks" => Self::Benchmarks,
+            page if typeset_views::PAGES.contains(&page) => Self::TypesetViews,
             _ => Self::Tabs,
         }
     }
@@ -471,6 +475,7 @@ impl crate::mini_app::PageSet for Slot {
         let look = services.look.clone();
         match self {
             Self::Tabs => Box::new(cx.new(|cx| ParleyPage::new(look, cx))),
+            Self::TypesetViews => Box::new(cx.new(|cx| typeset_views::TypesetViewsLab::new(look, cx))),
             Self::Benchmarks => {
                 Box::new(cx.new(|cx| crate::benchmarks::Page::new(crate::benchmarks::Suite::Parley, look, cx)))
             }
@@ -497,6 +502,13 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Line Layout", "Line Layout"),
         ("Paragraphs", "Paragraphs"),
         ("Paragraph API", "Paragraph API"),
+        ("Alignment", "Alignment"),
+        ("Run Styles", "Run Styles"),
+        ("Inline Icons", "Inline Icons"),
+        ("Inline Badges", "Inline Badges"),
+        ("Inline Chips", "Inline Chips"),
+        ("Color Glyphs", "Color Glyphs"),
+        ("Bitmap Strikes", "Bitmap Strikes"),
         ("Text Field", "Text Field"),
         ("Fonts & Fallback", "Fonts & Fallback"),
         ("Rasterization", "Rasterization"),

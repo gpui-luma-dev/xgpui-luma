@@ -52,6 +52,15 @@ and raster previews are isolated from the shell's native text backend.
 Embedded IBM Plex, Inter Variable and Noto Arabic/Hebrew font fixtures are
 licensed under the SIL Open Font License; see licenses/fonts/.
 
+The Alignment, Run Styles, Inline Icons, Inline Badges, Inline Chips, Color
+Glyphs and Bitmap Strikes pages adapt apps/xgpui-ext-lab/text-lab/src/
+{alignment,run_styles,inline_icons,inline_badges,inline_chips,color_glyphs,
+bitmap_strikes}.rs at revision a91def8e21296ba5d7fdcdf9a3961bcc812f85c3
+(Apache-2.0). Samples and typeset() usage are retained; controls and page
+layout use Luma. The Cozette bitmap font (MIT) and the COLRv1 Static Test
+Glyphs font (Apache-2.0) are copied unchanged from xgpui-parley's test fonts;
+see licenses/fonts/ and assets/samples/README.md.
+
 The xgpui-curve pages (Stroke Picking, Contour Frames, Node Editor, Series
 Curves, Shapes & Strokes, Functions & Easing, ACES Log, Mesh Lattice and Spine
 Inspector) adapt apps/xgpui-ext-lab/extensions-web/src/curve/
