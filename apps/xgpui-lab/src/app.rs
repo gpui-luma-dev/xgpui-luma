@@ -778,7 +778,8 @@ mod tests {
                     "Interpolation",
                     "Gamut Mapping",
                     "CPU Gradients",
-                    "Italy Photo Comparison"
+                    "Italy Photo Comparison",
+                    "Flowers Photo Comparison"
                 ]
             );
         });

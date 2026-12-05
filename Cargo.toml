@@ -154,3 +154,17 @@ opt-level = 3
 
 [profile.dev.package.lyon_geom]
 opt-level = 3
+
+# The color labs map whole photographs on the CPU (decode, gamut mapping, RGBA16F packing);
+# unoptimized, the Flowers page took several seconds per storage variant.
+[profile.dev.package.xgpui-media]
+opt-level = 3
+
+[profile.dev.package.xgpui-color]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3
