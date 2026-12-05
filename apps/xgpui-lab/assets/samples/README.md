@@ -2,7 +2,7 @@
 
 These files are compiled into the application. No source checkout or external sample folder is needed at runtime. Optional file pickers accept user artwork.
 
-- `fonts/IBMPlexSans-Regular.ttf`: IBM Plex, SIL Open Font License; see [license](../../licenses/fonts/IBM-Plex.txt).
+- `fonts/IBMPlexSans-Regular.ttf`, `fonts/IBMPlexSans-SemiBold.ttf`, `fonts/IBMPlexSans-Italic.ttf` and `fonts/IBMPlexSans-SemiBoldItalic.ttf`: IBM Plex, SIL Open Font License; see [license](../../licenses/fonts/IBM-Plex.txt). The weights and italics are copied unchanged from xgpui's `gpui/crates/gpui/assets/fonts/ibm-plex-sans` for the styled Paragraphs samples, since synthetic bold and italic are unsupported.
 - `fonts/InterVariable.ttf`: Inter, SIL Open Font License; see [license](../../licenses/fonts/Inter.txt).
 - `fonts/NotoSansArabic.ttf` and `fonts/NotoSansHebrew.ttf`: Noto Sans, SIL Open Font License; see [license](../../licenses/fonts/NotoSans.txt).
 - `fonts/cozette.otb`: the unmodified OpenType bitmap font from [Cozette v.1.30.0](https://github.com/slavfox/Cozette/releases/tag/v.1.30.0), MIT; see [license](../../licenses/fonts/Cozette.txt). SHA-256 `cbcb83dc626b55eae5d79808a2db2fc87bdc0886b63d0226a5789968f8392d49`.
