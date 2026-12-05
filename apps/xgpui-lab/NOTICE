@@ -52,6 +52,15 @@ and raster previews are isolated from the shell's native text backend.
 Embedded IBM Plex, Inter Variable and Noto Arabic/Hebrew font fixtures are
 licensed under the SIL Open Font License; see licenses/fonts/.
 
+The xgpui-curve pages (Stroke Picking, Contour Frames, Node Editor, Series
+Curves, Shapes & Strokes, Functions & Easing, ACES Log, Mesh Lattice and Spine
+Inspector) adapt apps/xgpui-ext-lab/extensions-web/src/curve/
+{stroke_pick,frames,nodes,series,shapes,func,aces_log,mesh,spine,common}.rs at
+revision a91def8e21296ba5d7fdcdf9a3961bcc812f85c3 (Apache-2.0).
+src/curve_lab/spine_field.wgsl is copied unchanged from that directory.
+Samples, geometry and shading are retained; controls, page layout and canvas
+fitting use Luma.
+
 Shader Typography adapts xgpui/apps/shader-examples/src/typography.rs at
 revision 73262f80be7e2b9bb8fa5cdc333f1bb3e7421b9e (Apache-2.0). The original
 xgpui-shader SelectableText entities, styling and motion effects are retained;
