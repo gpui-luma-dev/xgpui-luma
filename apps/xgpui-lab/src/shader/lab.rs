@@ -34,7 +34,7 @@ impl PageSet for Slot {
             "Gradients" | "Gradient Paints" | "WGSL Paints" | "Instancing" | "Brushes" | "Layer Effects" => {
                 Self::Workbench
             }
-            "Mesh Editor" => Self::Mesh,
+            "Mesh Brush Editor" => Self::Mesh,
             "Shader Depot: Grid" => Self::Grid,
             "Shadertoy: Seascape" => Self::Seascape,
             "Shadows" | "Borders" => Self::Shadows,
@@ -91,7 +91,7 @@ mod tests {
         // Written out on purpose: adding a page to `PAGES` must also decide which page serves it.
         let expected = [
             ("Gradients", Slot::Workbench),
-            ("Mesh Editor", Slot::Mesh),
+            ("Mesh Brush Editor", Slot::Mesh),
             ("Gradient Paints", Slot::Workbench),
             ("WGSL Paints", Slot::Workbench),
             ("Shader Depot: Grid", Slot::Grid),
