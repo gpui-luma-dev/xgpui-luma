@@ -100,6 +100,7 @@ sdk_sources! {
         "controls/display/callout.lss",
         "controls/display/segmented.lss",
         "controls/display/color_chrome.lss",
+        "controls/display/color_ring.lss",
         "controls/selection/selection_panel/selection_panel.lss",
 }
 

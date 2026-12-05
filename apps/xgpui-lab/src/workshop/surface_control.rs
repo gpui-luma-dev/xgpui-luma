@@ -151,9 +151,20 @@ pub(super) trait SurfaceControl {
         None
     }
 
+    /// The live control's value as a person reads it (e.g. a color ring's swatch and HSL), shown in Test mode's
+    /// lower panel beside its status. Most controls have none.
+    fn readout(&self, _cx: &App) -> Option<AnyElement> {
+        None
+    }
+
     /// Settings of the live control that aren't `.lss` states (e.g. a toolbar's focus strategy), in the
     /// page's look, shown on the page's lower panel. Most controls have none.
     fn options(&self) -> Option<AnyElement> {
+        None
+    }
+
+    /// A note at the bottom of the page's lower panel, e.g. what an option's `*` marks. Most controls have none.
+    fn footnote(&self) -> Option<SharedString> {
         None
     }
 

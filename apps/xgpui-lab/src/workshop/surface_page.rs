@@ -1398,9 +1398,29 @@ impl ControlSide {
             .into_any_element()
     }
 
-    /// Test mode's lower panel: the key's live states, then the control's events.
-    fn events_panel(&self) -> AnyElement {
+    /// Test mode's lower panel: the key's live states, the control's status and readout, then its events.
+    fn events_panel(&self, cx: &gpui::App) -> AnyElement {
         let chrome = self.look.chrome();
+        // A row of the panel: a label in the label column, then its content.
+        let labelled_row = |selector: &'static str, label: &'static str| {
+            div()
+                .debug_selector(move || selector.into())
+                .flex()
+                .items_center()
+                .gap(px(10.))
+                .px(px(18.))
+                .py(px(10.))
+                .border_b_1()
+                .border_color(chrome.border)
+                .child(
+                    div()
+                        .w(px(STRIP_LABEL_WIDTH))
+                        .flex_shrink_0()
+                        .font_weight(pane_type::LABEL_WEIGHT)
+                        .text_color(chrome.muted_text)
+                        .child(label),
+                )
+        };
         let live: Vec<&str> = self
             .states
             .iter()
@@ -1459,27 +1479,16 @@ impl ControlSide {
                     .when(live.is_empty(), |row| row.child(none()))
                     .children(live.into_iter().map(tag)),
             )
-            // The control's own status text, here rather than on the stage.
+            // The control's own status text and readout, here rather than on the stage.
             .children(self.surface.status().map(|status| {
-                div()
-                    .debug_selector(|| "workshop-surface-status".into())
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .px(px(18.))
-                    .py(px(10.))
-                    .border_b_1()
-                    .border_color(chrome.border)
-                    .child(
-                        div()
-                            .w(px(STRIP_LABEL_WIDTH))
-                            .flex_shrink_0()
-                            .font_weight(pane_type::LABEL_WEIGHT)
-                            .text_color(chrome.muted_text)
-                            .child("STATUS"),
-                    )
+                labelled_row("workshop-surface-status", "STATUS")
                     .child(div().font_family(pane_type::MONO).text_color(chrome.muted_text).child(status))
             }))
+            .children(
+                self.surface
+                    .readout(cx)
+                    .map(|readout| labelled_row("workshop-surface-readout", "READOUT").child(readout)),
+            )
             .child(div().px(px(18.)).py(px(10.)).child(self.events.clone()))
             .into_any_element()
     }
@@ -1772,7 +1781,7 @@ impl ControlSide {
     }
 
     /// The lower panel for the work mode: the control's options if it has any (both modes), then the
-    /// state picker in Design or the events in Test.
+    /// state picker in Design or the events in Test, then the control's footnote if it has one.
     fn lower_slot(&self, cx: &gpui::App) -> AnyElement {
         let chrome = self.look.chrome();
         div()
@@ -1803,8 +1812,16 @@ impl ControlSide {
             }))
             .child(match self.work_mode {
                 WorkMode::Design => self.states_panel(cx),
-                WorkMode::Test => self.events_panel(),
+                WorkMode::Test => self.events_panel(cx),
             })
+            .children(self.surface.footnote().map(|note| {
+                div()
+                    .debug_selector(|| "workshop-surface-footnote".into())
+                    .px(px(18.))
+                    .py(px(10.))
+                    .text_color(chrome.muted_text)
+                    .child(note)
+            }))
             .into_any_element()
     }
 }

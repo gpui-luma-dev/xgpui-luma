@@ -5,6 +5,7 @@ use gpui::{AppContext, Entity, Hsla, SharedString};
 use crate::style::Size;
 use xgpui_luma::controls::slider::{SliderBuilder, SliderControl, SliderValueMapping, new as new_slider};
 use xgpui_luma::infra::value::{ControlRange, value_from_input};
+use xgpui_luma::style::StyleBinding;
 
 use super::delegates::{HueRingDelegate, LightnessRingDelegate, SaturationRingDelegate};
 use super::domain_renderer::ColorRingDomainRenderer;
@@ -24,9 +25,12 @@ pub struct ColorRingBuilder {
 
 impl ColorRingBuilder {
     pub fn new(id: impl Into<SharedString>, value: f32, delegate: Arc<dyn ColorRingTrackDelegate>) -> Self {
-        let template_config = Arc::new(RwLock::new(ColorRingTemplateConfig::default()));
         let track_context = ColorRingTrackContext::default();
         let domain_renderer = Arc::new(ColorRingDomainRenderer::new(delegate, track_context.clone()));
+        let template_config = Arc::new(RwLock::new(ColorRingTemplateConfig {
+            renderer: Some(domain_renderer.clone()),
+            ..ColorRingTemplateConfig::default()
+        }));
         let (min_angle, max_angle) = track_context.angle_range();
 
         Self {
@@ -36,7 +40,7 @@ impl ColorRingBuilder {
                 .keyboard_position_step(1.0 / 360.0)
                 .domain()
                 .domain_track(domain_renderer.clone())
-                .radial_hit_target(Arc::new(ColorRingHitTarget::new(track_context.clone())))
+                .radial_hit_target(Arc::new(ColorRingHitTarget::new(domain_renderer.clone())))
                 .template(color_ring_template(Arc::clone(&template_config))),
             template_config,
             domain_renderer,
@@ -199,12 +203,19 @@ impl ColorRingBuilder {
     }
 
     pub fn ring_border_color(mut self, color: Hsla) -> Self {
-        self.track_context.ring_border_color = color;
+        self.track_context.ring_border_color = Some(color);
         self
     }
 
     pub fn border_color(self, color: Hsla) -> Self {
         self.ring_border_color(color)
+    }
+
+    /// Where the ring's chrome `.lss` (`color_ring`) comes from; by default the active look's theme, or the SDK
+    /// alone.
+    pub fn style(self, binding: StyleBinding) -> Self {
+        self.template_config.write().expect("color ring template config").style = Some(binding);
+        self
     }
 
     pub fn domain_renderer(&self) -> Arc<ColorRingDomainRenderer> {
@@ -215,12 +226,11 @@ impl ColorRingBuilder {
         self.track_context.clone()
     }
 
-    pub fn spawn(mut self, cx: &mut impl AppContext) -> Entity<SliderControl> {
+    pub fn spawn(self, cx: &mut impl AppContext) -> Entity<SliderControl> {
         {
             let mut config = self.template_config.write().expect("color ring template config");
             config.context = self.track_context.clone();
         }
-        self.slider.set_radial_hit_target(Arc::new(ColorRingHitTarget::new(self.track_context.clone())));
         self.domain_renderer.set_context(self.track_context);
         self.slider.value(self.initial_value).spawn(cx)
     }

@@ -55,35 +55,6 @@ pub(super) fn render_demo_section(
         .into_any_element()
 }
 
-pub(super) fn render_demo_card(look: &Look, width_px: f32, content: impl IntoElement) -> gpui::AnyElement {
-    render_demo_card_with_padding(look, width_px, 18.0, 18.0, content)
-}
-
-pub(super) fn render_demo_card_with_padding(
-    look: &Look,
-    width_px: f32,
-    horizontal_padding: f32,
-    vertical_padding: f32,
-    content: impl IntoElement,
-) -> gpui::AnyElement {
-    let chrome = look.chrome();
-
-    div()
-        .w(px(width_px))
-        .max_w_full()
-        .flex()
-        .flex_col()
-        .gap(px(14.0))
-        .rounded(px(composition_card_radius(look)))
-        .border_1()
-        .border_color(chrome.border)
-        .bg(chrome.panel_background)
-        .px(px(horizontal_padding))
-        .py(px(vertical_padding))
-        .child(div().w_full().min_w(px(0.0)).pb(px(2.0)).child(content))
-        .into_any_element()
-}
-
 pub(super) fn render_field_card(
     look: &Look,
     title: &'static str,

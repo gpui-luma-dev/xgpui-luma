@@ -1,4 +1,5 @@
 use gpui::{AppContext, Hsla, Pixels};
+use xgpui_luma::style::{StyleBinding, ThemeSource};
 use xgpui_luma::theme::ThemeTokens;
 use std::cell::RefCell;
 
@@ -6,6 +7,26 @@ pub use xgpui_luma::infra::{ElementExt, StyledExt};
 
 thread_local! {
     static ACTIVE_COLOR_CONTROL_THEME: RefCell<Option<ColorControlTheme>> = const { RefCell::new(None) };
+    static ACTIVE_COLOR_STYLE_SOURCE: RefCell<Option<ThemeSource>> = const { RefCell::new(None) };
+}
+
+/// Sets where color controls without a style of their own read their `.lss` (#545): a look's live theme.
+/// `None` goes back to the SDK alone.
+pub fn set_active_color_style_source(source: Option<ThemeSource>) {
+    ACTIVE_COLOR_STYLE_SOURCE.with(|cell| *cell.borrow_mut() = source);
+}
+
+/// Where color controls without a style of their own read their `.lss`, if a look set it.
+pub fn active_color_style_source() -> Option<ThemeSource> {
+    ACTIVE_COLOR_STYLE_SOURCE.with(|cell| cell.borrow().clone())
+}
+
+/// `control`'s `.lss` from the active look's theme, or the SDK alone when no look set one (#545).
+pub fn color_control_style(control: &'static str) -> StyleBinding {
+    match active_color_style_source() {
+        Some(source) => StyleBinding::new(control, source),
+        None => StyleBinding::sdk(control),
+    }
 }
 
 #[derive(Clone, Copy, Debug)]

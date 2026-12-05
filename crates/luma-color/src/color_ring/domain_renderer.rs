@@ -25,6 +25,17 @@ impl ColorRingDomainRenderer {
         self.inner.set_context(context);
     }
 
+    /// Takes the dial, ring thickness and thumb size from `resolved` (what the template's `.lss` gave), keeping
+    /// the rest of the context.
+    pub fn set_geometry(&self, resolved: &ColorRingTrackContext) {
+        self.inner.with_context_mut(|context| {
+            context.size = resolved.size;
+            context.ring_thickness = resolved.ring_thickness;
+            context.ring_thickness_size = resolved.ring_thickness_size;
+            context.thumb_size = resolved.thumb_size;
+        });
+    }
+
     pub fn set_delegate(&self, delegate: Arc<dyn ColorRingTrackDelegate>) {
         self.inner.set_delegate(delegate);
     }
