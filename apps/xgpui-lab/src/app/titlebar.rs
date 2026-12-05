@@ -17,9 +17,6 @@ use super::{XgpuiLabApp, shell_style::*};
 const BUTTON_SIZE: f32 = 28.0;
 const BUTTON_GAP: f32 = 6.0;
 const NAVIGATION_LEADING_INSET: f32 = 4.0;
-/// How long AppKit takes to finish a window appearance change before the Lab redraws.
-#[cfg(target_os = "macos")]
-const NATIVE_APPEARANCE_SETTLE: std::time::Duration = std::time::Duration::from_millis(150);
 pub(super) const CLOSED_TITLEBAR_WIDTH: Pixels = px(BUTTON_SIZE + NAVIGATION_LEADING_INSET + 12.0);
 
 pub(crate) fn open_shell(cx: &mut App, launch: &LaunchOptions) -> anyhow::Result<()> {
@@ -60,6 +57,7 @@ fn open_configured_shell_window(
             content = Some(app.clone());
             let titlebar = cx.new(|cx| {
                 LabTitlebar::new(&app, window, cx, |titlebar, app, window, cx| {
+                    let shell = window.root::<ShellWindow>().flatten();
                     let chrome = app.look.chrome();
                     let compartment_width =
                         titlebar_compartment_width(app.sidebar_width, titlebar.content_origin - app.body_origin);
@@ -146,7 +144,7 @@ fn open_configured_shell_window(
                                             )
                                         }
                                     })
-                                    .on_click(cx, |app: &mut XgpuiLabApp, cx| {
+                                    .on_click(cx, move |app: &mut XgpuiLabApp, cx| {
                                         let mode = match app.look.mode() {
                                             ThemeMode::Light => ThemeMode::Dark,
                                             ThemeMode::Dark => ThemeMode::Light,
@@ -158,6 +156,14 @@ fn open_configured_shell_window(
                                         super::sync_color_control_theme(&app.look);
                                         cx.bump_luma_theme_revision();
                                         cx.notify();
+                                        // Recolor the shell in this same update. Updated after the next
+                                        // render instead, the shell-painted traffic-light gutter and right
+                                        // inset change a frame after everything else (xgpui #565). A click
+                                        // means the window is active; the render below corrects it if not.
+                                        if let Some(shell) = &shell {
+                                            let colors = shell_colors(&app.look, true, cx.platform_info().os);
+                                            set_shell_colors(shell, colors, cx);
+                                        }
                                     })
                                     .spawn(cx)
                             }),
@@ -228,6 +234,33 @@ impl TitlebarState {
     }
 }
 
+/// The shell's header colors for the Lab's look.
+fn shell_colors(look: &Look, active: bool, os: OperatingSystem) -> ShellColors {
+    let background = shell_rgb(shell_background(look, active));
+    let chrome = look.chrome();
+    ShellColors {
+        header: background,
+        text: shell_rgb(chrome.title_text),
+        // Preserve the seamless macOS header without painting over shell chrome.
+        border: if os == OperatingSystem::Mac {
+            background
+        } else {
+            shell_rgb(chrome.border)
+        },
+        hover: shell_rgb(look.interaction_colors().hovered),
+    }
+}
+
+/// The shell paints the whole header, including the native-control gutters.
+fn set_shell_colors(shell: &Entity<ShellWindow>, colors: ShellColors, cx: &mut App) {
+    shell.update(cx, |shell, cx| {
+        shell.set_options(
+            ShellOptions { titlebar_background: Some(colors.header), colors: Some(colors), ..Default::default() },
+            cx,
+        );
+    });
+}
+
 /// Rendering/lifecycle adapter; all application UI is declared above at the shell call.
 struct LabTitlebar {
     app: WeakEntity<XgpuiLabApp>,
@@ -275,54 +308,22 @@ impl Render for LabTitlebar {
                 self.native_mode = Some(mode);
                 // Apply after rendering, outside AppKit's layout callbacks. This changes
                 // this window's native controls, never the system or other app windows.
-                _window.defer(cx, move |window, cx| {
+                _window.defer(cx, move |window, _cx| {
                     if let Err(error) = native_appearance::sync(window, mode) {
                         log::warn!("could not synchronize Lab native appearance: {error:#}");
                     }
                     window.refresh();
-                    // AppKit applies the appearance after this frame, and its redraw leaves
-                    // the title bar edges (traffic-light gutter, right inset) showing the
-                    // old appearance until GPUI presents again. A frame on the next vsync
-                    // is still too early on macOS 27, so redraw once AppKit has settled.
-                    window
-                        .spawn(cx, async move |cx| {
-                            cx.background_executor().timer(NATIVE_APPEARANCE_SETTLE).await;
-                            cx.update(|window, _| window.refresh()).ok();
-                        })
-                        .detach();
                 });
             }
         }
-        let look = &app.read(cx).look;
-        let background = shell_rgb(shell_background(look, _window.is_window_active()));
-        let chrome = look.chrome();
-        let colors = ShellColors {
-            header: background,
-            text: shell_rgb(chrome.title_text),
-            // Preserve the seamless macOS header without painting over shell chrome.
-            border: if cx.platform_info().os == OperatingSystem::Mac {
-                background
-            } else {
-                shell_rgb(chrome.border)
-            },
-            hover: shell_rgb(look.interaction_colors().hovered),
-        };
+        let colors = shell_colors(&app.read(cx).look, _window.is_window_active(), cx.platform_info().os);
         if self.colors != Some(colors) {
             self.colors = Some(colors);
             // Update the shell after rendering, when its root entity is available.
             // The shell owns the entire header, including native-control gutters.
             _window.defer(cx, move |window, cx| {
                 if let Some(shell) = window.root::<ShellWindow>().flatten() {
-                    shell.update(cx, |shell, cx| {
-                        shell.set_options(
-                            ShellOptions {
-                                titlebar_background: Some(background),
-                                colors: Some(colors),
-                                ..Default::default()
-                            },
-                            cx,
-                        );
-                    });
+                    set_shell_colors(&shell, colors, cx);
                 }
             });
         }

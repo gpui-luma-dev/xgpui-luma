@@ -7950,9 +7950,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-macos"
-version = "7.0.0"
+version = "7.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "39b96cb1d56c6324cf669afbea56841ff4025a497c82ebb53b703f332d984dbf"
+checksum = "31099f7365890d5875339efe33074ef4227d8142053633d6c8eeaf835a014680"
 dependencies = [
  "accesskit",
  "accesskit_macos",
