@@ -185,12 +185,7 @@ impl SvgPage {
                     && (first / columns) as f32 * row_height < offset + viewport_height + row_height);
             let mut row = div().h(px(row_height)).flex_shrink_0().flex().gap_3();
             for index in first..(first + columns).min(self.tiles) {
-                let (name, document) = if self.gallery_docs.is_empty() {
-                    ("Built-in ribbon/leaf", asset.document.clone())
-                } else {
-                    let (name, doc) = &self.gallery_docs[index % self.gallery_docs.len()];
-                    (name.as_str(), doc.clone())
-                };
+                let (name, document) = self.gallery_doc(&asset.document, index);
                 let mut tile = div().w(px(220.)).flex_shrink_0().flex().flex_col().gap_1().child(crate::screen::text(
                     &self.look,
                     crate::screen::TextRole::Detail,

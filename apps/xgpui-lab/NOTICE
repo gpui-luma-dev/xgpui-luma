@@ -37,7 +37,8 @@ xgpui/apps/svg-lab/src/{scene,main,gallery,benchmark}.rs; path-effect fixtures
 and panels are adapted from xgpui/apps/media-lab/src/paths.rs.
 Source revision: 73262f80be7e2b9bb8fa5cdc333f1bb3e7421b9e (Apache-2.0).
 Application navigation and controls are adapted to Luma. The embedded gallery
-uses the original ribbon/leaf scene, with a redistributable benchmark subset in assets/samples/svg.
+starts with the original ribbon/leaf scene and the redistributable subset in
+assets/samples/svg (credited below), labelled with each artwork's creator.
 
 Restored Media modes also adapt media-lab/src/float_lab.rs and the shared
 apps/web-support/tiled_demo.rs. SVG camera gestures adapt svg-lab/src/camera.rs
