@@ -8,13 +8,10 @@ use gpui::{
 use xgpui_luma::infra::{ElementExt, StyledExt};
 
 use xgpui_luma::theme::LumaTextStyle;
-use xgpui_luma::hstack;
 use crate::theme::TypographyExt;
 
 use super::super::paint::paint_gradient_preview;
 use super::mesh::{MESH_HANDLE_SIZE, fit_aspect_ratio, preview_panel_corner_radii};
-
-pub(super) const INSPECTOR_WIDTH: f32 = 400.0;
 
 pub(super) fn compact_slider_row(
     label: &'static str,
@@ -49,33 +46,6 @@ pub(super) fn compact_slider_row(
 }
 
 impl GradientBuilder {
-    pub(super) fn render_image_adjustments(&self) -> impl IntoElement {
-        let chrome = self.look.chrome();
-        let style = self.look.typography_scale(TextSize::Sm);
-        div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .bg(chrome.panel_background)
-            .child(compact_slider_row(
-                "Saturation",
-                self.saturation_slider.clone(),
-                format!("{:+.0}", self.image_adjustments.saturation),
-                style,
-                chrome,
-            ))
-            .child(compact_slider_row(
-                "Vibrance",
-                self.vibrance_slider.clone(),
-                format!("{:+.0}", self.image_adjustments.vibrance),
-                style,
-                chrome,
-            ))
-    }
-}
-
-impl GradientBuilder {
     /// Mesh/Freeform canvas surface painted by a GPU or P3 path.
     ///
     /// `None` means the CPU raster (`preview_image_cache`) is shown instead.
@@ -84,7 +54,8 @@ impl GradientBuilder {
             BuilderTab::Gradients => None,
             // The Shader brush draws when it can; otherwise Shader paint does.
             BuilderTab::Mesh => self.mesh_brush_surface(frame_size).or_else(|| self.mesh_shader_surface(frame_size)),
-            BuilderTab::Freeform => self.freeform_surface(cx),
+            // The Shader brush draws when chosen; otherwise the field renderers do.
+            BuilderTab::Freeform => self.freeform_brush_surface().or_else(|| self.freeform_surface(cx)),
         }
     }
 
@@ -156,7 +127,6 @@ impl Render for GradientBuilder {
         self.sync_preview_strategy(source_stops.len());
         // GPUI paints and the sRGB shaders take sRGB-encoded stops.
         let stops = encode_stops(&source_stops, OutputSpace::Srgb);
-        let card_bg = chrome.panel_background;
         let preview_corner_radii = preview_panel_corner_radii();
         let preview_surface_radii =
             Corners { top_left: px(0.0), top_right: px(0.0), bottom_left: px(0.0), bottom_right: px(0.0) };
@@ -198,7 +168,7 @@ impl Render for GradientBuilder {
         }
         let performance_overlay = self.engine_overlay();
         let native_label = format!("Native GPUI · {}", self.native_strategy(stops.len()));
-        let content = match self.selected_tab {
+        match self.selected_tab {
             BuilderTab::Gradients => {
                 let preview_builder = cx.entity();
                 let preview_container_builder = cx.entity();
@@ -343,7 +313,6 @@ impl Render for GradientBuilder {
                 let handle_inset = px(MESH_HANDLE_SIZE * 0.5);
                 let work_area_size =
                     size(frame_size.width + px(MESH_HANDLE_SIZE), frame_size.height + px(MESH_HANDLE_SIZE));
-                let mesh_controls = div().child(self.render_inspector("color-viz-mesh-controls", card_bg));
                 // Built before the metrics sample so GPU/P3 prep counts as CPU prep time.
                 let canvas_surface = self.point_canvas_surface(frame_size, cx);
                 let (metrics, animating) = if self.selected_tab == BuilderTab::Freeform {
@@ -352,21 +321,27 @@ impl Render for GradientBuilder {
                     (&mut self.mesh_metrics, mesh_animating)
                 };
                 metrics.sample(now, now.elapsed(), animating);
-                let mesh_hud = format!(
-                    "CPU prep  {:.2} ms\nUI FPS  {}",
-                    metrics.cpu_ms,
-                    metrics.fps.map(|fps| format!("{fps:.0}")).unwrap_or_else(|| "—".into())
-                );
                 let mesh_page = self.selected_tab == BuilderTab::Mesh;
-                if mesh_page {
+                let mesh_hud = if mesh_page {
                     self.record_mesh_stats();
-                }
-                let mesh_hud = if mesh_page { self.mesh_overlay() } else { mesh_hud };
-                // Compare: the CPU raster draws the left half over the chosen shader.
-                let cpu_half = if mesh_page && self.mesh_page.split() {
-                    self.mesh_compare_image()
+                    self.mesh_overlay()
                 } else {
-                    None
+                    self.record_freeform_stats();
+                    self.freeform_overlay()
+                };
+                // Compare: the CPU raster draws the left half over the chosen renderer.
+                let (cpu_half, half_selector, half_label) = if mesh_page {
+                    (
+                        self.mesh_page.split().then(|| self.mesh_compare_image()).flatten(),
+                        "mesh-cpu-half",
+                        "CPU raster · Coons",
+                    )
+                } else {
+                    (
+                        self.freeform_page.split().then(|| self.freeform_compare_image()).flatten(),
+                        "field-cpu-half",
+                        "CPU raster",
+                    )
                 };
                 let preview_surface = div()
                     .id("color-viz-mesh-preview")
@@ -415,7 +390,7 @@ impl Render for GradientBuilder {
                                         .h_full()
                                         .w(frame_size.width * 0.5)
                                         .overflow_hidden()
-                                        .debug_selector(|| "mesh-cpu-half".into())
+                                        .debug_selector(move || half_selector.into())
                                         .child(
                                             img(ImageSource::Render(image))
                                                 .absolute()
@@ -445,7 +420,7 @@ impl Render for GradientBuilder {
                                         .bg(chrome.panel_background)
                                         .text_color(chrome.body_text)
                                         .text_size(px(11.))
-                                        .child(format!("CPU raster · Coons · raster {raster_ms:.1} ms")),
+                                        .child(format!("{half_label} · raster {raster_ms:.1} ms")),
                                 )
                             })
                             .child(
@@ -460,6 +435,19 @@ impl Render for GradientBuilder {
                                     .text_color(chrome.body_text)
                                     .text_size(px(11.))
                                     .child(mesh_hud),
+                            )
+                            // Show points sits on the gradient, top-right, inset past the corner
+                            // point's handle; presses on it don't reach the canvas below.
+                            .child(
+                                div()
+                                    .id("point-visibility-container")
+                                    .debug_selector(|| "point-visibility".into())
+                                    .absolute()
+                                    .top(px(8.))
+                                    .right(px(MESH_HANDLE_SIZE * 0.5 + 8.))
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                    .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                                    .child(self.visibility_button.clone()),
                             )
                             .child(
                                 canvas(|bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal), {
@@ -508,8 +496,8 @@ impl Render for GradientBuilder {
                                 .h(frame_size.height)
                                 .children(self.points.iter().enumerate().map(|(point_index, point)| {
                                     render_mesh_handle(
-                                        // On the Mesh page a point shows its own color.
-                                        mesh_page.then(|| encode(point.color, OutputSpace::Srgb)),
+                                        // A point shows its own color.
+                                        Some(encode(point.color, OutputSpace::Srgb)),
                                         point_index,
                                         *point,
                                         self.selected_point == Some(point_index),
@@ -536,133 +524,27 @@ impl Render for GradientBuilder {
                             }
                         });
                     })
-                    .child(preview_surface)
-                    // On the Mesh page Show points sits in the settings panel.
-                    .when(!mesh_page, |preview| {
-                        preview.child(
-                            div()
-                                .id("point-visibility-container")
-                                .debug_selector(|| "point-visibility".into())
-                                .absolute()
-                                .top(px(8.0))
-                                .right(px(8.0))
-                                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                                .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-                                .child(self.visibility_button.clone()),
-                        )
-                    });
+                    .child(preview_surface);
+                let (height, selector) = if mesh_page {
+                    (super::mesh_page::CANVAS_HEIGHT, "mesh-canvas")
+                } else {
+                    (super::freeform_page::CANVAS_HEIGHT, "field-canvas")
+                };
+                let canvas = div()
+                    .relative()
+                    .w_full()
+                    .h(px(height))
+                    .flex()
+                    .debug_selector(move || selector.into())
+                    .child(preview)
+                    .into_any_element();
                 if mesh_page {
-                    let canvas = div()
-                        .relative()
-                        .w_full()
-                        .h(px(super::mesh_page::CANVAS_HEIGHT))
-                        .flex()
-                        .debug_selector(|| "mesh-canvas".into())
-                        .child(preview);
-                    return self.render_mesh_page(canvas.into_any_element(), cx);
+                    self.render_mesh_page(canvas, cx)
+                } else {
+                    self.render_freeform_page(canvas, cx)
                 }
-
-                hstack! {
-                    gap=0;
-                    mesh_controls,
-                    div().w(px(1.0)).flex_shrink_0().bg(chrome.border),
-                    preview,
-                }
-                .items_stretch()
-                .w_full()
-                .flex_1()
-                .min_h_0()
-                .into_any_element()
             }
-        };
-
-        let shell = div()
-            .id("color-viz-gradient-shell")
-            .w_full()
-            .h_full()
-            .min_h_0()
-            .flex()
-            .flex_col()
-            .overflow_hidden()
-            .child(
-                div()
-                    .w_full()
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .px(px(16.0))
-                    .py(px(6.0))
-                    .bg(card_bg)
-                    .child(div().h(px(32.0)).flex().items_center().text_size(px(13.)).child("Gradients"))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_3()
-                            .child(div().text_size(px(11.0)).text_color(chrome.muted_text).child("Untitled gradient"))
-                            .child(self.export_button()),
-                    ),
-            )
-            .child(div().h(px(1.0)).w_full().flex_shrink_0().bg(chrome.border))
-            .child(content)
-            .child(
-                div()
-                    .w_full()
-                    .flex_shrink_0()
-                    .h(px(28.0))
-                    .px(px(16.0))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .border_t_1()
-                    .border_color(chrome.border)
-                    .bg(chrome.panel_background)
-                    .text_size(px(10.0))
-                    .text_color(chrome.muted_text)
-                    .child(self.export_status.clone().unwrap_or_else(|| {
-                        format!(
-                            "{} {}",
-                            if self.selected_tab == BuilderTab::Gradients {
-                                stops.len()
-                            } else {
-                                self.points.len()
-                            },
-                            if self.selected_tab == BuilderTab::Gradients {
-                                "stops"
-                            } else {
-                                "points"
-                            }
-                        )
-                    }))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .px_3()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .text_center()
-                            .child(self.renderer_note().unwrap_or_default()),
-                    )
-                    .child(format!(
-                        "{:.0} × {:.0}  ·  {}",
-                        self.preview_size.width.as_f32(),
-                        self.preview_size.height.as_f32(),
-                        self.output_status()
-                    )),
-            );
-
-        div()
-            .id("color-viz-gradient-builder")
-            .size_full()
-            .min_h_0()
-            .flex()
-            .items_stretch()
-            .justify_start()
-            .child(shell)
-            .into_any_element()
+        }
     }
 }
 

@@ -121,7 +121,7 @@ pub(super) struct MeshPage {
 
 impl MeshPage {
     pub fn new(look: &Look, cx: &mut Context<GradientBuilder>) -> Self {
-        let labels = MeshEngine::ALL.map(MeshEngine::label);
+        let labels = MeshEngine::ALL.map(|engine| (engine.label(), true));
         let engine_group = page_kit::renderer_switch(look, "mesh-renderer", &labels, cx);
         cx.subscribe(&engine_group, |this: &mut GradientBuilder, _, event: &ControlGroupEvent, cx| {
             if let ControlGroupEvent::Change { selected_ids, .. } = event
@@ -351,13 +351,7 @@ impl GradientBuilder {
 
     fn mesh_settings_panel(&self, cx: &mut Context<Self>) -> Div {
         let look = &*self.look;
-        let renderer = vec![
-            self.mesh_page.compare_switch.clone().into_any_element(),
-            div()
-                .debug_selector(|| "point-visibility".into())
-                .child(self.visibility_button.clone())
-                .into_any_element(),
-        ];
+        let renderer = vec![self.mesh_page.compare_switch.clone().into_any_element()];
         let mesh = page_kit::settings_group(
             look,
             "Mesh",

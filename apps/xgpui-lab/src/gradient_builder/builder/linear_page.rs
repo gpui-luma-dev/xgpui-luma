@@ -128,7 +128,7 @@ pub(super) struct LinearPage {
 
 impl LinearPage {
     pub fn new(look: &Look, cx: &mut Context<GradientBuilder>) -> Self {
-        let labels = Engine::ALL.map(Engine::label);
+        let labels = Engine::ALL.map(|engine| (engine.label(), true));
         let engine_group = page_kit::renderer_switch(look, "gradient-renderer", &labels, cx);
         cx.subscribe(&engine_group, |this: &mut GradientBuilder, _, event: &ControlGroupEvent, cx| {
             if let ControlGroupEvent::Change { selected_ids, .. } = event

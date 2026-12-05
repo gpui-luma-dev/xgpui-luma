@@ -38,21 +38,21 @@ impl Stats {
     }
 }
 
-/// A single-choice renderer switch: one segment per renderer label, the first selected.
+/// A single-choice renderer switch: one segment per renderer, the first selected.
+/// A renderer that can't run on this platform is shown disabled.
 pub(super) fn renderer_switch<M: 'static>(
     look: &Look,
     id: &'static str,
-    labels: &[&'static str],
+    renderers: &[(&'static str, bool)],
     cx: &mut gpui::Context<M>,
 ) -> ControlGroup<ControlGroupItem> {
     radix::control_group_builder(look, id, look.size())
         .horizontal()
         .single_required()
         .items(
-            labels
-                .iter()
-                .enumerate()
-                .map(|(index, label)| ControlGroupItem::new(index.to_string()).label(*label)),
+            renderers.iter().enumerate().map(|(index, (label, enabled))| {
+                ControlGroupItem::new(index.to_string()).label(*label).enabled(*enabled)
+            }),
         )
         .selected_ids(["0".to_string()])
         .spawn(cx)
