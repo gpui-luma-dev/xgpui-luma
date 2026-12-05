@@ -15,17 +15,23 @@
 //! * `series.rs`: the Series Curves page.
 //! * `shapes.rs`: the Shapes & Strokes page.
 //! * `func.rs`: the Functions & Easing page.
+//! * `aces_log.rs`: the ACES Log page.
+//! * `mesh.rs`: the Mesh Lattice page.
+//! * `spine.rs`: the Spine Inspector page.
 //! * `surface.rs`: a canvas that edits with the left button and pans and zooms otherwise.
+mod aces_log;
 mod camera;
 mod controls;
 mod draw;
 mod frames;
 mod func;
 mod graph;
+mod mesh;
 mod nodes;
 mod palette;
 mod series;
 mod shapes;
+mod spine;
 mod stroke_pick;
 mod surface;
 mod zeta;
@@ -63,6 +69,9 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Series Curves", "Series Curves"),
         ("Shapes & Strokes", "Shapes & Strokes"),
         ("Functions & Easing", "Functions & Easing"),
+        ("ACES Log", "ACES Log"),
+        ("Mesh Lattice", "Mesh Lattice"),
+        ("Spine Inspector", "Spine Inspector"),
     ],
     warm: None,
     mount: |services, cx| {
@@ -81,6 +90,9 @@ enum Slot {
     Series,
     Shapes,
     Functions,
+    AcesLog,
+    Mesh,
+    Spine,
 }
 
 impl crate::mini_app::PageSet for Slot {
@@ -92,6 +104,9 @@ impl crate::mini_app::PageSet for Slot {
             "Series Curves" => Self::Series,
             "Shapes & Strokes" => Self::Shapes,
             "Functions & Easing" => Self::Functions,
+            "ACES Log" => Self::AcesLog,
+            "Mesh Lattice" => Self::Mesh,
+            "Spine Inspector" => Self::Spine,
             _ => Self::Zeta,
         }
     }
@@ -107,6 +122,9 @@ impl crate::mini_app::PageSet for Slot {
             Self::Series => Box::new(cx.new(|cx| series::SeriesLab::new(look, cx))),
             Self::Shapes => Box::new(cx.new(|cx| shapes::ShapesLab::new(look, cx))),
             Self::Functions => Box::new(cx.new(|cx| func::FunctionsLab::new(look, cx))),
+            Self::AcesLog => Box::new(cx.new(|cx| aces_log::AcesLogLab::new(look, cx))),
+            Self::Mesh => Box::new(cx.new(|cx| mesh::MeshLab::new(look, cx))),
+            Self::Spine => Box::new(cx.new(|cx| spine::SpineLab::new(look, cx))),
         }
     }
 }
