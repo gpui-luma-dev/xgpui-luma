@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use gpui::{Context, Entity, Render, Subscription, Window, div, prelude::*, px};
+use gpui::{Context, Entity, Hsla, Render, Subscription, Window, div, prelude::*, px};
 use xgpui_luma_color::ColorControlSize;
 use xgpui_luma_color::color_field::model::ColorFieldModel2D;
 use xgpui_luma_color::color_field::{
@@ -19,7 +19,7 @@ use xgpui_luma_look_radix as radix;
 use crate::theme::{Look, TextSize};
 
 use super::super::color_exposition_common::{
-    composition_demo_card_width, render_composition_readout_footer, slider_labeled_row_compact_sized,
+    composition_demo_card_width, render_composition_swatch, slider_labeled_row_compact_sized,
     COMPOSITION_PRIMARY_READOUT_GAP,
 };
 
@@ -82,6 +82,11 @@ pub struct WheelModelsDemo {
 }
 
 impl WheelModelsDemo {
+    /// The color the page caption reports, as drawn under the thumb.
+    pub fn color(&self) -> Hsla {
+        self.selected.model().thumb_color(&self.hsv)
+    }
+
     pub fn card_width() -> f32 {
         composition_demo_card_width(WHEEL_SIZE)
     }
@@ -197,8 +202,7 @@ impl Render for WheelModelsDemo {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl gpui::IntoElement {
         let look = &self.look;
         let text_size = TextSize::Base;
-        // The readout shows the color the selected model draws under the thumb.
-        let color = self.selected.model().thumb_color(&self.hsv);
+        let color = self.color();
 
         div()
             .w(px(WHEEL_SIZE))
@@ -209,6 +213,6 @@ impl Render for WheelModelsDemo {
             .child(self.model_menu.clone())
             .child(div().size(px(WHEEL_SIZE)).child(self.wheel.clone()))
             .child(slider_labeled_row_compact_sized(look, "V", self.slider_v.clone(), text_size))
-            .child(render_composition_readout_footer(look, color, text_size, Some(WHEEL_SIZE)))
+            .child(render_composition_swatch(look, color, WHEEL_SIZE))
     }
 }

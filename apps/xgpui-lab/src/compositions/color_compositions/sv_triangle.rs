@@ -9,10 +9,10 @@ use xgpui_luma_color::color_ring::{ColorRingBuilder, primary_slider_value};
 use xgpui_luma_color::color_slider::color_spec::Hsv;
 use xgpui_luma_color::composition::ColorCompositionSync;
 use xgpui_luma::controls::slider::SliderControl;
-use crate::theme::{Look, TextSize};
+use crate::theme::Look;
 
 use super::super::color_exposition_common::{
-    composition_demo_card_width, render_composition_readout_footer, COMPOSITION_PRIMARY_READOUT_GAP,
+    composition_demo_card_width, render_composition_swatch, COMPOSITION_PRIMARY_READOUT_GAP,
 };
 
 pub struct SvTriangleDemo {
@@ -56,6 +56,11 @@ impl SvTriangleMetrics {
 }
 
 impl SvTriangleDemo {
+    /// The color the page caption reports.
+    pub fn color(&self) -> Hsla {
+        self.hsv.to_hsla_ext()
+    }
+
     pub fn card_width() -> f32 {
         SvTriangleMetrics::new().card_width()
     }
@@ -154,7 +159,6 @@ impl Render for SvTriangleDemo {
         let triangle_half = triangle_size * 0.5;
         let swatch = self.hsv.to_hsla_ext();
         let look = &self.look;
-        let text_size = TextSize::Base;
 
         div()
             .w_full()
@@ -181,7 +185,7 @@ impl Render for SvTriangleDemo {
                             .child(self.triangle.clone()),
                     ),
             )
-            .child(render_composition_readout_footer(look, swatch, text_size, Some(ring_outer_size)))
+            .child(render_composition_swatch(look, swatch, ring_outer_size))
     }
 }
 
