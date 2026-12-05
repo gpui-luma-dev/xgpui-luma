@@ -5,6 +5,10 @@ These files are compiled into the application. No source checkout or external sa
 - `fonts/IBMPlexSans-Regular.ttf`: IBM Plex, SIL Open Font License; see [license](../../licenses/fonts/IBM-Plex.txt).
 - `fonts/InterVariable.ttf`: Inter, SIL Open Font License; see [license](../../licenses/fonts/Inter.txt).
 - `fonts/NotoSansArabic.ttf` and `fonts/NotoSansHebrew.ttf`: Noto Sans, SIL Open Font License; see [license](../../licenses/fonts/NotoSans.txt).
+- `fonts/cozette.otb`: the unmodified OpenType bitmap font from [Cozette v.1.30.0](https://github.com/slavfox/Cozette/releases/tag/v.1.30.0), MIT; see [license](../../licenses/fonts/Cozette.txt). SHA-256 `cbcb83dc626b55eae5d79808a2db2fc87bdc0886b63d0226a5789968f8392d49`.
+- `fonts/test_glyphs-glyf_colr_1.ttf`: the unmodified COLRv1 Static Test Glyphs font from [googlefonts/color-fonts](https://github.com/googlefonts/color-fonts/blob/e830e042b0e93fd5b0197a7fe9f0398f6d87f467/fonts/test_glyphs-glyf_colr_1.ttf), Apache-2.0; see [license](../../licenses/fonts/color-fonts.txt). SHA-256 `8aa611b1ca97044ac6f13dc982fde29256612f0a5acc6ef47ca541a7a5b99b28`.
+
+Both come from xgpui's `extensions/crates/xgpui-parley/tests/fonts`, which records the same sources and hashes.
 - `shader/blue_noise.bin`: unmodified xgpui shader fixture, Apache-2.0; see [NOTICE](../../NOTICE).
 - `svg/camera.svg` (AJ_Digital_Camera.svg): AJ Ashton, public domain.
 - `svg/grapes.svg` (rg1024_green_grapes.svg) and `svg/metal.svg` (rg1024_metal_effect.svg): rg1024, public domain / CC0-1.0.
