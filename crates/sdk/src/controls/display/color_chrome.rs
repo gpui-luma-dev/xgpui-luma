@@ -28,11 +28,51 @@ impl StyledColorChrome {
 #[cfg(test)]
 mod tests {
     use crate::style::fixture;
-    use crate::style::lss::{PartId, Value};
+    use crate::style::lss::{PartId, Theme, Value};
+
+    /// `control`'s geometry in each size (none, `xs`, `sm`, `lg`): a dial wider than two bands, and a thumb.
+    fn assert_radial_geometry(theme: &Theme, control: &str, thickness: &str) {
+        for size in [None, Some("xs"), Some("sm"), Some("lg")] {
+            let attrs: Vec<(&str, &str)> = size.map(|s| ("size", s)).into_iter().collect();
+            let resolved = theme.resolve(&theme.key_named(control, &attrs, &[]).expect("a size key"));
+            let length = |name| resolved.root().value(name).and_then(Value::as_number).unwrap_or(0.0);
+            let (dial, band, thumb) = (length("dial_size"), length(thickness), length("thumb_size"));
+            assert!(dial > 2.0 * band && band > 0.0 && thumb > 0.0, "{control} {size:?}: {dial} {band} {thumb}");
+        }
+    }
+
+    /// `control`'s thumb: its outer ring thickens under the pointer and while dragged, which also lifts it with the
+    /// thumb elevation, and takes the focus color when focused; the inner ring is a color.
+    fn assert_thumb_states(theme: &Theme, control: &str) {
+        fixture::assert_reads(theme, control, &["focused"], "thumb", "border", "palette.focus.ring");
+        fixture::assert_reads(theme, control, &["pressed"], "thumb", "shadow", "elevation.thumb");
+        let width = |states: &[&str]| {
+            let resolved = theme.resolve(&theme.key_named(control, &[], states).expect("key"));
+            resolved.part(PartId::new("thumb")).value("border_width").and_then(Value::as_number).unwrap_or(0.0)
+        };
+        for states in [&["hover"][..], &["pressed"], &["focused"]] {
+            assert!(width(states) > width(&[]), "{control} thumb {states:?} has a thicker ring");
+        }
+        for part in ["thumb", "thumb_inner"] {
+            assert!(color(theme, control, &[], part, "border").is_some(), "{control} {part} has a ring color");
+        }
+    }
+
+    /// The color of `control`'s `part.prop` in `states`, if it sets one.
+    fn color(
+        theme: &Theme,
+        control: &str,
+        states: &[&str],
+        part: &'static str,
+        prop: &str,
+    ) -> Option<crate::style::lss::Color> {
+        let resolved = theme.resolve(&theme.key_named(control, &[], states).expect("key"));
+        resolved.part(PartId::new(part)).value(prop).and_then(Value::as_color)
+    }
 
     /// `color_ring`: both edges read the border token at the border width; disabled washes the ring with a
     /// translucent panel and leaves the center unpainted; at rest neither paints. The thumb's two rings are
-    /// colors, and each size gives the dial, ring and thumb lengths (#545).
+    /// colors that answer hover, press and focus, and each size gives the dial, ring and thumb lengths (#545).
     #[test]
     fn color_ring_reads_border_and_panel_tokens() {
         for theme in fixture::themes() {
@@ -40,29 +80,35 @@ mod tests {
                 fixture::assert_reads(&theme, "color_ring", &[], edge, "border", "palette.border.default");
                 fixture::assert_reads(&theme, "color_ring", &[], edge, "border_width", "metrics.border_width");
             }
-
-            let resolve = |states: &[&str]| theme.resolve(&theme.key_named("color_ring", &[], states).expect("key"));
-            let color = |states: &[&str], part: &'static str, prop: &str| {
-                resolve(states).part(PartId::new(part)).value(prop).and_then(Value::as_color)
-            };
             let panel = fixture::token(&theme, "palette.surface.panel.background", "color");
             let panel = panel.as_color().expect("a color");
-            let wash = color(&["disabled"], "track", "background").expect("a disabled wash");
+            let wash = color(&theme, "color_ring", &["disabled"], "track", "background").expect("a disabled wash");
             assert!(wash.alpha > 0.0 && wash.alpha < panel.alpha, "the wash is translucent: {wash:?}");
-            let unpainted = |states: &[&str], part| color(states, part, "background").is_none_or(|c| c.alpha == 0.0);
+            let unpainted = |states: &[&str], part| {
+                color(&theme, "color_ring", states, part, "background").is_none_or(|c| c.alpha == 0.0)
+            };
             assert!(unpainted(&[], "track"), "the ring has no wash at rest");
             assert!(unpainted(&["disabled"], "center") && unpainted(&[], "center"), "the center is never painted");
-            for part in ["thumb", "thumb_inner"] {
-                assert!(color(&[], part, "border").is_some(), "{part} has a ring color");
-            }
-            for size in [None, Some("xs"), Some("sm"), Some("lg")] {
-                let attrs: Vec<(&str, &str)> = size.map(|s| ("size", s)).into_iter().collect();
-                let key = theme.key_named("color_ring", &attrs, &[]).expect("a size key");
-                let resolved = theme.resolve(&key);
-                let length = |name| resolved.root().value(name).and_then(Value::as_number).unwrap_or(0.0);
-                let (dial, ring, thumb) = (length("dial_size"), length("ring_thickness"), length("thumb_size"));
-                assert!(dial > 2.0 * ring && ring > 0.0 && thumb > 0.0, "{size:?}: {dial} {ring} {thumb}");
-            }
+            assert_thumb_states(&theme, "color_ring");
+            assert_radial_geometry(&theme, "color_ring", "ring_thickness");
+        }
+    }
+
+    /// `color_arc`: the edge reads the border token; disabled fades the arc's band and nothing else paints a
+    /// fill; the thumb answers hover, press and focus; each size gives the dial, arc and thumb lengths (#545).
+    #[test]
+    fn color_arc_reads_border_token_and_fades_the_band_when_disabled() {
+        for theme in fixture::themes() {
+            fixture::assert_reads(&theme, "color_arc", &[], "edge", "border", "palette.border.default");
+            let opacity = |states: &[&str]| {
+                let resolved = theme.resolve(&theme.key_named("color_arc", &[], states).expect("key"));
+                resolved.part(PartId::new("track")).value("opacity").and_then(Value::as_number).unwrap_or(1.0)
+            };
+            assert_eq!(opacity(&[]), 1.0, "the arc is opaque at rest");
+            assert!(opacity(&["disabled"]) > 0.0 && opacity(&["disabled"]) < 1.0, "disabled fades the arc");
+            assert_eq!(color(&theme, "color_arc", &["disabled"], "track", "background"), None, "no wash fill");
+            assert_thumb_states(&theme, "color_arc");
+            assert_radial_geometry(&theme, "color_arc", "arc_thickness");
         }
     }
 }

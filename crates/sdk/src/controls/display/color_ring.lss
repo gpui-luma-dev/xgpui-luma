@@ -35,10 +35,14 @@ color_ring {
     background = transparent
   }
 
-  /// The thumb's outer ring.
+  /// The thumb's outer ring: thicker under the pointer, lifted while dragged, and in the focus color when
+  /// the control has focus.
   part thumb {
     border       = black
     border_width = exact(1)
+    :hover   { border_width = exact(2) }
+    :pressed { border_width = exact(2)  shadow = elevation.thumb }
+    :focused { border = palette.focus.ring  border_width = exact(2) }
   }
 
   /// The thumb's inner ring, inside the outer one.

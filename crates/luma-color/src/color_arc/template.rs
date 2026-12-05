@@ -1,21 +1,32 @@
 use std::sync::{Arc, OnceLock, RwLock};
 
 use gpui::{App, Div, Stateful, Window, div, img, px, prelude::*};
+use xgpui_luma::style::lss::{PartId, Resolved};
+use xgpui_luma::style::{PartRead, StyleBinding, StyleStates};
+use xgpui_luma::theme::InteractionState;
 
-use crate::color_slider::color_thumb::{ColorThumb, ThumbShape};
+use crate::color_slider::color_thumb::styled_radial_thumb;
+use crate::style::{Size, color_control_style, sized};
 use xgpui_luma::controls::slider::{
-    SliderRenderModel, SliderTemplate, SliderTemplateHandlers, SliderThumbValue, ThumbId, attach_radial_interaction,
-    display_position, render_domain_track_layer, track_bounds_canvas,
+    SliderRenderModel, SliderTemplate, SliderTemplateHandlers, ThumbId, attach_radial_interaction, display_position,
+    render_domain_track_layer, track_bounds_canvas,
 };
 
 use super::common::{position_to_turn, turn_to_theta};
+use super::domain_renderer::ColorArcDomainRenderer;
 use super::track_context::ColorArcTrackContext;
-use super::visual::default_color_arc_visual;
 
-#[derive(Clone, Debug, Default)]
+/// The `.lss` control the arc's geometry and chrome come from (#545).
+pub const COLOR_ARC_STYLE: &str = "color_arc";
+
+#[derive(Clone, Default)]
 pub struct ColorArcTemplateConfig {
     pub context: ColorArcTrackContext,
-    pub thumb_size: Option<f32>,
+    /// Where the arc's `.lss` comes from; `None` reads the active look's theme (or the SDK alone).
+    pub style: Option<StyleBinding>,
+    /// The arc's renderer, which draws the edge and which the raster cache and hit target read the arc's geometry
+    /// from: each render gives it what the `.lss` resolved to.
+    pub renderer: Option<Arc<ColorArcDomainRenderer>>,
 }
 
 #[derive(Clone)]
@@ -44,7 +55,57 @@ pub fn color_arc_template(config: Arc<RwLock<ColorArcTemplateConfig>>) -> Arc<dy
     Arc::new(ColorArcTemplate::new(config))
 }
 
+impl ColorArcTemplate {
+    /// The arc's `.lss`, with the builder's named size as its `size` attribute.
+    fn binding(&self, size: Size) -> StyleBinding {
+        let style = self.config.read().expect("color arc template config").style.clone();
+        sized(style.unwrap_or_else(|| color_control_style(COLOR_ARC_STYLE)), size)
+    }
+}
+
+/// `context` with the geometry and edge `style` gives it, unless the builder set its own (a pixel size, a
+/// thickness or thumb size, a thickness by another size, an edge color).
+fn resolved_context(context: &ColorArcTrackContext, style: &Resolved) -> ColorArcTrackContext {
+    let root = style.root();
+    let custom = matches!(context.size, Size::Size(_));
+    let size = if custom {
+        context.size
+    } else {
+        Size::Size(px(root.number("dial_size")))
+    };
+    let arc_thickness = if custom || context.arc_thickness.is_some() || context.arc_thickness_size.is_some() {
+        context.arc_thickness_px()
+    } else {
+        root.number("arc_thickness")
+    };
+    let thumb_size = if custom || context.thumb_size.is_some() {
+        context.thumb_size_px()
+    } else {
+        root.number("thumb_size")
+    };
+    let edge = style.part(PartId::new("edge"));
+    let edge_color = context.border_color.or_else(|| edge.painted("border"));
+    ColorArcTrackContext {
+        size,
+        arc_thickness: Some(arc_thickness.max(1.0)),
+        arc_thickness_size: None,
+        thumb_size: Some(thumb_size.max(1.0)),
+        border_color: Some(edge_color.unwrap_or_else(gpui::transparent_black)),
+        border_width: Some(if edge_color.is_some() {
+            edge.number("border_width")
+        } else {
+            0.0
+        }),
+        ..context.clone()
+    }
+}
+
 impl SliderTemplate for ColorArcTemplate {
+    fn resolve_style(&self, state: InteractionState) -> Arc<Resolved> {
+        let size = self.config.read().expect("color arc template config").context.size;
+        self.binding(size).resolve_states(StyleStates::new(state), 1.0)
+    }
+
     fn render(
         &self,
         model: &SliderRenderModel<'_>,
@@ -54,15 +115,21 @@ impl SliderTemplate for ColorArcTemplate {
         _cx: &mut App,
     ) -> Stateful<Div> {
         let config = self.config.read().expect("color arc template config").clone();
-        let context = config.context;
+        let style = self.resolve_style(InteractionState { disabled: !model.enabled, ..model.state });
+        let context = resolved_context(&config.context, &style);
+        if let Some(renderer) = &config.renderer {
+            renderer.set_geometry(&context);
+        }
         let dial_size = context.dial_size_px();
         let arc_thickness = context.arc_thickness_px();
-        let thumb_size = context.thumb_size_px(config.thumb_size);
-        let visual = default_color_arc_visual(model.enabled);
+        let thumb_size = context.thumb_size_px();
+        // Disabled fades the arc's band (its colors and edge), not the square around it.
+        let track_opacity = style.part(PartId::new("track")).opacity();
 
         let primary_thumb =
             model.thumbs.iter().find(|thumb| thumb.id == primary_thumb_id).or_else(|| model.thumbs.first());
         let thumb_position = primary_thumb.map(|thumb| thumb.position).unwrap_or(0.0);
+        let thumb_color = primary_thumb.and_then(|thumb| thumb.preview).unwrap_or(gpui::hsla(0.0, 0.0, 0.0, 0.0));
         let display_percentage = display_position(thumb_position, model.reversed);
 
         let center = dial_size * 0.5;
@@ -80,7 +147,7 @@ impl SliderTemplate for ColorArcTemplate {
             .relative()
             .size(px(dial_size))
             .child({
-                let mut track = div().absolute().size_full();
+                let mut track = div().absolute().size_full().when(track_opacity < 1.0, |t| t.opacity(track_opacity));
                 if let Some(renderer) = model.domain_track.as_ref()
                     && let Some(image) = renderer.raster_image(
                         gpui::Bounds {
@@ -98,36 +165,17 @@ impl SliderTemplate for ColorArcTemplate {
                 track
             })
             .when(model.enabled, |this| {
-                this.child(render_color_arc_thumb(
+                this.child(styled_radial_thumb(
                     format!("{}-thumb", model.id),
-                    thumb_x,
-                    thumb_y,
+                    (thumb_x, thumb_y),
                     thumb_size,
-                    primary_thumb,
+                    thumb_color,
+                    &style,
                 ))
             })
-            .when(!model.enabled, |this| this.child(div().absolute().inset_0().bg(visual.disabled_overlay)))
             .child(track_bounds_canvas(track_bounds));
 
         root = attach_radial_interaction(root, model, interaction, primary_thumb_id);
         root
     }
-}
-
-fn render_color_arc_thumb(
-    id: impl Into<gpui::ElementId>,
-    center_x: f32,
-    center_y: f32,
-    thumb_size: f32,
-    thumb: Option<&SliderThumbValue>,
-) -> Stateful<Div> {
-    let color = thumb.and_then(|thumb| thumb.preview).unwrap_or(gpui::hsla(0.0, 0.0, 0.0, 0.0));
-    let half = thumb_size * 0.5;
-
-    div()
-        .id(id)
-        .absolute()
-        .left(px(center_x - half))
-        .top(px(center_y - half))
-        .child(ColorThumb::new(px(thumb_size)).shape(ThumbShape::Circle).active(false).color(color))
 }

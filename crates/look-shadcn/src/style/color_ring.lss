@@ -5,4 +5,5 @@ color_ring {
   part outer_edge { border = css.border }
   part inner_edge { border = css.border }
   part track      { :disabled { background = alpha(first(css.card, css.background), 0.45) } }
+  part thumb { :focused { border = first(css.ring, css.primary) } }
 }
