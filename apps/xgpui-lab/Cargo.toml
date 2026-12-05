@@ -31,6 +31,8 @@ xgpui-parley = { version = "0.11.0", features = ["system-fonts"] }
 parley = { version = "=0.12.0", default-features = false, features = ["std", "complex-scripts"] }
 skrifa = "=0.44.0"
 unicode-segmentation = "1"
+# ICU line breaking (with Thai, Khmer, Lao and Burmese dictionaries) for the L10n QA checks.
+icu_segmenter = { version = "2.3.0", default-features = false, features = ["compiled_data"] }
 xgpui-media = { version = "0.10.0" }
 xgpui-svg = { version = "0.6.1" }
 xgpui-curve = { version = "0.6.0", default-features = false, features = ["measure", "fit", "func", "gpui", "mesh", "node", "series", "shape", "spine", "stroke", "svg-path"] }

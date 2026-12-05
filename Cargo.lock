@@ -7773,6 +7773,7 @@ dependencies = [
  "clap",
  "futures",
  "gtk",
+ "icu_segmenter",
  "image",
  "libc",
  "log",

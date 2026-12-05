@@ -11,6 +11,8 @@ mod screens;
 mod palette;
 pub(crate) mod text_field;
 mod typeset_views;
+mod axes;
+mod l10n;
 
 use std::{rc::Rc, sync::Arc};
 use anyhow::Result;
@@ -458,6 +460,8 @@ enum Slot {
     Tabs,
     /// The typeset() feature pages, one entity for all of them.
     TypesetViews,
+    Axes,
+    L10n,
     Benchmarks,
 }
 
@@ -466,6 +470,8 @@ impl crate::mini_app::PageSet for Slot {
         match page {
             "Benchmarks" => Self::Benchmarks,
             page if typeset_views::PAGES.contains(&page) => Self::TypesetViews,
+            "Variable Axes" => Self::Axes,
+            "Localization QA" => Self::L10n,
             _ => Self::Tabs,
         }
     }
@@ -476,6 +482,8 @@ impl crate::mini_app::PageSet for Slot {
         match self {
             Self::Tabs => Box::new(cx.new(|cx| ParleyPage::new(look, cx))),
             Self::TypesetViews => Box::new(cx.new(|cx| typeset_views::TypesetViewsLab::new(look, cx))),
+            Self::Axes => Box::new(cx.new(|cx| axes::AxesLab::new(look, cx))),
+            Self::L10n => Box::new(cx.new(|cx| l10n::L10nLab::new(look, cx))),
             Self::Benchmarks => {
                 Box::new(cx.new(|cx| crate::benchmarks::Page::new(crate::benchmarks::Suite::Parley, look, cx)))
             }
@@ -509,6 +517,8 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Inline Chips", "Inline Chips"),
         ("Color Glyphs", "Color Glyphs"),
         ("Bitmap Strikes", "Bitmap Strikes"),
+        ("Variable Axes", "Variable Axes"),
+        ("Localization QA", "Localization QA"),
         ("Text Field", "Text Field"),
         ("Fonts & Fallback", "Fonts & Fallback"),
         ("Rasterization", "Rasterization"),
