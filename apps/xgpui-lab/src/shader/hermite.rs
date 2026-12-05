@@ -1,7 +1,24 @@
-//! Live controls for the shared-point direct/legacy Hermite comparison.
+//! Live controls for the shared-point direct/legacy Hermite comparison, and the exact curved patch
+//! edges (an xgpui-curve lattice) that can be dragged to bend the mesh.
 use super::mesh::{Control, MeshTangent};
 use std::sync::Arc;
+use xgpui_curve::geom::{BezPath, Point as KPoint, Vec2};
+use xgpui_curve::mesh::{Axis, MeshLattice, Tangent};
 use xgpui_shader::{Brush, BrushMeshPoint, ControlPoint, MeshGradient, MeshGrid};
+
+/// A wire being dragged: the edge from node (row, col) along `axis`, grabbed at `t`.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct WireDrag {
+    row: usize,
+    col: usize,
+    axis: Axis,
+    t: f64,
+    last: KPoint,
+}
+
+/// The editor never clamps tangents (the direct brush reports invalid edits), so the lattice's
+/// fold clamp is set far beyond any editable length.
+const NO_CLAMP: f64 = 1e6;
 
 pub(super) struct HermiteEditor {
     pub points: Vec<BrushMeshPoint>,
@@ -13,6 +30,7 @@ pub(super) struct HermiteEditor {
     pub dirty: bool,
     pub legacy: Arc<MeshGradient>,
     pub brush: Result<Brush, String>,
+    pub wire: Option<WireDrag>,
 }
 impl HermiteEditor {
     pub fn new(preset: u8) -> Self {
@@ -26,7 +44,7 @@ impl HermiteEditor {
             .collect();
         let legacy = Arc::new(MeshGradient::new(grid(&points, side), 64).expect("bounded editor mesh"));
         let brush = Brush::hermite_mesh(side, side, points.clone()).map_err(|e| e.to_string());
-        Self { points, tangents, side, selected: 0, preset, edited: false, dirty: false, legacy, brush }
+        Self { points, tangents, side, selected: 0, preset, edited: false, dirty: false, legacy, brush, wire: None }
     }
     pub fn preset_count(&self) -> u8 {
         if self.side == 3 { 5 } else { 4 }
@@ -121,6 +139,76 @@ impl HermiteEditor {
         self.dirty = true;
     }
     /// Coalesce input events into one material rebuild per rendered frame.
+    /// The points as an xgpui-curve lattice with their explicit tangents. Its edges are the exact
+    /// patch boundaries both previews render.
+    pub fn lattice(&self) -> MeshLattice {
+        let side = self.side as usize;
+        let to = |v: [f32; 2]| Vec2::new(f64::from(v[0]), f64::from(v[1]));
+        let positions = self
+            .points
+            .iter()
+            .map(|p| KPoint::new(f64::from(p.position[0]), f64::from(p.position[1])))
+            .collect();
+        let mut lattice = MeshLattice::new(side, side, positions).expect("finite editor mesh");
+        lattice.set_tangent_limit(NO_CLAMP).expect("positive limit");
+        for (i, p) in self.points.iter().enumerate() {
+            let (row, col) = (i / side, i % side);
+            for (axis, t) in [(Axis::U, p.u_tangent), (Axis::V, p.v_tangent)] {
+                lattice.set_tangent(row, col, axis, Tangent::Explicit(to(t))).expect("finite tangent");
+            }
+        }
+        lattice
+    }
+    /// Every patch edge, in normalized 0..1 coordinates.
+    pub fn wireframe(&self) -> BezPath {
+        self.lattice().wireframe()
+    }
+    /// Start dragging the wire nearest `at` (normalized), if one is within `tolerance`. Returns
+    /// whether a wire was grabbed.
+    pub fn begin_wire(&mut self, at: KPoint, tolerance: f64) -> bool {
+        self.wire = self.lattice().hit_edge(at, tolerance).map(|hit| WireDrag {
+            row: hit.row,
+            col: hit.col,
+            axis: hit.axis,
+            t: hit.t,
+            last: at,
+        });
+        self.wire.is_some()
+    }
+    /// Move the grabbed point of the wire to `at`: both end tangents change so the point follows
+    /// the pointer exactly.
+    pub fn drag_wire(&mut self, at: KPoint) {
+        let Some(drag) = self.wire else {
+            return;
+        };
+        let mut lattice = self.lattice();
+        if lattice.drag_edge(drag.row, drag.col, drag.axis, drag.t, at - drag.last).is_err() {
+            return;
+        }
+        let side = self.side as usize;
+        let end = match drag.axis {
+            Axis::U => (drag.row, drag.col + 1),
+            Axis::V => (drag.row + 1, drag.col),
+        };
+        let slot = usize::from(drag.axis == Axis::V);
+        for (row, col) in [(drag.row, drag.col), end] {
+            let i = row * side + col;
+            let m = lattice.resolved_tangent(row, col, drag.axis);
+            let v = [m.x as f32, m.y as f32];
+            if slot == 0 {
+                self.points[i].u_tangent = v;
+            } else {
+                self.points[i].v_tangent = v;
+            }
+            self.tangents[i][slot] = MeshTangent::from_vector(v);
+        }
+        self.wire = Some(WireDrag { last: at, ..drag });
+        self.edited = true;
+        self.dirty = true;
+    }
+    pub fn end_wire(&mut self) {
+        self.wire = None;
+    }
     pub fn refresh(&mut self) {
         if !self.dirty {
             return;
@@ -186,8 +274,47 @@ fn preset_points(kind: u8, side: u32) -> Vec<BrushMeshPoint> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
+    /// A point partway along the mesh's first curved edge, in normalized coordinates.
+    pub(in crate::shader) fn on_first_wire(editor: &HermiteEditor) -> KPoint {
+        use xgpui_curve::geom::PathSeg;
+        let first = editor.wireframe().segments().next().expect("the mesh has edges");
+        let PathSeg::Cubic(cubic) = first else {
+            panic!("patch edges are cubic: {first:?}")
+        };
+        cubic.eval(0.4)
+    }
+    #[test]
+    fn dragging_a_wire_moves_its_grabbed_point_to_the_pointer_by_bending_both_end_tangents() {
+        let mut editor = HermiteEditor::new(0);
+        let before = (editor.points.clone(), editor.wireframe());
+        let grab = on_first_wire(&editor);
+        assert!(!editor.begin_wire(grab + Vec2::new(0.3, 0.3), 0.01), "a press away from every edge grabs nothing");
+        assert!(editor.begin_wire(grab, 0.01), "a press on an edge grabs it");
+        let target = grab + Vec2::new(0.03, 0.05);
+        editor.drag_wire(target);
+        editor.end_wire();
+        assert!(editor.wire.is_none());
+        assert!(editor.edited && editor.dirty);
+        let hit = editor.lattice().hit_edge(target, 1e-3).expect("the bent edge passes through the pointer");
+        assert!((hit.t - 0.4).abs() < 0.05, "at the grabbed spot: t = {}", hit.t);
+        let changed: Vec<usize> = (0..editor.points.len()).filter(|&i| editor.points[i] != before.0[i]).collect();
+        assert_eq!(changed.len(), 2, "both ends of the edge, and only they, change: {changed:?}");
+        for i in changed {
+            assert_eq!(editor.points[i].position, before.0[i].position, "positions stay put");
+            let [u, v] = editor.tangents[i];
+            let read = [u.vector(), v.vector()].concat();
+            let stored = [editor.points[i].u_tangent, editor.points[i].v_tangent].concat();
+            assert!(
+                read.iter().zip(&stored).all(|(a, b)| (a - b).abs() < 1e-5),
+                "the angle/length controls read the bent tangents: {read:?} vs {stored:?}"
+            );
+        }
+        assert_ne!(editor.wireframe(), before.1);
+        editor.refresh();
+        assert!(editor.brush.is_ok(), "a small bend stays drawable by the direct brush");
+    }
     #[test]
     fn rejected_edits_keep_legacy_current_and_recover_without_a_stale_direct_brush() {
         let mut editor = HermiteEditor::new(0);
