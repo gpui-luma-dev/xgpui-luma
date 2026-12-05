@@ -64,6 +64,10 @@ a91def8e21296ba5d7fdcdf9a3961bcc812f85c3 (Apache-2.0). The axis model,
 preview budget and presets are retained; sliders and buttons use Luma.
 Roboto Flex (SIL Open Font License) is copied unchanged from xgpui-parley's
 test fonts; see licenses/fonts/RobotoFlex.txt.
+The Localization QA page adapts apps/xgpui-ext-lab/text-lab/src/l10n.rs and
+l10n_tests.rs at the same revision (Apache-2.0); src/parley_lab/l10n/locales.rs
+is copied unchanged. The checks and the settings-screen specimen are retained;
+the page frame uses Luma.
 
 The Alignment, Run Styles, Inline Icons, Inline Badges, Inline Chips, Color
 Glyphs and Bitmap Strikes pages adapt apps/xgpui-ext-lab/text-lab/src/
