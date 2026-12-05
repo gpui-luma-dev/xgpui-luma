@@ -81,3 +81,10 @@ pub(super) const LOG2_SHAPER: u32 = 0xf2a65a;
 pub(super) const ACES_ONE: u32 = 0xa8643a;
 /// ACEScct's linear break, 2⁻⁷.
 pub(super) const ACES_BREAK: u32 = 0x4f8c96;
+
+// Mesh Lattice: tangent arms along each axis.
+
+/// U tangents.
+pub(super) const TANGENT_U: u32 = 0xff8a65;
+/// V tangents.
+pub(super) const TANGENT_V: u32 = 0x64d2ff;

@@ -96,3 +96,10 @@ pub(super) fn fill_in(window: &mut Window, path: &BezPath, transform: Affine, co
         window.paint_path(path, color);
     }
 }
+
+/// The unit square stretched onto `bounds`: 0..1 in x and y spans the canvas.
+pub(super) fn unit(bounds: Bounds<Pixels>) -> Affine {
+    let (x, y) = (f64::from(f32::from(bounds.origin.x)), f64::from(f32::from(bounds.origin.y)));
+    let (w, h) = (f64::from(f32::from(bounds.size.width)), f64::from(f32::from(bounds.size.height)));
+    Affine::new([w, 0., 0., h, x, y])
+}
