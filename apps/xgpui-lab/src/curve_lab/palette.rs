@@ -55,3 +55,18 @@ pub(super) const NODE_CORNER: u32 = 0xff9f43;
 pub(super) const NODE_HANDLE: u32 = 0x9ecbff;
 /// Automatic (Catmull-Rom, natural, Hobby) anchors.
 pub(super) const NODE_AUTO: u32 = 0x7ee0a1;
+
+// Series Curves and Shapes & Strokes: series lines, sample markers, area fills and the clip viewport.
+
+/// A series line, and the fitted freehand centerline.
+pub(super) const SERIES: u32 = 0x8fd3ff;
+/// Sample markers.
+pub(super) const SERIES_SAMPLE: u32 = 0xffffff;
+/// Area fills, drawn translucent.
+pub(super) const SERIES_AREA: u32 = 0x3a8fd9;
+/// The clipping viewport.
+pub(super) const VIEWPORT: u32 = 0xf2a65a;
+/// The squircle fill.
+pub(super) const SQUIRCLE: u32 = 0x3a6bc4;
+/// The freehand stroke's outline.
+pub(super) const FREEHAND: u32 = 0xe8eefc;
