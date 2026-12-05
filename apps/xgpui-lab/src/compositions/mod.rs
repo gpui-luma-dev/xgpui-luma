@@ -11,6 +11,7 @@ mod color_picker;
 mod color_split_ring;
 mod color_stop_list;
 mod color_sv_triangle;
+mod color_wheel_models;
 mod event_log_view;
 mod event_stream;
 mod template;
@@ -29,11 +30,13 @@ use color_picker::ColorPickerControlExposition;
 use color_split_ring::ColorSplitRingControlExposition;
 use color_stop_list::ColorStopListExposition;
 use color_sv_triangle::ColorSvTriangleControlExposition;
+use color_wheel_models::ColorWheelModelsControlExposition;
 
-const EXAMPLES: [(&str, &str); 7] = [
+const EXAMPLES: [(&str, &str); 8] = [
     ("picker", "Color Picker"),
     ("hsv-plane", "HSV Plane"),
     ("hsv-wheel", "HSV Wheel"),
+    ("wheel-models", "Wheel Models"),
     ("sv-triangle", "SV Triangle"),
     ("split-ring", "Split Ring"),
     ("harmonies", "Color Harmonies"),
@@ -42,8 +45,8 @@ const EXAMPLES: [(&str, &str); 7] = [
 
 pub struct ColorCompositions {
     look: Arc<Look>,
-    pages: [AnyView; 7],
-    scrolls: [ScrollContainer; 7],
+    pages: [AnyView; 8],
+    scrolls: [ScrollContainer; 8],
     active: usize,
     _subscriptions: Vec<Subscription>,
 }
@@ -62,6 +65,7 @@ impl ColorCompositions {
             cx.new(|cx| ColorPickerControlExposition::new(cx, look.clone())).into(),
             cx.new(|cx| ColorHsvPlaneControlExposition::new(cx, look.clone())).into(),
             cx.new(|cx| ColorHsvWheelControlExposition::new(cx, look.clone())).into(),
+            cx.new(|cx| ColorWheelModelsControlExposition::new(cx, look.clone())).into(),
             cx.new(|cx| ColorSvTriangleControlExposition::new(cx, look.clone())).into(),
             cx.new(|cx| ColorSplitRingControlExposition::new(cx, look.clone())).into(),
             cx.new(|cx| ColorHarmoniesControlExposition::new(cx, look.clone())).into(),
@@ -118,6 +122,7 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("picker", "Color Picker"),
         ("hsv-plane", "HSV Plane"),
         ("hsv-wheel", "HSV Wheel"),
+        ("wheel-models", "Wheel Models"),
         ("sv-triangle", "SV Triangle"),
         ("split-ring", "Split Ring"),
         ("harmonies", "Color Harmonies"),
