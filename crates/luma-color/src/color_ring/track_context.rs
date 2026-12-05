@@ -2,7 +2,7 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 use gpui::Hsla;
 
-use crate::style::{Size, active_color_control_theme};
+use crate::style::Size;
 
 pub mod sizing {
     pub const RING_THICKNESS_XSMALL: f32 = 7.0;
@@ -28,12 +28,12 @@ pub struct ColorRingTrackContext {
     pub allow_inner_target: bool,
     pub ring_inner_border: bool,
     pub ring_outer_border: bool,
-    pub ring_border_color: Hsla,
+    /// Both edges' color in place of the `.lss` `outer_edge` and `inner_edge` borders.
+    pub ring_border_color: Option<Hsla>,
 }
 
 impl Default for ColorRingTrackContext {
     fn default() -> Self {
-        let theme = active_color_control_theme();
         Self {
             size: Size::Medium,
             ring_thickness: None,
@@ -45,7 +45,7 @@ impl Default for ColorRingTrackContext {
             allow_inner_target: false,
             ring_inner_border: true,
             ring_outer_border: true,
-            ring_border_color: theme.border,
+            ring_border_color: None,
         }
     }
 }

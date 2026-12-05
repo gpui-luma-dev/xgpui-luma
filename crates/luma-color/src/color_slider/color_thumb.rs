@@ -168,6 +168,13 @@ impl ColorThumb {
         self
     }
 
+    /// The width of both rings (1px by default); the inner ring sits inside the outer one.
+    pub fn border_width(mut self, width: impl Into<Pixels>) -> Self {
+        self.style.border_width = width.into();
+        self.style.inner_inset = self.style.border_width * 2.0;
+        self
+    }
+
     #[allow(dead_code)] // Kept for future thumb-style experiments in stories.
     pub fn inner_border(mut self, show: bool) -> Self {
         self.style.show_inner_border = show;

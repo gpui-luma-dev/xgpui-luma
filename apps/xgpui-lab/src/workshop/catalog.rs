@@ -16,8 +16,8 @@ use gpui::{AppContext as _, Context};
 
 use super::{
     Sample, Workshop, badge_surface, button_surface, checkbox_surface, color_arc, color_field, color_multi_mixer,
-    color_ring, color_slider, color_slider_revealed, custom_button, accordion_surface, dialog_surface, display_surface,
-    layout_surface, listbox_surface, menu_surface, pager_surface, popover_surface, progress_surface,
+    color_ring_surface, color_slider, color_slider_revealed, custom_button, accordion_surface, dialog_surface,
+    display_surface, layout_surface, listbox_surface, menu_surface, pager_surface, popover_surface, progress_surface,
     radio_button_surface, radio_group_surface, scrollbar_surface, selection_surface, shadow_button, sidebar_surface,
     slide_panel_surface, slider_surface, stepper_surface, surface_control, surface_page, switch_surface, table_surface,
     tabs_surface, textarea_surface, textfield_surface, toggle_surface, toolbar_surface, tree_view_surface,
@@ -158,9 +158,12 @@ const COLOR_ENTRIES: &[ComponentCatalogEntry] = &[
     ComponentCatalogEntry::custom("color-field", "Color Field", |looks, cx| {
         Sample::Field(cx.new(|cx| color_field::ColorFieldExpositionLeftPane::new(cx, looks.page.clone())))
     }),
-    ComponentCatalogEntry::custom("color-ring", "Color Ring", |looks, cx| {
-        Sample::Ring(cx.new(|cx| color_ring::ColorRingExpositionLeftPane::new(cx, looks.page.clone())))
-    }),
+    ComponentCatalogEntry::surface(
+        "color-ring",
+        "Color Ring",
+        "color_ring",
+        color_ring_surface::ColorRingSurface::make,
+    ),
     ComponentCatalogEntry::custom("color-slider", "Color Slider", |looks, cx| {
         Sample::Slider(cx.new(|cx| color_slider::ColorSliderExpositionLeftPane::new(cx, looks.page.clone())))
     }),
