@@ -111,7 +111,8 @@ impl Reveal {
         .size_full()
     }
 }
-fn wake_for_upload(image: &MediaImage, bounds: Bounds<Pixels>, window: &mut Window) {
+/// Keep frames coming while a visible image is still uploading.
+pub(crate) fn wake_for_upload(image: &MediaImage, bounds: Bounds<Pixels>, window: &mut Window) {
     if !bounds.intersect(&window.content_mask().bounds).is_empty()
         && !matches!(image.upload_status(), xgpui_media::UploadStatus::Ready | xgpui_media::UploadStatus::Failed(_))
     {

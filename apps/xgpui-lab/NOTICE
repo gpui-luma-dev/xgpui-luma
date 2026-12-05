@@ -143,6 +143,18 @@ Original JPEGs retained unchanged; linear Display P3 pixel buffers prepared
 with macOS CoreGraphics/ColorSync. The highlighted version is supplied by WebKit.
 These third-party image assets are separate from the application's code license.
 
+WebKit Flowers photographic comparison
+--------------------------------------
+Flowers-ProPhoto.jpg, Flowers-sRGB.jpg and Flowers-oog.jpg from WebKit's Wide
+Gamut demo: https://webkit.org/blog-files/color-gamut/
+Original JPEGs retained unchanged in assets/color-labs/flowers, copied from
+xgpui's apps/xgpui-ext-lab/extensions-web/assets/flowers. These third-party
+image assets are separate from the application's code license.
+The Flowers Photo Comparison page adapts the decoding, analysis, overlay,
+preparation, inspection and views of apps/xgpui-ext-lab/color-lab/src/
+chromaticity/flowers.rs at revision a91def8e21296ba5d7fdcdf9a3961bcc812f85c3
+(Apache-2.0); its verification checks stay in xgpui. Controls and layout use Luma.
+
 Video source, moving BGRA/NV12 fixture, platform adapters and lifecycle checks
 are synchronized from apps/xgpui-ext-lab/media-lab/src/video_lab{.rs,/} at
 74b8e4e6c40bff94d12af94e71ce5014c7d8d49c (Apache-2.0). Luma controls and

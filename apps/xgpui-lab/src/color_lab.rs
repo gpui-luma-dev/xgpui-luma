@@ -513,12 +513,13 @@ mod saturation_tests {
     }
 }
 
-/// The page entity that serves a colour page: the tabbed lab, or one of two standalone demos.
+/// The page entity that serves a colour page: the tabbed lab, or one of the standalone demos.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Slot {
     Tabs,
     Spaces,
     Italy,
+    Flowers,
 }
 
 impl crate::mini_app::PageSet for Slot {
@@ -526,6 +527,7 @@ impl crate::mini_app::PageSet for Slot {
         match page {
             "Color Spaces" => Self::Spaces,
             "Italy Photo Comparison" => Self::Italy,
+            "Flowers Photo Comparison" => Self::Flowers,
             _ => Self::Tabs,
         }
     }
@@ -537,6 +539,7 @@ impl crate::mini_app::PageSet for Slot {
             Self::Tabs => Box::new(cx.new(|cx| ColorPage::new(look, cx))),
             Self::Spaces => Box::new(cx.new(|cx| crate::color_demos::InteractiveSpaces::new(look, cx))),
             Self::Italy => Box::new(cx.new(|cx| crate::color_demos::ItalyLab::new(look, cx))),
+            Self::Flowers => Box::new(cx.new(|cx| crate::color_demos::FlowersLab::new(look, cx))),
         }
     }
 }
@@ -561,6 +564,7 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Gamut Mapping", "Gamut Mapping"),
         ("CPU Gradients", "CPU Gradients"),
         ("Italy Photo Comparison", "Italy Photo Comparison"),
+        ("Flowers Photo Comparison", "Flowers Photo Comparison"),
     ],
     warm: None,
     mount: |services, cx| {
