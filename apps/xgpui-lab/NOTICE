@@ -58,6 +58,12 @@ apps/xgpui-ext-lab/text-lab/src/paragraph.rs at revision
 a91def8e21296ba5d7fdcdf9a3961bcc812f85c3 (Apache-2.0). The IBM Plex Sans
 SemiBold, Italic and SemiBold Italic faces come unchanged from xgpui's
 gpui/crates/gpui/assets/fonts/ibm-plex-sans (SIL Open Font License).
+The Variable Axes page adapts apps/xgpui-ext-lab/text-lab/src/axes.rs and
+axes/tests.rs, and the font inspection in main.rs, at revision
+a91def8e21296ba5d7fdcdf9a3961bcc812f85c3 (Apache-2.0). The axis model,
+preview budget and presets are retained; sliders and buttons use Luma.
+Roboto Flex (SIL Open Font License) is copied unchanged from xgpui-parley's
+test fonts; see licenses/fonts/RobotoFlex.txt.
 
 The Alignment, Run Styles, Inline Icons, Inline Badges, Inline Chips, Color
 Glyphs and Bitmap Strikes pages adapt apps/xgpui-ext-lab/text-lab/src/
