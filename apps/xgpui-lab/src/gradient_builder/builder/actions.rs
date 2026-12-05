@@ -330,7 +330,8 @@ impl GradientBuilder {
     }
 
     pub(super) fn uses_render_preview(&self, cx: &Context<Self>) -> bool {
-        if self.selected_tab == BuilderTab::Freeform && self.freeform_renderer.is_gpu() {
+        if self.selected_tab == BuilderTab::Freeform && (self.freeform_renderer.is_gpu() || self.freeform_page.brush())
+        {
             return false;
         }
         if self.selected_tab == BuilderTab::Mesh && self.mesh_shader_enabled {

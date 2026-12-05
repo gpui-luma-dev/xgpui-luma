@@ -50,8 +50,11 @@ mod p3;
 mod metrics;
 mod mesh;
 mod view;
+mod linear_page;
+mod page_kit;
+mod mesh_page;
+mod freeform_page;
 mod freeform;
-mod sections;
 mod stops;
 mod mesh_stops;
 
@@ -64,7 +67,6 @@ use mesh::{
 
 pub struct GradientBuilder {
     look: Arc<Look>,
-    section_accordions: Vec<Vec<Entity<xgpui_luma::controls::accordion::AccordionControl>>>,
     selected_tab: BuilderTab,
     gradient_stops: Entity<SliderControl>,
     stop_colors: HashMap<ThumbId, ColorValue>,
@@ -141,7 +143,6 @@ pub struct GradientBuilder {
     mesh_palette_speed_slider: Entity<SliderControl>,
     mesh_metrics: metrics::Metrics,
     freeform_metrics: metrics::Metrics,
-    mesh_cycle_button: Entity<Button>,
     mesh_grid_preset: MeshGridPreset,
     mesh_aspect_ratio_preset: MeshAspectRatioPreset,
     /// Live Mesh or Freeform points (see `points_are_freeform`); the other tab's are in `inactive_points`.
@@ -171,6 +172,9 @@ pub struct GradientBuilder {
     mesh_preview_container_size: Size<Pixels>,
     mesh_preview_bounds: Option<Bounds<Pixels>>,
     render_task: Option<gpui::Task<()>>,
+    linear: linear_page::LinearPage,
+    mesh_page: mesh_page::MeshPage,
+    freeform_page: freeform_page::FreeformPage,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -322,7 +326,6 @@ impl GradientBuilder {
             radix::Button::new("mesh-animate-palette").look(&look).outline().label("Start").spawn(cx);
         let mesh_palette_speed_slider =
             radix::Slider::new("mesh-palette-speed").look(&look).range(0.1..2.0).step(0.1).value(0.5).spawn(cx);
-        let mesh_cycle_button = radix::Button::new("mesh-cycle-palette").look(&look).outline().label("Cycle").spawn(cx);
         let mesh_renderer_selector = radix::Selector::new("mesh-preview-renderer")
             .look(look.as_ref())
             .items(vec![
@@ -425,9 +428,11 @@ impl GradientBuilder {
             .tooltip(Tooltip::new("Copy gradient CSS"), cx);
         let [mesh_point_list, freeform_point_list] = Self::spawn_point_lists(look.clone(), cx);
         let point_extras = Self::spawn_point_extras(look.clone(), point_spread_slider.clone(), cx);
+        let linear = linear_page::LinearPage::new(&look, cx);
+        let mesh_page = mesh_page::MeshPage::new(&look, cx);
+        let freeform_page = freeform_page::FreeformPage::new(&look, cx);
         let mut builder = Self {
             look: look.clone(),
-            section_accordions: Vec::new(),
             selected_tab: BuilderTab::Gradients,
             gradient_stops: gradient_stops.clone(),
             stop_colors,
@@ -503,7 +508,6 @@ impl GradientBuilder {
             mesh_palette_speed_slider: mesh_palette_speed_slider.clone(),
             mesh_metrics: metrics::Metrics::default(),
             freeform_metrics: metrics::Metrics::default(),
-            mesh_cycle_button: mesh_cycle_button.clone(),
             mesh_grid_preset,
             mesh_aspect_ratio_preset,
             points: default_mesh_points(mesh_grid_preset),
@@ -537,6 +541,9 @@ impl GradientBuilder {
             mesh_preview_container_size: size(px(0.0), px(0.0)),
             mesh_preview_bounds: None,
             render_task: None,
+            linear,
+            mesh_page,
+            freeform_page,
             _subscriptions: Vec::new(),
         };
 
@@ -651,11 +658,6 @@ impl GradientBuilder {
                     cx.notify();
                 }
             }));
-        builder._subscriptions.push(cx.subscribe(&mesh_cycle_button, |this, _, event: &ButtonEvent, cx| {
-            if matches!(event, ButtonEvent::Click) {
-                this.cycle_mesh_palette(cx);
-            }
-        }));
         builder._subscriptions.push(cx.subscribe(
             &mesh_palette_animate_button,
             |this, button, event: &ButtonEvent, cx| {
@@ -744,8 +746,10 @@ impl GradientBuilder {
                 cx.notify();
             }
         }));
-        builder.init_section_accordions(cx);
         builder.init_freeform_buttons(cx);
+        // Display P3 for the starting Freeform renderer; changing renderer updates it.
+        let wide = freeform_page::FreeformEngine::Cpu.wide_supported();
+        builder.freeform_p3_switch.update(cx, |switch, cx| switch.set_enabled(wide, cx));
         builder.wire_stop_list(cx);
         builder.wire_mesh_background_stop(cx);
         builder.wire_point_lists(cx);
@@ -1254,72 +1258,6 @@ mod tests {
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(cx.read_from_clipboard().and_then(|item| item.text()), Some(expected)));
     }
-    #[test]
-    fn collapsed_accordion_sections_have_uniform_spacing() {
-        let mut app = TestAppContext::single();
-        app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
-        let (view, cx) = app.add_window_view(|_, cx| GradientBuilder::new(Look::built_in().into(), cx));
-        let sections = cx.update(|_, cx| view.read(cx).section_accordions[0].clone());
-        for section in sections {
-            section.update(cx, |section, cx| section.toggle_item(0, cx));
-        }
-        cx.run_until_parked();
-        let bounds = [
-            "color-viz-gradients-section-CANVAS",
-            "color-viz-gradients-section-FIELDS",
-            "color-viz-gradients-section-COLOR",
-            "color-viz-gradients-section-RENDER",
-        ]
-        .map(|selector| cx.debug_bounds(selector).expect("collapsed section header"));
-        let step = bounds[1].top() - bounds[0].top();
-        assert!(step > px(0.0) && step < px(50.0));
-        for pair in bounds.windows(2) {
-            assert!(((pair[1].top() - pair[0].top()) - step).abs() < px(0.5));
-            assert!((pair[1].size.height - pair[0].size.height).abs() < px(0.5));
-        }
-    }
-
-    #[test]
-    fn gradient_sections_collapse_independently_and_preserve_controls() {
-        let mut app = TestAppContext::single();
-        app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
-        let (view, cx) = app.add_window_view(|_, cx| GradientBuilder::new(Look::built_in().into(), cx));
-        cx.run_until_parked();
-        for (index, id, selector, row_selector) in [
-            (0, "gradients", "color-viz-gradients-section-FIELDS", "color-stop-rows-item-0"),
-            (1, "mesh", "color-viz-mesh-section-FIELDS", "color-stop-rows-item-0"),
-            (2, "freeform", "color-viz-freeform-section-FIELDS", "color-stop-rows-item-0"),
-        ] {
-            view.update(cx, |builder, cx| {
-                builder.handle_top_tabs_event(&TabsEvent::Activate { tab_id: id.into(), label: id.into() }, cx)
-            });
-            cx.run_until_parked();
-            let (header, slider, value) = cx.update(|_, cx| {
-                let builder = view.read(cx);
-                (
-                    builder.section_accordions[index][1].clone(),
-                    builder.saturation_slider.clone(),
-                    builder.saturation_slider.read(cx).value(),
-                )
-            });
-            assert!(cx.debug_bounds(row_selector).is_some());
-            let bounds = cx.debug_bounds(selector).expect("section disclosure");
-            cx.simulate_click(bounds.center(), Default::default());
-            cx.run_until_parked();
-            assert!(cx.debug_bounds(row_selector).is_none());
-            cx.update(|_, cx| {
-                let builder = view.read(cx);
-                assert!(!header.read(cx).is_expanded(&"section".into()));
-                assert!(builder.section_accordions[index][0].read(cx).is_expanded(&"section".into()));
-                assert!(builder.section_accordions[index][2].read(cx).is_expanded(&"section".into()));
-                assert_eq!(slider.read(cx).value(), value);
-            });
-            cx.simulate_keystrokes("enter");
-            cx.run_until_parked();
-            assert!(cx.debug_bounds(row_selector).is_some());
-        }
-    }
-
     #[test]
     fn color_lists_start_unselected_and_mode_changes_do_not_select_items() {
         let mut app = TestAppContext::single();

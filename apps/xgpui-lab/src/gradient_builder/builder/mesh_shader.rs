@@ -1,6 +1,6 @@
 use super::*;
 use gpui::{AnyElement, Corners, CustomGeometry, ImageSource, IntoElement, canvas, div, img, prelude::*};
-use xgpui_shader::MeshGradient;
+use xgpui_shader::{BlendMode, Brush, MeshGradient, Noise, painted};
 
 use super::super::paint::PaintPoint;
 
@@ -14,6 +14,8 @@ pub(super) struct Cache {
     #[cfg(target_os = "macos")]
     pipeline: Arc<super::mesh_p3::Pipeline>,
     guides: Option<Guides>,
+    /// The Hermite brush for a grid and grain strength; editing points specializes a new program.
+    brush: Option<(xgpui_shader::MeshGrid, f32, Brush)>,
 }
 impl Cache {
     /// `points` are encoded for the output: Display P3 when `wide`, else sRGB
@@ -53,15 +55,7 @@ impl Cache {
         };
         #[cfg(not(target_os = "macos"))]
         let _ = wide;
-        let guide_image = if guides {
-            if self.guides.as_ref().is_none_or(|(old, size, _)| old != points || *size != extent) {
-                self.guides =
-                    Some((points.to_vec(), extent, super::super::paint::rasterize_mesh_guides(extent, points)));
-            }
-            self.guides.as_ref().and_then(|(_, _, image)| image.clone())
-        } else {
-            None
-        };
+        let guide_image = self.guide_image(points, extent, guides);
         div()
             .size_full()
             .relative()
@@ -82,6 +76,51 @@ impl Cache {
                 this.child(img(ImageSource::Render(image)).absolute().inset_0().size_full())
             })
             .into_any_element()
+    }
+
+    /// The editing guides, rasterized once per point set and size.
+    fn guide_image(&mut self, points: &[PaintPoint], extent: Size<Pixels>, guides: bool) -> Option<Arc<RenderImage>> {
+        if !guides {
+            return None;
+        }
+        if self.guides.as_ref().is_none_or(|(old, size, _)| old != points || *size != extent) {
+            self.guides = Some((points.to_vec(), extent, super::super::paint::rasterize_mesh_guides(extent, points)));
+        }
+        self.guides.as_ref().and_then(|(_, _, image)| image.clone())
+    }
+
+    /// The mesh as xgpui-shader's Hermite brush: one main pass, optional blue-noise grain.
+    /// `Err` names why the brush can't draw this mesh (larger than 3 × 3, folded or
+    /// severely bent patches, transparent colors), so the caller can fall back.
+    pub(super) fn brush_element(
+        &mut self,
+        points: &[PaintPoint],
+        extent: Size<Pixels>,
+        background: gpui::Hsla,
+        guides: bool,
+        grain: f32,
+    ) -> Result<AnyElement, String> {
+        let grid = super::super::paint::brush_mesh_grid(points).map_err(|error| error.to_string())?;
+        if self.brush.as_ref().is_none_or(|(old, old_grain, _)| *old != grid || *old_grain != grain) {
+            let brush = Brush::from_mesh_grid(&grid).map_err(|error| error.to_string())?;
+            let brush = if grain > 0. {
+                brush.with_noise(Noise::dither(grain), BlendMode::Overlay).map_err(|error| error.to_string())?
+            } else {
+                brush
+            };
+            self.brush = Some((grid, grain, brush));
+        }
+        let brush = self.brush.as_ref().map(|(_, _, brush)| brush.clone()).expect("built above");
+        let guide_image = self.guide_image(points, extent, guides);
+        Ok(div()
+            .size_full()
+            .relative()
+            .bg(background)
+            .child(painted().absolute().inset_0().size_full().bg_brush(brush))
+            .when_some(guide_image, |this, image| {
+                this.child(img(ImageSource::Render(image)).absolute().inset_0().size_full())
+            })
+            .into_any_element())
     }
 }
 
@@ -147,5 +186,27 @@ mod tests {
             );
             assert!(view.uses_render_preview(cx));
         });
+    }
+}
+
+#[cfg(test)]
+mod brush_grid_tests {
+    use super::*;
+    use super::super::super::encode::{OutputSpace, encode_points};
+    use super::super::super::paint::{brush_mesh_grid, shader_mesh_grid};
+
+    /// The brush rejects the builder's shortened 0.7 tangents, so it gets full-length ones,
+    /// while Shader paint keeps the CPU raster's curves.
+    #[test]
+    fn brush_takes_full_tangents_and_accepts_regular_grids() {
+        for (preset, spacing) in [(MeshGridPreset::TwoByTwo, 1.0), (MeshGridPreset::ThreeByThree, 0.5)] {
+            let points = encode_points(&default_mesh_points(preset), OutputSpace::Srgb);
+            let brush = brush_mesh_grid(&points).unwrap();
+            let paint = shader_mesh_grid(&points).unwrap();
+            assert!(brush.points().iter().all(|p| (p.u_tangent[0] - spacing).abs() < 1e-5), "{preset:?}");
+            assert!(paint.points().iter().all(|p| (p.u_tangent[0] - spacing * 0.7).abs() < 1e-5), "{preset:?}");
+            assert!(Brush::from_mesh_grid(&brush).is_ok(), "{preset:?}");
+            assert!(Brush::from_mesh_grid(&paint).is_err(), "{preset:?}: the shortened grid is what the brush rejects");
+        }
     }
 }

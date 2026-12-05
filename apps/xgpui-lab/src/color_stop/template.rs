@@ -193,16 +193,7 @@ pub(crate) fn detail_label(model: &ColorStopRenderModel<'_>) -> Option<gpui::Div
 }
 
 /// Card around the editor.
-pub(crate) fn editor_panel(look: &Look, editor: AnyElement) -> impl IntoElement {
-    let chrome = look.chrome();
-    div().w_full().pt(px(2.0)).pb(px(6.0)).child(
-        div()
-            .w_full()
-            .p(px(10.0))
-            .rounded(px(6.0))
-            .border_1()
-            .border_color(chrome.border)
-            .bg(chrome.content_background)
-            .child(editor),
-    )
+/// The open color editor: flat on the selected row, with no box of its own.
+pub(crate) fn editor_panel(_look: &Look, editor: AnyElement) -> impl IntoElement {
+    div().w_full().px(px(4.0)).pt(px(6.0)).pb(px(8.0)).child(editor)
 }

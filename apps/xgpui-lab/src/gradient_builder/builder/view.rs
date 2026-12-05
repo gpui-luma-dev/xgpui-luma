@@ -8,13 +8,10 @@ use gpui::{
 use xgpui_luma::infra::{ElementExt, StyledExt};
 
 use xgpui_luma::theme::LumaTextStyle;
-use xgpui_luma::hstack;
 use crate::theme::TypographyExt;
 
 use super::super::paint::paint_gradient_preview;
 use super::mesh::{MESH_HANDLE_SIZE, fit_aspect_ratio, preview_panel_corner_radii};
-
-pub(super) const INSPECTOR_WIDTH: f32 = 400.0;
 
 pub(super) fn compact_slider_row(
     label: &'static str,
@@ -49,41 +46,16 @@ pub(super) fn compact_slider_row(
 }
 
 impl GradientBuilder {
-    pub(super) fn render_image_adjustments(&self) -> impl IntoElement {
-        let chrome = self.look.chrome();
-        let style = self.look.typography_scale(TextSize::Sm);
-        div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .bg(chrome.panel_background)
-            .child(compact_slider_row(
-                "Saturation",
-                self.saturation_slider.clone(),
-                format!("{:+.0}", self.image_adjustments.saturation),
-                style,
-                chrome,
-            ))
-            .child(compact_slider_row(
-                "Vibrance",
-                self.vibrance_slider.clone(),
-                format!("{:+.0}", self.image_adjustments.vibrance),
-                style,
-                chrome,
-            ))
-    }
-}
-
-impl GradientBuilder {
     /// Mesh/Freeform canvas surface painted by a GPU or P3 path.
     ///
     /// `None` means the CPU raster (`preview_image_cache`) is shown instead.
     fn point_canvas_surface(&mut self, frame_size: Size<Pixels>, cx: &mut Context<Self>) -> Option<AnyElement> {
         match self.selected_tab {
             BuilderTab::Gradients => None,
-            BuilderTab::Mesh => self.mesh_shader_surface(frame_size),
-            BuilderTab::Freeform => self.freeform_surface(cx),
+            // The Shader brush draws when it can; otherwise Shader paint does.
+            BuilderTab::Mesh => self.mesh_brush_surface(frame_size).or_else(|| self.mesh_shader_surface(frame_size)),
+            // The Shader brush draws when chosen; otherwise the field renderers do.
+            BuilderTab::Freeform => self.freeform_brush_surface().or_else(|| self.freeform_surface(cx)),
         }
     }
 
@@ -155,7 +127,6 @@ impl Render for GradientBuilder {
         self.sync_preview_strategy(source_stops.len());
         // GPUI paints and the sRGB shaders take sRGB-encoded stops.
         let stops = encode_stops(&source_stops, OutputSpace::Srgb);
-        let card_bg = chrome.panel_background;
         let preview_corner_radii = preview_panel_corner_radii();
         let preview_surface_radii =
             Corners { top_left: px(0.0), top_right: px(0.0), bottom_left: px(0.0), bottom_right: px(0.0) };
@@ -192,13 +163,12 @@ impl Render for GradientBuilder {
                 && self.selected_tab == BuilderTab::Gradients
                 && self.gradient_type != GradientType::Radial,
         );
-        let performance_overlay = format!(
-            "CPU prep  {:.2} ms\nUI FPS  {}",
-            self.preview_metrics.cpu_ms,
-            self.preview_metrics.fps.map(|fps| format!("{fps:.0}")).unwrap_or_else(|| "—".into())
-        );
-        let controls = self.render_inspector("color-viz-gradient-controls", card_bg);
-        let content = match self.selected_tab {
+        if self.selected_tab == BuilderTab::Gradients {
+            self.record_engine_stats();
+        }
+        let performance_overlay = self.engine_overlay();
+        let native_label = format!("Native GPUI · {}", self.native_strategy(stops.len()));
+        match self.selected_tab {
             BuilderTab::Gradients => {
                 let preview_builder = cx.entity();
                 let preview_container_builder = cx.entity();
@@ -209,7 +179,7 @@ impl Render for GradientBuilder {
                     .relative()
                     .w(frame_size.width)
                     .h(frame_size.height)
-                    .rounded(px(0.0))
+                    .rounded_lg()
                     .overflow_hidden()
                     .on_prepaint(move |bounds, window, cx| {
                         preview_builder.update(cx, |this, cx| {
@@ -244,11 +214,68 @@ impl Render for GradientBuilder {
                             .size_full()
                         })
                     })
+                    // Compare: native GPUI draws the left half over the chosen renderer.
+                    .when(self.linear.split(), |this| {
+                        let native_stops = stops.clone();
+                        let gradient_type = self.gradient_type;
+                        let native_two_stop = gradient_type == GradientType::Linear && stops.len() == 2;
+                        this.child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .h_full()
+                                .w(frame_size.width * 0.5)
+                                .overflow_hidden()
+                                .debug_selector(|| "gradient-native-half".into())
+                                .child(
+                                    div().w(frame_size.width).h(frame_size.height).child(
+                                        canvas(
+                                            move |_, _, _| {},
+                                            move |bounds, _, window, _cx| {
+                                                paint_gradient_preview(
+                                                    gradient_type,
+                                                    window,
+                                                    bounds,
+                                                    &native_stops,
+                                                    rotation_deg,
+                                                    preview_surface_radii,
+                                                    native_two_stop,
+                                                );
+                                            },
+                                        )
+                                        .size_full(),
+                                    ),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .h_full()
+                                .left(frame_size.width * 0.5 - px(1.))
+                                .w(px(2.))
+                                .bg(chrome.panel_background),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .top(px(8.))
+                                .left(px(8.))
+                                .px_2()
+                                .py_1()
+                                .rounded(px(4.))
+                                .bg(chrome.panel_background)
+                                .text_color(chrome.body_text)
+                                .text_size(px(11.))
+                                .child(native_label),
+                        )
+                    })
                     .child(
                         div()
                             .absolute()
                             .top(px(8.))
-                            .left(px(8.))
+                            .right(px(8.))
                             .px_2()
                             .py_1()
                             .rounded(px(4.))
@@ -257,12 +284,13 @@ impl Render for GradientBuilder {
                             .text_size(px(11.))
                             .child(performance_overlay),
                     );
+                let inset = px(super::linear_page::FRAME_INSET);
                 let preview = div()
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .h_full()
-                    .corner_radii(preview_corner_radii)
-                    .p(px(12.0))
+                    .absolute()
+                    .top(-inset)
+                    .bottom(-inset)
+                    .left(-inset)
+                    .right(-inset)
                     .flex()
                     .items_center()
                     .justify_center()
@@ -274,18 +302,9 @@ impl Render for GradientBuilder {
                         });
                     })
                     .child(preview_surface);
-
-                hstack! {
-                    gap=0;
-                    controls,
-                    div().w(px(1.0)).flex_shrink_0().bg(chrome.border),
-                    preview,
-                }
-                .items_stretch()
-                .w_full()
-                .flex_1()
-                .min_h_0()
-                .into_any_element()
+                let canvas =
+                    div().relative().w_full().flex_1().debug_selector(|| "gradient-canvas".into()).child(preview);
+                return self.render_linear_page(canvas.into_any_element(), cx);
             }
             BuilderTab::Mesh | BuilderTab::Freeform => {
                 let preview_container_builder = cx.entity();
@@ -294,7 +313,6 @@ impl Render for GradientBuilder {
                 let handle_inset = px(MESH_HANDLE_SIZE * 0.5);
                 let work_area_size =
                     size(frame_size.width + px(MESH_HANDLE_SIZE), frame_size.height + px(MESH_HANDLE_SIZE));
-                let mesh_controls = div().child(self.render_inspector("color-viz-mesh-controls", card_bg));
                 // Built before the metrics sample so GPU/P3 prep counts as CPU prep time.
                 let canvas_surface = self.point_canvas_surface(frame_size, cx);
                 let (metrics, animating) = if self.selected_tab == BuilderTab::Freeform {
@@ -303,11 +321,28 @@ impl Render for GradientBuilder {
                     (&mut self.mesh_metrics, mesh_animating)
                 };
                 metrics.sample(now, now.elapsed(), animating);
-                let mesh_hud = format!(
-                    "CPU prep  {:.2} ms\nUI FPS  {}",
-                    metrics.cpu_ms,
-                    metrics.fps.map(|fps| format!("{fps:.0}")).unwrap_or_else(|| "—".into())
-                );
+                let mesh_page = self.selected_tab == BuilderTab::Mesh;
+                let mesh_hud = if mesh_page {
+                    self.record_mesh_stats();
+                    self.mesh_overlay()
+                } else {
+                    self.record_freeform_stats();
+                    self.freeform_overlay()
+                };
+                // Compare: the CPU raster draws the left half over the chosen renderer.
+                let (cpu_half, half_selector, half_label) = if mesh_page {
+                    (
+                        self.mesh_page.split().then(|| self.mesh_compare_image()).flatten(),
+                        "mesh-cpu-half",
+                        "CPU raster · Coons",
+                    )
+                } else {
+                    (
+                        self.freeform_page.split().then(|| self.freeform_compare_image()).flatten(),
+                        "field-cpu-half",
+                        "CPU raster",
+                    )
+                };
                 let preview_surface = div()
                     .id("color-viz-mesh-preview")
                     .on_mouse_down(
@@ -346,6 +381,48 @@ impl Render for GradientBuilder {
                                 },
                             )
                             .when_some(canvas_surface, |this, surface| this.child(surface))
+                            .when_some(cpu_half, |this, (image, raster_ms)| {
+                                this.child(
+                                    div()
+                                        .absolute()
+                                        .top_0()
+                                        .left_0()
+                                        .h_full()
+                                        .w(frame_size.width * 0.5)
+                                        .overflow_hidden()
+                                        .debug_selector(move || half_selector.into())
+                                        .child(
+                                            img(ImageSource::Render(image))
+                                                .absolute()
+                                                .top_0()
+                                                .left_0()
+                                                .w(frame_size.width)
+                                                .h(frame_size.height),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .top_0()
+                                        .h_full()
+                                        .left(frame_size.width * 0.5 - px(1.))
+                                        .w(px(2.))
+                                        .bg(chrome.panel_background),
+                                )
+                                .child(
+                                    div()
+                                        .absolute()
+                                        .bottom(px(8.))
+                                        .left(px(8.))
+                                        .px_2()
+                                        .py_1()
+                                        .rounded(px(4.))
+                                        .bg(chrome.panel_background)
+                                        .text_color(chrome.body_text)
+                                        .text_size(px(11.))
+                                        .child(format!("{half_label} · raster {raster_ms:.1} ms")),
+                                )
+                            })
                             .child(
                                 div()
                                     .absolute()
@@ -358,6 +435,19 @@ impl Render for GradientBuilder {
                                     .text_color(chrome.body_text)
                                     .text_size(px(11.))
                                     .child(mesh_hud),
+                            )
+                            // Show points sits on the gradient, top-right, inset past the corner
+                            // point's handle; presses on it don't reach the canvas below.
+                            .child(
+                                div()
+                                    .id("point-visibility-container")
+                                    .debug_selector(|| "point-visibility".into())
+                                    .absolute()
+                                    .top(px(8.))
+                                    .right(px(MESH_HANDLE_SIZE * 0.5 + 8.))
+                                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                                    .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+                                    .child(self.visibility_button.clone()),
                             )
                             .child(
                                 canvas(|bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal), {
@@ -406,7 +496,8 @@ impl Render for GradientBuilder {
                                 .h(frame_size.height)
                                 .children(self.points.iter().enumerate().map(|(point_index, point)| {
                                     render_mesh_handle(
-                                        self.selected_tab == BuilderTab::Freeform,
+                                        // A point shows its own color.
+                                        Some(encode(point.color, OutputSpace::Srgb)),
                                         point_index,
                                         *point,
                                         self.selected_point == Some(point_index),
@@ -433,124 +524,32 @@ impl Render for GradientBuilder {
                             }
                         });
                     })
-                    .child(preview_surface)
-                    .child(
-                        div()
-                            .id("point-visibility-container")
-                            .debug_selector(|| "point-visibility".into())
-                            .absolute()
-                            .top(px(8.0))
-                            .right(px(8.0))
-                            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                            .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-                            .child(self.visibility_button.clone()),
-                    );
-
-                hstack! {
-                    gap=0;
-                    mesh_controls,
-                    div().w(px(1.0)).flex_shrink_0().bg(chrome.border),
-                    preview,
+                    .child(preview_surface);
+                let (height, selector) = if mesh_page {
+                    (super::mesh_page::CANVAS_HEIGHT, "mesh-canvas")
+                } else {
+                    (super::freeform_page::CANVAS_HEIGHT, "field-canvas")
+                };
+                let canvas = div()
+                    .relative()
+                    .w_full()
+                    .h(px(height))
+                    .flex()
+                    .debug_selector(move || selector.into())
+                    .child(preview)
+                    .into_any_element();
+                if mesh_page {
+                    self.render_mesh_page(canvas, cx)
+                } else {
+                    self.render_freeform_page(canvas, cx)
                 }
-                .items_stretch()
-                .w_full()
-                .flex_1()
-                .min_h_0()
-                .into_any_element()
             }
-        };
-
-        let shell = div()
-            .id("color-viz-gradient-shell")
-            .w_full()
-            .h_full()
-            .min_h_0()
-            .flex()
-            .flex_col()
-            .overflow_hidden()
-            .child(
-                div()
-                    .w_full()
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .px(px(16.0))
-                    .py(px(6.0))
-                    .bg(card_bg)
-                    .child(div().h(px(32.0)).flex().items_center().text_size(px(13.)).child("Gradients"))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_3()
-                            .child(div().text_size(px(11.0)).text_color(chrome.muted_text).child("Untitled gradient"))
-                            .child(self.export_button()),
-                    ),
-            )
-            .child(div().h(px(1.0)).w_full().flex_shrink_0().bg(chrome.border))
-            .child(content)
-            .child(
-                div()
-                    .w_full()
-                    .flex_shrink_0()
-                    .h(px(28.0))
-                    .px(px(16.0))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .border_t_1()
-                    .border_color(chrome.border)
-                    .bg(chrome.panel_background)
-                    .text_size(px(10.0))
-                    .text_color(chrome.muted_text)
-                    .child(self.export_status.clone().unwrap_or_else(|| {
-                        format!(
-                            "{} {}",
-                            if self.selected_tab == BuilderTab::Gradients {
-                                stops.len()
-                            } else {
-                                self.points.len()
-                            },
-                            if self.selected_tab == BuilderTab::Gradients {
-                                "stops"
-                            } else {
-                                "points"
-                            }
-                        )
-                    }))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .px_3()
-                            .overflow_hidden()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .text_center()
-                            .child(self.renderer_note().unwrap_or_default()),
-                    )
-                    .child(format!(
-                        "{:.0} × {:.0}  ·  {}",
-                        self.preview_size.width.as_f32(),
-                        self.preview_size.height.as_f32(),
-                        self.output_status()
-                    )),
-            );
-
-        div()
-            .id("color-viz-gradient-builder")
-            .size_full()
-            .min_h_0()
-            .flex()
-            .items_stretch()
-            .justify_start()
-            .child(shell)
+        }
     }
 }
 
 fn render_mesh_handle(
-    _freeform: bool,
+    fill: Option<gpui::Hsla>,
     point_index: usize,
     point: ControlPoint,
     selected: bool,
@@ -573,19 +572,32 @@ fn render_mesh_handle(
         .mt(px(-MESH_HANDLE_SIZE * 0.5))
         .size(px(MESH_HANDLE_SIZE))
         .rounded(px(999.0))
-        .bg(gpui::hsla(0.0, 0.0, 0.0, if selected { 0.18 } else { 0.06 }))
-        .border_1()
-        .when(selected, |this| this.border_2())
-        .border_color(border)
         .flex()
         .items_center()
         .justify_center()
-        .text_color(gpui::hsla(0.0, 0.0, 1.0, 1.0))
-        .flex_col()
-        .gap(px(3.0))
-        .text_size(px(10.0))
-        .child(div().size(px(6.0)).rounded(px(999.0)).bg(gpui::hsla(0.0, 0.0, 1.0, 1.0)))
-        .child((point_index + 1).to_string())
+        .map(|handle| match fill {
+            // A dot in the point's own color on a white ring; the 44 px hit area stays invisible.
+            Some(color) => handle.child(
+                div()
+                    .size(px(if selected { 20.0 } else { 16.0 }))
+                    .rounded(px(999.0))
+                    .bg(color)
+                    .border_2()
+                    .when(selected, |dot| dot.border_3())
+                    .border_color(gpui::hsla(0.0, 0.0, 1.0, 1.0)),
+            ),
+            None => handle
+                .bg(gpui::hsla(0.0, 0.0, 0.0, if selected { 0.18 } else { 0.06 }))
+                .border_1()
+                .when(selected, |this| this.border_2())
+                .border_color(border)
+                .text_color(gpui::hsla(0.0, 0.0, 1.0, 1.0))
+                .flex_col()
+                .gap(px(3.0))
+                .text_size(px(10.0))
+                .child(div().size(px(6.0)).rounded(px(999.0)).bg(gpui::hsla(0.0, 0.0, 1.0, 1.0)))
+                .child((point_index + 1).to_string()),
+        })
         .cursor_pointer()
         .on_mouse_down(MouseButton::Left, move |_, _, cx| {
             cx.stop_propagation();

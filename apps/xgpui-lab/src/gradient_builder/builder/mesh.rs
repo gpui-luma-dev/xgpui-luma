@@ -1,8 +1,6 @@
-use gpui::{Corners, Pixels, SharedString, Size, div, prelude::*, px, size};
+use gpui::{Corners, Pixels, Size, px, size};
 use xgpui_luma::controls::selector::SelectorItem;
 use xgpui_luma::controls::tabs::TabsItem;
-use xgpui_luma::theme::LumaTextStyle;
-use crate::theme::TypographyExt;
 
 use super::super::encode::srgb_source;
 use xgpui_luma::color::ColorValue;
@@ -77,16 +75,6 @@ pub(super) enum MeshAspectRatioPreset {
 }
 
 impl MeshAspectRatioPreset {
-    pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::Fill => "Full",
-            Self::NineByNineteen => "9:19",
-            Self::ThreeByFour => "3:4",
-            Self::OneByOne => "1:1",
-            Self::TwoByThree => "2:3",
-        }
-    }
-
     pub(super) fn ratio(self) -> Option<f32> {
         match self {
             Self::Fill => None,
@@ -151,11 +139,6 @@ pub(super) enum PreviewImageCacheKey {
 
 fn shell_inner_corner_radius() -> Pixels {
     px((SHELL_RADIUS - SHELL_BORDER).max(0.0))
-}
-
-pub(super) fn controls_panel_corner_radii() -> Corners<Pixels> {
-    let inner = shell_inner_corner_radius();
-    Corners { top_left: px(0.0), top_right: px(0.0), bottom_left: inner, bottom_right: px(0.0) }
 }
 
 pub(super) fn preview_panel_corner_radii() -> Corners<Pixels> {
@@ -395,23 +378,6 @@ pub(super) fn fit_aspect_ratio(container: Size<Pixels>, aspect_preset: MeshAspec
 
 pub(super) fn default_mesh_background() -> ColorValue {
     srgb_source(gpui::hsla(222.0 / 360.0, 0.22, 0.12, 1.0))
-}
-
-pub(super) fn render_info_row(
-    label: &'static str,
-    value: impl Into<SharedString>,
-    label_style: LumaTextStyle,
-    value_style: LumaTextStyle,
-    chrome: xgpui_luma::theme::LumaChrome,
-) -> impl IntoElement {
-    div()
-        .w_full()
-        .flex()
-        .items_center()
-        .justify_between()
-        .gap_3()
-        .child(div().typography_style(label_style).text_color(chrome.muted_text).child(label))
-        .child(div().typography_style(value_style).text_color(chrome.body_text).child(value.into()))
 }
 
 #[cfg(test)]
