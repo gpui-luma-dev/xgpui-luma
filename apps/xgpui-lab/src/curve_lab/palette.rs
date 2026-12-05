@@ -66,3 +66,7 @@ pub(super) const SERIES_SAMPLE: u32 = 0xffffff;
 pub(super) const SERIES_AREA: u32 = 0x3a8fd9;
 /// The clipping viewport.
 pub(super) const VIEWPORT: u32 = 0xf2a65a;
+/// The squircle fill.
+pub(super) const SQUIRCLE: u32 = 0x3a6bc4;
+/// The freehand stroke's outline.
+pub(super) const FREEHAND: u32 = 0xe8eefc;

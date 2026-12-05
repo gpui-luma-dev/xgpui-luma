@@ -13,6 +13,7 @@
 //! * `frames.rs`: the Contour Frames page.
 //! * `nodes.rs`: the Node Editor page.
 //! * `series.rs`: the Series Curves page.
+//! * `shapes.rs`: the Shapes & Strokes page.
 //! * `surface.rs`: a canvas that edits with the left button and pans and zooms otherwise.
 mod camera;
 mod controls;
@@ -22,6 +23,7 @@ mod graph;
 mod nodes;
 mod palette;
 mod series;
+mod shapes;
 mod stroke_pick;
 mod surface;
 mod zeta;
@@ -57,6 +59,7 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Contour Frames", "Contour Frames"),
         ("Node Editor", "Node Editor"),
         ("Series Curves", "Series Curves"),
+        ("Shapes & Strokes", "Shapes & Strokes"),
     ],
     warm: None,
     mount: |services, cx| {
@@ -73,6 +76,7 @@ enum Slot {
     ContourFrames,
     NodeEditor,
     Series,
+    Shapes,
 }
 
 impl crate::mini_app::PageSet for Slot {
@@ -82,6 +86,7 @@ impl crate::mini_app::PageSet for Slot {
             "Contour Frames" => Self::ContourFrames,
             "Node Editor" => Self::NodeEditor,
             "Series Curves" => Self::Series,
+            "Shapes & Strokes" => Self::Shapes,
             _ => Self::Zeta,
         }
     }
@@ -95,6 +100,7 @@ impl crate::mini_app::PageSet for Slot {
             Self::ContourFrames => Box::new(cx.new(|cx| frames::ContourFramesLab::new(look, cx))),
             Self::NodeEditor => Box::new(cx.new(|cx| nodes::NodeEditorLab::new(look, cx))),
             Self::Series => Box::new(cx.new(|cx| series::SeriesLab::new(look, cx))),
+            Self::Shapes => Box::new(cx.new(|cx| shapes::ShapesLab::new(look, cx))),
         }
     }
 }
