@@ -11,13 +11,17 @@
 //! * `draw.rs`: painting helpers shared by every page.
 //! * `stroke_pick.rs`: the Stroke Picking page.
 //! * `frames.rs`: the Contour Frames page.
+//! * `nodes.rs`: the Node Editor page.
+//! * `surface.rs`: a canvas that edits with the left button and pans and zooms otherwise.
 mod camera;
 mod controls;
 mod draw;
 mod frames;
 mod graph;
+mod nodes;
 mod palette;
 mod stroke_pick;
+mod surface;
 mod zeta;
 
 use std::{rc::Rc, sync::Arc, time::Instant};
@@ -49,6 +53,7 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Zeta Mapping", "Zeta Mapping"),
         ("Stroke Picking", "Stroke Picking"),
         ("Contour Frames", "Contour Frames"),
+        ("Node Editor", "Node Editor"),
     ],
     warm: None,
     mount: |services, cx| {
@@ -63,6 +68,7 @@ enum Slot {
     Zeta,
     StrokePicking,
     ContourFrames,
+    NodeEditor,
 }
 
 impl crate::mini_app::PageSet for Slot {
@@ -70,6 +76,7 @@ impl crate::mini_app::PageSet for Slot {
         match page {
             "Stroke Picking" => Self::StrokePicking,
             "Contour Frames" => Self::ContourFrames,
+            "Node Editor" => Self::NodeEditor,
             _ => Self::Zeta,
         }
     }
@@ -81,6 +88,7 @@ impl crate::mini_app::PageSet for Slot {
             Self::Zeta => Box::new(cx.new(|cx| ZetaLab::new(look, cx))),
             Self::StrokePicking => Box::new(cx.new(|cx| stroke_pick::StrokePickLab::new(look, cx))),
             Self::ContourFrames => Box::new(cx.new(|cx| frames::ContourFramesLab::new(look, cx))),
+            Self::NodeEditor => Box::new(cx.new(|cx| nodes::NodeEditorLab::new(look, cx))),
         }
     }
 }

@@ -46,3 +46,12 @@ pub(super) const TANGENT_ARROW: u32 = 0x4dd2a8;
 pub(super) const NORMAL_TICK: u32 = 0xffd166;
 /// The point each frame sits on.
 pub(super) const FRAME_POINT: u32 = 0xf0f5ff;
+
+// Node Editor: anchors by mode, and the selected node's handles.
+
+/// Corner anchors.
+pub(super) const NODE_CORNER: u32 = 0xff9f43;
+/// Smooth and symmetric anchors, and handles.
+pub(super) const NODE_HANDLE: u32 = 0x9ecbff;
+/// Automatic (Catmull-Rom, natural, Hobby) anchors.
+pub(super) const NODE_AUTO: u32 = 0x7ee0a1;
