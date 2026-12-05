@@ -27,8 +27,9 @@ use lucide_svg_static::Icon as LucideIcon;
 use xgpui_luma::color::ColorValue;
 use xgpui_luma::controls::button::{Button, ButtonEvent};
 use xgpui_luma::controls::listbox::{
-    ListBoxControl, ListBoxDragDrop, ListBoxDropProposal, ListBoxEvent, ListBoxFlow, ListBoxInput,
-    ListBoxItemRenderModel, ListBoxSnapshot, ListBoxState, SelectionMode, SelectionPolicy, make_listbox_item_template,
+    ListBoxBuilder, ListBoxControl, ListBoxDragDrop, ListBoxDragLook, ListBoxDropProposal, ListBoxEvent, ListBoxFlow,
+    ListBoxInput, ListBoxItemState, ListBoxMotion, ListBoxRenderModel, ListBoxRowRenderModel, ListBoxSnapshot,
+    ListBoxState, ListBoxTemplate, SelectionMode, SelectionPolicy,
 };
 use xgpui_luma::controls::tooltip::Tooltip;
 use xgpui_luma::infra::attachments::TooltipEntityExt;
@@ -642,13 +643,17 @@ impl Render for ColorStopList {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let flow = ListBoxFlow::VerticalContent { viewport_height: self.viewport_height(cx), gap: ROW_GAP };
         let rows = &self.rows;
-        let item = make_listbox_item_template(move |model: &ListBoxItemRenderModel<'_, StopData>, _: &mut App| {
-            div().w_full().children(rows.get(&model.item.key).map(|row| row.control.clone()))
-        });
-        let list = radix::ListBoxBuilder::new("color-stop-rows", &mut self.list, item)
-            .look(self.look.as_ref())
-            .flow(flow)
-            .build(window, cx)
+        let parts = self.list.render_parts();
+        let label = parts.item_label;
+        let list =
+            ListBoxBuilder::from_parts("color-stop-rows", parts, flow.layout((0.0, 0.0)), move |surface, item, _| {
+                surface
+                    .aria_label(label(item.item))
+                    .child(div().w_full().children(rows.get(&item.item.key).map(|row| row.control.clone())))
+            })
+            .flow(flow, (0.0, 0.0))
+            .build(&StopRowsTemplate::new(&self.look), window, cx)
+            .w_full()
             .into_any_element();
         let actions: Vec<AnyElement> = [&self.header.reverse, &self.header.distribute, &self.header.add]
             .into_iter()
@@ -664,6 +669,48 @@ impl Render for ColorStopList {
             list,
         };
         self.template.render(model, window, cx)
+    }
+}
+
+/// Radix list chrome with a neutral selection. The Radix row fills a selected row with the
+/// accent; a stop row opens its color editor when selected, so the fill would sit behind the
+/// picker. Here the selected row takes a quiet gray instead.
+struct StopRowsTemplate {
+    radix: Arc<dyn ListBoxTemplate>,
+    selected: gpui::Hsla,
+}
+
+impl StopRowsTemplate {
+    fn new(look: &Look) -> Self {
+        Self {
+            radix: radix::listbox_surface_template(look),
+            selected: look.resolve_step(radix::ScaleFamily::Gray, 3).hsla(),
+        }
+    }
+}
+
+impl ListBoxTemplate for StopRowsTemplate {
+    fn render(&self, model: &ListBoxRenderModel, cx: &mut App) -> gpui::Stateful<gpui::Div> {
+        self.radix.render(model, cx)
+    }
+
+    fn render_row(&self, model: &ListBoxRowRenderModel, cx: &mut App) -> gpui::Stateful<gpui::Div> {
+        let unselected = ListBoxRowRenderModel {
+            id: model.id.clone(),
+            state: ListBoxItemState { selected: false, ..model.state },
+            focus_visible: model.focus_visible,
+            content_sized: model.content_sized,
+        };
+        let selected = model.state.selected;
+        self.radix.render_row(&unselected, cx).when(selected, |row| row.bg(self.selected))
+    }
+
+    fn drag_look(&self) -> ListBoxDragLook {
+        self.radix.drag_look()
+    }
+
+    fn motion_defaults(&self) -> ListBoxMotion {
+        self.radix.motion_defaults()
     }
 }
 

@@ -50,6 +50,7 @@ mod p3;
 mod metrics;
 mod mesh;
 mod view;
+mod linear_page;
 mod freeform;
 mod sections;
 mod stops;
@@ -171,6 +172,7 @@ pub struct GradientBuilder {
     mesh_preview_container_size: Size<Pixels>,
     mesh_preview_bounds: Option<Bounds<Pixels>>,
     render_task: Option<gpui::Task<()>>,
+    linear: linear_page::LinearPage,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -425,6 +427,7 @@ impl GradientBuilder {
             .tooltip(Tooltip::new("Copy gradient CSS"), cx);
         let [mesh_point_list, freeform_point_list] = Self::spawn_point_lists(look.clone(), cx);
         let point_extras = Self::spawn_point_extras(look.clone(), point_spread_slider.clone(), cx);
+        let linear = linear_page::LinearPage::new(&look, cx);
         let mut builder = Self {
             look: look.clone(),
             section_accordions: Vec::new(),
@@ -537,6 +540,7 @@ impl GradientBuilder {
             mesh_preview_container_size: size(px(0.0), px(0.0)),
             mesh_preview_bounds: None,
             render_task: None,
+            linear,
             _subscriptions: Vec::new(),
         };
 
@@ -1259,18 +1263,17 @@ mod tests {
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
         let (view, cx) = app.add_window_view(|_, cx| GradientBuilder::new(Look::built_in().into(), cx));
-        let sections = cx.update(|_, cx| view.read(cx).section_accordions[0].clone());
+        // Linear has no collapsible sections; Mesh and Freeform keep them.
+        view.update(cx, |builder, cx| {
+            builder.handle_top_tabs_event(&TabsEvent::Activate { tab_id: "mesh".into(), label: "mesh".into() }, cx)
+        });
+        let sections = cx.update(|_, cx| view.read(cx).section_accordions[1].clone());
         for section in sections {
             section.update(cx, |section, cx| section.toggle_item(0, cx));
         }
         cx.run_until_parked();
-        let bounds = [
-            "color-viz-gradients-section-CANVAS",
-            "color-viz-gradients-section-FIELDS",
-            "color-viz-gradients-section-COLOR",
-            "color-viz-gradients-section-RENDER",
-        ]
-        .map(|selector| cx.debug_bounds(selector).expect("collapsed section header"));
+        let bounds = ["color-viz-mesh-section-CANVAS", "color-viz-mesh-section-FIELDS", "color-viz-mesh-section-COLOR"]
+            .map(|selector| cx.debug_bounds(selector).expect("collapsed section header"));
         let step = bounds[1].top() - bounds[0].top();
         assert!(step > px(0.0) && step < px(50.0));
         for pair in bounds.windows(2) {
@@ -1286,7 +1289,6 @@ mod tests {
         let (view, cx) = app.add_window_view(|_, cx| GradientBuilder::new(Look::built_in().into(), cx));
         cx.run_until_parked();
         for (index, id, selector, row_selector) in [
-            (0, "gradients", "color-viz-gradients-section-FIELDS", "color-stop-rows-item-0"),
             (1, "mesh", "color-viz-mesh-section-FIELDS", "color-stop-rows-item-0"),
             (2, "freeform", "color-viz-freeform-section-FIELDS", "color-stop-rows-item-0"),
         ] {

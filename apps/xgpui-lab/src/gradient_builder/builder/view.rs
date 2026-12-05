@@ -192,12 +192,11 @@ impl Render for GradientBuilder {
                 && self.selected_tab == BuilderTab::Gradients
                 && self.gradient_type != GradientType::Radial,
         );
-        let performance_overlay = format!(
-            "CPU prep  {:.2} ms\nUI FPS  {}",
-            self.preview_metrics.cpu_ms,
-            self.preview_metrics.fps.map(|fps| format!("{fps:.0}")).unwrap_or_else(|| "—".into())
-        );
-        let controls = self.render_inspector("color-viz-gradient-controls", card_bg);
+        if self.selected_tab == BuilderTab::Gradients {
+            self.record_engine_stats();
+        }
+        let performance_overlay = self.engine_overlay();
+        let native_label = format!("Native GPUI · {}", self.native_strategy(stops.len()));
         let content = match self.selected_tab {
             BuilderTab::Gradients => {
                 let preview_builder = cx.entity();
@@ -209,7 +208,7 @@ impl Render for GradientBuilder {
                     .relative()
                     .w(frame_size.width)
                     .h(frame_size.height)
-                    .rounded(px(0.0))
+                    .rounded_lg()
                     .overflow_hidden()
                     .on_prepaint(move |bounds, window, cx| {
                         preview_builder.update(cx, |this, cx| {
@@ -244,11 +243,68 @@ impl Render for GradientBuilder {
                             .size_full()
                         })
                     })
+                    // Compare: native GPUI draws the left half over the chosen renderer.
+                    .when(self.linear.split(), |this| {
+                        let native_stops = stops.clone();
+                        let gradient_type = self.gradient_type;
+                        let native_two_stop = gradient_type == GradientType::Linear && stops.len() == 2;
+                        this.child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .h_full()
+                                .w(frame_size.width * 0.5)
+                                .overflow_hidden()
+                                .debug_selector(|| "gradient-native-half".into())
+                                .child(
+                                    div().w(frame_size.width).h(frame_size.height).child(
+                                        canvas(
+                                            move |_, _, _| {},
+                                            move |bounds, _, window, _cx| {
+                                                paint_gradient_preview(
+                                                    gradient_type,
+                                                    window,
+                                                    bounds,
+                                                    &native_stops,
+                                                    rotation_deg,
+                                                    preview_surface_radii,
+                                                    native_two_stop,
+                                                );
+                                            },
+                                        )
+                                        .size_full(),
+                                    ),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .h_full()
+                                .left(frame_size.width * 0.5 - px(1.))
+                                .w(px(2.))
+                                .bg(chrome.panel_background),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .top(px(8.))
+                                .left(px(8.))
+                                .px_2()
+                                .py_1()
+                                .rounded(px(4.))
+                                .bg(chrome.panel_background)
+                                .text_color(chrome.body_text)
+                                .text_size(px(11.))
+                                .child(native_label),
+                        )
+                    })
                     .child(
                         div()
                             .absolute()
                             .top(px(8.))
-                            .left(px(8.))
+                            .right(px(8.))
                             .px_2()
                             .py_1()
                             .rounded(px(4.))
@@ -257,12 +313,13 @@ impl Render for GradientBuilder {
                             .text_size(px(11.))
                             .child(performance_overlay),
                     );
+                let inset = px(super::linear_page::FRAME_INSET);
                 let preview = div()
-                    .flex_1()
-                    .min_w(px(0.0))
-                    .h_full()
-                    .corner_radii(preview_corner_radii)
-                    .p(px(12.0))
+                    .absolute()
+                    .top(-inset)
+                    .bottom(-inset)
+                    .left(-inset)
+                    .right(-inset)
                     .flex()
                     .items_center()
                     .justify_center()
@@ -274,18 +331,14 @@ impl Render for GradientBuilder {
                         });
                     })
                     .child(preview_surface);
-
-                hstack! {
-                    gap=0;
-                    controls,
-                    div().w(px(1.0)).flex_shrink_0().bg(chrome.border),
-                    preview,
-                }
-                .items_stretch()
-                .w_full()
-                .flex_1()
-                .min_h_0()
-                .into_any_element()
+                let canvas = div()
+                    .relative()
+                    .w_full()
+                    .flex_1()
+                    .min_h(px(super::linear_page::CANVAS_HEIGHT))
+                    .debug_selector(|| "gradient-canvas".into())
+                    .child(preview);
+                return self.render_linear_page(canvas.into_any_element(), cx);
             }
             BuilderTab::Mesh | BuilderTab::Freeform => {
                 let preview_container_builder = cx.entity();
@@ -546,6 +599,7 @@ impl Render for GradientBuilder {
             .items_stretch()
             .justify_start()
             .child(shell)
+            .into_any_element()
     }
 }
 
