@@ -128,7 +128,10 @@ pub struct SvgPage {
     load_request: u64,
     loading: bool,
     load_error: Option<String>,
+    /// A gallery folder's artwork; empty shows the built-in scene and `samples`.
     gallery_docs: Vec<(String, SvgDocument)>,
+    /// The bundled sample artwork, parsed once.
+    samples: Vec<(String, SvgDocument)>,
     gallery_scroll: gpui::ScrollHandle,
     gallery_columns: usize,
     eager: bool,
@@ -255,6 +258,28 @@ impl SvgPage {
         cx.notify();
     }
 
+    /// The gallery's documents: an opened folder's, or the built-in scene then the samples.
+    pub(super) fn gallery_len(&self) -> usize {
+        if self.gallery_docs.is_empty() {
+            1 + self.samples.len()
+        } else {
+            self.gallery_docs.len()
+        }
+    }
+    /// The gallery tile `index`'s name and document, repeating the set across the tiles.
+    pub(super) fn gallery_doc(&self, builtin: &SvgDocument, index: usize) -> (&str, SvgDocument) {
+        let index = index % self.gallery_len();
+        if !self.gallery_docs.is_empty() {
+            let (name, doc) = &self.gallery_docs[index];
+            (name.as_str(), doc.clone())
+        } else if index == 0 {
+            ("Ribbon/leaf · built-in", builtin.clone())
+        } else {
+            let (name, doc) = &self.samples[index - 1];
+            (name.as_str(), doc.clone())
+        }
+    }
+
     pub fn new(look: Arc<Look>, cx: &mut Context<Self>) -> Self {
         let buttons = [
             (Action::Zoom1, "1×"),
@@ -371,6 +396,7 @@ impl SvgPage {
             loading: false,
             load_error: None,
             gallery_docs: vec![],
+            samples: bundled_samples(&cx.svg_renderer()),
             gallery_scroll: gpui::ScrollHandle::new(),
             gallery_columns: 3,
             eager: false,
@@ -647,11 +673,68 @@ impl SvgPage {
     }
 }
 
+/// The bundled sample artwork for the gallery (the benchmark corpus's files, credited in NOTICE and
+/// `corpus.json`), labelled with title and creator. A file that fails to parse is left out.
+fn bundled_samples(renderer: &gpui::SvgRenderer) -> Vec<(String, SvgDocument)> {
+    fn label(id: &str) -> &str {
+        match id {
+            "camera" => "Digital camera · AJ Ashton",
+            "grapes" => "Green grapes · rg1024",
+            "metal" => "Metal effect · rg1024",
+            "dragon" => "Dragon · Ebaychatter0, CC BY-SA 3.0",
+            other => other,
+        }
+    }
+    benchmarks::SAMPLES
+        .iter()
+        .filter_map(|(id, bytes)| match SvgDocument::parse(renderer, bytes) {
+            Ok(document) => Some((label(id).to_owned(), document)),
+            Err(error) => {
+                log::warn!("Bundled SVG sample {id}: {error:#}");
+                None
+            }
+        })
+        .collect()
+}
+
 #[cfg(all(test, feature = "test-support"))]
 mod tests {
     use super::{Action, SvgPage, MIB};
     use gpui::{TestAppContext, px};
     use xgpui_luma::controls::button::ButtonEvent;
+
+    #[test]
+    fn the_gallery_starts_with_the_built_in_scene_and_the_bundled_samples() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
+        let (page, cx) = app.add_window_view(|_, cx| SvgPage::new(crate::theme::default_look(), cx));
+        page.update(cx, |page, cx| page.activate("Scheduling & Cache".into(), cx));
+        cx.run_until_parked();
+        let names = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|_, cx| {
+                let page = page.read(cx);
+                let builtin = page.asset.as_ref().unwrap().document.clone();
+                (0..page.gallery_len()).map(|i| page.gallery_doc(&builtin, i).0.to_owned()).collect::<Vec<_>>()
+            })
+        };
+        let expected = [
+            "Ribbon/leaf · built-in",
+            "Digital camera · AJ Ashton",
+            "Green grapes · rg1024",
+            "Metal effect · rg1024",
+            "Dragon · Ebaychatter0, CC BY-SA 3.0",
+        ];
+        assert_eq!(names(cx), expected, "every bundled sample parses and is credited");
+        // A folder's artwork replaces them; Built-in scene brings them back.
+        let folder = cx.update(|_, cx| page.read(cx).samples[0].1.clone());
+        page.update(cx, |page, _| page.gallery_docs = vec![("mine.svg".into(), folder)]);
+        assert_eq!(names(cx), ["mine.svg"]);
+        let builtin =
+            cx.update(|_, cx| page.read(cx).buttons.iter().find(|(id, _)| *id == Action::Builtin).unwrap().1.clone());
+        builtin.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        cx.run_until_parked();
+        assert_eq!(names(cx), expected);
+    }
 
     #[test]
     fn svg_tabs_render_and_luma_budget_controls_update_scheduler() {

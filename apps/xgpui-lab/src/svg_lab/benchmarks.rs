@@ -140,7 +140,7 @@ pub fn builtin(output: &Path, cancel: &AtomicBool) -> Result<Value> {
 pub fn selected(path: &Path, output: &Path, cancel: &AtomicBool) -> Result<Value> {
     measure(&read(path)?, 4., 16 * MIB, output, cancel)
 }
-const SAMPLES: &[(&str, &[u8])] = &[
+pub(super) const SAMPLES: &[(&str, &[u8])] = &[
     ("camera", include_bytes!("../../assets/samples/svg/camera.svg").as_slice()),
     ("grapes", include_bytes!("../../assets/samples/svg/grapes.svg").as_slice()),
     ("metal", include_bytes!("../../assets/samples/svg/metal.svg").as_slice()),
