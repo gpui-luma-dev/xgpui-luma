@@ -1,5 +1,6 @@
 //! Canvas and Mandelbrot adapted from xgpui-ext-lab 74b8e4e; Luma controls and retained app lifecycle.
 //! Both pages are `LabScreen`s (see `screen.rs`) around one canvas viewport.
+mod editor;
 mod interaction;
 mod mandelbrot;
 mod minimap;
@@ -654,18 +655,42 @@ mod luma_tests {
 }
 
 /// Spatial Canvas and Mandelbrot share one `Lab`, so their camera, selection and capture readiness
-/// stay within Canvas.
+/// stay within Canvas. The Shape Editor is an entity of its own.
 pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition {
     id: crate::mini_app::Workspace::new("xgpui-canvas"),
     label: "xgpui-canvas",
     group: crate::mini_app::Group::Extension,
-    pages: &[("Spatial Canvas", "Spatial Canvas"), ("Mandelbrot", "Mandelbrot")],
+    pages: &[("Spatial Canvas", "Spatial Canvas"), ("Mandelbrot", "Mandelbrot"), ("Shape Editor", "Shape Editor")],
     warm: None,
     mount: |services, cx| {
         use gpui::AppContext as _;
-        Box::new(cx.new(|cx| Lab::new(services.look.clone(), cx)))
+        Box::new(cx.new(|_| crate::mini_app::Router::<Slot>::new(services.clone())))
     },
 };
+
+/// The workspace's page entities: Spatial Canvas and Mandelbrot share `Lab`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Slot {
+    Lab,
+    ShapeEditor,
+}
+
+impl crate::mini_app::PageSet for Slot {
+    fn for_page(page: &'static str) -> Self {
+        match page {
+            "Shape Editor" => Self::ShapeEditor,
+            _ => Self::Lab,
+        }
+    }
+
+    fn build(self, services: &crate::mini_app::Services, cx: &mut App) -> Box<dyn crate::mini_app::Mounted> {
+        let look = services.look.clone();
+        match self {
+            Self::Lab => Box::new(cx.new(|cx| Lab::new(look, cx))),
+            Self::ShapeEditor => Box::new(cx.new(|cx| editor::ShapeEditor::new(look, cx))),
+        }
+    }
+}
 
 impl crate::mini_app::MiniApp for Lab {
     fn enter(&mut self, page: &'static str, cx: &mut Context<Self>) {
