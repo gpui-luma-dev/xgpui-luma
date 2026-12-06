@@ -1,10 +1,11 @@
-//! The segmented choice read from `.lss` (issue #285): `segmented.lss`. Looks render the track and
-//! segments from [`SegmentedLook`] and [`SegmentLook`].
+//! The segmented choice read from `.lss` (issue #285): `segmented.lss`, and its presentation for a
+//! radio group (issue #409): one track holding equal segments, the chosen one marked.
 
+use crate::controls::control_group::{ControlGroupItemHandlerExt, ControlGroupItemLike, ControlGroupTemplate};
 use crate::style::StyleStates;
 use crate::theme::InteractionState;
 use crate::style::PartRead;
-use gpui::Hsla;
+use gpui::{Hsla, IntoElement, div, prelude::*, px};
 use crate::style::lss::PartId;
 
 use crate::style::StyleBinding;
@@ -64,5 +65,130 @@ pub fn segment_border(resolved: &crate::style::lss::Resolved, state: SegmentStat
     }
 }
 
-#[cfg(test)]
-mod tests {}
+/// A group template that draws its items as segments in one shared track (a segmented control).
+///
+/// Selection, keyboard and focus stay the control group's; this only draws. Colors and geometry
+/// come from `styled` (`segmented.lss`, so a look supplies only that file), and each item's content
+/// from the group's item template, or its label when there is none. Use it as a radio group's
+/// template (`radio_group::horizontal(..).single_required().template(segmented_template(..))`).
+pub fn segmented_template<T: ControlGroupItemLike + 'static>(styled: StyledSegmented) -> ControlGroupTemplate<T> {
+    std::sync::Arc::new(move |model, handlers, window, cx| {
+        let segments = model
+            .items
+            .iter()
+            .zip(handlers.into_item_handlers())
+            .map(|(item, handlers)| {
+                let state = SegmentState {
+                    selected: item.selected,
+                    hovered: item.state.hovered,
+                    pressed: item.state.pressed,
+                    focus_visible: item.state.focus_visible,
+                    disabled: !item.enabled,
+                };
+                let resolved = styled.resolve_segment(state);
+                let segment = resolved.part(PartId::new("item"));
+                let typography = segment.typography(14.0, 20.0);
+                let content = match model.item_template {
+                    Some(template) => template(item, window, cx),
+                    None => div().child(item.item.label().clone()).into_any_element(),
+                };
+                div()
+                    .id(format!("{}-{}", model.id, item.item.id()))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .flex_1()
+                    .h(px(segment.number("height")))
+                    .px(px(segment.number("padding_x")))
+                    .rounded(px(segment.number("radius")))
+                    .border_1()
+                    .border_color(segment_border(&resolved, state))
+                    .bg(segment.color("background"))
+                    .text_size(px(typography.size))
+                    .line_height(px(typography.line_height))
+                    .text_color(segment.color("foreground"))
+                    .when(item.enabled, |segment| segment.cursor_pointer())
+                    .child(content)
+                    .control_group_item_handlers(handlers)
+            })
+            .collect::<Vec<_>>();
+        let track_style = styled.resolve_track();
+        let track = track_style.root();
+        div()
+            .id(model.id.clone())
+            .flex()
+            .items_center()
+            .rounded(px(track.number("radius")))
+            .bg(track.color("background"))
+            .children(segments)
+    })
+}
+
+#[cfg(all(test, feature = "test-support"))]
+mod tests {
+    use gpui::{Context, Render, TestAppContext, Window};
+
+    use super::*;
+    use crate::controls::control_group::ControlGroupItem;
+    use crate::controls::radio_group::{self, RadioGroup};
+
+    struct Host(RadioGroup<ControlGroupItem>);
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().w(px(300.)).child(self.0.clone())
+        }
+    }
+
+    /// The x of every painted quad filled with `color`, left to right, in logical pixels.
+    fn quads_filled_with(cx: &mut gpui::VisualTestContext, color: Hsla) -> Vec<f32> {
+        cx.update(|window, _| {
+            let scale = window.scale_factor();
+            let mut xs: Vec<f32> = window
+                .painted_quads()
+                .iter()
+                .filter(|quad| quad.background.as_solid() == Some(color))
+                .map(|quad| quad.bounds.origin.x.as_f32() / scale)
+                .collect();
+            xs.sort_by(f32::total_cmp);
+            xs
+        })
+    }
+
+    /// The segmented template draws the chosen segment in the `:selected` fill and moves it when the
+    /// selection changes; the other segments keep the plain one (#409).
+    #[test]
+    fn the_selected_segment_is_filled_and_follows_the_selection() {
+        let styled = StyledSegmented::sdk();
+        let fill = |selected| {
+            styled
+                .resolve_segment(SegmentState { selected, ..Default::default() })
+                .part(PartId::new("item"))
+                .color("background")
+        };
+        let (selected_fill, plain_fill) = (fill(true), fill(false));
+        assert_ne!(selected_fill, plain_fill, "the SDK's selected and plain segments differ");
+
+        let mut app = TestAppContext::single();
+        let (host, cx) = app.add_window_view(|_, cx| {
+            Host(
+                radio_group::horizontal("segmented")
+                    .single_required()
+                    .items([ControlGroupItem::new("a").label("Alpha"), ControlGroupItem::new("b").label("Beta")])
+                    .selected("b")
+                    .template(segmented_template(StyledSegmented::sdk()))
+                    .spawn(cx),
+            )
+        });
+        cx.run_until_parked();
+
+        let at_b = quads_filled_with(cx, selected_fill);
+        assert_eq!(at_b.len(), 1, "one segment is selected");
+
+        host.update(cx, |host, cx| host.0.update(cx, |group, cx| group.set_selected("a", cx)));
+        cx.run_until_parked();
+        let at_a = quads_filled_with(cx, selected_fill);
+        assert_eq!(at_a.len(), 1, "still one segment is selected");
+        assert!(at_a[0] < at_b[0], "the selected fill moved from the second segment to the first");
+    }
+}
