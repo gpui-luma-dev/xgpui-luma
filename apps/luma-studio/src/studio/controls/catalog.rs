@@ -320,14 +320,6 @@ pub const CONTROL_CATALOG: &[ControlDocEntry] = &[
         section_order: 219,
     },
     ControlDocEntry {
-        id: "color-slider-revealed",
-        title: "Color Slider Revealed",
-        description: "Styling survey for the color-slider primitive — scale, corner radius, thumb shapes, edge-to-edge layout, interpolation modes, and delegate families.",
-        category: ControlCategory::Color,
-        snippet: "ColorSliderBuilder::hue(\"hue\", 180.0)\n    .size(ShadcnSize::Lg)\n    .thumb_square()\n    .edge_to_edge()\n    .spawn(cx);",
-        section_order: 221,
-    },
-    ControlDocEntry {
         id: "modal-overlay",
         title: "Modal Overlay",
         description: "Modal overlay windows block the workspace for confirm/cancel or short-form tasks. They trap focus, dim the background, and restore focus to the opener on dismiss. Compose header, body, and footer in the content closure; register persistent child controls with theme_children so token changes refresh without app-level notify plumbing.",

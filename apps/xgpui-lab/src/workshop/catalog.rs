@@ -1,25 +1,5 @@
-//! Catalog copied from Luma Studio’s Controls popup. IDs, membership, and entry order match Studio,
-//! except `LAB_ONLY` and `STUDIO_ONLY` (checked by the catalog test); folder labels use Explorer casing in the Lab.
-
-/// Entries the Lab has and Studio doesn’t: SDK controls that get their own design surface page (the color
-/// triangle and wheel are Studio's Color Field shapes, a page each here).
-#[cfg(test)]
-pub(super) const LAB_ONLY: &[&str] = &[
-    "icon-button",
-    "dialog",
-    "avatar",
-    "callout",
-    "card",
-    "popover",
-    "tooltip",
-    "color-triangle",
-    "color-wheel",
-];
-
-/// Studio entries the Lab folds into one page: the four Dialog entries differ only in behavior, so the Lab
-/// has one Dialog page.
-#[cfg(test)]
-pub(super) const STUDIO_ONLY: &[&str] = &["dialog-modal", "dialog-modeless", "dialog-positioning", "dialog-draggable"];
+//! The Workshop's catalog: its groups, the entries in each, and how each entry's page is built. It began as a copy
+//! of Luma Studio's Controls popup; the two are separate apps now, and this one is the Lab's own.
 
 use std::sync::Arc;
 
@@ -27,12 +7,11 @@ use gpui::{AppContext as _, Context};
 
 use super::{
     Sample, Workshop, badge_surface, button_surface, checkbox_surface, color_field_surface, color_multi_mixer,
-    radial_color_surface, color_slider_revealed, color_slider_surface, custom_button, accordion_surface,
-    dialog_surface, display_surface, layout_surface, listbox_surface, menu_surface, pager_surface, popover_surface,
-    progress_surface, radio_button_surface, radio_group_surface, scrollbar_surface, selection_surface, shadow_button,
-    sidebar_surface, slide_panel_surface, slider_surface, stepper_surface, surface_control, surface_page,
-    switch_surface, table_surface, tabs_surface, textarea_surface, textfield_surface, toggle_surface, toolbar_surface,
-    tree_view_surface,
+    radial_color_surface, color_slider_surface, custom_button, accordion_surface, dialog_surface, display_surface,
+    layout_surface, listbox_surface, menu_surface, pager_surface, popover_surface, progress_surface,
+    radio_button_surface, radio_group_surface, scrollbar_surface, selection_surface, shadow_button, sidebar_surface,
+    slide_panel_surface, slider_surface, stepper_surface, surface_control, surface_page, switch_surface, table_surface,
+    tabs_surface, textarea_surface, textfield_surface, toggle_surface, toolbar_surface, tree_view_surface,
 };
 use crate::theme::Look;
 
@@ -200,9 +179,6 @@ const COLOR_ENTRIES: &[ComponentCatalogEntry] = &[
         "color_field",
         color_field_surface::ColorFieldSurface::<color_field_surface::WheelField>::make,
     ),
-    ComponentCatalogEntry::custom("color-slider-revealed", "Color Slider Revealed", |looks, cx| {
-        Sample::Revealed(cx.new(|cx| color_slider_revealed::ColorSliderRevealedPane::new(cx, looks.page.clone())))
-    }),
     ComponentCatalogEntry::custom("color-multi-mixer", "Multi Mixer", |looks, cx| {
         Sample::Mixer(cx.new(|cx| color_multi_mixer::ColorMultiMixerControlExposition::new(cx, looks.page.clone())))
     }),

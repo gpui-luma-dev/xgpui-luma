@@ -9,7 +9,6 @@ mod color_field;
 mod color_multi_mixer;
 mod color_ring;
 mod color_slider;
-mod color_slider_revealed;
 mod combobox;
 mod context_menu;
 mod custom_button;

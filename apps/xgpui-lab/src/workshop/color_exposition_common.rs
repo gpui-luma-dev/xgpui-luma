@@ -3,14 +3,9 @@
 use crate::theme::{ColorVizLookExt, Look, TextSize, TypographyExt};
 use gpui::{FontWeight, Hsla, div, prelude::*, px};
 use xgpui_luma::controls::slider::SliderEvent;
-use xgpui_luma::{GridLayout, GridTrack};
 
-/// Fixed label column for compact slider rows (gallery color-slider-revealed layout).
-const SLIDER_LABEL_WIDTH: f32 = 74.0;
 /// Wider label column for multi-mixer channel names like "Blue-Yellow (b*)".
 const SLIDER_LABEL_WIDTH_WIDE: f32 = 118.0;
-const SLIDER_GRID_GAP_X: f32 = 12.0;
-const SLIDER_GRID_GAP_Y: f32 = 12.0;
 
 pub(super) fn composition_card_radius(look: &Look) -> f32 {
     look.radii().xl
@@ -184,24 +179,6 @@ fn slider_labeled_row_with_width(
         .child(div().flex_shrink_0().w(px(label_width)).child(control_label(look, label)))
         .child(div().flex_1().min_w(px(0.0)).child(slider))
         .into_any_element()
-}
-
-pub(super) fn slider_grid_stack<const N: usize>(
-    look: &Look,
-    rows: [(&'static str, gpui::Entity<xgpui_luma::controls::slider::SliderControl>); N],
-) -> gpui::AnyElement {
-    let mut grid = GridLayout::new()
-        .rows(N)
-        .columns([GridTrack::Px(SLIDER_LABEL_WIDTH), GridTrack::Star(1.0)])
-        .gap_x(SLIDER_GRID_GAP_X)
-        .gap_y(SLIDER_GRID_GAP_Y);
-
-    for (row, (label, slider)) in rows.into_iter().enumerate() {
-        grid = grid.child(control_label(look, label), row, 0);
-        grid = grid.child(div().min_w(px(0.0)).w_full().child(slider), row, 1);
-    }
-
-    grid.into_any_element()
 }
 
 pub(super) fn format_slider_event(source: &str, event: &SliderEvent) -> Option<String> {
