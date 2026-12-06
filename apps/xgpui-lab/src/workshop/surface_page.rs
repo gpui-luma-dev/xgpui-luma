@@ -615,7 +615,7 @@ impl ControlSide {
                 cx.notify();
             })
             .spawn(cx);
-        let work_mode_picker = xgpui_luma_look_radix::control_group_builder(
+        let work_mode_picker = crate::lab_controls::toggle_group(
             look.as_ref(),
             "workshop-surface-work-mode",
             xgpui_luma_look_radix::RadixSize::One,
@@ -655,31 +655,27 @@ impl ControlSide {
                     let label = surface.state_label(name).unwrap_or(name);
                     ControlGroupItem::new(name.to_string()).label(format!(":{label}"))
                 }));
-            let group = xgpui_luma_look_radix::control_group_builder(
-                look.as_ref(),
-                "workshop-surface-interaction",
-                look.size(),
-            )
-            .horizontal()
-            .single_required()
-            .items(items)
-            // Each item: its state's icon (the default icon for none), then its label (`:` and the state as
-            // the control names it).
-            .item_template(make_control_group_item_template(
-                |item: &ControlGroupItemRenderModel<'_, ControlGroupItem>, _: &mut Window, _: &mut gpui::App| {
-                    let state = (item.item.id().as_ref() != NO_INTERACTION)
-                        .then(|| item.item.label().as_ref().trim_start_matches(':'));
-                    let color = item.foreground.unwrap_or_else(gpui::transparent_black);
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(4.))
-                        .children(state_icon(state, color))
-                        .child(item.item.label().clone())
-                },
-            ))
-            .selected_ids([NO_INTERACTION])
-            .spawn(cx);
+            let group = crate::lab_controls::toggle_group(look.as_ref(), "workshop-surface-interaction", look.size())
+                .horizontal()
+                .single_required()
+                .items(items)
+                // Each item: its state's icon (the default icon for none), then its label (`:` and the state as
+                // the control names it).
+                .item_template(make_control_group_item_template(
+                    |item: &ControlGroupItemRenderModel<'_, ControlGroupItem>, _: &mut Window, _: &mut gpui::App| {
+                        let state = (item.item.id().as_ref() != NO_INTERACTION)
+                            .then(|| item.item.label().as_ref().trim_start_matches(':'));
+                        let color = item.foreground.unwrap_or_else(gpui::transparent_black);
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .children(state_icon(state, color))
+                            .child(item.item.label().clone())
+                    },
+                ))
+                .selected_ids([NO_INTERACTION])
+                .spawn(cx);
             cx.subscribe(&group, |this: &mut Self, _, event: &ControlGroupEvent, cx| {
                 if let ControlGroupEvent::Change { selected_ids, .. } = event
                     && let Some(id) = selected_ids.first()

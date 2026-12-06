@@ -44,7 +44,7 @@ impl PagerSurface {
             .spawn(cx);
         let current = pager.read(cx).style();
         let selected = STYLES.iter().find(|(_, _, style)| *style == current).map_or("edge", |(id, _, _)| *id);
-        let style_picker = xgpui_luma_look_radix::control_group_builder(
+        let style_picker = crate::lab_controls::toggle_group(
             look.as_ref(),
             "workshop-surface-pager-style",
             xgpui_luma_look_radix::RadixSize::One,

@@ -6,7 +6,6 @@ use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupItem};
 use xgpui_luma::controls::scroll_container::ScrollContainer;
 use xgpui_luma::controls::scrollbar::ScrollbarEvent;
 use xgpui_luma::controls::slider::SliderControl;
-use xgpui_luma_look_radix as radix;
 
 use super::view::compact_slider_row;
 use crate::screen::{PanelShell, TextRole, text};
@@ -46,7 +45,7 @@ pub(super) fn renderer_switch<M: 'static>(
     renderers: &[(&'static str, bool)],
     cx: &mut gpui::Context<M>,
 ) -> ControlGroup<ControlGroupItem> {
-    radix::control_group_builder(look, id, look.size())
+    crate::lab_controls::toggle_group(look, id, look.size())
         .horizontal()
         .single_required()
         .items(
