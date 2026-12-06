@@ -10,9 +10,10 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::{Arc, RwLock};
 
-use gpui::{AnyElement, AnyView, App, Context, Hsla, SharedString, Subscription, Window, div, prelude::*, px};
+use gpui::{Entity, AnyElement, AnyView, App, Context, Hsla, SharedString, Subscription, Window, div, prelude::*, px};
 use xgpui_luma::color::gpui_bridge::from_hsla;
 use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupEvent, ControlGroupItem};
+use xgpui_luma::controls::selector::{Selector, SelectorEvent, SelectorItem};
 use xgpui_luma::controls::slider::{
     DomainTrackRenderer, Slider, SliderEvent, SliderInputStrategy, SliderRenderModel, SliderTemplate,
     SliderThumbPolicy, SliderThumbRole, SliderThumbValue, ThumbId, TrackPresentation, build_track_segments,
@@ -72,24 +73,19 @@ impl Space {
             Space::Gradient => "gradient",
         }
     }
-
-    fn label(self) -> &'static str {
-        match self {
-            Space::Hsl => "HSL",
-            Space::Hsv => "HSV",
-            Space::Rgb => "RGB",
-            Space::Lab => "Lab",
-            Space::Oklch => "OKLCH",
-            Space::Gradient => "Gradient",
-        }
-    }
 }
 
-/// How the track blends, chosen with the page's interpolation option.
-const INTERPOLATIONS: [(ColorInterpolation, &str, &str); 3] = [
-    (ColorInterpolation::Rgb, "rgb", "RGB"),
-    (ColorInterpolation::Hsl, "hsl", "HSL"),
-    (ColorInterpolation::Lab, "lab", "Lab"),
+/// The backgrounds the selector offers: each color space's channel sliders, and the gradient blended through each
+/// interpolation. The interpolation is `Some` only for a gradient.
+const BACKGROUNDS: [(Space, Option<ColorInterpolation>, &str, &str); 8] = [
+    (Space::Hsl, None, "hsl", "HSL"),
+    (Space::Hsv, None, "hsv", "HSV"),
+    (Space::Rgb, None, "rgb", "RGB"),
+    (Space::Lab, None, "lab", "Lab"),
+    (Space::Oklch, None, "oklch", "OKLCH"),
+    (Space::Gradient, Some(ColorInterpolation::Rgb), "gradient-rgb", "Gradient · RGB"),
+    (Space::Gradient, Some(ColorInterpolation::Hsl), "gradient-hsl", "Gradient · HSL"),
+    (Space::Gradient, Some(ColorInterpolation::Lab), "gradient-lab", "Gradient · Lab"),
 ];
 const ORIENTATIONS: [(SliderInputStrategy, &str, &str); 2] = [
     (SliderInputStrategy::Horizontal, "horizontal", "Horizontal"),
@@ -235,11 +231,11 @@ pub(super) struct ColorSliderSurface {
     sources: Rc<Vec<Source>>,
     picked: Rc<Picked>,
     design: Rc<Design>,
-    /// Radix toggle groups: the space, each space's channels (none for the gradient), the gradient's interpolation,
-    /// and the layout: orientation, thumb shape and thumb position.
-    space_picker: ControlGroup<ControlGroupItem>,
+    /// The background selector: a color space, or the gradient blended in one of the interpolation spaces.
+    background: Entity<Selector>,
+    /// Radix toggle groups: each space's channels (none for the gradient), and the layout: orientation, thumb shape
+    /// and thumb position.
     channel_pickers: Vec<Option<ControlGroup<ControlGroupItem>>>,
-    interpolation_picker: ControlGroup<ControlGroupItem>,
     layout_pickers: Vec<ControlGroup<ControlGroupItem>>,
     /// The length override sliders (Design mode).
     lengths: LengthOverrides,
@@ -279,19 +275,33 @@ impl ColorSliderSurface {
         let items = |options: &[(&'static str, &'static str)]| {
             options.iter().map(|&(id, label)| ControlGroupItem::new(id).label(label)).collect::<Vec<_>>()
         };
-        let space_picker = toggle_group(
-            "workshop-surface-color-slider-space".into(),
-            items(&Space::ALL.map(|s| (s.id(), s.label()))),
-            Space::Hsl.id(),
-            cx,
-        );
-        let shared = picked.clone();
-        cx.subscribe(&space_picker, move |_: &mut ControlSide, _, event: &ControlGroupEvent, cx| {
-            if let Some(space) = picked_id(event).and_then(|id| Space::ALL.into_iter().find(|s| s.id() == id)) {
-                shared.space.set(space);
-                // The stage shows the space's slider.
-                cx.notify();
+        let background = xgpui_luma_look_radix::Selector::new("workshop-surface-color-slider-background")
+            .look(look.as_ref())
+            .label("Background")
+            .items(BACKGROUNDS.iter().map(|&(_, _, id, label)| SelectorItem::new(id).label(label)))
+            .selected_id(BACKGROUNDS[0].2)
+            .spawn(cx);
+        let (shared, shared_sources) = (picked.clone(), sources.clone());
+        cx.subscribe(&background, move |_: &mut ControlSide, _, event: &SelectorEvent, cx| {
+            let SelectorEvent::Change { item_id, .. } = event else {
+                return;
+            };
+            let Some(&(space, blend, ..)) = BACKGROUNDS.iter().find(|(.., id, _)| *id == item_id.as_ref()) else {
+                return;
+            };
+            shared.space.set(space);
+            // A gradient blends its stops the picked way; a channel slider samples through its own space.
+            if let Some(blend) = blend {
+                for source in shared_sources.iter() {
+                    source.renderer.set_context(xgpui_luma_color::color_slider::ColorSliderTrackContext {
+                        interpolation: blend,
+                        ..source.renderer.context()
+                    });
+                    refresh_color_slider(&source.slider, cx);
+                }
             }
+            // The stage shows the picked background's slider.
+            cx.notify();
         })
         .detach();
 
@@ -323,29 +333,6 @@ impl ColorSliderSurface {
             .collect();
 
         let mut layout_pickers = Vec::new();
-        // Interpolation: how a gradient slider blends its stops. A channel slider samples its channel through its own
-        // space, so the option shows only for the gradient.
-        let interpolation_picker = toggle_group(
-            "workshop-surface-color-slider-interpolation".into(),
-            items(&INTERPOLATIONS.map(|(_, id, label)| (id, label))),
-            INTERPOLATIONS[0].1,
-            cx,
-        );
-        let shared_sources = sources.clone();
-        cx.subscribe(&interpolation_picker, move |_: &mut ControlSide, _, event: &ControlGroupEvent, cx| {
-            if let Some(&(blend, ..)) = picked_id(event).and_then(|id| INTERPOLATIONS.iter().find(|(_, i, _)| *i == id))
-            {
-                for source in shared_sources.iter() {
-                    source.renderer.set_context(xgpui_luma_color::color_slider::ColorSliderTrackContext {
-                        interpolation: blend,
-                        ..source.renderer.context()
-                    });
-                    refresh_color_slider(&source.slider, cx);
-                }
-                cx.notify();
-            }
-        })
-        .detach();
         // Orientation: every slider takes the new input and lays out along it.
         let orientation = toggle_group(
             "workshop-surface-color-slider-orientation".into(),
@@ -414,16 +401,7 @@ impl ColorSliderSurface {
             Rc::new(move |cx: &mut App| bind_all(&shared_sources, &shared, &shared_design, cx)),
             cx,
         );
-        Box::new(Self {
-            sources,
-            picked,
-            design,
-            space_picker,
-            channel_pickers,
-            interpolation_picker,
-            layout_pickers,
-            lengths,
-        })
+        Box::new(Self { sources, picked, design, background, channel_pickers, layout_pickers, lengths })
     }
 
     /// The slider the stage shows: the picked space's picked channel.
@@ -442,21 +420,17 @@ impl ColorSliderSurface {
         self.shown().slider.clone()
     }
 
-    /// The space picker, the picked space's channel picker, and the orientation, thumb shape and thumb position
-    /// pickers, for tests.
+    /// The picked space's channel picker, and the orientation, thumb shape and thumb position pickers, for tests.
     #[cfg(all(test, feature = "test-support"))]
     pub(super) fn pickers(&self) -> Vec<ControlGroup<ControlGroupItem>> {
         let channel = self.channel_pickers[self.picked.space_index()].clone();
-        std::iter::once(self.space_picker.clone())
-            .chain(channel)
-            .chain(self.layout_pickers.iter().cloned())
-            .collect()
+        channel.into_iter().chain(self.layout_pickers.iter().cloned()).collect()
     }
 
-    /// The gradient's interpolation picker, for tests.
+    /// The background selector, for tests.
     #[cfg(all(test, feature = "test-support"))]
-    pub(super) fn interpolation_picker(&self) -> ControlGroup<ControlGroupItem> {
-        self.interpolation_picker.clone()
+    pub(super) fn background(&self) -> Entity<Selector> {
+        self.background.clone()
     }
 
     /// The length override sliders, for tests.
@@ -591,8 +565,8 @@ impl SurfaceControl for ColorSliderSurface {
         Some(color_readout((source.color_at)(source.slider.read(cx).value())))
     }
 
-    /// The color source (space, then its channel or, for the gradient, its interpolation, with a `*` to their right;
-    /// see [`Self::footnote`]), then the orientation, thumb shape and thumb position.
+    /// The color source (the background selector, then its channel, with a `*` to their right; see
+    /// [`Self::footnote`]), then the orientation, thumb shape and thumb position.
     fn options(&self) -> Option<AnyElement> {
         let channel = self.channel_pickers[self.picked.space_index()].clone();
         Some(
@@ -606,11 +580,8 @@ impl SurfaceControl for ColorSliderSurface {
                         .flex()
                         .items_start()
                         .gap(px(6.))
-                        .child(self.space_picker.clone())
+                        .child(div().w(px(150.)).child(self.background.clone()))
                         .children(channel)
-                        .when(self.picked.space.get() == Space::Gradient, |source| {
-                            source.child(self.interpolation_picker.clone())
-                        })
                         .child("*"),
                 )
                 .children(self.layout_pickers.iter().cloned())
@@ -665,6 +636,12 @@ mod tests {
             });
             cx.run_until_parked();
         };
+        let pick_background = |id: &'static str, cx: &mut gpui::VisualTestContext| {
+            let background = cx
+                .update(|_, cx| side.read(cx).control_as::<ColorSliderSurface>().expect("a color slider").background());
+            background.update(cx, |_, cx| cx.emit(SelectorEvent::Change { item_id: id.into(), label: id.into() }));
+            cx.run_until_parked();
+        };
         let control =
             |cx: &mut gpui::VisualTestContext| cx.debug_bounds("workshop-surface-control").expect("the slider");
         assert_eq!(control(cx).size.width, px(STAGE_LENGTH), "the stage gives the slider its length");
@@ -680,10 +657,10 @@ mod tests {
         };
         assert_eq!(names(Space::Oklch), ["lightness", "chroma", "hue", "alpha"]);
         assert_eq!(names(Space::Gradient), ["gradient"]);
-        let (hue, pickers) = surface(cx);
-        choose(&pickers[0], "oklch", cx);
+        let (hue, _) = surface(cx);
+        pick_background("oklch", cx);
         let (_, pickers) = surface(cx);
-        choose(&pickers[1], "chroma", cx);
+        choose(&pickers[0], "chroma", cx);
         let (chroma, pickers) = surface(cx);
         assert_ne!(chroma.entity_id(), hue.entity_id(), "the stage shows OKLCH chroma");
         // A press on the track sets the value where it lands (the control measures the track on both axes).
@@ -717,7 +694,7 @@ mod tests {
             assert!((value - fraction).abs() < 0.05, "a horizontal press at {fraction} sets {value}");
         }
         // Orientation: the stage gives a vertical slider its height, and the track fills it.
-        choose(&pickers[2], "vertical", cx);
+        choose(&pickers[1], "vertical", cx);
         assert_eq!(control(cx).size.height, px(STAGE_LENGTH), "a vertical slider gets the stage's height");
         let track = cx.debug_bounds("workshop-color-slider-oklch-chroma-track").expect("the vertical track");
         assert_eq!(track.size.height, px(STAGE_LENGTH), "the vertical track fills the stage's height: {track:?}");
@@ -736,21 +713,17 @@ mod tests {
                 "pressed at {fraction} from the top, the thumb is drawn at {drawn}"
             );
         }
-        choose(&pickers[3], "bar", cx);
-        choose(&pickers[4], "edge", cx);
-        choose(&pickers[2], "horizontal", cx);
+        choose(&pickers[2], "bar", cx);
+        choose(&pickers[3], "edge", cx);
+        choose(&pickers[1], "horizontal", cx);
 
         // The gradient blends its stops the picked way.
-        choose(&pickers[0], "gradient", cx);
-        let interpolation = cx.update(|_, cx| {
-            side.read(cx).control_as::<ColorSliderSurface>().expect("a color slider").interpolation_picker()
-        });
-        choose(&interpolation, "lab", cx);
+        pick_background("gradient-lab", cx);
         cx.update(|_, cx| {
             let surface = side.read(cx).control_as::<ColorSliderSurface>().expect("a color slider");
             assert_eq!(surface.shown().renderer.context().interpolation, ColorInterpolation::Lab);
         });
-        choose(&pickers[0], "hsl", cx);
+        pick_background("hsl", cx);
 
         // Every slider's readout is the color its thumb shows on the track (a hue track is not red end to end). The
         // track blends 32 samples of the channel in RGB, so a channel that bends or clips at the sRGB gamut's edge
