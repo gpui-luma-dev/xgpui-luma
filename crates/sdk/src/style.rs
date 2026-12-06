@@ -102,6 +102,7 @@ sdk_sources! {
         "controls/display/color_chrome.lss",
         "controls/display/color_ring.lss",
         "controls/display/color_arc.lss",
+        "controls/display/color_slider.lss",
         "controls/selection/selection_panel/selection_panel.lss",
 }
 

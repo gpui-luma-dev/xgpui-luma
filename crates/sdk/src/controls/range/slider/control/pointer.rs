@@ -451,4 +451,57 @@ mod tests {
             });
         }
     }
+
+    /// A vertical slider fills the height its parent gives it (#545): the control's wrapper passes the height on to
+    /// a template whose vertical root is `h_full` (the color slider's), rather than collapsing it to nothing, even in
+    /// a parent that isn't a flex container.
+    #[cfg(feature = "test-support")]
+    #[test]
+    fn vertical_slider_fills_its_parents_height() {
+        use std::sync::Arc;
+
+        use super::SliderControl;
+        use crate::controls::slider::{
+            SliderBuilder, SliderRenderModel, SliderTemplate, SliderTemplateHandlers, ThumbId, track_bounds_canvas,
+        };
+        use gpui::{App, Div, Entity, Render, Stateful, TestAppContext, Window, div, prelude::*};
+
+        /// A template whose vertical root fills its parent's height, with the track over all of it.
+        struct FullHeight;
+        impl SliderTemplate for FullHeight {
+            fn render(
+                &self,
+                model: &SliderRenderModel<'_>,
+                handlers: SliderTemplateHandlers,
+                _: ThumbId,
+                _: &mut Window,
+                _: &mut App,
+            ) -> Stateful<Div> {
+                div()
+                    .id(model.id.clone())
+                    .relative()
+                    .w(px(20.0))
+                    .h_full()
+                    .child(track_bounds_canvas(handlers.track_bounds))
+            }
+        }
+
+        struct Column(Entity<SliderControl>);
+        impl Render for Column {
+            fn render(&mut self, _: &mut Window, _: &mut gpui::Context<Self>) -> impl IntoElement {
+                div().h(px(240.0)).child(self.0.clone())
+            }
+        }
+
+        let mut app = TestAppContext::single();
+        let (column, cx) = app.add_window_view(|window, cx| {
+            window.activate_window();
+            let builder = SliderBuilder::new("tall").vertical().template(Arc::new(FullHeight));
+            Column(cx.new(|cx| SliderControl::from_builder(builder, cx)))
+        });
+        cx.run_until_parked();
+        let slider = cx.update(|_, app| column.read(app).0.clone());
+        let bounds = cx.update(|_, app| slider.read(app).track_bounds).expect("the track was laid out");
+        assert_eq!(bounds.size.height, px(240.0), "the track fills the 240px column: {bounds:?}");
+    }
 }

@@ -11,7 +11,6 @@ use std::rc::Rc;
 use std::sync::{Arc, RwLock};
 
 use gpui::{AnyElement, AnyView, App, Context, Hsla, SharedString, Subscription, Window, div, hsla, prelude::*, px};
-use xgpui_luma::color::gpui_bridge::from_hsla;
 use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupEvent, ControlGroupItem};
 use xgpui_luma::controls::slider::{
     DomainTrackRenderer, Slider, SliderEvent, SliderInputStrategy, SliderRenderModel, SliderTemplate,
@@ -21,7 +20,6 @@ use xgpui_luma::infra::value::ControlRange;
 use xgpui_luma::style::lss::Theme;
 use xgpui_luma::style::lss::{Overrides, PartId, Prop};
 use xgpui_luma::style::{PartRead, StyleBinding, ThemeSource};
-use xgpui_luma_color::ColorSwatch;
 use xgpui_luma_color::color_arc::{
     COLOR_ARC_STYLE, ColorArcBuilder, ColorArcDelegate, ColorArcDomainRenderer, ColorArcTemplateConfig,
     ColorArcTrackContext, HueArcDelegate, LightnessArcDelegate, RasterArcDelegate, SaturationArcDelegate,
@@ -34,7 +32,8 @@ use xgpui_luma_color::color_ring::{
 };
 use xgpui_luma_color::style::Size;
 
-use super::pane_type::MONO;
+use super::color_exposition_common::{color_readout, picked_id, refresh_color_slider as refresh};
+use super::length_overrides::{Bound, LengthOption, LengthOverrides, LengthValues};
 use super::slider_surface::{PinnedSliderTemplate, inert_handlers, pinned_state};
 use super::surface_control::{OnSurfaceEvent, StateSet, SurfaceControl, SurfaceEvent};
 use super::surface_page::ControlSide;
@@ -52,50 +51,46 @@ const LIGHTNESS: f32 = 0.5;
 const HSV_VALUE: f32 = 1.;
 /// Where each State matrix cell's thumb sits (0–1).
 const CELL_POSITION: f32 = 0.58;
-/// The lengths Design overrides, with each slider's label and range in pixels at actual size: the band from a
-/// hairline to a third of the small dial's diameter, the thumb from the builder's smallest to 50px.
-#[derive(Clone, Copy, Debug, PartialEq)]
-enum Length {
-    Thickness,
-    ThumbSize,
-}
-
-impl Length {
-    const ALL: [Length; 2] = [Length::Thickness, Length::ThumbSize];
-
-    fn label(self) -> &'static str {
-        match self {
-            Length::Thickness => "Thickness",
-            Length::ThumbSize => "Thumb",
-        }
+/// The lengths Design overrides, with each slider's range in pixels at actual size: the band from a hairline to a
+/// third of the small dial's diameter, the thumb from the builder's smallest to 50px, and (for a band with ends)
+/// the ends' radius from square to round, at most half the band.
+fn length_options<K: RadialColor>() -> Vec<LengthOption> {
+    let mut options = vec![
+        LengthOption {
+            label: "Thickness",
+            id: "thickness",
+            part: "root",
+            property: K::THICKNESS,
+            range: 2.0..60.0,
+            start: sdk_length::<K>(K::THICKNESS),
+            bound: None,
+        },
+        LengthOption {
+            label: "Thumb",
+            id: "thumb-size",
+            part: "root",
+            property: "thumb_size",
+            range: 4.0..50.0,
+            start: sdk_length::<K>("thumb_size"),
+            bound: None,
+        },
+    ];
+    if !K::WRAPS {
+        options.push(LengthOption {
+            label: "Radius",
+            id: "radius",
+            part: "track",
+            property: "radius",
+            range: 0.0..30.0,
+            start: StyleBinding::sdk(K::STYLE)
+                .attr("size", "sm")
+                .resolve(&[], 1.0)
+                .part(PartId::new("track"))
+                .number("radius"),
+            bound: Some(Bound { of: "thickness", factor: 0.5 }),
+        });
     }
-
-    fn id(self) -> &'static str {
-        match self {
-            Length::Thickness => "thickness",
-            Length::ThumbSize => "thumb-size",
-        }
-    }
-
-    fn range(self) -> std::ops::Range<f32> {
-        match self {
-            Length::Thickness => 2.0..60.0,
-            Length::ThumbSize => 4.0..50.0,
-        }
-    }
-
-    /// The `.lss` property the length is in.
-    fn property<K: RadialColor>(self) -> &'static str {
-        match self {
-            Length::Thickness => K::THICKNESS,
-            Length::ThumbSize => "thumb_size",
-        }
-    }
-
-    /// The SDK's value at the pages' (small) size: where the slider starts.
-    fn sdk<K: RadialColor>(self) -> f32 {
-        sdk_length::<K>(self.property::<K>())
-    }
+    options
 }
 
 /// `property` in the SDK's `.lss` at the pages' (small) size.
@@ -105,12 +100,6 @@ fn sdk_length<K: RadialColor>(property: &str) -> f32 {
 
 /// The `.lss` property the stage's resize handle overrides.
 const DIAL_SIZE: &str = "dial_size";
-
-/// The length sliders' step and width.
-const LENGTH_STEP: f32 = 1.;
-const LENGTH_SLIDER_WIDTH: f32 = 160.;
-/// The readout swatch's width.
-const READOUT_SWATCH_WIDTH: f32 = 48.;
 
 /// How the band is drawn, chosen with the page's renderer option.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -184,11 +173,6 @@ fn hsv_to_hsl(hue: f32, saturation: f32, value: f32) -> Hsla {
     hsla(hue / 360., saturation, lightness, 1.)
 }
 
-/// `color` as `hsl(210°, 100%, 50%)`.
-fn hsl_text(color: Hsla) -> String {
-    format!("hsl({:.0}°, {:.0}%, {:.0}%)", color.h * 360., color.s * 100., color.l * 100.)
-}
-
 /// What differs between the radial color controls' pages.
 pub(super) trait RadialColor: 'static {
     /// The page title.
@@ -222,6 +206,11 @@ pub(super) trait RadialColor: 'static {
     /// The band thickness, thumb size and diameter `renderer` last drew with, for tests.
     #[cfg(all(test, feature = "test-support"))]
     fn drawn_lengths(renderer: &Self::Renderer) -> [f32; 3];
+    /// The ends' radius `renderer` last drew with (`None` for a full circle), for tests.
+    #[cfg(all(test, feature = "test-support"))]
+    fn drawn_end_radius(_renderer: &Self::Renderer) -> Option<f32> {
+        None
+    }
 }
 
 /// The color ring: a full circle.
@@ -361,6 +350,11 @@ impl RadialColor for ArcColor {
         let context = renderer.context();
         [context.arc_thickness_px(), context.thumb_size_px(), context.dial_size_px()]
     }
+
+    #[cfg(all(test, feature = "test-support"))]
+    fn drawn_end_radius(renderer: &Self::Renderer) -> Option<f32> {
+        Some(renderer.context().end_radius_px())
+    }
 }
 
 fn arc_delegate(channel: Channel, draw: Draw) -> Arc<dyn ColorArcDelegate> {
@@ -387,27 +381,21 @@ struct Picked {
     draw: Cell<Draw>,
 }
 
-/// Design's length overrides (in [`Length::ALL`] order), and what the page last bound, so a new length can redraw.
-#[derive(Default)]
+/// Design's length overrides, the dragged diameter, and what the page last bound, so a new length can redraw.
 struct Design {
-    /// `None` until its slider moves: the `.lss` value.
-    lengths: [Cell<Option<f32>>; 2],
+    lengths: Rc<LengthValues>,
     /// The live control's diameter, from the stage's resize handle; `None` until it is dragged.
     dial: Cell<Option<f32>>,
     last: RefCell<Option<(Theme, Option<StateSet>)>>,
 }
 
 impl Design {
-    /// The overrides of the lengths set, for `K`'s `.lss`; with the dragged diameter for the live control (`live`),
-    /// not for the State matrix's smaller cells.
-    fn overrides<K: RadialColor>(&self, live: bool) -> Overrides {
-        let lengths =
-            Length::ALL.into_iter().map(|length| length.property::<K>()).zip(self.lengths.iter().map(Cell::get));
-        let dial = live.then(|| (DIAL_SIZE, self.dial.get()));
-        lengths.chain(dial).fold(Overrides::new(), |overrides, (property, value)| match value {
-            Some(value) => overrides.set(PartId::ROOT, Prop::new(property), value),
-            None => overrides,
-        })
+    /// The overrides of the lengths set; with the dragged diameter for the live control (`live`), not for the State
+    /// matrix's smaller cells.
+    fn overrides(&self, live: bool) -> Overrides {
+        let dial = self.dial.get().filter(|_| live);
+        dial.into_iter()
+            .fold(self.lengths.overrides(), |overrides, dial| overrides.set(PartId::ROOT, Prop::new(DIAL_SIZE), dial))
     }
 }
 
@@ -421,8 +409,8 @@ pub(super) struct RadialColorSurface<K: RadialColor> {
     draw_picker: ControlGroup<ControlGroupItem>,
     channel_picker: ControlGroup<ControlGroupItem>,
     design: Rc<Design>,
-    /// Radix sliders: the length overrides (Design mode), in [`Length::ALL`] order.
-    length_sliders: [Slider; 2],
+    /// The length override sliders (Design mode).
+    lengths: LengthOverrides,
     kind: PhantomData<K>,
 }
 
@@ -482,33 +470,19 @@ impl<K: RadialColor> RadialColorSurface<K> {
             }
         })
         .detach();
-        let design = Rc::new(Design::default());
-        let length_sliders = Length::ALL.map(|length| {
-            let (shared_live, shared_design) = (live.clone(), design.clone());
-            let index = Length::ALL.iter().position(|l| *l == length).unwrap_or(0);
-            xgpui_luma_look_radix::Slider::new(format!("workshop-surface-color-{}-{}", K::ID, length.id()))
-                .look(look.as_ref())
-                .size(xgpui_luma_look_radix::SliderSize::One)
-                .range(length.range())
-                .step(LENGTH_STEP)
-                .value(length.sdk::<K>())
-                .on_value_changed(cx, move |_: &mut ControlSide, _, value, cx| {
-                    shared_design.lengths[index].set(Some(value));
-                    bind_all(&shared_live, &shared_design, cx);
-                    cx.notify();
-                })
-                .spawn(cx)
-        });
-        Box::new(Self {
-            live,
-            picked,
-            cell_renderer,
-            draw_picker,
-            channel_picker,
-            design,
-            length_sliders,
-            kind: PhantomData,
-        })
+        let options = length_options::<K>();
+        let values = LengthValues::new(&options);
+        let design = Rc::new(Design { lengths: values.clone(), dial: Cell::new(None), last: RefCell::default() });
+        let (shared_live, shared_design) = (live.clone(), design.clone());
+        let lengths = LengthOverrides::new(
+            look.as_ref(),
+            &format!("workshop-surface-color-{}", K::ID),
+            options,
+            values,
+            Rc::new(move |cx: &mut App| bind_all(&shared_live, &shared_design, cx)),
+            cx,
+        );
+        Box::new(Self { live, picked, cell_renderer, draw_picker, channel_picker, design, lengths, kind: PhantomData })
     }
 
     /// The control the stage shows.
@@ -519,8 +493,8 @@ impl<K: RadialColor> RadialColorSurface<K> {
 
     /// The length sliders (thickness, thumb size), for tests.
     #[cfg(all(test, feature = "test-support"))]
-    pub(super) fn length_sliders(&self) -> [Slider; 2] {
-        self.length_sliders.clone()
+    pub(super) fn length_sliders(&self) -> Vec<Slider> {
+        self.lengths.sliders()
     }
 
     /// The live control the stage shows, for tests.
@@ -533,6 +507,12 @@ impl<K: RadialColor> RadialColorSurface<K> {
     #[cfg(all(test, feature = "test-support"))]
     pub(super) fn drawn_lengths(&self) -> [f32; 3] {
         K::drawn_lengths(&self.shown().renderer)
+    }
+
+    /// The ends' radius the live control last drew with, for tests.
+    #[cfg(all(test, feature = "test-support"))]
+    pub(super) fn drawn_end_radius(&self) -> Option<f32> {
+        K::drawn_end_radius(&self.shown().renderer)
     }
 
     /// The renderer and channel options, for tests.
@@ -558,7 +538,7 @@ fn bind_all<K: RadialColor>(live: &[Live<K>; 3], design: &Design, cx: &mut App) 
     let Some((theme, pinned)) = design.last.borrow().clone() else {
         return;
     };
-    let overrides = design.overrides::<K>(true);
+    let overrides = design.overrides(true);
     for live in live.iter() {
         let template = PinnedSliderTemplate {
             base: template::<K>(theme.clone(), live.context.clone(), &live.renderer, overrides.clone()),
@@ -566,22 +546,6 @@ fn bind_all<K: RadialColor>(live: &[Live<K>; 3], design: &Design, cx: &mut App) 
         };
         live.slider.update(cx, |slider, cx| slider.set_template(Arc::new(template), cx));
         refresh(&live.slider, cx);
-    }
-}
-
-/// Redraw a color slider, its thumb previews following its new colors.
-fn refresh(slider: &Slider, cx: &mut App) {
-    slider.update(cx, |slider, cx| {
-        slider.sync_domain_thumb_previews();
-        cx.notify();
-    });
-}
-
-/// The id a single-choice toggle group's change picks.
-fn picked_id(event: &ControlGroupEvent) -> Option<&str> {
-    match event {
-        ControlGroupEvent::Change { selected_ids, .. } => selected_ids.first().map(|id| id.as_ref()),
-        _ => None,
     }
 }
 
@@ -674,30 +638,19 @@ impl<K: RadialColor> SurfaceControl for RadialColorSurface<K> {
             domain_track: Some(self.cell_renderer.clone()),
         };
         div()
-            .child(
-                template::<K>(theme.clone(), context, &self.cell_renderer, self.design.overrides::<K>(false)).render(
-                    &model,
-                    inert_handlers(),
-                    thumb,
-                    window,
-                    cx,
-                ),
-            )
+            .child(template::<K>(theme.clone(), context, &self.cell_renderer, self.design.overrides(false)).render(
+                &model,
+                inert_handlers(),
+                thumb,
+                window,
+                cx,
+            ))
             .into_any_element()
     }
 
     /// The control's color: a swatch and its HSL.
     fn readout(&self, cx: &App) -> Option<AnyElement> {
-        let color = self.picked.channel.get().color(self.shown().slider.read(cx).value());
-        Some(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .child(div().w(px(READOUT_SWATCH_WIDTH)).child(ColorSwatch::new(from_hsla(color)).height(px(24.))))
-                .child(div().font_family(MONO).child(hsl_text(color)))
-                .into_any_element(),
-        )
+        Some(color_readout(self.picked.channel.get().color(self.shown().slider.read(cx).value())))
     }
 
     /// Raster · Vector, then Hue · Saturation · Lightness with a `*` to its right (see [`Self::footnote`]).
@@ -715,24 +668,7 @@ impl<K: RadialColor> SurfaceControl for RadialColorSurface<K> {
 
     /// The band's thickness and the thumb's size, over the `.lss` values.
     fn design_options(&self) -> Option<AnyElement> {
-        let slider = |(length, (slider, value)): (Length, (&Slider, &Cell<Option<f32>>))| {
-            div()
-                .flex()
-                .items_center()
-                .gap(px(8.))
-                .child(length.label())
-                .child(div().w(px(LENGTH_SLIDER_WIDTH)).child(slider.clone()))
-                .child(div().font_family(MONO).child(format!("{:.0}px", value.get().unwrap_or(length.sdk::<K>()))))
-        };
-        Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(18.))
-                .children(Length::ALL.into_iter().zip(self.length_sliders.iter().zip(&self.design.lengths)).map(slider))
-                .into_any_element(),
-        )
+        Some(self.lengths.view())
     }
 
     fn footnote(&self) -> Option<SharedString> {
@@ -769,7 +705,11 @@ mod tests {
             (Channel::Saturation, 1., "hsl(210°, 100%, 50%)"),
             (Channel::Lightness, 0.25, "hsl(210°, 100%, 25%)"),
         ] {
-            assert_eq!(hsl_text(channel.color(value)), text, "{channel:?} at {value}");
+            assert_eq!(
+                super::super::color_exposition_common::hsl_text(channel.color(value)),
+                text,
+                "{channel:?} at {value}"
+            );
         }
     }
 
@@ -847,6 +787,29 @@ mod tests {
         assert_eq!(drawn(cx), [80., 48., dial * 2.], "{id}: the overrides scale with the zoom");
         side.update(cx, |side, cx| side.zoom_to(1., cx));
         cx.run_until_parked();
+
+        // An arc's ends are round until Radius moves, then take its radius, at most half the band.
+        let end_radius = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|_, cx| {
+                let surface = side.read(cx).control_as::<RadialColorSurface<K>>().expect("a control");
+                surface.drawn_end_radius()
+            })
+        };
+        if K::WRAPS {
+            assert_eq!((sliders.len(), end_radius(cx)), (2, None), "{id} has no ends");
+        } else {
+            assert_eq!(end_radius(cx), Some(20.), "{id}: round ends on the 40px band");
+            let radius = &sliders[2];
+            assert_eq!(cx.update(|_, cx| radius.read(cx).range().end), 20., "Radius goes to half the band");
+            radius.update(cx, |_, cx| cx.emit(SliderEvent::Change { thumb_id: ThumbId::next(), value: 6. }));
+            cx.run_until_parked();
+            assert_eq!(end_radius(cx), Some(6.), "{id} draws the overridden radius");
+            sliders[0].update(cx, |_, cx| cx.emit(SliderEvent::Change { thumb_id: ThumbId::next(), value: 8. }));
+            cx.run_until_parked();
+            assert_eq!(end_radius(cx), Some(4.), "{id}: a thinner band caps the radius");
+            sliders[0].update(cx, |_, cx| cx.emit(SliderEvent::Change { thumb_id: ThumbId::next(), value: 40. }));
+            cx.run_until_parked();
+        }
 
         // Only the corner handle shows, and dragging it resizes the control square, to the dragged diameter.
         assert!(cx.debug_bounds("workshop-surface-resize-both").is_some(), "{id} has a corner handle");

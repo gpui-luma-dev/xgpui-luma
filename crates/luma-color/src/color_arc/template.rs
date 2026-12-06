@@ -64,7 +64,7 @@ impl ColorArcTemplate {
 }
 
 /// `context` with the geometry and edge `style` gives it, unless the builder set its own (a pixel size, a
-/// thickness or thumb size, a thickness by another size, an edge color).
+/// thickness or thumb size, a thickness by another size, an edge color, an end radius).
 fn resolved_context(context: &ColorArcTrackContext, style: &Resolved) -> ColorArcTrackContext {
     let root = style.root();
     let custom = matches!(context.size, Size::Size(_));
@@ -83,6 +83,7 @@ fn resolved_context(context: &ColorArcTrackContext, style: &Resolved) -> ColorAr
     } else {
         root.number("thumb_size")
     };
+    let end_radius = context.end_radius.unwrap_or_else(|| style.part(PartId::new("track")).number("radius"));
     let edge = style.part(PartId::new("edge"));
     let edge_color = context.border_color.or_else(|| edge.painted("border"));
     ColorArcTrackContext {
@@ -90,6 +91,7 @@ fn resolved_context(context: &ColorArcTrackContext, style: &Resolved) -> ColorAr
         arc_thickness: Some(arc_thickness.max(1.0)),
         arc_thickness_size: None,
         thumb_size: Some(thumb_size.max(1.0)),
+        end_radius: Some(end_radius.clamp(0.0, arc_thickness.max(1.0) * 0.5)),
         border_color: Some(edge_color.unwrap_or_else(gpui::transparent_black)),
         border_width: Some(if edge_color.is_some() {
             edge.number("border_width")

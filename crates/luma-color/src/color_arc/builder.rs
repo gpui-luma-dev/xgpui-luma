@@ -174,6 +174,13 @@ impl ColorArcBuilder {
         self
     }
 
+    /// The radius of the far corners of the band's ends in place of the `.lss` track `radius`: zero squares them,
+    /// half the thickness (or more) rounds them.
+    pub fn end_radius(mut self, radius: f32) -> Self {
+        self.track_context.end_radius = Some(radius.max(0.0));
+        self
+    }
+
     /// The edge's color in place of the `.lss` `edge` border.
     pub fn border_color(mut self, color: Hsla) -> Self {
         self.track_context.border_color = Some(color);

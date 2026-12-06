@@ -1,5 +1,5 @@
 use xgpui_luma::color::gpui_bridge;
-use super::common::{arc_contains_turn, turn_to_position};
+use super::common::{EndCap, arc_contains_turn, turn_to_position};
 use super::track_context::ColorArcTrackContext;
 use super::types::ColorArcDelegate;
 use crate::color_slider::color_spec::Hsv;
@@ -40,6 +40,7 @@ struct ArcCacheKey {
     border_b: u8,
     border_a: u8,
     border_width: u16,
+    end_radius: u16,
 }
 
 type ArcImageCache = Option<(Size<Pixels>, ArcCacheKey, Arc<Image>)>;
@@ -127,6 +128,7 @@ impl RasterArcDelegate {
             border_b: (border_rgb.b.clamp(0.0, 1.0) * 255.0).round() as u8,
             border_a: (border_color.a.clamp(0.0, 1.0) * 255.0).round() as u8,
             border_width: (border_width.clamp(0.0, 100.0) * 100.0).round() as u16,
+            end_radius: (context.end_radius_px().clamp(0.0, 100.0) * 100.0).round() as u16,
         }
     }
 
@@ -193,15 +195,17 @@ impl RasterArcDelegate {
         let end_turn = (start_turn + sweep_turns).rem_euclid(1.0);
         let has_caps = sweep_turns < 0.9999;
 
-        let border_cap_radius = arc_thickness * 0.5;
-        let border_track_radius = (outer_border_radius - border_cap_radius).max(0.0);
-        let border_start_center = cap_center(start_turn, border_track_radius, center_x, center_y);
-        let border_end_center = cap_center(end_turn, border_track_radius, center_x, center_y);
+        // The ends' far corners; the fill's sit inside the edge's, as the slider's track colors do.
+        let end_radius = context.end_radius_px() * cache_scale;
+        let center = (center_x, center_y);
+        let border_track_radius = (outer_border_radius - arc_thickness * 0.5).max(0.0);
+        let border_start = EndCap::new(center, border_track_radius, start_turn, false, arc_thickness, end_radius);
+        let border_end = EndCap::new(center, border_track_radius, end_turn, true, arc_thickness, end_radius);
 
-        let fill_cap_radius = fill_thickness * 0.5;
-        let fill_track_radius = (outer_fill_radius - fill_cap_radius).max(0.0);
-        let fill_start_center = cap_center(start_turn, fill_track_radius, center_x, center_y);
-        let fill_end_center = cap_center(end_turn, fill_track_radius, center_x, center_y);
+        let fill_radius = (end_radius - border_width).max(0.0);
+        let fill_track_radius = (outer_fill_radius - fill_thickness * 0.5).max(0.0);
+        let fill_start = EndCap::new(center, fill_track_radius, start_turn, false, fill_thickness, fill_radius);
+        let fill_end = EndCap::new(center, fill_track_radius, end_turn, true, fill_thickness, fill_radius);
 
         let border_rgb = gpui_bridge::preview_rgba(border_color);
         let border_r = border_rgb.r.clamp(0.0, 1.0);
@@ -231,10 +235,11 @@ impl RasterArcDelegate {
                         if fill_thickness > 0.0 {
                             let on_fill_band = on_arc && dist <= outer_fill_radius && dist >= inner_fill_radius;
 
-                            let start_fill_dist = point_distance(sample_x, sample_y, fill_start_center);
-                            let end_fill_dist = point_distance(sample_x, sample_y, fill_end_center);
-                            let on_start_fill_cap = has_caps && start_fill_dist <= fill_cap_radius;
-                            let on_end_fill_cap = has_caps && end_fill_dist <= fill_cap_radius;
+                            let sample = (sample_x, sample_y);
+                            let start_fill_dist = point_distance(sample_x, sample_y, fill_start.center);
+                            let end_fill_dist = point_distance(sample_x, sample_y, fill_end.center);
+                            let on_start_fill_cap = has_caps && fill_start.contains(sample);
+                            let on_end_fill_cap = has_caps && fill_end.contains(sample);
                             let on_fill_cap = on_start_fill_cap || on_end_fill_cap;
 
                             if on_fill_band || on_fill_cap {
@@ -259,13 +264,9 @@ impl RasterArcDelegate {
 
                         if sample_rgb.is_none() {
                             let on_border_band = on_arc && dist <= outer_border_radius && dist >= inner_border_radius;
-                            let on_border_cap = if has_caps {
-                                let start_border_dist = point_distance(sample_x, sample_y, border_start_center);
-                                let end_border_dist = point_distance(sample_x, sample_y, border_end_center);
-                                start_border_dist <= border_cap_radius || end_border_dist <= border_cap_radius
-                            } else {
-                                false
-                            };
+                            let sample = (sample_x, sample_y);
+                            let on_border_cap =
+                                has_caps && (border_start.contains(sample) || border_end.contains(sample));
 
                             if on_border_band || on_border_cap {
                                 sample_rgb = Some((border_r, border_g, border_b));
@@ -324,11 +325,6 @@ fn logical_position(reversed: bool, position: f32) -> f32 {
     }
 }
 
-fn cap_center(turn: f32, track_radius: f32, center_x: f32, center_y: f32) -> (f32, f32) {
-    let theta = (turn.rem_euclid(1.0) - 0.25) * TAU;
-    (center_x + track_radius * theta.cos(), center_y + track_radius * theta.sin())
-}
-
 fn point_distance(x: f32, y: f32, center: (f32, f32)) -> f32 {
     let dx = x - center.0;
     let dy = y - center.1;
@@ -337,4 +333,41 @@ fn point_distance(x: f32, y: f32, center: (f32, f32)) -> f32 {
 
 fn normalize_hue_degrees(hue: f32) -> f32 {
     hue.rem_euclid(360.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ColorArcTrackContext, ComponentSize, Pixmap, RasterArcDelegate};
+    use gpui::{px, size};
+
+    /// The raster arc's ends take the end radius: a square end fills its far corners, a round one doesn't, and
+    /// both reach half the band past the arc's start (#545).
+    #[test]
+    fn raster_ends_follow_the_end_radius() {
+        // A half circle from the top, clockwise; 20px band on a 100px dial, cached at 4×: the start's cap is left
+        // of the top, from x 200 back to 160, between y 0 and 80.
+        let alpha_at = |end_radius: f32, x: u32, y: u32| {
+            let context = ColorArcTrackContext {
+                start_degrees: 0.0,
+                sweep_degrees: 180.0,
+                arc_thickness: Some(20.0),
+                size: ComponentSize::Size(px(100.0)),
+                border_width: Some(0.0),
+                border_color: Some(gpui::transparent_black()),
+                end_radius: Some(end_radius),
+                ..Default::default()
+            };
+            let image = RasterArcDelegate::hue(1.0, 0.5)
+                .ensure_cache(&context, size(px(100.0), px(100.0)))
+                .expect("an arc image");
+            let pixmap = Pixmap::decode_png(image.bytes()).expect("a png");
+            pixmap.pixel(x, y).expect("in the image").alpha()
+        };
+        // (x, y) → filled when square, and when round?
+        for ((x, y), filled) in [((180, 40), [true, true]), ((163, 3), [true, false]), ((150, 40), [false, false])] {
+            for (radius, expected) in [0.0, 10.0].into_iter().zip(filled) {
+                assert_eq!(alpha_at(radius, x, y) > 0, expected, "({x}, {y}) at radius {radius}");
+            }
+        }
+    }
 }

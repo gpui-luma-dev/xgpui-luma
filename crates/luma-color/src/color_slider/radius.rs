@@ -47,11 +47,6 @@ pub fn inset_corner_radii(outer: Corners<Pixels>, border_width: Pixels) -> Corne
     }
 }
 
-/// Radius for fill/clip layers inside a bordered track shell.
-pub fn inner_track_corner_radius(outer: Pixels) -> Pixels {
-    inset_corner_radius(outer, TRACK_BORDER_WIDTH)
-}
-
 /// Radius for domain-track painting inside a bordered track shell.
 pub fn inner_track_paint_corner_radius(
     corner_radii: &CornersRefinement<AbsoluteLength>,
@@ -93,9 +88,9 @@ mod tests {
     }
 
     #[test]
-    fn inner_track_corner_radius_insets_for_border() {
-        assert_eq!(f32::from(inner_track_corner_radius(px(8.0))), 7.0);
-        assert_eq!(f32::from(inner_track_corner_radius(px(12.0))), 11.0);
+    fn inset_corner_radius_insets_for_the_border() {
+        assert_eq!(f32::from(inset_corner_radius(px(8.0), TRACK_BORDER_WIDTH)), 7.0);
+        assert_eq!(f32::from(inset_corner_radius(px(12.0), px(2.0))), 10.0);
     }
 
     #[test]

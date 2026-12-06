@@ -26,8 +26,9 @@ mod selection_surface;
 mod shadow_button;
 mod custom_button;
 mod color_field;
+mod length_overrides;
 mod radial_color_surface;
-mod color_slider;
+mod color_slider_surface;
 mod color_slider_revealed;
 mod color_multi_mixer;
 mod color_exposition_common;
@@ -71,7 +72,6 @@ enum Sample {
     Surface(Entity<surface_page::SurfacePage>),
     CustomButton(Entity<custom_button::CustomButtonControlExposition>),
     Field(Entity<color_field::ColorFieldExpositionLeftPane>),
-    Slider(Entity<color_slider::ColorSliderExpositionLeftPane>),
     Revealed(Entity<color_slider_revealed::ColorSliderRevealedPane>),
     Mixer(Entity<color_multi_mixer::ColorMultiMixerControlExposition>),
 }
@@ -83,7 +83,6 @@ impl Sample {
             Self::Surface(v) => v.clone().into(),
             Self::CustomButton(v) => v.clone().into(),
             Self::Field(v) => v.clone().into(),
-            Self::Slider(v) => v.clone().into(),
             Self::Revealed(v) => v.clone().into(),
             Self::Mixer(v) => v.clone().into(),
         }
@@ -95,7 +94,6 @@ impl Sample {
             Self::Surface(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
             Self::CustomButton(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
             Self::Field(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
-            Self::Slider(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
             Self::Revealed(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
             Self::Mixer(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
         }

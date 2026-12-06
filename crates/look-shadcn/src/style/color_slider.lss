@@ -1,0 +1,7 @@
+// Shadcn color slider. Layer: look. A border-colored track edge, a disabled wash in the card fill (the
+// background when the theme has no card color), and the ring color on a focused thumb.
+
+color_slider {
+  part track { border = css.border  :disabled { background = alpha(first(css.card, css.background), 0.45) } }
+  part thumb { :focused { border = first(css.ring, css.primary) } }
+}
