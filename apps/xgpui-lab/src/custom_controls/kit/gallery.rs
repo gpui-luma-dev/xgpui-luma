@@ -23,6 +23,8 @@ pub(crate) struct PageSpec {
     pub samples: Vec<Sample>,
     /// The card that starts active, if any.
     pub active: Option<usize>,
+    /// Whether each card's footer credits the designs the samples follow.
+    pub attributed: bool,
 }
 
 pub(crate) struct Gallery {
@@ -68,6 +70,7 @@ impl Gallery {
         )
         .heading(sample.name, sample.rung.label())
         .active(self.page.active == Some(index))
+        .attributed(self.page.attributed)
         .into_cell()
     }
 }
