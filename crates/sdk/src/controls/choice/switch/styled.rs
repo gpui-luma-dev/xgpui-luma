@@ -157,17 +157,15 @@ impl ChoiceData for SwitchData {
 
         let track = div().relative().child(track_visual);
         let track = if focus_ring_extent > 0.0 {
-            div()
-                .id("track-slot")
-                .relative()
-                .flex()
-                .items_center()
-                .justify_center()
-                .w(px(track_width + focus_ring_extent * 2.0))
-                .h(px(track_height + focus_ring_extent * 2.0))
-                .child(track)
-                .child(focus.overlay(focus_color, focused, track_radius, false))
-                .into_any_element()
+            // The slot is as long as the track needs (the `.lss` length is only its minimum), so a
+            // track grown to fit its content keeps the room it needs.
+            let slot = div().id("track-slot").relative().flex().items_center().justify_center();
+            let slot = if horizontal {
+                slot.min_w(px(track_width + focus_ring_extent * 2.0)).h(px(track_height + focus_ring_extent * 2.0))
+            } else {
+                slot.w(px(track_width + focus_ring_extent * 2.0)).min_h(px(track_height + focus_ring_extent * 2.0))
+            };
+            slot.child(track).child(focus.overlay(focus_color, focused, track_radius, false)).into_any_element()
         } else {
             track.into_any_element()
         };
@@ -200,7 +198,7 @@ impl ChoiceData for SwitchData {
 
 /// The track's content, in flow so it sizes the track: beside a zone that holds the thumb's room.
 ///
-/// Both states' content is laid out in the same cell and only the current one is shown, so the
+/// Both states' content is laid out in the same box and only the current one is shown, so the
 /// track is as long as the longer of the two and never changes length when the switch toggles.
 fn track_content_cell(
     shown: AnyElement,
@@ -209,13 +207,20 @@ fn track_content_cell(
     thumb_first: bool,
     horizontal: bool,
 ) -> Div {
-    let stacked = |content: AnyElement| div().col_start(1).row_start(1).child(content);
-    let cell = div()
-        .flex_grow(1.)
-        .flex()
-        .items_center()
-        .justify_center()
-        .child(div().grid().grid_cols(1).grid_rows(1).child(stacked(shown)).child(stacked(hidden).opacity(0.0)));
+    // Both contents in one box, so it is as long as the longer. The hidden one has no thickness (and
+    // no opacity), so it adds length only. (A one-cell grid would do this for icons of a fixed size, but
+    // gives text no width.)
+    let stack = if horizontal {
+        div()
+            .flex()
+            .flex_col()
+            .items_center()
+            .child(shown)
+            .child(div().h(px(0.)).opacity(0.0).child(hidden))
+    } else {
+        div().flex().items_center().child(shown).child(div().w(px(0.)).opacity(0.0).child(hidden))
+    };
+    let cell = div().flex_grow(1.).flex().items_center().justify_center().child(stack);
     let zone = if horizontal {
         div().flex_none().w(px(thumb_zone))
     } else {
