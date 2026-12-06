@@ -11,7 +11,6 @@ use xgpui_luma_color::color_ring::{
 };
 use xgpui_luma_color::color_slider::color_spec::{Hsl, Hsv};
 use xgpui_luma_color::color_slider::ColorSpecification;
-use xgpui_luma_color::style::Size;
 use xgpui_luma::controls::slider::{SliderControl, SliderEvent};
 use xgpui_luma::{vstack, wrappanel};
 use xgpui_luma_look_shadcn::prelude::*;
@@ -278,9 +277,7 @@ impl ColorRingControlExposition {
         let hsl = Hsl::from_hsla(hsla_color);
 
         let color_ring = RingDemo::spawn(
-            ColorRingBuilder::hue("controls-doc-color-ring", hsl.h, hsl.s, hsl.l)
-                .size(Size::Medium)
-                .allow_inner_target(true),
+            ColorRingBuilder::hue("controls-doc-color-ring", hsl.h, hsl.s, hsl.l).allow_inner_target(true),
             cx,
         );
         let color_ring_vector = RingDemo::spawn(
@@ -290,8 +287,7 @@ impl ColorRingControlExposition {
                 hsl.s,
                 hsl.l,
                 ColorRingRenderer::Vector,
-            )
-            .size(Size::Medium),
+            ),
             cx,
         );
         let color_ring_raster = RingDemo::spawn(
@@ -301,8 +297,7 @@ impl ColorRingControlExposition {
                 hsl.s,
                 hsl.l,
                 ColorRingRenderer::Raster,
-            )
-            .size(Size::Medium),
+            ),
             cx,
         );
         let ring_saturation = RingDemo::spawn(
@@ -312,13 +307,11 @@ impl ColorRingControlExposition {
                 hsl.h,
                 hsv_value_for_saturation_ring(hsl),
             )
-            .size(Size::Medium)
             .allow_inner_target(true),
             cx,
         );
         let ring_lightness = RingDemo::spawn(
             ColorRingBuilder::lightness("controls-doc-color-ring-lightness", hsl.l, hsl.h, hsl.s)
-                .size(Size::Medium)
                 .allow_inner_target(true),
             cx,
         );

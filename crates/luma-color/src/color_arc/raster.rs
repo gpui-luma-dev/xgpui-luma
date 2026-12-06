@@ -3,7 +3,6 @@ use super::common::{EndCap, arc_contains_turn, turn_to_position};
 use super::track_context::ColorArcTrackContext;
 use super::types::ColorArcDelegate;
 use crate::color_slider::color_spec::Hsv;
-use crate::style::Size as ComponentSize;
 use gpui::*;
 use std::sync::Mutex;
 use std::f32::consts::TAU;
@@ -88,21 +87,14 @@ impl RasterArcDelegate {
         }
     }
 
-    fn cache_scale(size: ComponentSize) -> f32 {
-        match size {
-            ComponentSize::XSmall | ComponentSize::Small => 4.0,
-            ComponentSize::Medium => 3.0,
-            ComponentSize::Large => 2.0,
-            ComponentSize::Size(px) => {
-                let size = px.as_f32();
-                if size <= 180.0 {
-                    4.0
-                } else if size <= 260.0 {
-                    3.0
-                } else {
-                    2.0
-                }
-            }
+    /// The scale the dial's image is cached at: finer for a smaller dial.
+    fn cache_scale(dial_size: f32) -> f32 {
+        if dial_size <= 180.0 {
+            4.0
+        } else if dial_size <= 260.0 {
+            3.0
+        } else {
+            2.0
         }
     }
 
@@ -164,7 +156,7 @@ impl RasterArcDelegate {
             return None;
         }
 
-        let cache_scale = Self::cache_scale(context.size);
+        let cache_scale = Self::cache_scale(context.dial_size_px());
         let width = (image_size.width.as_f32() * cache_scale).round() as u32;
         let height = (image_size.height.as_f32() * cache_scale).round() as u32;
         if width == 0 || height == 0 {
@@ -337,7 +329,7 @@ fn normalize_hue_degrees(hue: f32) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{ColorArcTrackContext, ComponentSize, Pixmap, RasterArcDelegate};
+    use super::{ColorArcTrackContext, Pixmap, RasterArcDelegate};
     use gpui::{px, size};
 
     /// The raster arc's ends take the end radius: a square end fills its far corners, a round one doesn't, and
@@ -351,7 +343,7 @@ mod tests {
                 start_degrees: 0.0,
                 sweep_degrees: 180.0,
                 arc_thickness: Some(20.0),
-                size: ComponentSize::Size(px(100.0)),
+                dial_size: Some(100.0),
                 border_width: Some(0.0),
                 border_color: Some(gpui::transparent_black()),
                 end_radius: Some(end_radius),

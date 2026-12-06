@@ -5,7 +5,6 @@ use gpui::{AppContext, Entity, Hsla, SharedString};
 use xgpui_luma::controls::slider::{SliderBuilder, SliderControl, SliderInputStrategy, new as new_slider};
 use xgpui_luma::infra::value::{ControlRange, value_from_input};
 use xgpui_luma::style::StyleBinding;
-use crate::style::Size;
 
 use super::delegates::{HueArcDelegate, LightnessArcDelegate, SaturationArcDelegate};
 use super::domain_renderer::ColorArcDomainRenderer;
@@ -142,18 +141,14 @@ impl ColorArcBuilder {
         self
     }
 
-    pub fn size(mut self, size: impl Into<Size>) -> Self {
-        self.track_context.size = size.into();
+    /// The dial's diameter in pixels, in place of the `.lss` `dial_size`.
+    pub fn dial_size(mut self, size: f32) -> Self {
+        self.track_context.dial_size = Some(size.max(1.0));
         self
     }
 
     pub fn arc_thickness(mut self, thickness: f32) -> Self {
         self.track_context.arc_thickness = Some(thickness.max(1.0));
-        self
-    }
-
-    pub fn arc_thickness_size(mut self, size: impl Into<Size>) -> Self {
-        self.track_context.arc_thickness_size = Some(size.into());
         self
     }
 

@@ -6,7 +6,7 @@ use xgpui_luma::style::{PartRead, StyleBinding, StyleStates};
 use xgpui_luma::theme::InteractionState;
 
 use crate::color_slider::color_thumb::styled_radial_thumb;
-use crate::style::{Size, color_control_style, sized};
+use crate::style::color_control_style;
 use xgpui_luma::controls::slider::{
     SliderRenderModel, SliderTemplate, SliderTemplateHandlers, ThumbId, attach_radial_interaction, display_position,
     render_domain_track_layer, track_bounds_canvas,
@@ -56,42 +56,31 @@ pub fn color_arc_template(config: Arc<RwLock<ColorArcTemplateConfig>>) -> Arc<dy
 }
 
 impl ColorArcTemplate {
-    /// The arc's `.lss`, with the builder's named size as its `size` attribute.
-    fn binding(&self, size: Size) -> StyleBinding {
+    /// The arc's `.lss`.
+    fn binding(&self) -> StyleBinding {
         let style = self.config.read().expect("color arc template config").style.clone();
-        sized(style.unwrap_or_else(|| color_control_style(COLOR_ARC_STYLE)), size)
+        style.unwrap_or_else(|| color_control_style(COLOR_ARC_STYLE))
     }
 }
 
-/// `context` with the geometry and edge `style` gives it, unless the builder set its own (a pixel size, a
-/// thickness or thumb size, a thickness by another size, an edge color, an end radius).
+/// `context` with the geometry and edge `style` gives it, unless the builder set its own (a dial, thickness or
+/// thumb size, an edge color, an end radius).
 fn resolved_context(context: &ColorArcTrackContext, style: &Resolved) -> ColorArcTrackContext {
     let root = style.root();
-    let custom = matches!(context.size, Size::Size(_));
-    let size = if custom {
-        context.size
-    } else {
-        Size::Size(px(root.number("dial_size")))
-    };
-    let arc_thickness = if custom || context.arc_thickness.is_some() || context.arc_thickness_size.is_some() {
-        context.arc_thickness_px()
-    } else {
-        root.number("arc_thickness")
-    };
-    let thumb_size = if custom || context.thumb_size.is_some() {
-        context.thumb_size_px()
-    } else {
-        root.number("thumb_size")
-    };
+    let length = |own: Option<f32>, name: &str| own.unwrap_or_else(|| root.number(name)).max(1.0);
+    let (dial_size, arc_thickness, thumb_size) = (
+        length(context.dial_size, "dial_size"),
+        length(context.arc_thickness, "arc_thickness"),
+        length(context.thumb_size, "thumb_size"),
+    );
     let end_radius = context.end_radius.unwrap_or_else(|| style.part(PartId::new("track")).number("radius"));
     let edge = style.part(PartId::new("edge"));
     let edge_color = context.border_color.or_else(|| edge.painted("border"));
     ColorArcTrackContext {
-        size,
-        arc_thickness: Some(arc_thickness.max(1.0)),
-        arc_thickness_size: None,
-        thumb_size: Some(thumb_size.max(1.0)),
-        end_radius: Some(end_radius.clamp(0.0, arc_thickness.max(1.0) * 0.5)),
+        dial_size: Some(dial_size),
+        arc_thickness: Some(arc_thickness),
+        thumb_size: Some(thumb_size),
+        end_radius: Some(end_radius.clamp(0.0, arc_thickness * 0.5)),
         border_color: Some(edge_color.unwrap_or_else(gpui::transparent_black)),
         border_width: Some(if edge_color.is_some() {
             edge.number("border_width")
@@ -104,8 +93,7 @@ fn resolved_context(context: &ColorArcTrackContext, style: &Resolved) -> ColorAr
 
 impl SliderTemplate for ColorArcTemplate {
     fn resolve_style(&self, state: InteractionState) -> Arc<Resolved> {
-        let size = self.config.read().expect("color arc template config").context.size;
-        self.binding(size).resolve_states(StyleStates::new(state), 1.0)
+        self.binding().resolve_states(StyleStates::new(state), 1.0)
     }
 
     fn render(

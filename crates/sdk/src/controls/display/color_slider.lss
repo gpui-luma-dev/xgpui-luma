@@ -1,17 +1,13 @@
 // SDK color slider. Layer: sdk. Read by the color slider template (`xgpui-luma-color`,
 // `color_slider/template.rs`): its track thickness and thumb size, the track's edge, the blocked-range
-// overlay, the track's end radius, a disabled wash over the track, and the thumb's rings. The builder's track size picks
-// `size sm|lg` (medium is the base); a builder's own thumb size or
-// corner radius wins over `thumb_size` or the track's `radius`.
+// overlay, the track's end radius, a disabled wash over the track, and the thumb's rings. A builder's own track
+// thickness, thumb size or corner radius wins over `track_thickness`, `thumb_size` or the track's `radius`.
 
 /// A color channel picked by dragging a thumb along a track.
 color_slider {
   /// The track's thickness across the slider, and the thumb's size.
   track_thickness: length = exact(24)
   thumb_size: length = exact(20)
-  size xs { track_thickness = exact(4)   thumb_size = exact(10) }
-  size sm { track_thickness = exact(14)  thumb_size = exact(12) }
-  size lg { track_thickness = exact(34)  thumb_size = exact(30) }
 
   /// The track's edge, its ends' radius (round by default), and its wash while disabled.
   part track {

@@ -30,15 +30,12 @@ mod tests {
     use crate::style::fixture;
     use crate::style::lss::{PartId, Theme, Value};
 
-    /// `control`'s geometry in each size (none, `xs`, `sm`, `lg`): a dial wider than two bands, and a thumb.
+    /// `control`'s geometry: a dial wider than two bands, and a thumb.
     fn assert_radial_geometry(theme: &Theme, control: &str, thickness: &str) {
-        for size in [None, Some("xs"), Some("sm"), Some("lg")] {
-            let attrs: Vec<(&str, &str)> = size.map(|s| ("size", s)).into_iter().collect();
-            let resolved = theme.resolve(&theme.key_named(control, &attrs, &[]).expect("a size key"));
-            let length = |name| resolved.root().value(name).and_then(Value::as_number).unwrap_or(0.0);
-            let (dial, band, thumb) = (length("dial_size"), length(thickness), length("thumb_size"));
-            assert!(dial > 2.0 * band && band > 0.0 && thumb > 0.0, "{control} {size:?}: {dial} {band} {thumb}");
-        }
+        let resolved = theme.resolve(&theme.key_named(control, &[], &[]).expect("a key"));
+        let length = |name| resolved.root().value(name).and_then(Value::as_number).unwrap_or(0.0);
+        let (dial, band, thumb) = (length("dial_size"), length(thickness), length("thumb_size"));
+        assert!(dial > 2.0 * band && band > 0.0 && thumb > 0.0, "{control}: {dial} {band} {thumb}");
     }
 
     /// `control`'s thumb: its outer ring thickens under the pointer and while dragged (which, with `lifts`, also
@@ -74,7 +71,7 @@ mod tests {
 
     /// `color_ring`: both edges read the border token at the border width; disabled washes the ring with a
     /// translucent panel and leaves the center unpainted; at rest neither paints. The thumb's two rings are
-    /// colors that answer hover, press and focus, and each size gives the dial, ring and thumb lengths (#545).
+    /// colors that answer hover, press and focus, and the dial, ring and thumb lengths are set (#545).
     #[test]
     fn color_ring_reads_border_and_panel_tokens() {
         for theme in fixture::themes() {
@@ -97,7 +94,7 @@ mod tests {
     }
 
     /// `color_arc`: the edge reads the border token; disabled fades the arc's band and nothing else paints a
-    /// fill; the thumb answers hover, press and focus; each size gives the dial, arc and thumb lengths, and round
+    /// fill; the thumb answers hover, press and focus; the dial, arc and thumb lengths are set, and round
     /// ends (#545).
     #[test]
     fn color_arc_reads_border_token_and_fades_the_band_when_disabled() {
@@ -112,13 +109,10 @@ mod tests {
             assert_eq!(color(&theme, "color_arc", &["disabled"], "track", "background"), None, "no wash fill");
             assert_thumb_states(&theme, "color_arc", true);
             assert_radial_geometry(&theme, "color_arc", "arc_thickness");
-            for size in [None, Some("xs"), Some("sm"), Some("lg")] {
-                let attrs: Vec<(&str, &str)> = size.map(|s| ("size", s)).into_iter().collect();
-                let resolved = theme.resolve(&theme.key_named("color_arc", &attrs, &[]).expect("a size key"));
-                let thickness = resolved.root().value("arc_thickness").and_then(Value::as_number);
-                let radius = resolved.part(PartId::new("track")).value("radius").and_then(Value::as_number);
-                assert_eq!(radius, thickness.map(|t| t / 2.0), "color_arc {size:?}: round ends");
-            }
+            let resolved = theme.resolve(&theme.key_named("color_arc", &[], &[]).expect("a key"));
+            let thickness = resolved.root().value("arc_thickness").and_then(Value::as_number);
+            let radius = resolved.part(PartId::new("track")).value("radius").and_then(Value::as_number);
+            assert_eq!(radius, thickness.map(|t| t / 2.0), "color_arc: round ends");
         }
     }
 
@@ -145,7 +139,7 @@ mod tests {
 
     /// `color_slider`: the track's edge reads the border token, disabled washes the track with a translucent panel
     /// (nothing at rest), the blocked ranges read the disabled foreground, the thumb answers hover, press and focus
-    /// (the slider's active thumb lifts itself), and each size gives a track with round ends and a thumb (#545).
+    /// (the slider's active thumb lifts itself), and the track has round ends and a thumb (#545).
     #[test]
     fn color_slider_reads_border_disabled_and_focus_tokens() {
         for theme in fixture::themes() {
@@ -164,14 +158,11 @@ mod tests {
             assert!(wash.alpha > 0.0 && wash.alpha < panel.alpha, "the wash is translucent: {wash:?}");
             assert_eq!(color(&theme, "color_slider", &[], "track", "background"), None, "no wash at rest");
             assert_thumb_states(&theme, "color_slider", false);
-            for size in [None, Some("xs"), Some("sm"), Some("lg")] {
-                let attrs: Vec<(&str, &str)> = size.map(|s| ("size", s)).into_iter().collect();
-                let resolved = theme.resolve(&theme.key_named("color_slider", &attrs, &[]).expect("a size key"));
-                let length = |name| resolved.root().value(name).and_then(Value::as_number).unwrap_or(0.0);
-                assert!(length("track_thickness") > 0.0 && length("thumb_size") > 0.0, "color_slider {size:?}");
-                let radius = resolved.part(PartId::new("track")).value("radius").and_then(Value::as_number);
-                assert_eq!(radius, Some(length("track_thickness") / 2.0), "color_slider {size:?}: round ends");
-            }
+            let resolved = theme.resolve(&theme.key_named("color_slider", &[], &[]).expect("a key"));
+            let length = |name| resolved.root().value(name).and_then(Value::as_number).unwrap_or(0.0);
+            assert!(length("track_thickness") > 0.0 && length("thumb_size") > 0.0, "color_slider");
+            let radius = resolved.part(PartId::new("track")).value("radius").and_then(Value::as_number);
+            assert_eq!(radius, Some(length("track_thickness") / 2.0), "color_slider: round ends");
         }
     }
 }

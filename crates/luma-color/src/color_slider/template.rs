@@ -11,7 +11,6 @@ use xgpui_luma::controls::slider::{
     SliderThumbValue, ThumbId, TrackSegment, TrackSegmentKind, attach_linear_interaction, attach_thumb_drag,
     track_bounds_canvas, display_position, render_domain_track_layer, segment_corner_radii, segment_display_span,
 };
-use crate::size::ColorControlSize;
 
 use super::color_thumb::{ColorThumb, ThumbAxis, ThumbShape};
 use super::radius::{inset_corner_radii, inset_corner_radius, resolve_track_corner_radii};
@@ -20,13 +19,13 @@ use super::types::{ThumbConfig, ThumbPosition, ThumbSize, sizing};
 /// The `.lss` control the slider's sizes and chrome come from (#545).
 pub const COLOR_SLIDER_STYLE: &str = "color_slider";
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct ColorSliderTemplateConfig {
     pub thumb: ThumbConfig,
     pub thumb_painter: Option<Arc<dyn Fn(f32) -> Option<super::color_thumb::ColorThumbPainter> + Send + Sync>>,
     pub corner_radii: CornersRefinement<gpui::AbsoluteLength>,
-    /// The track size, as the `.lss` `size` attribute (`sm`, `lg`; medium is the base).
-    pub size: ColorControlSize,
+    /// The track's thickness in place of the `.lss` `track_thickness`.
+    pub track_thickness: Option<f32>,
     /// Where the slider's `.lss` comes from; `None` reads the active look's theme (or the SDK alone).
     pub style: Option<StyleBinding>,
     /// The slider's renderer, which paints the colors inside the track with the track's resolved end radius.
@@ -38,21 +37,8 @@ impl std::fmt::Debug for ColorSliderTemplateConfig {
         f.debug_struct("ColorSliderTemplateConfig")
             .field("thumb", &self.thumb)
             .field("corner_radii", &self.corner_radii)
-            .field("size", &self.size)
+            .field("track_thickness", &self.track_thickness)
             .finish_non_exhaustive()
-    }
-}
-
-impl Default for ColorSliderTemplateConfig {
-    fn default() -> Self {
-        Self {
-            thumb: ThumbConfig::default(),
-            thumb_painter: None,
-            corner_radii: CornersRefinement::default(),
-            size: ColorControlSize::Medium,
-            style: None,
-            renderer: None,
-        }
     }
 }
 
@@ -83,15 +69,10 @@ pub fn color_slider_template(config: Arc<RwLock<ColorSliderTemplateConfig>>) -> 
 }
 
 impl ColorSliderTemplate {
-    /// The slider's `.lss`, with its track size as the `size` attribute.
+    /// The slider's `.lss`.
     fn binding(&self) -> StyleBinding {
         let config = self.config.read().expect("color slider template config");
-        let binding = config.style.clone().unwrap_or_else(|| color_control_style(COLOR_SLIDER_STYLE));
-        match config.size {
-            ColorControlSize::Small => binding.attr("size", "sm"),
-            ColorControlSize::Medium => binding,
-            ColorControlSize::Large => binding.attr("size", "lg"),
-        }
+        config.style.clone().unwrap_or_else(|| color_control_style(COLOR_SLIDER_STYLE))
     }
 }
 
@@ -113,7 +94,7 @@ impl SliderTemplate for ColorSliderTemplate {
         let style = self.resolve_style(InteractionState { disabled: !model.enabled, ..model.state });
         let root_style = style.root();
         let track_part = style.part(PartId::new("track"));
-        let track_thickness = root_style.number("track_thickness").max(1.0);
+        let track_thickness = config.track_thickness.unwrap_or_else(|| root_style.number("track_thickness")).max(1.0);
         let thumb_size =
             config.thumb.size.map(thumb_size_px).unwrap_or_else(|| root_style.number("thumb_size")).max(1.0);
         let (border_width, border_color) = (px(track_part.number("border_width")), track_part.color("border"));

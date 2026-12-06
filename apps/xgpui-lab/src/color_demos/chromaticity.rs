@@ -168,7 +168,8 @@ impl ChromaticityLab {
             .horizontal()
             .range(0. ..1.)
             .step(0.001)
-            .size(xgpui_luma_color::ColorControlSize::Small)
+            .track_thickness(14.0)
+            .thumb_small()
             .thumb_small();
             slider_tracks.push(builder.domain_renderer());
             let slider = builder.spawn(cx);

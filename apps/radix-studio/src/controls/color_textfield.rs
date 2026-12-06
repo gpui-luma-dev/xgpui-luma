@@ -1,5 +1,4 @@
 use xgpui_color::GamutMapping;
-use xgpui_luma_color::ColorControlSize;
 use xgpui_luma::controls::textfield::TextFieldEventExt;
 use xgpui_luma::controls::slider::SliderEventExt;
 use crate::color_hex::format_hex;
@@ -80,7 +79,8 @@ impl ColorTextField {
                 .rounded(px(0.0))
         });
         let hue_builder = ColorSliderBuilder::hue(format!("{id}-picker-hue"), hsv.h)
-            .size(ColorControlSize::Small)
+            .track_thickness(14.0)
+            .thumb_small()
             .thumb_medium()
             .edge_to_edge();
         let hue_slider = hue_builder.spawn(cx);

@@ -190,9 +190,9 @@ impl ColorSliderBuilder {
         self
     }
 
-    /// Track thickness for this slider (`Small`, `Medium`, or `Large`).
-    pub fn size(self, size: crate::ColorControlSize) -> Self {
-        self.template_config.write().expect("color slider template config").size = size;
+    /// The track's thickness in pixels, in place of the `.lss` `track_thickness`.
+    pub fn track_thickness(self, thickness: f32) -> Self {
+        self.template_config.write().expect("color slider template config").track_thickness = Some(thickness.max(1.0));
         self
     }
 

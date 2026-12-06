@@ -1,7 +1,7 @@
 // SDK color arc. Layer: sdk. Read by the color arc template (`xgpui-luma-color`, `color_arc/template.rs`):
 // its geometry, the edge its renderers outline the arc with (band and ends), its ends' radius, a ringed thumb,
-// and a disabled fade of the arc. The builder's named sizes pick `size xs|sm|lg` (medium is the base); a
-// builder's own pixel size, thickness, thumb size, edge color or end radius wins over these.
+// and a disabled fade of the arc. A builder's own dial size, thickness, thumb size, edge color or end radius wins
+// over these.
 
 /// A color channel picked by dragging a thumb along an arc.
 color_arc {
@@ -9,9 +9,6 @@ color_arc {
   dial_size: length = exact(220)
   arc_thickness: length = exact(20)
   thumb_size: length = exact(16)
-  size xs { dial_size = exact(140)  arc_thickness = exact(7)   thumb_size = exact(12) }
-  size sm { dial_size = exact(180)  arc_thickness = exact(14)  thumb_size = exact(12) }
-  size lg { dial_size = exact(280)  arc_thickness = exact(28)  thumb_size = exact(20) }
 
   /// The outline around the arc's band and ends, drawn with its colors.
   part edge {

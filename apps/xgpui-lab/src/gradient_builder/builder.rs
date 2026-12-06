@@ -227,7 +227,8 @@ impl GradientBuilder {
             allow_overlap: false,
         })
         .thumb_values([(0.0, Some(start)), (0.5, Some(middle)), (1.0, Some(end))])
-        .size(xgpui_luma_color::ColorControlSize::Small)
+        .track_thickness(14.0)
+        .thumb_small()
         .thumb_medium()
         .theme_is_dark(theme_is_dark);
         let domain_renderer = slider_builder.domain_renderer();

@@ -10,7 +10,6 @@ use xgpui_luma_color::color_slider::color_spec::Hsv;
 use xgpui_luma_color::color_slider::{AlphaDelegate, ColorSliderBuilder, ColorSliderDomainRenderer, primary_slider_value};
 use xgpui_luma_color::composition::ColorCompositionSync;
 use xgpui_luma::controls::slider::{SliderControl, SliderEvent};
-use xgpui_luma_color::ColorControlSize;
 use crate::theme::Look;
 
 use super::color_exposition_common::{
@@ -113,12 +112,14 @@ impl ColorPickerDemo {
                 .vector()
         });
         let hue_slider = ColorSliderBuilder::hue("controls-doc-color-picker-hue", hsv.h)
-            .size(ColorControlSize::Small)
+            .track_thickness(14.0)
+            .thumb_small()
             .thumb_medium()
             .edge_to_edge()
             .spawn(cx);
         let alpha_builder = ColorSliderBuilder::alpha("controls-doc-color-picker-alpha", hsv.a, hsv)
-            .size(ColorControlSize::Small)
+            .track_thickness(14.0)
+            .thumb_small()
             .thumb_medium()
             .edge_to_edge();
         let alpha_domain = alpha_builder.domain_renderer();

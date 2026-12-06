@@ -29,9 +29,8 @@ impl ColorArcDomainRenderer {
     /// keeping the rest of the context.
     pub fn set_geometry(&self, resolved: &ColorArcTrackContext) {
         self.inner.with_context_mut(|context| {
-            context.size = resolved.size;
+            context.dial_size = resolved.dial_size;
             context.arc_thickness = resolved.arc_thickness;
-            context.arc_thickness_size = resolved.arc_thickness_size;
             context.thumb_size = resolved.thumb_size;
             context.border_color = resolved.border_color;
             context.border_width = resolved.border_width;

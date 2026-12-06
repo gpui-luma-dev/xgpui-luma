@@ -9,7 +9,6 @@ use xgpui_luma_color::color_arc::{
     LightnessArcDelegate, RasterArcDelegate, SaturationArcDelegate, refresh_color_arc, update_arc_delegate,
 };
 use xgpui_luma_color::color_slider::color_spec::Hsv;
-use xgpui_luma_color::style::Size;
 use xgpui_luma::controls::slider::{SliderControl, SliderEvent};
 use xgpui_luma_look_shadcn::prelude::*;
 use xgpui_luma_look_shadcn::ShadcnLook;
@@ -295,21 +294,18 @@ impl ColorArcControlExposition {
 
         let hue_arc = ArcDemo::spawn(
             ColorArcBuilder::hue("controls-doc-color-arc-hue", hsv.h, hsv.s, lightness)
-                .size(Size::Medium)
                 .start_degrees(-45.0)
                 .sweep_degrees(270.0),
             cx,
         );
         let saturation_arc = ArcDemo::spawn(
             ColorArcBuilder::saturation("controls-doc-color-arc-saturation", hsv.s, hsv.h, hsv.v)
-                .size(Size::Medium)
                 .start_degrees(-45.0)
                 .sweep_degrees(270.0),
             cx,
         );
         let lightness_arc = ArcDemo::spawn(
             ColorArcBuilder::lightness("controls-doc-color-arc-lightness", lightness, hsv.h, hsv.s)
-                .size(Size::Medium)
                 .start_degrees(-45.0)
                 .sweep_degrees(270.0),
             cx,
@@ -322,7 +318,6 @@ impl ColorArcControlExposition {
                 lightness,
                 ColorArcRenderer::Vector,
             )
-            .size(Size::Medium)
             .start_degrees(0.0)
             .sweep_degrees(180.0),
             cx,
@@ -335,23 +330,20 @@ impl ColorArcControlExposition {
                 lightness,
                 ColorArcRenderer::Raster,
             )
-            .size(Size::Medium)
             .start_degrees(0.0)
             .sweep_degrees(180.0),
             cx,
         );
         let thickness_small_arc = ArcDemo::spawn(
             ColorArcBuilder::hue("controls-doc-color-arc-thickness-small", hsv.h, hsv.s, lightness)
-                .size(Size::Medium)
-                .arc_thickness_size(Size::Small)
+                .arc_thickness(14.0)
                 .start_degrees(0.0)
                 .sweep_degrees(180.0),
             cx,
         );
         let thickness_large_arc = ArcDemo::spawn(
             ColorArcBuilder::hue("controls-doc-color-arc-thickness-large", hsv.h, hsv.s, lightness)
-                .size(Size::Medium)
-                .arc_thickness_size(Size::Large)
+                .arc_thickness(28.0)
                 .start_degrees(0.0)
                 .sweep_degrees(180.0),
             cx,

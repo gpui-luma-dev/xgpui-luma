@@ -3,7 +3,6 @@ use super::track_context::ColorArcTrackContext;
 use super::types::ColorArcDelegate;
 use crate::color_slider::color_spec::Hsv;
 use crate::shape::{Arc, ArcData};
-use crate::style::Size;
 use gpui::*;
 use std::f32::consts::TAU;
 
@@ -11,23 +10,19 @@ fn normalize_hue_degrees(hue: f32) -> f32 {
     hue.rem_euclid(360.0)
 }
 
-fn segment_count(size: Size, sweep_turns: f32) -> usize {
-    let full_ring_segments = match size {
-        Size::XSmall | Size::Small => 180,
-        Size::Medium => 360,
-        Size::Large => 720,
-        Size::Size(px) => {
-            if px.as_f32() < 220.0 {
-                180
-            } else if px.as_f32() < 280.0 {
-                360
-            } else {
-                720
-            }
-        }
-    };
+/// How many segments a full turn of a dial `dial_size` pixels wide is drawn in.
+fn full_ring_segments(dial_size: f32) -> usize {
+    if dial_size < 220.0 {
+        180
+    } else if dial_size < 280.0 {
+        360
+    } else {
+        720
+    }
+}
 
-    ((full_ring_segments as f32 * sweep_turns).round() as usize).max(2)
+fn segment_count(dial_size: f32, sweep_turns: f32) -> usize {
+    ((full_ring_segments(dial_size) as f32 * sweep_turns).round() as usize).max(2)
 }
 
 fn logical_position(reversed: bool, position: f32) -> f32 {
@@ -198,7 +193,7 @@ impl ColorArcDelegate for HueArcDelegate {
     fn paint_domain_track(&self, context: &ColorArcTrackContext, bounds: Bounds<Pixels>, window: &mut Window) {
         let saturation = self.saturation.clamp(0.0, 1.0);
         let lightness = self.lightness.clamp(0.0, 1.0);
-        let segments = segment_count(context.size, context.sweep_turns());
+        let segments = segment_count(context.dial_size_px(), context.sweep_turns());
         paint_vector_arc_spectrum(context, bounds, window, segments, |logical| {
             hsla(logical, saturation, lightness, 1.0)
         });
@@ -219,7 +214,7 @@ impl ColorArcDelegate for SaturationArcDelegate {
     fn paint_domain_track(&self, context: &ColorArcTrackContext, bounds: Bounds<Pixels>, window: &mut Window) {
         let hue = normalize_hue_degrees(self.hue);
         let hsv_value = self.hsv_value.clamp(0.0, 1.0);
-        let segments = segment_count(context.size, context.sweep_turns());
+        let segments = segment_count(context.dial_size_px(), context.sweep_turns());
         paint_vector_arc_spectrum(context, bounds, window, segments, |logical| {
             Hsv { h: hue, s: logical, v: hsv_value, a: 1.0 }.to_hsla_ext()
         });
@@ -245,7 +240,7 @@ impl ColorArcDelegate for LightnessArcDelegate {
     fn paint_domain_track(&self, context: &ColorArcTrackContext, bounds: Bounds<Pixels>, window: &mut Window) {
         let hue = normalize_hue_degrees(self.hue) / 360.0;
         let saturation = self.saturation.clamp(0.0, 1.0);
-        let segments = segment_count(context.size, context.sweep_turns());
+        let segments = segment_count(context.dial_size_px(), context.sweep_turns());
         paint_vector_arc_spectrum(context, bounds, window, segments, |logical| hsla(hue, saturation, logical, 1.0));
     }
 

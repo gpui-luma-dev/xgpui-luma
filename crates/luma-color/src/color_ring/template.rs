@@ -6,7 +6,7 @@ use xgpui_luma::style::{PartRead, StyleBinding, StyleStates};
 use xgpui_luma::theme::InteractionState;
 
 use crate::color_slider::color_thumb::styled_radial_thumb;
-use crate::style::{color_control_style, sized};
+use crate::style::color_control_style;
 use xgpui_luma::controls::slider::{
     SliderRenderModel, SliderTemplate, SliderTemplateHandlers, ThumbId, attach_radial_interaction, display_position,
     render_domain_track_layer, track_bounds_canvas,
@@ -14,7 +14,6 @@ use xgpui_luma::controls::slider::{
 
 use super::domain_renderer::ColorRingDomainRenderer;
 use super::track_context::ColorRingTrackContext;
-use crate::style::Size;
 
 /// The `.lss` control the ring's chrome comes from (#545).
 pub const COLOR_RING_STYLE: &str = "color_ring";
@@ -52,38 +51,22 @@ pub fn color_ring_template(config: Arc<RwLock<ColorRingTemplateConfig>>) -> Arc<
 }
 
 impl ColorRingTemplate {
-    /// The ring's `.lss`, with the builder's named size as its `size` attribute (medium is the base).
-    fn binding(&self, size: Size) -> StyleBinding {
+    /// The ring's `.lss`.
+    fn binding(&self) -> StyleBinding {
         let style = self.config.read().expect("color ring template config").style.clone();
-        sized(style.unwrap_or_else(|| color_control_style(COLOR_RING_STYLE)), size)
+        style.unwrap_or_else(|| color_control_style(COLOR_RING_STYLE))
     }
 }
 
-/// `context` with the geometry `style` gives it: the dial, ring thickness and thumb size, unless the builder set
-/// its own (a pixel size, a thickness or thumb size, a thickness by another size).
+/// `context` with the geometry `style` gives it: the dial, ring thickness and thumb size, each unless the builder
+/// set its own.
 fn resolved_geometry(context: &ColorRingTrackContext, style: &Resolved) -> ColorRingTrackContext {
     let root = style.root();
-    let custom = matches!(context.size, Size::Size(_));
-    let size = if custom {
-        context.size
-    } else {
-        Size::Size(px(root.number("dial_size")))
-    };
-    let ring_thickness = if custom || context.ring_thickness.is_some() || context.ring_thickness_size.is_some() {
-        context.ring_thickness_px()
-    } else {
-        root.number("ring_thickness")
-    };
-    let thumb_size = if custom || context.thumb_size.is_some() {
-        context.thumb_size_px()
-    } else {
-        root.number("thumb_size")
-    };
+    let length = |own: Option<f32>, name: &str| own.unwrap_or_else(|| root.number(name)).max(1.0);
     ColorRingTrackContext {
-        size,
-        ring_thickness: Some(ring_thickness.max(1.0)),
-        ring_thickness_size: None,
-        thumb_size: Some(thumb_size.max(1.0)),
+        dial_size: Some(length(context.dial_size, "dial_size")),
+        ring_thickness: Some(length(context.ring_thickness, "ring_thickness")),
+        thumb_size: Some(length(context.thumb_size, "thumb_size")),
         ..context.clone()
     }
 }
@@ -98,8 +81,7 @@ fn ring_edge(style: &Resolved, part: &'static str, override_color: Option<Hsla>)
 
 impl SliderTemplate for ColorRingTemplate {
     fn resolve_style(&self, state: InteractionState) -> Arc<Resolved> {
-        let size = self.config.read().expect("color ring template config").context.size;
-        self.binding(size).resolve_states(StyleStates::new(state), 1.0)
+        self.binding().resolve_states(StyleStates::new(state), 1.0)
     }
 
     fn render(

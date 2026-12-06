@@ -31,5 +31,5 @@ pub use sync::{primary_slider_value, refresh_color_ring, update_ring_delegate};
 pub use template::{
     COLOR_RING_STYLE, ColorRingTemplate, ColorRingTemplateConfig, color_ring_template, default_color_ring_template,
 };
-pub use track_context::{ColorRingTrackContext, sizing};
+pub use track_context::ColorRingTrackContext;
 pub use types::ColorRingTrackDelegate;

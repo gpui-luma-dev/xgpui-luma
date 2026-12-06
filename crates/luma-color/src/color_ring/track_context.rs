@@ -2,25 +2,19 @@ use std::f32::consts::{FRAC_PI_2, TAU};
 
 use gpui::Hsla;
 
-use crate::style::Size;
-
-pub mod sizing {
-    pub const RING_THICKNESS_XSMALL: f32 = 7.0;
-    pub const RING_THICKNESS_SMALL: f32 = 14.0;
-    pub const RING_THICKNESS_MEDIUM: f32 = 20.0;
-    pub const RING_THICKNESS_LARGE: f32 = 28.0;
-
-    pub const THUMB_SIZE_SMALL: f32 = 12.0;
-    pub const THUMB_SIZE_MEDIUM: f32 = 16.0;
-    pub const THUMB_SIZE_LARGE: f32 = 20.0;
-}
-use super::common::size_px;
+/// The dial, ring thickness and thumb size a ring draws with before its template resolves the `.lss`: the
+/// `.lss`'s own base values.
+const DEFAULT_DIAL_SIZE: f32 = 220.0;
+const DEFAULT_RING_THICKNESS: f32 = 20.0;
+const DEFAULT_THUMB_SIZE: f32 = 16.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ColorRingTrackContext {
-    pub size: Size,
+    /// The dial's diameter in place of the `.lss` `dial_size`.
+    pub dial_size: Option<f32>,
+    /// The ring's thickness in place of the `.lss` `ring_thickness`.
     pub ring_thickness: Option<f32>,
-    pub ring_thickness_size: Option<Size>,
+    /// The thumb's diameter in place of the `.lss` `thumb_size`.
     pub thumb_size: Option<f32>,
     pub reversed: bool,
     pub range: std::ops::Range<f32>,
@@ -35,9 +29,8 @@ pub struct ColorRingTrackContext {
 impl Default for ColorRingTrackContext {
     fn default() -> Self {
         Self {
-            size: Size::Medium,
+            dial_size: None,
             ring_thickness: None,
-            ring_thickness_size: None,
             thumb_size: None,
             reversed: false,
             range: 0.0..1.0,
@@ -52,31 +45,15 @@ impl Default for ColorRingTrackContext {
 
 impl ColorRingTrackContext {
     pub fn size_px(&self) -> f32 {
-        size_px(self.size)
+        self.dial_size.unwrap_or(DEFAULT_DIAL_SIZE).max(1.0)
     }
 
     pub fn ring_thickness_px(&self) -> f32 {
-        if let Some(thickness) = self.ring_thickness {
-            return thickness.max(1.0);
-        }
-
-        let thickness_size = self.ring_thickness_size.unwrap_or(self.size);
-        match thickness_size {
-            Size::XSmall => sizing::RING_THICKNESS_XSMALL,
-            Size::Small => sizing::RING_THICKNESS_SMALL,
-            Size::Medium => sizing::RING_THICKNESS_MEDIUM,
-            Size::Large => sizing::RING_THICKNESS_LARGE,
-            Size::Size(px) => (px.as_f32() * 0.1).max(8.0),
-        }
+        self.ring_thickness.unwrap_or(DEFAULT_RING_THICKNESS).max(1.0)
     }
 
     pub fn thumb_size_px(&self) -> f32 {
-        self.thumb_size.unwrap_or(match self.size {
-            Size::XSmall | Size::Small => sizing::THUMB_SIZE_SMALL,
-            Size::Medium => sizing::THUMB_SIZE_MEDIUM,
-            Size::Large => sizing::THUMB_SIZE_LARGE,
-            Size::Size(px) => (px.as_f32() * 0.08).max(10.0),
-        })
+        self.thumb_size.unwrap_or(DEFAULT_THUMB_SIZE).max(1.0)
     }
 
     pub fn rotation_turns(&self) -> f32 {

@@ -284,7 +284,7 @@ pub const CONTROL_CATALOG: &[ControlDocEntry] = &[
         title: "Color Slider",
         description: "Spectrum sliders built on the unified Slider engine with color-specific delegates for hue, saturation, alpha, channel, and gradient interpolation. ColorSliderBuilder returns Slider entities—subscribe to SliderEvent::Change for live preview and SliderEvent::Release to commit values. Linked saturation and alpha tracks refresh when the base color changes.",
         category: ControlCategory::Color,
-        snippet: "let hue_slider = ColorSliderBuilder::hue(\"accent-hue\", 210.0)\n    .size(ShadcnSize::Sm).thumb_medium().spawn(cx)\n    .on_release(cx, |app: &mut Self, _, value, cx| {\n        app.hue = value;\n        cx.notify();\n    });",
+        snippet: "let hue_slider = ColorSliderBuilder::hue(\"accent-hue\", 210.0)\n    .track_thickness(14.0).thumb_medium().spawn(cx)\n    .on_release(cx, |app: &mut Self, _, value, cx| {\n        app.hue = value;\n        cx.notify();\n    });",
         section_order: 210,
     },
     ControlDocEntry {
@@ -300,7 +300,7 @@ pub const CONTROL_CATALOG: &[ControlDocEntry] = &[
         title: "Color Ring",
         description: "Circular hue, saturation, and lightness sliders built on the unified slider engine with ring-specific delegates. Vector and raster rendering paths available.",
         category: ControlCategory::Color,
-        snippet: "ColorRingBuilder::hue(\"ring\", h, s, l)\n    .size(Size::Medium)\n    .allow_inner_target(true)\n    .spawn(cx);",
+        snippet: "ColorRingBuilder::hue(\"ring\", h, s, l)\n    .allow_inner_target(true)\n    .spawn(cx);",
         section_order: 212,
     },
     ControlDocEntry {
@@ -308,7 +308,7 @@ pub const CONTROL_CATALOG: &[ControlDocEntry] = &[
         title: "Color Arc",
         description: "Partial-ring color sliders with configurable sweep angles and track thickness. Hue, saturation, and lightness delegates share arc geometry helpers.",
         category: ControlCategory::Color,
-        snippet: "ColorArcBuilder::hue(\"arc\", h, s, l)\n    .size(Size::Medium)\n    .start_degrees(-45.0)\n    .sweep_degrees(270.0)\n    .spawn(cx);",
+        snippet: "ColorArcBuilder::hue(\"arc\", h, s, l)\n    .start_degrees(-45.0)\n    .sweep_degrees(270.0)\n    .spawn(cx);",
         section_order: 213,
     },
     ControlDocEntry {
