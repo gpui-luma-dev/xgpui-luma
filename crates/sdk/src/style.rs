@@ -30,7 +30,8 @@ pub fn config() -> Arc<Config> {
                     .exclusive(&["disabled", "pressed", "hover"])
                     // Generic axes with no values: looks write the values (`size sm`, `size 2`) in their
                     // files and add their own axes with `config().extend()` (Radix `tone`, `radius`).
-                    .attributes(&["variant", "size"])
+                    // `shape` is a color field's domain (`rect`, `triangle`, `wheel`).
+                    .attributes(&["variant", "size", "shape"])
                     // Theme modes; `theme/palette.lss` holds light values and `mode dark` overrides. Looks
                     // add their own (e.g. a high-contrast mode) with `config().extend().modes(…)`.
                     .modes(&["light", "dark"])
@@ -103,6 +104,7 @@ sdk_sources! {
         "controls/display/color_ring.lss",
         "controls/display/color_arc.lss",
         "controls/display/color_slider.lss",
+        "controls/display/color_field.lss",
         "controls/selection/selection_panel/selection_panel.lss",
 }
 

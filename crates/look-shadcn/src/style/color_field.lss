@@ -1,0 +1,6 @@
+// Shadcn color field. Layer: look. A border-colored edge and the ring color for focus.
+
+color_field {
+  part field { border = css.border }
+  part thumb { :focused { border = first(css.ring, css.primary) } }
+}

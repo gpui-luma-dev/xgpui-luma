@@ -122,6 +122,27 @@ mod tests {
         }
     }
 
+    /// `color_field`: the field's edge reads the border token and disabled fades it; the thumb answers hover, press
+    /// and focus; only the rectangle `shape` has corners (#545).
+    #[test]
+    fn color_field_reads_border_token_and_gives_only_the_rectangle_corners() {
+        for theme in fixture::themes() {
+            fixture::assert_reads(&theme, "color_field", &[], "field", "border", "palette.border.default");
+            let field = |attrs: &[(&str, &str)], states: &[&str]| {
+                let resolved = theme.resolve(&theme.key_named("color_field", attrs, states).expect("key"));
+                let part = resolved.part(PartId::new("field"));
+                (part.value("radius").and_then(Value::as_number), part.value("opacity").and_then(Value::as_number))
+            };
+            let (_, opacity) = field(&[], &["disabled"]);
+            assert!(opacity.is_some_and(|o| o > 0.0 && o < 1.0), "disabled fades the field: {opacity:?}");
+            assert!(field(&[("shape", "rect")], &[]).0.is_some_and(|r| r > 0.0), "the rectangle has corners");
+            for shape in ["triangle", "wheel"] {
+                assert_eq!(field(&[("shape", shape)], &[]).0, None, "the {shape} has none");
+            }
+            assert_thumb_states(&theme, "color_field", true);
+        }
+    }
+
     /// `color_slider`: the track's edge reads the border token, disabled washes the track with a translucent panel
     /// (nothing at rest), the blocked ranges read the disabled foreground, the thumb answers hover, press and focus
     /// (the slider's active thumb lifts itself), and each size gives a track with round ends and a thumb (#545).

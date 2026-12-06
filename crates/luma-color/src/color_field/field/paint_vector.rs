@@ -1,5 +1,6 @@
 use super::super::domain::FieldDomain2D;
 use super::super::model::{ColorFieldModel2D, ColorFieldModelKind};
+use super::super::rotation::FieldRotation;
 use crate::color_slider::color_spec::Hsv;
 use gpui::*;
 use std::f32::consts::PI;
@@ -11,6 +12,7 @@ pub(super) fn paint_domain_background(
     model: &dyn ColorFieldModel2D,
     hsv: Hsv,
     samples_per_axis: usize,
+    rotation: FieldRotation,
 ) {
     let width = bounds.size.width.as_f32();
     let height = bounds.size.height.as_f32();
@@ -18,11 +20,15 @@ pub(super) fn paint_domain_background(
         return;
     }
 
-    if domain.is_rect() && paint_rect_background_fast(window, bounds, model, hsv) {
+    // The gradient fast paths draw an unturned picture; a turned one is sampled cell by cell.
+    let rotation = rotation.placed(domain, (width, height));
+    let turned = !rotation.is_identity();
+
+    if !turned && domain.is_rect() && paint_rect_background_fast(window, bounds, model, hsv) {
         return;
     }
 
-    if model.kind() == ColorFieldModelKind::SvAtHue {
+    if !turned && model.kind() == ColorFieldModelKind::SvAtHue {
         let points = domain.outline_points();
         if paint_sv_domain_background_fast(window, bounds, &points, hsv.h) {
             return;
@@ -54,8 +60,10 @@ pub(super) fn paint_domain_background(
                 continue;
             }
 
-            let uv =
-                (((x as f32 + 0.5) / cols as f32).clamp(0.0, 1.0), ((y as f32 + 0.5) / rows as f32).clamp(0.0, 1.0));
+            let uv = rotation.to_field((
+                ((x as f32 + 0.5) / cols as f32).clamp(0.0, 1.0),
+                ((y as f32 + 0.5) / rows as f32).clamp(0.0, 1.0),
+            ));
             if !domain.contains_uv(uv) {
                 continue;
             }
@@ -301,18 +309,22 @@ fn paint_sv_domain_background_fast(
     true
 }
 
+/// The domain's outline, turned by `rotation` and stroked `width` wide in `color`.
 pub(super) fn paint_domain_border(
     window: &mut Window,
     bounds: Bounds<Pixels>,
     domain: &dyn FieldDomain2D,
     color: Hsla,
+    width: f32,
+    rotation: FieldRotation,
 ) {
-    let points = domain.outline_points();
-    if points.len() < 2 {
+    let rotation = rotation.placed(domain, (bounds.size.width.as_f32(), bounds.size.height.as_f32()));
+    let points: Vec<(f32, f32)> = domain.outline_points().into_iter().map(|point| rotation.to_screen(point)).collect();
+    if points.len() < 2 || width <= 0.0 {
         return;
     }
 
-    let mut builder = PathBuilder::stroke(px(1.0));
+    let mut builder = PathBuilder::stroke(px(width));
     let first = normalized_to_point(bounds, points[0]);
     builder.move_to(point(px(first.0), px(first.1)));
     for point_uv in points.iter().skip(1) {

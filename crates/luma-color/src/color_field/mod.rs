@@ -5,7 +5,9 @@
 //! `ColorFieldState::keyboard_steps`, `tab_stop`, and `pointer_focus_policy`
 //! configure these behaviors. Only the field's own focus accepts adjustment keys.
 //! Wheel input passes through. Keyboard edits emit `Change` and one final `Release`,
-//! without pointer drag events. Focus does not alter the field's appearance.
+//! without pointer drag events. Focus emits `FocusChanged`; the field's look comes from
+//! `color_field.lss` (#545), where `:focused` rings the thumb in the focus color.
+//! `ColorFieldState::rotation` turns a field's whole picture about its box's center (see `FieldRotation`).
 //! Screen-reader semantics remain a separate follow-up.
 
 mod callback;
@@ -15,12 +17,13 @@ pub mod control;
 pub mod domain;
 pub mod field;
 pub mod model;
+mod rotation;
 pub mod surface;
 pub mod wheel_models;
 
 #[allow(unused_imports)]
 pub use control::{
-    ColorFieldBackgroundPainter, ColorFieldEvent, ColorFieldMouseBehavior, ColorFieldMouseContext,
+    COLOR_FIELD_STYLE, ColorFieldBackgroundPainter, ColorFieldEvent, ColorFieldMouseBehavior, ColorFieldMouseContext,
     ColorFieldMousePreset, ColorFieldRenderer, ColorFieldState, FieldThumbPosition,
 };
 #[allow(unused_imports)]
@@ -30,6 +33,8 @@ pub use model::{
     ColorFieldModel2D, HsAtValueModel, HueSaturationLightnessModel, HueSaturationWheelModel, HvAtSaturationModel,
     SvAtHueModel,
 };
+#[allow(unused_imports)]
+pub use rotation::FieldRotation;
 #[allow(unused_imports)]
 pub use surface::ColorField;
 #[allow(unused_imports)]

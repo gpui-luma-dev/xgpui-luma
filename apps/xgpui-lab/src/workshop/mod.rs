@@ -25,7 +25,7 @@ mod display_surface;
 mod selection_surface;
 mod shadow_button;
 mod custom_button;
-mod color_field;
+mod color_field_surface;
 mod length_overrides;
 mod radial_color_surface;
 mod color_slider_surface;
@@ -71,7 +71,6 @@ enum Sample {
     /// A design surface page (see `surface_control`).
     Surface(Entity<surface_page::SurfacePage>),
     CustomButton(Entity<custom_button::CustomButtonControlExposition>),
-    Field(Entity<color_field::ColorFieldExpositionLeftPane>),
     Revealed(Entity<color_slider_revealed::ColorSliderRevealedPane>),
     Mixer(Entity<color_multi_mixer::ColorMultiMixerControlExposition>),
 }
@@ -82,7 +81,6 @@ impl Sample {
             Self::ShadowButton(v) => v.clone().into(),
             Self::Surface(v) => v.clone().into(),
             Self::CustomButton(v) => v.clone().into(),
-            Self::Field(v) => v.clone().into(),
             Self::Revealed(v) => v.clone().into(),
             Self::Mixer(v) => v.clone().into(),
         }
@@ -93,7 +91,6 @@ impl Sample {
             Self::ShadowButton(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
             Self::Surface(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
             Self::CustomButton(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
-            Self::Field(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
             Self::Revealed(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
             Self::Mixer(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
         }
@@ -364,12 +361,12 @@ mod tests {
                 "Prototypes"
             ]
         );
-        assert_eq!(all.len(), 52);
+        assert_eq!(all.len(), 54);
         assert_eq!(
             COMPONENT_CATALOG.iter().map(|g| g.entries.len()).collect::<Vec<_>>(),
-            [4, 8, 4, 4, 6, 3, 5, 2, 9, 6, 1]
+            [4, 8, 4, 4, 8, 3, 5, 2, 9, 6, 1]
         );
-        assert_eq!(all.iter().map(|(id, _)| id).collect::<std::collections::HashSet<_>>().len(), 52);
+        assert_eq!(all.iter().map(|(id, _)| id).collect::<std::collections::HashSet<_>>().len(), 54);
         assert_eq!(
             COMPONENT_CATALOG.iter().map(|g| g.id).collect::<Vec<_>>(),
             [
@@ -397,9 +394,9 @@ mod tests {
             let workshop = view.read(cx);
             assert_eq!(workshop.selected, "color-field");
             assert_eq!(workshop.page_look.mode(), ThemeMode::Light);
-            assert_eq!(workshop.color_sidebar.len(), 6);
+            assert_eq!(workshop.color_sidebar.len(), 8);
             assert_eq!(workshop.other_sidebar.len(), 2, "custom button and the prototype");
-            assert_eq!(workshop.controls_sidebar.len() + 8, workshop.navigation.len());
+            assert_eq!(workshop.controls_sidebar.len() + 10, workshop.navigation.len());
         });
         let field = cx.update(|_, cx| view.read(cx).samples["color-field"].view().entity_id());
         for group in COMPONENT_CATALOG {
@@ -429,7 +426,7 @@ mod tests {
         });
         cx.update(|_, cx| {
             assert_eq!(view.read(cx).page_look.mode(), ThemeMode::Light);
-            assert_eq!(view.read(cx).samples.len(), 50);
+            assert_eq!(view.read(cx).samples.len(), 52);
             assert_eq!(view.read(cx).samples["color-field"].view().entity_id(), field);
             assert_eq!(view.read(cx).shell_look.mode(), ThemeMode::Light);
         });

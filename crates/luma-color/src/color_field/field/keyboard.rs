@@ -41,6 +41,14 @@ impl ColorFieldState {
         if self.blur_subscription.is_none() {
             self.blur_subscription = Some(cx.on_blur(&focus, window, |state, _, cx| {
                 state.finish_keyboard_adjustment(cx);
+                cx.emit(ColorFieldEvent::FocusChanged { focused: false });
+                cx.notify();
+            }));
+        }
+        if self.focus_subscription.is_none() {
+            self.focus_subscription = Some(cx.on_focus(&focus, window, |_, _, cx| {
+                cx.emit(ColorFieldEvent::FocusChanged { focused: true });
+                cx.notify();
             }));
         }
         if self.disabled {
@@ -85,8 +93,11 @@ impl ColorFieldState {
         } else {
             self.keyboard_step
         };
+        // Arrows move the thumb the way they point on screen, so a turned field steps along turned axes.
+        let rotation = self.placed_rotation();
         let current = self.domain.clamp_uv(self.model.uv_from_hsv(&self.hsv));
-        let target = self.domain.clamp_uv((current.0 + dx * step, current.1 + dy * step));
+        let on_screen = rotation.to_screen(current);
+        let target = self.domain.clamp_uv(rotation.to_field((on_screen.0 + dx * step, on_screen.1 + dy * step)));
         if (target.0 - current.0).abs() <= f32::EPSILON && (target.1 - current.1).abs() <= f32::EPSILON {
             return;
         }

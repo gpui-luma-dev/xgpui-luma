@@ -2,7 +2,6 @@
 
 use crate::theme::{ColorVizLookExt, Look, TextSize, TypographyExt};
 use gpui::{FontWeight, Hsla, div, prelude::*, px};
-use xgpui_luma_color::color_field::ColorFieldEvent;
 use xgpui_luma::controls::slider::SliderEvent;
 use xgpui_luma::{GridLayout, GridTrack};
 
@@ -203,34 +202,6 @@ pub(super) fn slider_grid_stack<const N: usize>(
     }
 
     grid.into_any_element()
-}
-
-pub(super) fn format_color_field_event(event: &ColorFieldEvent) -> Option<String> {
-    match event {
-        ColorFieldEvent::Change(hsv) => Some(format!(
-            "ColorFieldEvent::Change(Hsv {{ h: {:.1}, s: {:.3}, v: {:.3}, a: {:.3} }})",
-            hsv.h, hsv.s, hsv.v, hsv.a
-        )),
-        ColorFieldEvent::Release(hsv) => Some(format!(
-            "ColorFieldEvent::Release(Hsv {{ h: {:.1}, s: {:.3}, v: {:.3}, a: {:.3} }})",
-            hsv.h, hsv.s, hsv.v, hsv.a
-        )),
-        ColorFieldEvent::DragStart { hsv } => Some(format!(
-            "ColorFieldEvent::DragStart {{ hsv: Hsv {{ h: {:.1}, s: {:.3}, v: {:.3} }} }}",
-            hsv.h, hsv.s, hsv.v
-        )),
-        ColorFieldEvent::DragEnd { hsv } => Some(format!(
-            "ColorFieldEvent::DragEnd {{ hsv: Hsv {{ h: {:.1}, s: {:.3}, v: {:.3} }} }}",
-            hsv.h, hsv.s, hsv.v
-        )),
-        ColorFieldEvent::HoverChanged { hovered } => {
-            Some(format!("ColorFieldEvent::HoverChanged {{ hovered: {hovered} }}"))
-        }
-        ColorFieldEvent::EnabledChanged { enabled } => {
-            Some(format!("ColorFieldEvent::EnabledChanged {{ enabled: {enabled} }}"))
-        }
-        _ => None,
-    }
 }
 
 pub(super) fn format_slider_event(source: &str, event: &SliderEvent) -> Option<String> {
