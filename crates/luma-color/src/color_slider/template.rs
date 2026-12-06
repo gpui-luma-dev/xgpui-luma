@@ -1,6 +1,6 @@
 use std::sync::{Arc, OnceLock, RwLock};
 
-use gpui::{App, Corners, CornersRefinement, Div, Pixels, Stateful, Window, canvas, div, px, relative, prelude::*};
+use gpui::{App, Corners, CornersRefinement, Div, Pixels, Stateful, Window, div, px, relative, prelude::*};
 
 use crate::style::{StyledExt, color_control_style};
 use xgpui_luma::style::lss::{PartId, Resolved};
@@ -9,7 +9,7 @@ use xgpui_luma::theme::InteractionState;
 use xgpui_luma::controls::slider::{
     SliderInteractionHandlers, SliderOrientation, SliderRenderModel, SliderTemplate, SliderTemplateHandlers,
     SliderThumbValue, ThumbId, TrackSegment, TrackSegmentKind, attach_linear_interaction, attach_thumb_drag,
-    display_position, render_domain_track_layer, segment_corner_radii, segment_display_span,
+    track_bounds_canvas, display_position, render_domain_track_layer, segment_corner_radii, segment_display_span,
 };
 use crate::size::ColorControlSize;
 
@@ -195,11 +195,16 @@ impl SliderTemplate for ColorSliderTemplate {
         };
         let thumb_cross_offset = px((track_hitsize - thumb_size) / 2.0);
         let render_thumb = |thumb: &SliderThumbValue, id_suffix: &str| {
-            let display_percentage = display_position(thumb.position.clamp(0.0, 1.0), model.reversed);
+            // As in the SDK's linear template: the display position runs min to max (a vertical track starts at the
+            // bottom), and the thumb is placed from the track's left or top edge.
+            let display = display_position(thumb.position.clamp(0.0, 1.0), model.reversed);
+            let display_percentage = if is_vertical { 1.0 - display } else { display };
             let thumb_main_adjust = px(thumb_main_axis_size(&config.thumb, thumb_size) * display_percentage);
             let fill_color = thumb_fill_color(&config.thumb, thumb_size, track_thickness, thumb);
+            let thumb_selector = format!("{}-thumb{}", model.id, id_suffix);
             let mut node = div()
-                .id(format!("{}-thumb{}", model.id, id_suffix))
+                .id(thumb_selector.clone())
+                .debug_selector(move || thumb_selector.clone())
                 .absolute()
                 .when(is_vertical, |this| {
                     this.left(thumb_cross_offset).top(relative(display_percentage)).mt(-thumb_main_adjust)
@@ -237,7 +242,7 @@ impl SliderTemplate for ColorSliderTemplate {
             .relative()
             .when(is_vertical, |this| this.w(px(track_hitsize)).h_full())
             .when(!is_vertical, |this| this.h(px(track_hitsize)).w_full())
-            .child(track.child(canvas(move |bounds, window, cx| track_bounds(&bounds, window, cx), |_, _, _, _| {})))
+            .child(track.child(track_bounds_canvas(track_bounds)))
             .when_some(wash.filter(|_| !model.enabled), |this, wash| {
                 this.child(disabled_overlay(
                     is_vertical,

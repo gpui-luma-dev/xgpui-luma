@@ -686,12 +686,56 @@ mod tests {
         choose(&pickers[1], "chroma", cx);
         let (chroma, pickers) = surface(cx);
         assert_ne!(chroma.entity_id(), hue.entity_id(), "the stage shows OKLCH chroma");
+        // A press on the track sets the value where it lands (the control measures the track on both axes).
+        let press = |fraction: (f32, f32), cx: &mut gpui::VisualTestContext| {
+            let track = cx.debug_bounds("workshop-color-slider-oklch-chroma-track").expect("the track");
+            let at = gpui::point(
+                track.origin.x + track.size.width * fraction.0,
+                track.origin.y + track.size.height * fraction.1,
+            );
+            cx.simulate_event(gpui::MouseDownEvent {
+                position: at,
+                button: gpui::MouseButton::Left,
+                click_count: 1,
+                ..Default::default()
+            });
+            cx.simulate_event(gpui::MouseUpEvent {
+                position: at,
+                button: gpui::MouseButton::Left,
+                click_count: 1,
+                ..Default::default()
+            });
+            cx.run_until_parked();
+            cx.update(|_, cx| {
+                let slider = chroma.read(cx);
+                let range = slider.range();
+                (slider.value() - range.start) / (range.end - range.start)
+            })
+        };
+        for fraction in [0.1, 0.5, 0.9] {
+            let value = press((fraction, 0.5), cx);
+            assert!((value - fraction).abs() < 0.05, "a horizontal press at {fraction} sets {value}");
+        }
         // Orientation: the stage gives a vertical slider its height, and the track fills it.
         choose(&pickers[2], "vertical", cx);
         assert_eq!(control(cx).size.height, px(STAGE_LENGTH), "a vertical slider gets the stage's height");
         let track = cx.debug_bounds("workshop-color-slider-oklch-chroma-track").expect("the vertical track");
         assert_eq!(track.size.height, px(STAGE_LENGTH), "the vertical track fills the stage's height: {track:?}");
         cx.update(|_, cx| assert_eq!(chroma.read(cx).strategy(), SliderInputStrategy::Vertical));
+        // Vertical: the top is the largest value, and the thumb is drawn where the pointer pressed.
+        for fraction in [0.1, 0.5, 0.9] {
+            let value = press((0.5, fraction), cx);
+            assert!((value - (1. - fraction)).abs() < 0.05, "a vertical press at {fraction} from the top sets {value}");
+            let (track, thumb) = (
+                cx.debug_bounds("workshop-color-slider-oklch-chroma-track").expect("the track"),
+                cx.debug_bounds("workshop-color-slider-oklch-chroma-thumb").expect("the thumb"),
+            );
+            let drawn = (thumb.center().y - track.origin.y) / track.size.height;
+            assert!(
+                (drawn - fraction).abs() < 0.08,
+                "pressed at {fraction} from the top, the thumb is drawn at {drawn}"
+            );
+        }
         choose(&pickers[3], "bar", cx);
         choose(&pickers[4], "edge", cx);
         choose(&pickers[2], "horizontal", cx);

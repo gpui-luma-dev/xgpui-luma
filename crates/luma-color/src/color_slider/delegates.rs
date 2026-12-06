@@ -143,7 +143,7 @@ fn channel_color_at_position<S: ColorSpecification>(
 pub struct HueDelegate;
 
 fn paint_hue_spectrum(context: &ColorSliderTrackContext, bounds: Bounds<Pixels>, window: &mut Window) {
-    let reversed = context.reversed;
+    let reversed = context.paint_reversed();
     let axis = context.axis;
     let rem_size = window.rem_size();
     let total_size = axis_total_size(bounds, axis);
@@ -309,8 +309,9 @@ impl GradientDelegate {
         Ok(self.sources.last().map(|stop| stop.color).unwrap_or(first.color))
     }
 }
-fn gradient_stops(delegate: &GradientDelegate, context: &ColorSliderTrackContext) -> Vec<PreviewGradientStop> {
-    if context.reversed {
+/// The gradient's stops, mirrored when `reversed`.
+fn gradient_stops(delegate: &GradientDelegate, reversed: bool) -> Vec<PreviewGradientStop> {
+    if reversed {
         delegate
             .stops
             .iter()
@@ -330,7 +331,7 @@ fn paint_gradient_spectrum(
 ) {
     let axis = context.axis;
     let interpolation = context.interpolation;
-    let stops = gradient_stops(delegate, context);
+    let stops = gradient_stops(delegate, context.paint_reversed());
 
     if stops.len() <= 1 {
         if let Some(stop) = stops.first() {
@@ -468,7 +469,7 @@ impl ColorSliderDelegate for GradientDelegate {
 
     fn get_color_for_context(&self, context: &ColorSliderTrackContext, position: f32) -> Hsla {
         let pct = if context.reversed { 1.0 - position } else { position };
-        let stops = gradient_stops(self, context);
+        let stops = gradient_stops(self, context.reversed);
 
         if stops.is_empty() {
             return hsla(0.0, 0.0, 0.0, 1.0);
@@ -517,7 +518,11 @@ fn paint_alpha_spectrum<S: ColorSpecification>(
     window: &mut Window,
 ) {
     let axis = context.axis;
-    let (start, end) = if context.reversed { (1.0, 0.0) } else { (0.0, 1.0) };
+    let (start, end) = if context.paint_reversed() {
+        (1.0, 0.0)
+    } else {
+        (0.0, 1.0)
+    };
     let is_dark = context.theme_is_dark;
     let rem_size = window.rem_size();
     let radius = track_corner_radius(context, bounds, rem_size);
@@ -604,7 +609,7 @@ fn paint_channel_spectrum<S: ColorSpecification>(
     };
 
     let axis = context.axis;
-    let reversed = context.reversed;
+    let reversed = context.paint_reversed();
     let (range_min, range_max) = effective_channel_range(context, channel);
 
     // A channel track samples the channel through its own space, whatever the interpolation (which blends a
