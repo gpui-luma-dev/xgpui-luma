@@ -656,6 +656,11 @@ mod tests {
             })
         };
         assert_eq!(names(Space::Oklch), ["lightness", "chroma", "hue", "alpha"]);
+        assert_eq!(
+            names(Space::Rgb),
+            ["red", "green", "blue", "alpha"],
+            "the RGB background has the red, green and blue sliders"
+        );
         assert_eq!(names(Space::Gradient), ["gradient"]);
         let (hue, _) = surface(cx);
         pick_background("oklch", cx);
