@@ -2,31 +2,27 @@ use std::f32::consts::TAU;
 
 use gpui::Hsla;
 
-use crate::style::{Size, active_color_control_theme};
+use crate::style::active_color_control_theme;
 
 /// The edge width the renderers draw before the template gives them the `.lss` one.
 const DEFAULT_EDGE_WIDTH: f32 = 1.6;
 
-use super::common::{size_px, start_turns, sweep_turns};
+use super::common::{start_turns, sweep_turns};
 
-pub mod sizing {
-    pub const ARC_THICKNESS_XSMALL: f32 = 7.0;
-    pub const ARC_THICKNESS_SMALL: f32 = 14.0;
-    pub const ARC_THICKNESS_MEDIUM: f32 = 20.0;
-    pub const ARC_THICKNESS_LARGE: f32 = 28.0;
-
-    pub const THUMB_SIZE_SMALL: f32 = 12.0;
-    pub const THUMB_SIZE_MEDIUM: f32 = 16.0;
-    pub const THUMB_SIZE_LARGE: f32 = 20.0;
-}
+/// The dial, arc thickness and thumb size an arc draws with before its template resolves the `.lss`: the `.lss`'s
+/// own base values.
+const DEFAULT_DIAL_SIZE: f32 = 220.0;
+const DEFAULT_ARC_THICKNESS: f32 = 20.0;
+const DEFAULT_THUMB_SIZE: f32 = 16.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ColorArcTrackContext {
     pub start_degrees: f32,
     pub sweep_degrees: f32,
+    /// The arc's thickness in place of the `.lss` `arc_thickness`.
     pub arc_thickness: Option<f32>,
-    pub arc_thickness_size: Option<Size>,
-    pub size: Size,
+    /// The dial's diameter in place of the `.lss` `dial_size`.
+    pub dial_size: Option<f32>,
     pub reversed: bool,
     /// The thumb's diameter in place of the `.lss` `thumb_size`.
     pub thumb_size: Option<f32>,
@@ -46,8 +42,7 @@ impl Default for ColorArcTrackContext {
             start_degrees: 0.0,
             sweep_degrees: 180.0,
             arc_thickness: None,
-            arc_thickness_size: None,
-            size: Size::Medium,
+            dial_size: None,
             reversed: false,
             thumb_size: None,
             border_color: None,
@@ -68,31 +63,15 @@ impl ColorArcTrackContext {
     }
 
     pub fn dial_size_px(&self) -> f32 {
-        size_px(self.size)
+        self.dial_size.unwrap_or(DEFAULT_DIAL_SIZE).max(1.0)
     }
 
     pub fn arc_thickness_px(&self) -> f32 {
-        if let Some(thickness) = self.arc_thickness {
-            return thickness.max(1.0);
-        }
-
-        let thickness_size = self.arc_thickness_size.unwrap_or(self.size);
-        match thickness_size {
-            Size::XSmall => sizing::ARC_THICKNESS_XSMALL,
-            Size::Small => sizing::ARC_THICKNESS_SMALL,
-            Size::Medium => sizing::ARC_THICKNESS_MEDIUM,
-            Size::Large => sizing::ARC_THICKNESS_LARGE,
-            Size::Size(px) => (px.as_f32() * 0.1).max(8.0),
-        }
+        self.arc_thickness.unwrap_or(DEFAULT_ARC_THICKNESS).max(1.0)
     }
 
     pub fn thumb_size_px(&self) -> f32 {
-        self.thumb_size.unwrap_or(match self.size {
-            Size::XSmall | Size::Small => sizing::THUMB_SIZE_SMALL,
-            Size::Medium => sizing::THUMB_SIZE_MEDIUM,
-            Size::Large => sizing::THUMB_SIZE_LARGE,
-            Size::Size(px) => (px.as_f32() * 0.08).max(10.0),
-        })
+        self.thumb_size.unwrap_or(DEFAULT_THUMB_SIZE).max(1.0)
     }
 }
 

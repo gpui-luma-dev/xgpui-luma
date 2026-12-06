@@ -1,6 +1,5 @@
 #![allow(dead_code)]
 
-use crate::style::Size;
 use gpui::{Bounds, Pixels, Point, px};
 use std::f32::consts::TAU;
 
@@ -95,16 +94,6 @@ impl EndCap {
                 )
             })
             .collect()
-    }
-}
-
-pub(crate) fn size_px(size: Size) -> f32 {
-    match size {
-        Size::XSmall => 140.0,
-        Size::Small => 180.0,
-        Size::Medium => 220.0,
-        Size::Large => 280.0,
-        Size::Size(px) => px.as_f32(),
     }
 }
 

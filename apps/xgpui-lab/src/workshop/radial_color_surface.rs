@@ -30,7 +30,6 @@ use xgpui_luma_color::color_ring::{
     ColorRingTrackDelegate, HueRingDelegate, LightnessRingDelegate, RasterRingDelegate, SaturationRingDelegate,
     color_ring_template, update_ring_delegate,
 };
-use xgpui_luma_color::style::Size;
 
 use super::color_exposition_common::{color_readout, picked_id, refresh_color_slider as refresh};
 use super::length_overrides::{Bound, LengthOption, LengthOverrides, LengthValues};
@@ -213,6 +212,11 @@ pub(super) trait RadialColor: 'static {
     }
 }
 
+/// The lengths of a state-matrix cell's dial, band and thumb, in pixels.
+const CELL_DIAL_SIZE: f32 = 140.0;
+const CELL_THICKNESS: f32 = 7.0;
+const CELL_THUMB_SIZE: f32 = 12.0;
+
 /// The color ring: a full circle.
 pub(super) struct RingColor;
 
@@ -232,14 +236,18 @@ impl RadialColor for RingColor {
             Channel::Hue => ColorRingBuilder::hue(id, channel.value(), SATURATION, LIGHTNESS),
             Channel::Saturation => ColorRingBuilder::saturation(id, channel.value(), HUE, HSV_VALUE),
             Channel::Lightness => ColorRingBuilder::lightness(id, channel.value(), HUE, SATURATION),
-        }
-        .size(Size::Small);
+        };
         let (renderer, context) = (builder.domain_renderer(), builder.track_context());
         (builder.spawn(cx), renderer, context)
     }
 
     fn cell_context(context: &Self::Context) -> Self::Context {
-        ColorRingTrackContext { size: Size::XSmall, ..context.clone() }
+        ColorRingTrackContext {
+            dial_size: Some(CELL_DIAL_SIZE),
+            ring_thickness: Some(CELL_THICKNESS),
+            thumb_size: Some(CELL_THUMB_SIZE),
+            ..context.clone()
+        }
     }
 
     fn renderer(channel: Channel, draw: Draw, context: Self::Context) -> Arc<Self::Renderer> {
@@ -309,7 +317,6 @@ impl RadialColor for ArcColor {
             Channel::Saturation => ColorArcBuilder::saturation(id, channel.value(), HUE, HSV_VALUE),
             Channel::Lightness => ColorArcBuilder::lightness(id, channel.value(), HUE, SATURATION),
         }
-        .size(Size::Small)
         .start_degrees(ARC_START_DEGREES)
         .sweep_degrees(ARC_SWEEP_DEGREES);
         let (renderer, context) = (builder.domain_renderer(), builder.track_context());
@@ -317,7 +324,12 @@ impl RadialColor for ArcColor {
     }
 
     fn cell_context(context: &Self::Context) -> Self::Context {
-        ColorArcTrackContext { size: Size::XSmall, ..context.clone() }
+        ColorArcTrackContext {
+            dial_size: Some(CELL_DIAL_SIZE),
+            arc_thickness: Some(CELL_THICKNESS),
+            thumb_size: Some(CELL_THUMB_SIZE),
+            ..context.clone()
+        }
     }
 
     fn renderer(channel: Channel, draw: Draw, context: Self::Context) -> Arc<Self::Renderer> {

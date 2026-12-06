@@ -190,7 +190,6 @@ impl ColorSwatch {
         match size {
             ColorControlSize::Small => px(28.0),
             ColorControlSize::Medium => px(36.0),
-            ColorControlSize::Large => px(44.0),
         }
     }
 
@@ -198,7 +197,6 @@ impl ColorSwatch {
         match size {
             ColorControlSize::Small => px(6.0),
             ColorControlSize::Medium => px(8.0),
-            ColorControlSize::Large => px(12.0),
         }
     }
 }

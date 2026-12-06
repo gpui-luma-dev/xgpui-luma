@@ -1,4 +1,4 @@
-use gpui::{AppContext, Hsla, Pixels};
+use gpui::{AppContext, Hsla};
 use xgpui_luma::style::{StyleBinding, ThemeSource};
 use xgpui_luma::theme::ThemeTokens;
 use std::cell::RefCell;
@@ -19,17 +19,6 @@ pub fn set_active_color_style_source(source: Option<ThemeSource>) {
 /// Where color controls without a style of their own read their `.lss`, if a look set it.
 pub fn active_color_style_source() -> Option<ThemeSource> {
     ACTIVE_COLOR_STYLE_SOURCE.with(|cell| cell.borrow().clone())
-}
-
-/// `binding` with a builder's named size as the `.lss` `size` attribute (`xs`, `sm`, `lg`; medium is the base, and
-/// a pixel size has no attribute).
-pub(crate) fn sized(binding: StyleBinding, size: Size) -> StyleBinding {
-    match size {
-        Size::XSmall => binding.attr("size", "xs"),
-        Size::Small => binding.attr("size", "sm"),
-        Size::Large => binding.attr("size", "lg"),
-        Size::Medium | Size::Size(_) => binding,
-    }
 }
 
 /// `control`'s `.lss` from the active look's theme, or the SDK alone when no look set one (#545).
@@ -84,24 +73,4 @@ impl<T: AppContext> ActiveTheme for T {
     fn theme(&self) -> ColorControlTheme {
         active_color_control_theme()
     }
-}
-
-#[derive(Clone, Default, Copy, PartialEq, Eq, Debug)]
-pub enum Size {
-    Size(Pixels),
-    XSmall,
-    Small,
-    #[default]
-    Medium,
-    Large,
-}
-
-impl From<Pixels> for Size {
-    fn from(value: Pixels) -> Self {
-        Size::Size(value)
-    }
-}
-
-pub trait Sizable: Sized {
-    fn size(self, size: impl Into<Size>) -> Self;
 }

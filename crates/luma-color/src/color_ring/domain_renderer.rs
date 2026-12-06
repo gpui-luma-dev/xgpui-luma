@@ -29,9 +29,8 @@ impl ColorRingDomainRenderer {
     /// the rest of the context.
     pub fn set_geometry(&self, resolved: &ColorRingTrackContext) {
         self.inner.with_context_mut(|context| {
-            context.size = resolved.size;
+            context.dial_size = resolved.dial_size;
             context.ring_thickness = resolved.ring_thickness;
-            context.ring_thickness_size = resolved.ring_thickness_size;
             context.thumb_size = resolved.thumb_size;
         });
     }

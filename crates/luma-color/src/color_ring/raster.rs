@@ -3,7 +3,6 @@ use super::common::{mirrored_lightness, mirrored_saturation};
 use super::track_context::ColorRingTrackContext;
 use super::types::ColorRingTrackDelegate;
 use crate::color_slider::color_spec::Hsv;
-use crate::style::Size as ComponentSize;
 use gpui::*;
 use std::f32::consts::TAU;
 use std::sync::{Arc, Mutex};
@@ -79,21 +78,14 @@ impl RasterRingDelegate {
         }
     }
 
-    fn cache_scale(size: ComponentSize) -> f32 {
-        match size {
-            ComponentSize::XSmall | ComponentSize::Small => 4.0,
-            ComponentSize::Medium => 3.0,
-            ComponentSize::Large => 2.0,
-            ComponentSize::Size(px) => {
-                let size = px.as_f32();
-                if size <= 180.0 {
-                    4.0
-                } else if size <= 260.0 {
-                    3.0
-                } else {
-                    2.0
-                }
-            }
+    /// The scale the dial's image is cached at: finer for a smaller dial.
+    fn cache_scale(dial_size: f32) -> f32 {
+        if dial_size <= 180.0 {
+            4.0
+        } else if dial_size <= 260.0 {
+            3.0
+        } else {
+            2.0
         }
     }
 
@@ -147,7 +139,7 @@ impl ColorRingTrackDelegate for RasterRingDelegate {
             return Some(image.clone());
         }
 
-        let cache_scale = Self::cache_scale(context.size);
+        let cache_scale = Self::cache_scale(context.size_px());
         let width = (image_size.width.as_f32() * cache_scale).round() as u32;
         let height = (image_size.height.as_f32() * cache_scale).round() as u32;
         if width == 0 || height == 0 {

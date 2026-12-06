@@ -1,4 +1,3 @@
-use crate::style::Size;
 use gpui::{Bounds, Pixels, Point, px};
 use std::f32::consts::TAU;
 
@@ -9,16 +8,6 @@ pub(crate) struct RingGeometry {
     pub outer_radius: f32,
     pub inner_radius: f32,
     pub track_radius: f32,
-}
-
-pub(crate) fn size_px(size: Size) -> f32 {
-    match size {
-        Size::XSmall => 140.0,
-        Size::Small => 180.0,
-        Size::Medium => 220.0,
-        Size::Large => 280.0,
-        Size::Size(px) => px.as_f32(),
-    }
 }
 
 pub(crate) fn mirrored_saturation(position: f32) -> f32 {

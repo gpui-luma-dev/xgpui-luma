@@ -1,6 +1,6 @@
 use std::sync::{Arc, OnceLock, RwLock};
 
-use gpui::{App, Corners, CornersRefinement, Div, Pixels, Stateful, Window, canvas, div, px, relative, prelude::*};
+use gpui::{App, Corners, CornersRefinement, Div, Pixels, Stateful, Window, div, px, relative, prelude::*};
 
 use crate::style::{StyledExt, color_control_style};
 use xgpui_luma::style::lss::{PartId, Resolved};
@@ -9,9 +9,8 @@ use xgpui_luma::theme::InteractionState;
 use xgpui_luma::controls::slider::{
     SliderInteractionHandlers, SliderOrientation, SliderRenderModel, SliderTemplate, SliderTemplateHandlers,
     SliderThumbValue, ThumbId, TrackSegment, TrackSegmentKind, attach_linear_interaction, attach_thumb_drag,
-    display_position, render_domain_track_layer, segment_corner_radii, segment_display_span,
+    track_bounds_canvas, display_position, render_domain_track_layer, segment_corner_radii, segment_display_span,
 };
-use crate::size::ColorControlSize;
 
 use super::color_thumb::{ColorThumb, ThumbAxis, ThumbShape};
 use super::radius::{inset_corner_radii, inset_corner_radius, resolve_track_corner_radii};
@@ -20,13 +19,13 @@ use super::types::{ThumbConfig, ThumbPosition, ThumbSize, sizing};
 /// The `.lss` control the slider's sizes and chrome come from (#545).
 pub const COLOR_SLIDER_STYLE: &str = "color_slider";
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct ColorSliderTemplateConfig {
     pub thumb: ThumbConfig,
     pub thumb_painter: Option<Arc<dyn Fn(f32) -> Option<super::color_thumb::ColorThumbPainter> + Send + Sync>>,
     pub corner_radii: CornersRefinement<gpui::AbsoluteLength>,
-    /// The track size, as the `.lss` `size` attribute (`sm`, `lg`; medium is the base).
-    pub size: ColorControlSize,
+    /// The track's thickness in place of the `.lss` `track_thickness`.
+    pub track_thickness: Option<f32>,
     /// Where the slider's `.lss` comes from; `None` reads the active look's theme (or the SDK alone).
     pub style: Option<StyleBinding>,
     /// The slider's renderer, which paints the colors inside the track with the track's resolved end radius.
@@ -38,21 +37,8 @@ impl std::fmt::Debug for ColorSliderTemplateConfig {
         f.debug_struct("ColorSliderTemplateConfig")
             .field("thumb", &self.thumb)
             .field("corner_radii", &self.corner_radii)
-            .field("size", &self.size)
+            .field("track_thickness", &self.track_thickness)
             .finish_non_exhaustive()
-    }
-}
-
-impl Default for ColorSliderTemplateConfig {
-    fn default() -> Self {
-        Self {
-            thumb: ThumbConfig::default(),
-            thumb_painter: None,
-            corner_radii: CornersRefinement::default(),
-            size: ColorControlSize::Medium,
-            style: None,
-            renderer: None,
-        }
     }
 }
 
@@ -83,15 +69,10 @@ pub fn color_slider_template(config: Arc<RwLock<ColorSliderTemplateConfig>>) -> 
 }
 
 impl ColorSliderTemplate {
-    /// The slider's `.lss`, with its track size as the `size` attribute.
+    /// The slider's `.lss`.
     fn binding(&self) -> StyleBinding {
         let config = self.config.read().expect("color slider template config");
-        let binding = config.style.clone().unwrap_or_else(|| color_control_style(COLOR_SLIDER_STYLE));
-        match config.size {
-            ColorControlSize::Small => binding.attr("size", "sm"),
-            ColorControlSize::Medium => binding,
-            ColorControlSize::Large => binding.attr("size", "lg"),
-        }
+        config.style.clone().unwrap_or_else(|| color_control_style(COLOR_SLIDER_STYLE))
     }
 }
 
@@ -113,7 +94,7 @@ impl SliderTemplate for ColorSliderTemplate {
         let style = self.resolve_style(InteractionState { disabled: !model.enabled, ..model.state });
         let root_style = style.root();
         let track_part = style.part(PartId::new("track"));
-        let track_thickness = root_style.number("track_thickness").max(1.0);
+        let track_thickness = config.track_thickness.unwrap_or_else(|| root_style.number("track_thickness")).max(1.0);
         let thumb_size =
             config.thumb.size.map(thumb_size_px).unwrap_or_else(|| root_style.number("thumb_size")).max(1.0);
         let (border_width, border_color) = (px(track_part.number("border_width")), track_part.color("border"));
@@ -195,11 +176,16 @@ impl SliderTemplate for ColorSliderTemplate {
         };
         let thumb_cross_offset = px((track_hitsize - thumb_size) / 2.0);
         let render_thumb = |thumb: &SliderThumbValue, id_suffix: &str| {
-            let display_percentage = display_position(thumb.position.clamp(0.0, 1.0), model.reversed);
+            // As in the SDK's linear template: the display position runs min to max (a vertical track starts at the
+            // bottom), and the thumb is placed from the track's left or top edge.
+            let display = display_position(thumb.position.clamp(0.0, 1.0), model.reversed);
+            let display_percentage = if is_vertical { 1.0 - display } else { display };
             let thumb_main_adjust = px(thumb_main_axis_size(&config.thumb, thumb_size) * display_percentage);
             let fill_color = thumb_fill_color(&config.thumb, thumb_size, track_thickness, thumb);
+            let thumb_selector = format!("{}-thumb{}", model.id, id_suffix);
             let mut node = div()
-                .id(format!("{}-thumb{}", model.id, id_suffix))
+                .id(thumb_selector.clone())
+                .debug_selector(move || thumb_selector.clone())
                 .absolute()
                 .when(is_vertical, |this| {
                     this.left(thumb_cross_offset).top(relative(display_percentage)).mt(-thumb_main_adjust)
@@ -237,7 +223,7 @@ impl SliderTemplate for ColorSliderTemplate {
             .relative()
             .when(is_vertical, |this| this.w(px(track_hitsize)).h_full())
             .when(!is_vertical, |this| this.h(px(track_hitsize)).w_full())
-            .child(track.child(canvas(move |bounds, window, cx| track_bounds(&bounds, window, cx), |_, _, _, _| {})))
+            .child(track.child(track_bounds_canvas(track_bounds)))
             .when_some(wash.filter(|_| !model.enabled), |this, wash| {
                 this.child(disabled_overlay(
                     is_vertical,

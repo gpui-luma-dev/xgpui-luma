@@ -1,5 +1,5 @@
-//! Control Workshop. Catalog and complete sample compositions are copied from Luma Studio;
-//! inspector and documentation hosts intentionally stay out of this application.
+//! Control Workshop. Its catalog and sample compositions began as a copy of Luma Studio's and are now the Lab's
+//! own; inspector and documentation hosts intentionally stay out of this application.
 pub(crate) mod catalog;
 mod accordion_surface;
 mod pager_surface;
@@ -25,11 +25,10 @@ mod display_surface;
 mod selection_surface;
 mod shadow_button;
 mod custom_button;
-mod color_field;
+mod color_field_surface;
 mod length_overrides;
 mod radial_color_surface;
 mod color_slider_surface;
-mod color_slider_revealed;
 mod color_multi_mixer;
 mod color_exposition_common;
 mod event_stream;
@@ -71,8 +70,6 @@ enum Sample {
     /// A design surface page (see `surface_control`).
     Surface(Entity<surface_page::SurfacePage>),
     CustomButton(Entity<custom_button::CustomButtonControlExposition>),
-    Field(Entity<color_field::ColorFieldExpositionLeftPane>),
-    Revealed(Entity<color_slider_revealed::ColorSliderRevealedPane>),
     Mixer(Entity<color_multi_mixer::ColorMultiMixerControlExposition>),
 }
 
@@ -82,8 +79,6 @@ impl Sample {
             Self::ShadowButton(v) => v.clone().into(),
             Self::Surface(v) => v.clone().into(),
             Self::CustomButton(v) => v.clone().into(),
-            Self::Field(v) => v.clone().into(),
-            Self::Revealed(v) => v.clone().into(),
             Self::Mixer(v) => v.clone().into(),
         }
     }
@@ -93,8 +88,6 @@ impl Sample {
             Self::ShadowButton(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
             Self::Surface(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
             Self::CustomButton(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
-            Self::Field(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
-            Self::Revealed(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
             Self::Mixer(v) => v.update(cx, |v, cx| v.sync_look(look, cx)),
         }
     }
@@ -333,21 +326,8 @@ mod tests {
     use xgpui_luma::controls::button::ButtonEvent;
 
     #[test]
-    fn workshop_catalog_matches_studio_and_has_unique_routes() {
-        let studio = include_str!("../../../luma-studio/src/studio/components/catalog.rs");
-        let expected: Vec<_> = studio
-            .lines()
-            .filter_map(|line| {
-                let (_, entry) = line.split_once("ComponentCatalogEntry { id: \"")?;
-                let (id, rest) = entry.split_once('"')?;
-                let (_, rest) = rest.split_once("label: \"")?;
-                Some((id, rest.split('"').next().unwrap()))
-            })
-            .filter(|(id, _)| !catalog::STUDIO_ONLY.contains(id))
-            .collect();
+    fn workshop_catalog_has_unique_routes() {
         let all: Vec<_> = COMPONENT_CATALOG.iter().flat_map(|g| g.entries.iter().map(|e| (e.id, e.label))).collect();
-        let actual: Vec<_> = all.iter().copied().filter(|(id, _)| !catalog::LAB_ONLY.contains(id)).collect();
-        assert_eq!(actual, expected);
         assert_eq!(
             COMPONENT_CATALOG.iter().map(|g| g.label).collect::<Vec<_>>(),
             [
@@ -364,12 +344,12 @@ mod tests {
                 "Prototypes"
             ]
         );
-        assert_eq!(all.len(), 52);
+        assert_eq!(all.len(), 53);
         assert_eq!(
             COMPONENT_CATALOG.iter().map(|g| g.entries.len()).collect::<Vec<_>>(),
-            [4, 8, 4, 4, 6, 3, 5, 2, 9, 6, 1]
+            [4, 8, 4, 4, 7, 3, 5, 2, 9, 6, 1]
         );
-        assert_eq!(all.iter().map(|(id, _)| id).collect::<std::collections::HashSet<_>>().len(), 52);
+        assert_eq!(all.iter().map(|(id, _)| id).collect::<std::collections::HashSet<_>>().len(), 53);
         assert_eq!(
             COMPONENT_CATALOG.iter().map(|g| g.id).collect::<Vec<_>>(),
             [
@@ -397,9 +377,9 @@ mod tests {
             let workshop = view.read(cx);
             assert_eq!(workshop.selected, "color-field");
             assert_eq!(workshop.page_look.mode(), ThemeMode::Light);
-            assert_eq!(workshop.color_sidebar.len(), 6);
+            assert_eq!(workshop.color_sidebar.len(), 7);
             assert_eq!(workshop.other_sidebar.len(), 2, "custom button and the prototype");
-            assert_eq!(workshop.controls_sidebar.len() + 8, workshop.navigation.len());
+            assert_eq!(workshop.controls_sidebar.len() + 9, workshop.navigation.len());
         });
         let field = cx.update(|_, cx| view.read(cx).samples["color-field"].view().entity_id());
         for group in COMPONENT_CATALOG {
@@ -429,7 +409,7 @@ mod tests {
         });
         cx.update(|_, cx| {
             assert_eq!(view.read(cx).page_look.mode(), ThemeMode::Light);
-            assert_eq!(view.read(cx).samples.len(), 50);
+            assert_eq!(view.read(cx).samples.len(), 51);
             assert_eq!(view.read(cx).samples["color-field"].view().entity_id(), field);
             assert_eq!(view.read(cx).shell_look.mode(), ThemeMode::Light);
         });
@@ -518,7 +498,6 @@ mod tests {
             ("workshop-label-color-arc", "workshop-color-arc"),
             ("workshop-label-color-ring", "workshop-color-ring"),
             ("workshop-label-color-slider", "workshop-color-slider"),
-            ("workshop-label-color-slider-revealed", "workshop-color-slider-revealed"),
             ("workshop-label-color-multi-mixer", "workshop-color-multi-mixer"),
             ("workshop-label-button", "workshop-button"),
             ("workshop-label-custom-button", "workshop-custom-button"),

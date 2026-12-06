@@ -336,7 +336,7 @@ impl Scene {
                 120.0,
                 Arc::new(xgpui_luma_color::color_ring::HueRingDelegate { saturation: 0.8, lightness: 0.5 }),
             )
-            .size(px(120.0))
+            .dial_size(120.0)
             .spawn(cx);
             ring.update(cx, |control, cx| control.set_motion_enabled(false, cx));
             let update = ring.clone();

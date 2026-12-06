@@ -1,7 +1,6 @@
 // SDK color ring. Layer: sdk. Read by the color ring template (`xgpui-luma-color`,
 // `color_ring/template.rs`): its geometry, edges on both sides of the ring, a ringed thumb, and a disabled
-// wash over the ring. The builder's named sizes pick `size xs|sm|lg` (medium is the base); a builder's own
-// pixel size, thickness or thumb size wins over these.
+// wash over the ring. A builder's own dial size, thickness or thumb size wins over these.
 
 /// A color channel picked by dragging a thumb around a ring.
 color_ring {
@@ -9,9 +8,6 @@ color_ring {
   dial_size: length = exact(220)
   ring_thickness: length = exact(20)
   thumb_size: length = exact(16)
-  size xs { dial_size = exact(140)  ring_thickness = exact(7)   thumb_size = exact(12) }
-  size sm { dial_size = exact(180)  ring_thickness = exact(14)  thumb_size = exact(12) }
-  size lg { dial_size = exact(280)  ring_thickness = exact(28)  thumb_size = exact(20) }
 
   /// The ring's outer edge.
   part outer_edge {
