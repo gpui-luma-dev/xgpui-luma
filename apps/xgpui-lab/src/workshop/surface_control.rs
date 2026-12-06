@@ -145,6 +145,17 @@ pub(super) trait SurfaceControl {
         None
     }
 
+    /// The side the stage gives a square control at actual size (a color ring or arc), which it keeps square:
+    /// the stage shows only the corner resize handle, and dragging it sizes both axes alike. Such a control
+    /// draws its own size, so [`Self::set_stage_size`] hands it each new side. `None`: not square.
+    fn stage_square(&self) -> Option<f32> {
+        None
+    }
+
+    /// The size the stage's resize handles dragged the control to (actual size), for a control that draws its
+    /// own size rather than filling the box it is given. Most controls fill the box and ignore it.
+    fn set_stage_size(&self, _width: f32, _height: f32, _cx: &mut App) {}
+
     /// The live control's own status text (e.g. an autocomplete's search status), shown in Test mode's
     /// lower panel rather than on the stage. Most controls have none.
     fn status(&self) -> Option<SharedString> {
@@ -160,6 +171,13 @@ pub(super) trait SurfaceControl {
     /// Settings of the live control that aren't `.lss` states (e.g. a toolbar's focus strategy), in the
     /// page's look, shown on the page's lower panel. Most controls have none.
     fn options(&self) -> Option<AnyElement> {
+        None
+    }
+
+    /// Instance overrides of the control's `.lss` values (e.g. a band's thickness), shown in Design mode's lower
+    /// panel. They change the live control and the State matrix, not the `.lss` the inspector shows. Most
+    /// controls have none.
+    fn design_options(&self) -> Option<AnyElement> {
         None
     }
 

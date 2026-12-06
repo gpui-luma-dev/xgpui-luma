@@ -21,6 +21,17 @@ pub fn active_color_style_source() -> Option<ThemeSource> {
     ACTIVE_COLOR_STYLE_SOURCE.with(|cell| cell.borrow().clone())
 }
 
+/// `binding` with a builder's named size as the `.lss` `size` attribute (`xs`, `sm`, `lg`; medium is the base, and
+/// a pixel size has no attribute).
+pub(crate) fn sized(binding: StyleBinding, size: Size) -> StyleBinding {
+    match size {
+        Size::XSmall => binding.attr("size", "xs"),
+        Size::Small => binding.attr("size", "sm"),
+        Size::Large => binding.attr("size", "lg"),
+        Size::Medium | Size::Size(_) => binding,
+    }
+}
+
 /// `control`'s `.lss` from the active look's theme, or the SDK alone when no look set one (#545).
 pub fn color_control_style(control: &'static str) -> StyleBinding {
     match active_color_style_source() {

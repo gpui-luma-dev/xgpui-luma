@@ -5,11 +5,11 @@ use xgpui_luma::style::lss::{PartId, Resolved};
 use xgpui_luma::style::{PartRead, StyleBinding, StyleStates};
 use xgpui_luma::theme::InteractionState;
 
-use crate::color_slider::color_thumb::{ColorThumb, ThumbShape};
-use crate::style::color_control_style;
+use crate::color_slider::color_thumb::styled_radial_thumb;
+use crate::style::{color_control_style, sized};
 use xgpui_luma::controls::slider::{
-    SliderRenderModel, SliderTemplate, SliderTemplateHandlers, SliderThumbValue, ThumbId, attach_radial_interaction,
-    display_position, render_domain_track_layer, track_bounds_canvas,
+    SliderRenderModel, SliderTemplate, SliderTemplateHandlers, ThumbId, attach_radial_interaction, display_position,
+    render_domain_track_layer, track_bounds_canvas,
 };
 
 use super::domain_renderer::ColorRingDomainRenderer;
@@ -55,13 +55,7 @@ impl ColorRingTemplate {
     /// The ring's `.lss`, with the builder's named size as its `size` attribute (medium is the base).
     fn binding(&self, size: Size) -> StyleBinding {
         let style = self.config.read().expect("color ring template config").style.clone();
-        let binding = style.unwrap_or_else(|| color_control_style(COLOR_RING_STYLE));
-        match size {
-            Size::XSmall => binding.attr("size", "xs"),
-            Size::Small => binding.attr("size", "sm"),
-            Size::Large => binding.attr("size", "lg"),
-            Size::Medium | Size::Size(_) => binding,
-        }
+        sized(style.unwrap_or_else(|| color_control_style(COLOR_RING_STYLE)), size)
     }
 }
 
@@ -141,6 +135,7 @@ impl SliderTemplate for ColorRingTemplate {
         let primary_thumb =
             model.thumbs.iter().find(|thumb| thumb.id == primary_thumb_id).or_else(|| model.thumbs.first());
         let thumb_position = primary_thumb.map(|thumb| thumb.position).unwrap_or(0.0);
+        let thumb_color = primary_thumb.and_then(|thumb| thumb.preview).unwrap_or(gpui::hsla(0.0, 0.0, 0.0, 0.0));
         let display_percentage = display_position(thumb_position, model.reversed);
         let theta = (display_percentage - 0.25 + context.rotation_turns()) * std::f32::consts::TAU;
         let thumb_x = outer_radius + track_radius * theta.cos();
@@ -179,11 +174,11 @@ impl SliderTemplate for ColorRingTemplate {
                 )
             })
             .when(model.enabled, |this| {
-                this.child(render_color_ring_thumb(
+                this.child(styled_radial_thumb(
                     format!("{}-thumb", model.id),
                     (thumb_x, thumb_y),
                     thumb_size,
-                    primary_thumb,
+                    thumb_color,
                     &style,
                 ))
             })
@@ -199,27 +194,4 @@ impl SliderTemplate for ColorRingTemplate {
         root = attach_radial_interaction(root, model, interaction, primary_thumb_id);
         root
     }
-}
-
-/// The thumb at `center`, ringed with the `thumb` (outer) and `thumb_inner` parts' borders.
-fn render_color_ring_thumb(
-    id: impl Into<gpui::ElementId>,
-    (center_x, center_y): (f32, f32),
-    thumb_size: f32,
-    thumb: Option<&SliderThumbValue>,
-    style: &Resolved,
-) -> Stateful<Div> {
-    let color = thumb.and_then(|thumb| thumb.preview).unwrap_or(gpui::hsla(0.0, 0.0, 0.0, 0.0));
-    let half = thumb_size * 0.5;
-    let (outer, inner) = (style.part(PartId::new("thumb")), style.part(PartId::new("thumb_inner")));
-
-    div().id(id).absolute().left(px(center_x - half)).top(px(center_y - half)).child(
-        ColorThumb::new(px(thumb_size))
-            .shape(ThumbShape::Circle)
-            .active(false)
-            .color(color)
-            .border_width(px(outer.number("border_width")))
-            .border_outer_color(outer.color("border"))
-            .border_inner_color(inner.color("border")),
-    )
 }

@@ -163,10 +163,6 @@ pub(super) fn control_label_sized(look: &Look, label: &'static str, text_size: T
         .into_any_element()
 }
 
-pub(super) fn centered_field(content: impl gpui::IntoElement) -> gpui::AnyElement {
-    div().w_full().flex().items_center().justify_center().child(content).into_any_element()
-}
-
 pub(super) fn slider_labeled_row(
     look: &Look,
     label: &'static str,

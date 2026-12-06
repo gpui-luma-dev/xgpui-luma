@@ -3,7 +3,7 @@ use super::common::{arc_contains_turn, turn_to_position};
 use super::track_context::ColorArcTrackContext;
 use super::types::ColorArcDelegate;
 use crate::color_slider::color_spec::Hsv;
-use crate::style::{Size as ComponentSize, active_color_control_theme};
+use crate::style::Size as ComponentSize;
 use gpui::*;
 use std::sync::Mutex;
 use std::f32::consts::TAU;
@@ -39,6 +39,7 @@ struct ArcCacheKey {
     border_g: u8,
     border_b: u8,
     border_a: u8,
+    border_width: u16,
 }
 
 type ArcImageCache = Option<(Size<Pixels>, ArcCacheKey, Arc<Image>)>;
@@ -104,7 +105,8 @@ impl RasterArcDelegate {
         }
     }
 
-    fn cache_key(&self, context: &ColorArcTrackContext, border_color: Hsla) -> ArcCacheKey {
+    fn cache_key(&self, context: &ColorArcTrackContext) -> ArcCacheKey {
+        let (border_color, border_width) = context.edge();
         let border_rgb = gpui_bridge::preview_rgba(border_color);
         ArcCacheKey {
             mode: match self.mode {
@@ -124,6 +126,7 @@ impl RasterArcDelegate {
             border_g: (border_rgb.g.clamp(0.0, 1.0) * 255.0).round() as u8,
             border_b: (border_rgb.b.clamp(0.0, 1.0) * 255.0).round() as u8,
             border_a: (border_color.a.clamp(0.0, 1.0) * 255.0).round() as u8,
+            border_width: (border_width.clamp(0.0, 100.0) * 100.0).round() as u16,
         }
     }
 
@@ -143,13 +146,9 @@ impl RasterArcDelegate {
         }
     }
 
-    fn ensure_cache(
-        &self,
-        context: &ColorArcTrackContext,
-        image_size: Size<Pixels>,
-        border_color: Hsla,
-    ) -> Option<Arc<Image>> {
-        let key = self.cache_key(context, border_color);
+    fn ensure_cache(&self, context: &ColorArcTrackContext, image_size: Size<Pixels>) -> Option<Arc<Image>> {
+        let key = self.cache_key(context);
+        let (border_color, border_width) = context.edge();
         if let Ok(cache) = self.image_cache.lock()
             && let Some((cached_size, cached_key, image)) = cache.as_ref()
             && *cached_size == image_size
@@ -181,7 +180,7 @@ impl RasterArcDelegate {
             return None;
         }
 
-        let border_width = 1.6 * cache_scale;
+        let border_width = border_width * cache_scale;
         let fill_thickness = (arc_thickness - border_width * 2.0).max(0.0);
 
         let outer_border_radius = outer_radius;
@@ -313,7 +312,7 @@ impl ColorArcDelegate for RasterArcDelegate {
     }
 
     fn raster_cached_image(&self, context: &ColorArcTrackContext, image_size: Size<Pixels>) -> Option<Arc<Image>> {
-        self.ensure_cache(context, image_size, active_color_control_theme().border)
+        self.ensure_cache(context, image_size)
     }
 }
 
