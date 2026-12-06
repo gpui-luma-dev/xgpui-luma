@@ -38,8 +38,11 @@ impl ColorSliderBuilder {
             Arc::new(ColorSliderDomainRenderer::new(delegate, track_context.clone(), Arc::clone(&template_config)));
 
         let weak = Arc::downgrade(&domain_renderer);
-        template_config.write().expect("color slider template config").thumb_painter =
-            Some(Arc::new(move |position| weak.upgrade()?.thumb_painter(position)));
+        {
+            let mut config = template_config.write().expect("color slider template config");
+            config.renderer = Some(weak.clone());
+            config.thumb_painter = Some(Arc::new(move |position| weak.upgrade()?.thumb_painter(position)));
+        }
         Self {
             slider: new_slider(id)
                 .domain()
@@ -194,12 +197,12 @@ impl ColorSliderBuilder {
     }
 
     pub fn thumb_size(self, size: ThumbSize) -> Self {
-        self.template_config.write().expect("color slider template config").thumb.size = size;
+        self.template_config.write().expect("color slider template config").thumb.size = Some(size);
         self
     }
 
     pub fn thumb_xsmall(self) -> Self {
-        self.template_config.write().expect("color slider template config").thumb.size = ThumbSize::XSmall;
+        self.template_config.write().expect("color slider template config").thumb.size = Some(ThumbSize::XSmall);
         self
     }
 
@@ -227,6 +230,12 @@ impl ColorSliderBuilder {
 
     pub fn thumb_bar(self) -> Self {
         self.template_config.write().expect("color slider template config").thumb.shape = ThumbShape::Bar;
+        self
+    }
+
+    /// Where the slider's `.lss` (`color_slider`) comes from; by default the active look's theme, or the SDK alone.
+    pub fn style(self, binding: xgpui_luma::style::StyleBinding) -> Self {
+        self.template_config.write().expect("color slider template config").style = Some(binding);
         self
     }
 

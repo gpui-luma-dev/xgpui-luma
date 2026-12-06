@@ -163,14 +163,6 @@ pub(super) fn control_label_sized(look: &Look, label: &'static str, text_size: T
         .into_any_element()
 }
 
-pub(super) fn slider_labeled_row(
-    look: &Look,
-    label: &'static str,
-    slider: gpui::Entity<xgpui_luma::controls::slider::SliderControl>,
-) -> gpui::AnyElement {
-    slider_labeled_row_with_width(look, label, slider, SLIDER_LABEL_WIDTH)
-}
-
 pub(super) fn slider_labeled_row_wide(
     look: &Look,
     label: &'static str,
@@ -318,5 +310,53 @@ fn hue_to_channel(p: f32, q: f32, t: f32) -> f32 {
         p + (q - p) * (4.0 - t)
     } else {
         p
+    }
+}
+
+/// The readout swatch's width on a design surface page.
+const READOUT_SWATCH_WIDTH: f32 = 48.;
+
+/// A design surface page's color readout (#545): a swatch of `color` and its HSL.
+pub(super) fn color_readout(color: Hsla) -> gpui::AnyElement {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .child(
+            div().w(px(READOUT_SWATCH_WIDTH)).child(
+                xgpui_luma_color::ColorSwatch::new(xgpui_luma::color::gpui_bridge::from_hsla(color))
+                    .checkerboard(true)
+                    .height(px(24.)),
+            ),
+        )
+        .child(div().font_family(super::pane_type::MONO).child(hsl_text(color)))
+        .into_any_element()
+}
+
+/// `color` as `hsl(210°, 100%, 50%)`, with its alpha when translucent (`hsl(210°, 100%, 50% / 40%)`).
+pub(super) fn hsl_text(color: Hsla) -> String {
+    let alpha = if color.a < 1. {
+        format!(" / {:.0}%", color.a * 100.)
+    } else {
+        String::new()
+    };
+    format!("hsl({:.0}°, {:.0}%, {:.0}%{alpha})", color.h * 360., color.s * 100., color.l * 100.)
+}
+
+/// Redraw a color slider, its thumb previews following its new colors.
+pub(super) fn refresh_color_slider(slider: &xgpui_luma::controls::slider::Slider, cx: &mut gpui::App) {
+    slider.update(cx, |slider, cx| {
+        slider.sync_domain_thumb_previews();
+        cx.notify();
+    });
+}
+
+/// The id a single-choice toggle group's change picks.
+pub(super) fn picked_id(event: &xgpui_luma::controls::control_group::ControlGroupEvent) -> Option<&str> {
+    match event {
+        xgpui_luma::controls::control_group::ControlGroupEvent::Change { selected_ids, .. } => {
+            selected_ids.first().map(|id| id.as_ref())
+        }
+        _ => None,
     }
 }

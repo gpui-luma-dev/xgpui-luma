@@ -2,7 +2,10 @@ use std::sync::{Arc, OnceLock, RwLock};
 
 use gpui::{App, Corners, CornersRefinement, Div, Pixels, Stateful, Window, canvas, div, px, relative, prelude::*};
 
-use crate::style::StyledExt;
+use crate::style::{StyledExt, color_control_style};
+use xgpui_luma::style::lss::{PartId, Resolved};
+use xgpui_luma::style::{PartRead, StyleBinding, StyleStates};
+use xgpui_luma::theme::InteractionState;
 use xgpui_luma::controls::slider::{
     SliderInteractionHandlers, SliderOrientation, SliderRenderModel, SliderTemplate, SliderTemplateHandlers,
     SliderThumbValue, ThumbId, TrackSegment, TrackSegmentKind, attach_linear_interaction, attach_thumb_drag,
@@ -11,16 +14,23 @@ use xgpui_luma::controls::slider::{
 use crate::size::ColorControlSize;
 
 use super::color_thumb::{ColorThumb, ThumbAxis, ThumbShape};
-use super::radius::{inner_track_corner_radius, inset_corner_radii, resolve_track_corner_radii, TRACK_BORDER_WIDTH};
-use super::types::{Axis, ThumbConfig, ThumbPosition, ThumbSize, sizing};
-use super::visual::default_color_slider_visual;
+use super::radius::{inset_corner_radii, inset_corner_radius, resolve_track_corner_radii};
+use super::types::{ThumbConfig, ThumbPosition, ThumbSize, sizing};
+
+/// The `.lss` control the slider's sizes and chrome come from (#545).
+pub const COLOR_SLIDER_STYLE: &str = "color_slider";
 
 #[derive(Clone)]
 pub struct ColorSliderTemplateConfig {
     pub thumb: ThumbConfig,
     pub thumb_painter: Option<Arc<dyn Fn(f32) -> Option<super::color_thumb::ColorThumbPainter> + Send + Sync>>,
     pub corner_radii: CornersRefinement<gpui::AbsoluteLength>,
+    /// The track size, as the `.lss` `size` attribute (`sm`, `lg`; medium is the base).
     pub size: ColorControlSize,
+    /// Where the slider's `.lss` comes from; `None` reads the active look's theme (or the SDK alone).
+    pub style: Option<StyleBinding>,
+    /// The slider's renderer, which paints the colors inside the track with the track's resolved end radius.
+    pub renderer: Option<std::sync::Weak<super::domain_renderer::ColorSliderDomainRenderer>>,
 }
 
 impl std::fmt::Debug for ColorSliderTemplateConfig {
@@ -40,6 +50,8 @@ impl Default for ColorSliderTemplateConfig {
             thumb_painter: None,
             corner_radii: CornersRefinement::default(),
             size: ColorControlSize::Medium,
+            style: None,
+            renderer: None,
         }
     }
 }
@@ -70,7 +82,24 @@ pub fn color_slider_template(config: Arc<RwLock<ColorSliderTemplateConfig>>) -> 
     Arc::new(ColorSliderTemplate::new(config))
 }
 
+impl ColorSliderTemplate {
+    /// The slider's `.lss`, with its track size as the `size` attribute.
+    fn binding(&self) -> StyleBinding {
+        let config = self.config.read().expect("color slider template config");
+        let binding = config.style.clone().unwrap_or_else(|| color_control_style(COLOR_SLIDER_STYLE));
+        match config.size {
+            ColorControlSize::Small => binding.attr("size", "sm"),
+            ColorControlSize::Medium => binding,
+            ColorControlSize::Large => binding.attr("size", "lg"),
+        }
+    }
+}
+
 impl SliderTemplate for ColorSliderTemplate {
+    fn resolve_style(&self, state: InteractionState) -> Arc<Resolved> {
+        self.binding().resolve_states(StyleStates::new(state), 1.0)
+    }
+
     fn render(
         &self,
         model: &SliderRenderModel<'_>,
@@ -81,16 +110,26 @@ impl SliderTemplate for ColorSliderTemplate {
     ) -> Stateful<Div> {
         let config = self.config.read().expect("color slider template config").clone();
         let is_vertical = model.orientation == SliderOrientation::Vertical;
-        let _axis = if is_vertical { Axis::Vertical } else { Axis::Horizontal };
-        let visual = default_color_slider_visual(model.enabled);
-        let track_thickness = track_thickness_for_size(config.size);
-        let thumb_size = thumb_size_for_config(&config.thumb);
+        let style = self.resolve_style(InteractionState { disabled: !model.enabled, ..model.state });
+        let root_style = style.root();
+        let track_part = style.part(PartId::new("track"));
+        let track_thickness = root_style.number("track_thickness").max(1.0);
+        let thumb_size =
+            config.thumb.size.map(thumb_size_px).unwrap_or_else(|| root_style.number("thumb_size")).max(1.0);
+        let (border_width, border_color) = (px(track_part.number("border_width")), track_part.color("border"));
+        let wash = track_part.painted("background");
+        let blocked = style.part(PartId::new("blocked")).painted("background");
         let track_inset = track_inset(&config.thumb, thumb_size);
         let track_hitsize = track_thickness.max(thumb_size);
-        let track_radius =
-            resolve_track_corner_radii(&config.corner_radii, window.rem_size(), px(track_thickness / 2.0));
-        let inner_track_radii = inset_corner_radii(track_radius, TRACK_BORDER_WIDTH);
-        let inner_track_radius = inner_track_corner_radius(track_radius.top_left);
+        // The builder's corner radius, else the `.lss` one; never past round ends.
+        let lss_radius =
+            px(track_part.number_opt("radius").unwrap_or(track_thickness / 2.0).clamp(0.0, track_thickness / 2.0));
+        let track_radius = resolve_track_corner_radii(&config.corner_radii, window.rem_size(), lss_radius);
+        if let Some(renderer) = config.renderer.as_ref().and_then(std::sync::Weak::upgrade) {
+            renderer.set_track_radius(lss_radius);
+        }
+        let inner_track_radii = inset_corner_radii(track_radius, border_width);
+        let inner_track_radius = inset_corner_radius(track_radius.top_left, border_width);
 
         let SliderTemplateHandlers {
             track_bounds,
@@ -111,11 +150,13 @@ impl SliderTemplate for ColorSliderTemplate {
             drag_move: drag_move.clone(),
         };
 
+        let track_selector = format!("{}-track", model.id);
         let mut track = div()
             .id(format!("{}-track", model.id))
+            .debug_selector(move || track_selector.clone())
             .absolute()
-            .border_1()
-            .border_color(visual.border)
+            .border(border_width)
+            .border_color(border_color)
             .corner_radii(track_radius)
             .overflow_hidden()
             .when(is_vertical, |this| {
@@ -135,17 +176,13 @@ impl SliderTemplate for ColorSliderTemplate {
             track = track.child(layer);
         }
 
-        if model.track_segments.iter().any(|segment| segment.kind == TrackSegmentKind::Blocked) {
+        if let Some(blocked) = blocked
+            && model.track_segments.iter().any(|segment| segment.kind == TrackSegmentKind::Blocked)
+        {
             track = track.children(
                 model.track_segments.iter().filter(|segment| segment.kind == TrackSegmentKind::Blocked).map(
                     |segment| {
-                        render_blocked_segment(
-                            segment,
-                            model.orientation,
-                            model.reversed,
-                            inner_track_radius,
-                            visual.blocked_overlay,
-                        )
+                        render_blocked_segment(segment, model.orientation, model.reversed, inner_track_radius, blocked)
                     },
                 ),
             );
@@ -175,6 +212,7 @@ impl SliderTemplate for ColorSliderTemplate {
                         .shape(config.thumb.shape)
                         .axis(thumb_axis)
                         .active(model.active_thumb_id == Some(thumb.id))
+                        .ringed(&style)
                         .when_some(fill_color, |this, color| this.color(color))
                         .when_some(
                             config.thumb_painter.as_ref().and_then(|painter| painter(thumb.position)),
@@ -200,14 +238,14 @@ impl SliderTemplate for ColorSliderTemplate {
             .when(is_vertical, |this| this.w(px(track_hitsize)).h_full())
             .when(!is_vertical, |this| this.h(px(track_hitsize)).w_full())
             .child(track.child(canvas(move |bounds, window, cx| track_bounds(&bounds, window, cx), |_, _, _, _| {})))
-            .when(!model.enabled, |this| {
+            .when_some(wash.filter(|_| !model.enabled), |this, wash| {
                 this.child(disabled_overlay(
                     is_vertical,
                     track_thickness,
                     track_hitsize,
                     track_inset,
                     inner_track_radii,
-                    visual.disabled_overlay,
+                    wash,
                 ))
             });
 
@@ -269,16 +307,9 @@ fn render_blocked_segment(
     }
 }
 
-fn track_thickness_for_size(size: ColorControlSize) -> f32 {
+/// A builder thumb size in pixels.
+fn thumb_size_px(size: ThumbSize) -> f32 {
     match size {
-        ColorControlSize::Small => sizing::TRACK_THICKNESS_SMALL,
-        ColorControlSize::Medium => sizing::TRACK_THICKNESS_MEDIUM,
-        ColorControlSize::Large => sizing::TRACK_THICKNESS_LARGE,
-    }
-}
-
-fn thumb_size_for_config(thumb: &ThumbConfig) -> f32 {
-    match thumb.size {
         ThumbSize::XSmall => sizing::THUMB_SIZE_XSMALL,
         ThumbSize::Small => sizing::THUMB_SIZE_SMALL,
         ThumbSize::Medium => sizing::THUMB_SIZE_MEDIUM,

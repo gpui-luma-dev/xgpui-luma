@@ -69,7 +69,8 @@ shadcn_sources![
     "card.lss",
     "color_chrome.lss",
     "color_ring.lss",
-    "color_arc.lss"
+    "color_arc.lss",
+    "color_slider.lss"
 ];
 
 /// The SDK configuration plus Shadcn's `radius` attribute (the corner presets

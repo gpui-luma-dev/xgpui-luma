@@ -1,3 +1,4 @@
+use super::common::EndCap;
 use super::track_context::ColorArcTrackContext;
 use super::types::ColorArcDelegate;
 use crate::color_slider::color_spec::Hsv;
@@ -33,26 +34,24 @@ fn logical_position(reversed: bool, position: f32) -> f32 {
     if reversed { 1.0 - position } else { position }.clamp(0.0, 1.0)
 }
 
-fn cap_center(bounds: Bounds<Pixels>, track_radius: f32, turn: f32) -> (f32, f32) {
-    let theta = (turn.rem_euclid(1.0) - 0.25) * TAU;
-    let center_x = bounds.origin.x.as_f32() + bounds.size.width.as_f32() / 2.0;
-    let center_y = bounds.origin.y.as_f32() + bounds.size.height.as_f32() / 2.0;
-    (center_x + track_radius * theta.cos(), center_y + track_radius * theta.sin())
-}
+/// How far each end's outline reaches back into the band, so the two join without a seam.
+const CAP_OVERLAP: f32 = 0.5;
+/// The segments in each rounded corner of an end.
+const CAP_CORNER_STEPS: usize = 8;
 
-fn paint_round_cap(window: &mut Window, center: (f32, f32), diameter: f32, color: Hsla) {
-    let radius = diameter * 0.5;
-    window.paint_quad(PaintQuad {
-        bounds: Bounds {
-            origin: point(px(center.0 - radius), px(center.1 - radius)),
-            size: size(px(diameter), px(diameter)),
-        },
-        corner_radii: Corners::all(px(radius)),
-        background: color.into(),
-        border_widths: Edges::default(),
-        border_color: transparent_black(),
-        border_style: BorderStyle::default(),
-    });
+fn paint_end_cap(window: &mut Window, cap: &EndCap, color: Hsla) {
+    let mut builder = PathBuilder::fill();
+    for (index, (x, y)) in cap.outline(CAP_OVERLAP, CAP_CORNER_STEPS).into_iter().enumerate() {
+        if index == 0 {
+            builder.move_to(point(px(x), px(y)));
+        } else {
+            builder.line_to(point(px(x), px(y)));
+        }
+    }
+    builder.close();
+    if let Ok(path) = builder.build() {
+        window.paint_path(path, color);
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -62,6 +61,7 @@ fn paint_arc_end_caps(
     start_turn: f32,
     sweep_turns: f32,
     arc_thickness: f32,
+    end_radius: f32,
     outer_radius: Option<f32>,
     start_color: Hsla,
     end_color: Hsla,
@@ -72,11 +72,15 @@ fn paint_arc_end_caps(
 
     let radius = outer_radius.unwrap_or(bounds.size.width.min(bounds.size.height).as_f32() * 0.5);
     let track_radius = (radius - arc_thickness * 0.5).max(0.0);
-    let start_center = cap_center(bounds, track_radius, start_turn);
-    let end_center = cap_center(bounds, track_radius, start_turn + sweep_turns);
+    let center = (
+        bounds.origin.x.as_f32() + bounds.size.width.as_f32() / 2.0,
+        bounds.origin.y.as_f32() + bounds.size.height.as_f32() / 2.0,
+    );
+    let start = EndCap::new(center, track_radius, start_turn, false, arc_thickness, end_radius);
+    let end = EndCap::new(center, track_radius, start_turn + sweep_turns, true, arc_thickness, end_radius);
 
-    paint_round_cap(window, start_center, arc_thickness, start_color);
-    paint_round_cap(window, end_center, arc_thickness, end_color);
+    paint_end_cap(window, &start, start_color);
+    paint_end_cap(window, &end, end_color);
 }
 
 fn paint_arc_border_underlay(
@@ -85,6 +89,7 @@ fn paint_arc_border_underlay(
     start_turn: f32,
     sweep_turns: f32,
     arc_thickness: f32,
+    end_radius: f32,
     border_color: Hsla,
 ) {
     if sweep_turns <= f32::EPSILON || arc_thickness <= 0.0 {
@@ -111,6 +116,7 @@ fn paint_arc_border_underlay(
             start_turn,
             sweep_turns,
             arc_thickness,
+            end_radius,
             Some(radius),
             border_color,
             border_color,
@@ -136,7 +142,8 @@ fn paint_vector_arc_spectrum(
     let arc_thickness = context.arc_thickness_px();
     let fill_thickness = (arc_thickness - border_width * 2.0).max(0.0);
 
-    paint_arc_border_underlay(window, bounds, start_turn, sweep_turns, arc_thickness, border_color);
+    let end_radius = context.end_radius_px();
+    paint_arc_border_underlay(window, bounds, start_turn, sweep_turns, arc_thickness, end_radius, border_color);
     if fill_thickness <= 0.0 {
         return;
     }
@@ -151,6 +158,7 @@ fn paint_vector_arc_spectrum(
         start_turn,
         sweep_turns,
         fill_thickness,
+        (end_radius - border_width).max(0.0),
         Some(outer_fill_radius),
         color_at(logical_position(reversed, (0.5 / segments as f32).min(0.01))),
         color_at(logical_position(reversed, (1.0 - 0.5 / segments as f32).max(0.99))),

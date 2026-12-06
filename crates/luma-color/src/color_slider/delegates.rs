@@ -108,7 +108,9 @@ fn spectrum_position(context: &ColorSliderTrackContext, position: f32) -> f32 {
     if context.reversed { 1.0 - position } else { position }
 }
 
-const CHANNEL_SPECTRUM_SEGMENT_COUNT: f32 = 10.0;
+/// How many samples of a channel its track paints between (and its thumb preview reads): enough that a channel
+/// curved in RGB (Lab a*, OKLCH chroma) stays close to its exact colors between samples.
+const CHANNEL_SPECTRUM_SEGMENT_COUNT: usize = 32;
 
 fn channel_color_at_position<S: ColorSpecification>(
     spec: S,
@@ -127,15 +129,14 @@ fn channel_color_at_position<S: ColorSpecification>(
         sample.to_hsla()
     };
 
-    if context.interpolation == ColorInterpolation::Rgb {
-        return color_spec::interpolate_rgb(color_at_channel_t(0.0), color_at_channel_t(1.0), t);
-    }
-
-    let scaled = t * CHANNEL_SPECTRUM_SEGMENT_COUNT;
-    let segment_index = scaled.floor().min(CHANNEL_SPECTRUM_SEGMENT_COUNT - 1.0) as usize;
+    // Sample the channel through its own space and blend between samples, as the track paints it (#545). Blending
+    // only the two ends would paint a hue channel (red at both ends) all red.
+    let count = CHANNEL_SPECTRUM_SEGMENT_COUNT as f32;
+    let scaled = t * count;
+    let segment_index = scaled.floor().min(count - 1.0) as usize;
     let local_t = scaled - segment_index as f32;
-    let segment_start_t = segment_index as f32 / CHANNEL_SPECTRUM_SEGMENT_COUNT;
-    let segment_end_t = (segment_index + 1) as f32 / CHANNEL_SPECTRUM_SEGMENT_COUNT;
+    let segment_start_t = segment_index as f32 / count;
+    let segment_end_t = (segment_index + 1) as f32 / count;
     color_spec::interpolate_rgb(color_at_channel_t(segment_start_t), color_at_channel_t(segment_end_t), local_t)
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -604,35 +605,13 @@ fn paint_channel_spectrum<S: ColorSpecification>(
 
     let axis = context.axis;
     let reversed = context.reversed;
-    let interpolation = context.interpolation;
     let (range_min, range_max) = effective_channel_range(context, channel);
 
-    if interpolation == ColorInterpolation::Rgb {
-        let (start, end) = if reversed { (1.0, 0.0) } else { (0.0, 1.0) };
-        let mut start_spec = delegate.spec;
-        start_spec.set_value(delegate.channel_name.as_ref(), range_min);
-        let mut end_spec = delegate.spec;
-        end_spec.set_value(delegate.channel_name.as_ref(), range_max);
-        let angle = axis_gradient_angle(axis);
-        let radius = track_corner_radius(context, bounds, window.rem_size());
-        window.paint_quad(PaintQuad {
-            bounds,
-            corner_radii: Corners::all(radius),
-            background: linear_gradient(
-                angle,
-                linear_color_stop(start_spec.to_hsla(), start),
-                linear_color_stop(end_spec.to_hsla(), end),
-            ),
-            border_widths: Edges::default(),
-            border_color: transparent_black(),
-            border_style: BorderStyle::default(),
-        });
-        return;
-    }
-
+    // A channel track samples the channel through its own space, whatever the interpolation (which blends a
+    // gradient slider's stops): blending only its two ends would paint a hue channel all red (#545).
     let rem_size = window.rem_size();
     let total_size = axis_total_size(bounds, axis);
-    let segment_count = 10;
+    let segment_count = CHANNEL_SPECTRUM_SEGMENT_COUNT;
     let segment_size = total_size / segment_count as f32;
     let corner_radius = track_corner_radius(context, bounds, rem_size);
     let spec = delegate.spec;
@@ -737,7 +716,7 @@ mod tests {
     }
 
     #[::core::prelude::v1::test]
-    fn channel_preview_matches_rgb_track_interpolation() {
+    fn channel_preview_follows_the_painted_samples() {
         use crate::color_slider::color_spec::Oklch;
         use crate::color_slider::track_context::ColorSliderTrackContext;
         use crate::color_slider::types::{Axis, ColorInterpolation};
@@ -754,14 +733,34 @@ mod tests {
             theme_is_dark: false,
         };
 
-        let direct = {
+        let direct = |lightness| {
             let mut sample = spec;
-            sample.set_value(Oklch::LIGHTNESS, 0.5);
+            sample.set_value(Oklch::LIGHTNESS, lightness);
             sample.to_hsla()
         };
-        let preview = channel_color_at_position(spec, Oklch::LIGHTNESS, channel, &context, 0.5);
+        let preview = |position| channel_color_at_position(spec, Oklch::LIGHTNESS, channel, &context, position);
 
-        assert_ne!(preview, direct, "thumb preview should follow painted rgb gradient, not direct conversion");
+        // On a sample the preview is the channel's color; between two it is their RGB blend, as painted.
+        assert_eq!(preview(0.5), direct(0.5), "a sample is the channel's own color");
+        let (first, second) = (17.0 / 32.0, 18.0 / 32.0);
+        let between = color_spec::interpolate_rgb(direct(first), direct(second), 0.5);
+        let mid = preview((first + second) / 2.0);
+        assert!((mid.l - between.l).abs() < 1e-3 && (mid.h - between.h).abs() < 1e-3, "{mid:?} vs {between:?}");
+    }
+
+    /// A hue channel's track runs through the hues in every interpolation, not from red to red (#545).
+    #[::core::prelude::v1::test]
+    fn hue_channel_tracks_run_through_the_hues() {
+        use crate::color_slider::color_spec::Hsv;
+
+        let spec = Hsv { h: 210.0, s: 1.0, v: 1.0, a: 1.0 };
+        let delegate = ChannelDelegate::new(spec, Hsv::HUE.into()).expect("valid channel");
+        let channel = delegate.resolve_channel().expect("hue channel");
+        for interpolation in [ColorInterpolation::Rgb, ColorInterpolation::Hsl, ColorInterpolation::Lab] {
+            let context = ColorSliderTrackContext { interpolation, ..test_track_context(0.0..360.0) };
+            let green = channel_color_at_position(spec, Hsv::HUE, channel, &context, 120.0 / 360.0);
+            assert!((green.h - 120.0 / 360.0).abs() < 0.01, "{interpolation:?}: a third along is green, got {green:?}");
+        }
     }
 
     fn test_track_context(range: std::ops::Range<f32>) -> crate::color_slider::track_context::ColorSliderTrackContext {
@@ -825,8 +824,10 @@ mod tests {
         let sat_channel = spec.channels()[1];
         let light_channel = spec.channels()[2];
 
-        let sat_preview = channel_color_at_position(spec, Hsl::SATURATION, sat_channel, &context, 0.72);
-        let light_preview = channel_color_at_position(spec, Hsl::LIGHTNESS, light_channel, &context, 0.52);
+        // Away from the spec's own values (where the thumb shows the swatch itself), each channel's preview is its
+        // own color.
+        let sat_preview = channel_color_at_position(spec, Hsl::SATURATION, sat_channel, &context, 0.3);
+        let light_preview = channel_color_at_position(spec, Hsl::LIGHTNESS, light_channel, &context, 0.8);
 
         assert_ne!(sat_preview, swatch);
         assert_ne!(light_preview, swatch);

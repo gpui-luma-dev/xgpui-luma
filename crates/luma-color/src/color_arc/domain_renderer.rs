@@ -35,6 +35,7 @@ impl ColorArcDomainRenderer {
             context.thumb_size = resolved.thumb_size;
             context.border_color = resolved.border_color;
             context.border_width = resolved.border_width;
+            context.end_radius = resolved.end_radius;
         });
     }
 

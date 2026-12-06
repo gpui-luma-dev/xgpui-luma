@@ -34,6 +34,9 @@ pub struct ColorArcTrackContext {
     pub border_color: Option<Hsla>,
     /// The edge's width; the template sets the `.lss` `edge` border width.
     pub border_width: Option<f32>,
+    /// The radius of the far corners of the band's ends in place of the `.lss` track `radius` (half the thickness
+    /// is round, zero square); the template sets the resolved one.
+    pub end_radius: Option<f32>,
     pub range: std::ops::Range<f32>,
 }
 
@@ -49,6 +52,7 @@ impl Default for ColorArcTrackContext {
             thumb_size: None,
             border_color: None,
             border_width: None,
+            end_radius: None,
             range: 0.0..1.0,
         }
     }
@@ -93,6 +97,13 @@ impl ColorArcTrackContext {
 }
 
 impl ColorArcTrackContext {
+    /// The radius of the far corners of the band's ends: round until the template resolves the `.lss`, and at
+    /// most half the thickness.
+    pub fn end_radius_px(&self) -> f32 {
+        let half = self.arc_thickness_px() * 0.5;
+        self.end_radius.unwrap_or(half).clamp(0.0, half)
+    }
+
     /// The edge the renderers outline the arc with: its color (the active theme's border until the template
     /// resolves the `.lss`) and width.
     pub fn edge(&self) -> (Hsla, f32) {
