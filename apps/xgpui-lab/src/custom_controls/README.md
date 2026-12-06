@@ -1,7 +1,7 @@
 # Custom Control Examples
 
 How an app restyles an SDK control locally, without rewriting it. One page per control family
-(Slider Styles is the first); every page is a grid of cards; every card holds one live sample.
+(Slider Styles and Switch Styles so far); every page is a grid of cards; every card holds one live sample.
 
 ## Where things are
 
@@ -49,10 +49,9 @@ constants), so every card reads at the same scale. Colors come from the look (`l
 1. Make `samples/<control>/mod.rs` and a folder per sample, as above. Add `pub(crate) mod <control>;`
    to `samples/mod.rs`.
 2. Make `pages/<control>_styles.rs`, copying `pages/slider_styles.rs`: a `PageSpec` with its own
-   `id`, `title`, `lede`, `note` and the list of samples. Declare it in `pages/mod.rs`.
-3. Add the page's name to `PAGES` in `mod.rs` and build it in `page()` there. The destination only
-   builds Slider Styles for now, so a second page also needs a way to pick the page in `page()`
-   and in the lab's `app.rs` (it holds one page entity).
+   `id`, `title`, `lede` and the list of samples. Declare it in `pages/mod.rs`.
+3. Add the page's name to `PAGES` in `mod.rs` and build its gallery in `page()` there, after the
+   others; the sidebar rows and `--open` follow `PAGES`.
 
 Nothing in `kit/` changes for any of this.
 

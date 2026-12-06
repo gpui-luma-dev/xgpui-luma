@@ -31,5 +31,6 @@ pub(crate) fn page(look: &Arc<Look>, cx: &mut Context<Gallery>) -> PageSpec {
         lede: "Eight looks for one Slider, each made locally with the SDK's own hooks. Click a panel to activate it.",
         samples: builds.iter().enumerate().map(|(index, build)| build(look, index, cx)).collect(),
         active: Some(3),
+        attributed: true,
     }
 }

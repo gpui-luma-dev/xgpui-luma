@@ -53,6 +53,7 @@ pub(crate) struct Card<'a> {
     title: String,
     subtitle: String,
     active: bool,
+    attributed: bool,
     body: AnyElement,
     on_activate: ActivateHandler,
 }
@@ -72,6 +73,7 @@ impl<'a> Card<'a> {
             title: String::new(),
             subtitle: String::new(),
             active: false,
+            attributed: true,
             body,
             on_activate: Box::new(on_activate),
         }
@@ -84,6 +86,12 @@ impl<'a> Card<'a> {
         self
     }
 
+    /// Whether the footer credits the designs the samples follow. On unless a page says it has none.
+    pub(crate) fn attributed(mut self, attributed: bool) -> Self {
+        self.attributed = attributed;
+        self
+    }
+
     pub(crate) fn active(mut self, active: bool) -> Self {
         self.active = active;
         self
@@ -92,7 +100,7 @@ impl<'a> Card<'a> {
     /// The card in its cell. The cell keeps room for the active size, so activating a card never
     /// moves its neighbors.
     pub(crate) fn into_cell(self) -> Div {
-        let Self { look, index, size, title, subtitle, active, body, on_activate } = self;
+        let Self { look, index, size, title, subtitle, active, attributed, body, on_activate } = self;
         let chrome = look.chrome();
         // The card colors come from the look's gray scale, which follows light and dark. Solid,
         // never see-through: the page's own base gray, one step lighter when active.
@@ -130,7 +138,7 @@ impl<'a> Card<'a> {
             .when(!active, |panel| panel.border_color(chrome.border.opacity(0.5)))
             .capture_any_mouse_down(on_activate)
             .child(div().flex_1().flex().items_center().justify_center().child(body))
-            .child(footer(look, index));
+            .when(attributed, |panel| panel.child(footer(look, index)));
         // The card grows from its base size to the focused size when it becomes active.
         let panel = if active {
             panel

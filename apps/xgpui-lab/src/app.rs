@@ -157,6 +157,8 @@ pub struct XgpuiLabApp {
     workshop_sidebars: Rc<RefCell<WorkshopSidebars>>,
     /// Custom Control Examples, built the first time it is opened.
     custom_controls: Option<Entity<crate::custom_controls::Page>>,
+    /// The Custom Control Examples page being shown, shared with its sidebar rows.
+    custom_selected: Arc<std::sync::atomic::AtomicUsize>,
     sidebar_hidden: bool,
     rail_navigation: Entity<xgpui_luma::controls::sidebar::SidebarControl>,
     focus_scope: FocusHandle,
@@ -258,6 +260,11 @@ impl XgpuiLabApp {
         let extension_accordion = make_accordion("xgpui-lab-explorer", extension_items, cx);
         let destination = Rc::new(Cell::new(Destination::Explorer));
         let sidebar_destination = destination.clone();
+        let custom_selected = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let custom_rows =
+            crate::custom_controls::sidebar_rows(&nav_look, &custom_selected, cx, |this: &mut Self, index, cx| {
+                this.select_custom_page(index, cx)
+            });
         let workshop_sidebars = Rc::new(RefCell::new(WorkshopSidebars::default()));
         let panel_sidebars = workshop_sidebars.clone();
         let content: Rc<RefCell<gpui::AnyView>> = Rc::new(RefCell::new(cx.new(|_| Blank).into()));
@@ -294,7 +301,7 @@ impl XgpuiLabApp {
                         .into_any_element();
                 }
                 if sidebar_destination.get() == Destination::CustomControls {
-                    return crate::custom_controls::sidebar(&sidebar_look);
+                    return crate::custom_controls::sidebar(&sidebar_look, &custom_rows);
                 }
                 div()
                     .id("lab-explorer-scroll")
@@ -351,6 +358,7 @@ impl XgpuiLabApp {
             workshop: None,
             workshop_sidebars,
             custom_controls: None,
+            custom_selected,
             sidebar_hidden: false,
             rail_navigation,
             focus_scope,
@@ -374,8 +382,9 @@ impl XgpuiLabApp {
             active_page: "gradients",
         };
         this.activate(start.workspace, start.page, cx);
-        if launch.custom_controls {
+        if let Some(index) = launch.custom_controls {
             this.switch_destination(Destination::CustomControls, cx);
+            this.select_custom_page(index, cx);
             if let Some(design) = &launch.activate {
                 let page = this.custom_controls(cx);
                 page.update(cx, |page, cx| page.activate(design, cx));
@@ -409,9 +418,18 @@ impl XgpuiLabApp {
         if let Some(page) = &self.custom_controls {
             return page.clone();
         }
-        let page = cx.new(|cx| crate::custom_controls::page(self.look.clone(), cx));
+        let (look, selected) = (self.look.clone(), self.custom_selected.clone());
+        let page = cx.new(|cx| crate::custom_controls::page(look, selected, cx));
         self.custom_controls = Some(page.clone());
         page
+    }
+
+    /// Shows page `index` of Custom Control Examples and repaints its sidebar rows.
+    fn select_custom_page(&mut self, index: usize, cx: &mut Context<Self>) {
+        let page = self.custom_controls(cx);
+        page.update(cx, |page, cx| page.select(index, cx));
+        self.panels.update(cx, |_, cx| cx.notify());
+        cx.notify();
     }
 
     /// Stops what the destination being left must not keep running (open popovers).

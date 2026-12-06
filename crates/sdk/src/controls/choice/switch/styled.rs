@@ -4,10 +4,12 @@
 //! size, the extra track length, the orientation and the radius.
 
 use crate::style::PartRead;
-use gpui::{App, Div, ElementId, SharedString, Stateful, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Div, ElementId, SharedString, Stateful, Window, div, prelude::*, px};
 use crate::style::lss::{PartId, PartView, box_shadows};
 
-use crate::controls::button::{ButtonContentFace, ButtonRenderModel, ButtonTemplate, button_content_context};
+use crate::controls::button::{
+    ButtonContentContext, ButtonContentFace, ButtonRenderModel, ButtonTemplate, button_content_context,
+};
 use crate::controls::button_family::ButtonFamilyRole;
 use crate::controls::choice::styled::{
     ChoiceData, StyledChoiceTemplate, focus_adorner, hsl, label_style, length, transparent,
@@ -19,10 +21,6 @@ use crate::theme::snap_to_pixel;
 
 /// A switch template whose values come from `.lss` files.
 pub type StyledSwitchTemplate = StyledChoiceTemplate<SwitchData>;
-
-fn lerp(start: f32, end: f32, t: f32) -> f32 {
-    start + (end - start) * t
-}
 
 impl ChoiceData for SwitchData {
     const CONTROL: &'static str = "switch";
@@ -75,16 +73,8 @@ impl ChoiceData for SwitchData {
         let track_radius = model.radius_override.get().unwrap_or_else(|| length(root, "track_radius"));
         let thumb_radius = track_radius.min(thumb_size * 0.5);
 
-        let (thumb_left, thumb_top) = match model.switch_orientation {
-            SwitchOrientation::Horizontal => (
-                snap(lerp(track_padding, track_width - thumb_size - track_padding, progress)),
-                snap(((track_height - thumb_size) * 0.5 - border_width).max(0.0)),
-            ),
-            SwitchOrientation::Vertical => (
-                snap(((track_width - thumb_size) * 0.5 - border_width).max(0.0)),
-                snap(lerp(track_height - thumb_size - track_padding, track_padding, progress)),
-            ),
-        };
+        let horizontal = matches!(model.switch_orientation, SwitchOrientation::Horizontal);
+        let on = model.data.checked;
 
         let animated_track = animated.part(PartId::new("track"));
         let animated_thumb = animated.part(PartId::new("thumb"));
@@ -94,9 +84,7 @@ impl ChoiceData for SwitchData {
 
         let mut thumb = div()
             .id("thumb")
-            .absolute()
-            .left(px(thumb_left))
-            .top(px(thumb_top))
+            .flex_none()
             .size(px(thumb_size))
             .flex()
             .items_center()
@@ -127,29 +115,40 @@ impl ChoiceData for SwitchData {
             thumb = thumb.child(content(&content_model, cx));
         }
 
-        let mut track_visual = div()
-            .id("track")
-            .relative()
-            .w(px(track_width))
-            .h(px(track_height))
-            .bg(track_background)
-            .border(px(border_width))
-            .border_color(track_border)
-            .rounded(px(track_radius));
+        // The track is as long as `.lss` says, or as long as its content needs: the thumb's room
+        // plus the content, whichever way the switch is set (see `track_content_cell`).
+        let mut track_visual = div().id("track").relative().flex().bg(track_background).border(px(border_width));
+        track_visual = if horizontal {
+            track_visual.min_w(px(track_width)).h(px(track_height))
+        } else {
+            track_visual.flex_col().w(px(track_width)).min_h(px(track_height))
+        };
+        // Clipped to the track's rounded ends, so content never shows outside them.
+        track_visual = track_visual.border_color(track_border).rounded(px(track_radius)).overflow_hidden();
         if let Some(content) = &model.switch_track_content {
-            track_visual = track_visual.child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .right_0()
-                    .bottom_0()
-                    .left_0()
-                    .overflow_hidden()
-                    .rounded(px(track_radius))
-                    .child(content(&content_model, cx)),
-            );
+            let other = ButtonContentContext { data: SwitchData::new(!on), ..content_model.clone() };
+            let shown = content(&content_model, cx);
+            let hidden = content(&other, cx);
+            let thumb_zone = thumb_size + 2.0 * track_padding;
+            // The thumb is at the start of the track when off (horizontal) or on (vertical).
+            let thumb_first = on != horizontal;
+            track_visual = track_visual.child(track_content_cell(shown, hidden, thumb_zone, thumb_first, horizontal));
         }
-        track_visual = track_visual.child(thumb);
+        // The thumb slides in flow, inside the border: the free room is split before and after it
+        // in proportion to its progress, so it always keeps `track_padding` from the track's ends.
+        let (before, after) = if horizontal {
+            (progress, 1.0 - progress)
+        } else {
+            (1.0 - progress, progress)
+        };
+        let room = |grow: f32| div().flex_grow(grow).flex_basis(px(0.));
+        let mut thumb_layer = div().absolute().top_0().right_0().bottom_0().left_0().flex().items_center();
+        thumb_layer = if horizontal {
+            thumb_layer.px(px(track_padding))
+        } else {
+            thumb_layer.flex_col().py(px(track_padding))
+        };
+        track_visual = track_visual.child(thumb_layer.child(room(before)).child(thumb).child(room(after)));
         // Each part draws its own shadow: `track.shadow` around the track, `thumb.shadow` under the thumb.
         if let Some(shadow) = painted_shadow(settled.part(PartId::new("track")), model.elevation, model.state.disabled)
         {
@@ -199,6 +198,38 @@ impl ChoiceData for SwitchData {
     }
 }
 
+/// The track's content, in flow so it sizes the track: beside a zone that holds the thumb's room.
+///
+/// Both states' content is laid out in the same cell and only the current one is shown, so the
+/// track is as long as the longer of the two and never changes length when the switch toggles.
+fn track_content_cell(
+    shown: AnyElement,
+    hidden: AnyElement,
+    thumb_zone: f32,
+    thumb_first: bool,
+    horizontal: bool,
+) -> Div {
+    let stacked = |content: AnyElement| div().col_start(1).row_start(1).child(content);
+    let cell = div()
+        .flex_grow(1.)
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(div().grid().grid_cols(1).grid_rows(1).child(stacked(shown)).child(stacked(hidden).opacity(0.0)));
+    let zone = if horizontal {
+        div().flex_none().w(px(thumb_zone))
+    } else {
+        div().flex_none().h(px(thumb_zone))
+    };
+    let row = div().flex_grow(1.).flex();
+    let row = if horizontal { row } else { row.flex_col() };
+    if thumb_first {
+        row.child(zone).child(cell)
+    } else {
+        row.child(cell).child(zone)
+    }
+}
+
 /// A part's `shadow` as it is painted: none when the instance has elevation off, is disabled, or the
 /// part has no shadow layers.
 fn painted_shadow(part: PartView<'_>, elevation: bool, disabled: bool) -> Option<Vec<gpui::BoxShadow>> {
@@ -222,17 +253,27 @@ mod tests {
     fn styled_switch_layout_is_stable_across_states_orientations_and_scales() {
         for role in [ButtonFamilyRole::Text, ButtonFamilyRole::Icon] {
             for orientation in [SwitchOrientation::Horizontal, SwitchOrientation::Vertical] {
-                let template = StyledSwitchTemplate::sdk();
-                crate::infra::focus_adorner::testing::assert_stable_layout(move |state, on, window, cx| {
-                    let model = ButtonRenderModel {
-                        data: SwitchData::new(on),
-                        state,
-                        role,
-                        switch_orientation: orientation,
-                        ..Default::default()
-                    };
-                    template.render(&model, window, cx).into_any_element()
-                });
+                // With track content too, whose size differs between the states: the track takes the
+                // larger of the two, so it keeps its length when the switch toggles.
+                for with_content in [false, true] {
+                    let template = StyledSwitchTemplate::sdk();
+                    crate::infra::focus_adorner::testing::assert_stable_layout(move |state, on, window, cx| {
+                        let mut model = ButtonRenderModel {
+                            data: SwitchData::new(on),
+                            state,
+                            role,
+                            switch_orientation: orientation,
+                            ..Default::default()
+                        };
+                        if with_content {
+                            model.switch_track_content = Some(std::sync::Arc::new(|model, _| {
+                                let length = if model.data.checked { 60.0 } else { 20.0 };
+                                div().w(px(length)).h(px(length)).into_any_element()
+                            }));
+                        }
+                        template.render(&model, window, cx).into_any_element()
+                    });
+                }
             }
         }
     }
