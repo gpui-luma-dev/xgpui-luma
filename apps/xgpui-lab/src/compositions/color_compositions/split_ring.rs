@@ -124,7 +124,7 @@ impl SplitRingDemo {
         )
         .range(0.0..1.0)
         .step(0.001)
-        .size(px(metrics.outer_size))
+        .dial_size(metrics.outer_size)
         .start_degrees(90.0 + SplitRingMetrics::ARC_ROTATION_DEGREES + SplitRingMetrics::ARC_GAP_DEGREES * 0.5)
         .sweep_degrees(metrics.arc_sweep_degrees())
         .arc_thickness(metrics.track_width)
@@ -142,7 +142,7 @@ impl SplitRingDemo {
         )
         .range(0.0..1.0)
         .step(0.001)
-        .size(px(metrics.outer_size))
+        .dial_size(metrics.outer_size)
         .start_degrees(270.0 + SplitRingMetrics::ARC_ROTATION_DEGREES + SplitRingMetrics::ARC_GAP_DEGREES * 0.5)
         .sweep_degrees(metrics.arc_sweep_degrees())
         .arc_thickness(metrics.track_width)
@@ -152,7 +152,7 @@ impl SplitRingDemo {
         let lightness_arc = lightness_builder.spawn(cx);
 
         let hue_ring_builder = ColorRingBuilder::hue("controls-doc-split-ring-hue", hue_degrees, saturation, lightness)
-            .size(px(metrics.ring_size()))
+            .dial_size(metrics.ring_size())
             .ring_thickness(metrics.track_width)
             .thumb_size(metrics.track_width);
         let hue_ring_renderer = hue_ring_builder.domain_renderer();

@@ -1,22 +1,13 @@
-//! Catalog copied from Luma Studio’s Controls popup. IDs, membership, and entry order match Studio,
-//! except `LAB_ONLY` and `STUDIO_ONLY` (checked by the catalog test); folder labels use Explorer casing in the Lab.
-
-/// Entries the Lab has and Studio doesn’t: SDK controls that get their own design surface page.
-#[cfg(test)]
-pub(super) const LAB_ONLY: &[&str] = &["icon-button", "dialog", "avatar", "callout", "card", "popover", "tooltip"];
-
-/// Studio entries the Lab folds into one page: the four Dialog entries differ only in behavior, so the Lab
-/// has one Dialog page.
-#[cfg(test)]
-pub(super) const STUDIO_ONLY: &[&str] = &["dialog-modal", "dialog-modeless", "dialog-positioning", "dialog-draggable"];
+//! The Workshop's catalog: its groups, the entries in each, and how each entry's page is built. It began as a copy
+//! of Luma Studio's Controls popup; the two are separate apps now, and this one is the Lab's own.
 
 use std::sync::Arc;
 
 use gpui::{AppContext as _, Context};
 
 use super::{
-    Sample, Workshop, badge_surface, button_surface, checkbox_surface, color_arc, color_field, color_multi_mixer,
-    color_ring, color_slider, color_slider_revealed, custom_button, accordion_surface, dialog_surface, display_surface,
+    Sample, Workshop, badge_surface, button_surface, checkbox_surface, color_field_surface, color_multi_mixer,
+    radial_color_surface, color_slider_surface, custom_button, accordion_surface, dialog_surface, display_surface,
     layout_surface, listbox_surface, menu_surface, pager_surface, popover_surface, progress_surface,
     radio_button_surface, radio_group_surface, scrollbar_surface, selection_surface, shadow_button, sidebar_surface,
     slide_panel_surface, slider_surface, stepper_surface, surface_control, surface_page, switch_surface, table_surface,
@@ -152,21 +143,42 @@ const INPUT_ENTRIES: &[ComponentCatalogEntry] = &[
 ];
 
 const COLOR_ENTRIES: &[ComponentCatalogEntry] = &[
-    ComponentCatalogEntry::custom("color-arc", "Color Arc", |looks, cx| {
-        Sample::Arc(cx.new(|cx| color_arc::ColorArcExpositionLeftPane::new(cx, looks.page.clone())))
-    }),
-    ComponentCatalogEntry::custom("color-field", "Color Field", |looks, cx| {
-        Sample::Field(cx.new(|cx| color_field::ColorFieldExpositionLeftPane::new(cx, looks.page.clone())))
-    }),
-    ComponentCatalogEntry::custom("color-ring", "Color Ring", |looks, cx| {
-        Sample::Ring(cx.new(|cx| color_ring::ColorRingExpositionLeftPane::new(cx, looks.page.clone())))
-    }),
-    ComponentCatalogEntry::custom("color-slider", "Color Slider", |looks, cx| {
-        Sample::Slider(cx.new(|cx| color_slider::ColorSliderExpositionLeftPane::new(cx, looks.page.clone())))
-    }),
-    ComponentCatalogEntry::custom("color-slider-revealed", "Color Slider Revealed", |looks, cx| {
-        Sample::Revealed(cx.new(|cx| color_slider_revealed::ColorSliderRevealedPane::new(cx, looks.page.clone())))
-    }),
+    ComponentCatalogEntry::surface(
+        "color-arc",
+        "Color Arc",
+        "color_arc",
+        radial_color_surface::RadialColorSurface::<radial_color_surface::ArcColor>::make,
+    ),
+    ComponentCatalogEntry::surface(
+        "color-field",
+        "Color Field",
+        "color_field",
+        color_field_surface::ColorFieldSurface::<color_field_surface::RectField>::make,
+    ),
+    ComponentCatalogEntry::surface(
+        "color-ring",
+        "Color Ring",
+        "color_ring",
+        radial_color_surface::RadialColorSurface::<radial_color_surface::RingColor>::make,
+    ),
+    ComponentCatalogEntry::surface(
+        "color-slider",
+        "Color Slider",
+        "color_slider",
+        color_slider_surface::ColorSliderSurface::make,
+    ),
+    ComponentCatalogEntry::surface(
+        "color-triangle",
+        "Color Triangle",
+        "color_field",
+        color_field_surface::ColorFieldSurface::<color_field_surface::TriangleField>::make,
+    ),
+    ComponentCatalogEntry::surface(
+        "color-wheel",
+        "Color Wheel",
+        "color_field",
+        color_field_surface::ColorFieldSurface::<color_field_surface::WheelField>::make,
+    ),
     ComponentCatalogEntry::custom("color-multi-mixer", "Multi Mixer", |looks, cx| {
         Sample::Mixer(cx.new(|cx| color_multi_mixer::ColorMultiMixerControlExposition::new(cx, looks.page.clone())))
     }),

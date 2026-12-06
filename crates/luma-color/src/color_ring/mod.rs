@@ -13,7 +13,6 @@ pub mod sync;
 pub mod template;
 pub mod track_context;
 pub mod types;
-pub mod visual;
 
 #[cfg(all(test, feature = "test-support"))]
 mod keyboard_tests;
@@ -29,6 +28,8 @@ pub use delegates::SaturationRingDelegate;
 #[allow(unused_imports)]
 pub use raster::{ColorRingRenderer, RasterRingDelegate};
 pub use sync::{primary_slider_value, refresh_color_ring, update_ring_delegate};
-pub use template::{ColorRingTemplate, ColorRingTemplateConfig, color_ring_template, default_color_ring_template};
-pub use track_context::{ColorRingTrackContext, sizing};
+pub use template::{
+    COLOR_RING_STYLE, ColorRingTemplate, ColorRingTemplateConfig, color_ring_template, default_color_ring_template,
+};
+pub use track_context::ColorRingTrackContext;
 pub use types::ColorRingTrackDelegate;

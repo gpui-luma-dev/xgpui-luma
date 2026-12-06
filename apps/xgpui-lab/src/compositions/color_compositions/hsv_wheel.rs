@@ -70,7 +70,7 @@ impl HsvWheelDemo {
         let metrics = HsvWheelMetrics::new();
 
         let color_ring = ColorRingBuilder::hue("controls-doc-hsv-wheel-ring", hsv.h, 1.0, 0.5)
-            .size(px(metrics.ring_outer_size))
+            .dial_size(metrics.ring_outer_size)
             .ring_thickness(metrics.ring_thickness)
             .thumb_size(metrics.ring_thumb_size)
             .spawn(cx);

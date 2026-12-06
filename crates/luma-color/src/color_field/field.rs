@@ -8,7 +8,7 @@ mod keyboard;
 mod interaction_tests;
 
 pub use state::{
-    ColorFieldBackgroundPainter, ColorFieldEvent, ColorFieldMouseBehavior, ColorFieldMouseContext,
+    COLOR_FIELD_STYLE, ColorFieldBackgroundPainter, ColorFieldEvent, ColorFieldMouseBehavior, ColorFieldMouseContext,
     ColorFieldMousePreset, ColorFieldRenderer, ColorFieldState, FieldThumbPosition,
 };
 pub use view::ColorField;

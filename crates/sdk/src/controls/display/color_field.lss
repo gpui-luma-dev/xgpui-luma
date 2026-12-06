@@ -1,0 +1,37 @@
+// SDK color field. Layer: sdk. Read by the color field (`xgpui-luma-color`, `color_field/field/view.rs`): the
+// field's edge and its disabled fade, the rectangle's corner radius, and the thumb's size and rings. The field's
+// domain picks `shape rect|triangle|wheel`. A field without its own `.lss` binding keeps the thumb size it was
+// built with; a builder's own corner radius wins over `radius`.
+
+/// A color picked by dragging a thumb over a two-dimensional field: a rectangle, a triangle or a wheel.
+color_field {
+  /// The thumb's diameter.
+  thumb_size: length = exact(16)
+
+  /// The field's edge, and the whole field faded while disabled.
+  part field {
+    border       = palette.border.default
+    border_width = exact(1)
+    :disabled { opacity = 0.5 }
+  }
+
+  // The rectangle's corners. (The triangle and the wheel have none.)
+  shape rect {
+    part field { radius = exact(4) }
+  }
+
+  /// The thumb's outer ring: thicker under the pointer, lifted while dragged, and in the focus color when the
+  /// field has focus.
+  part thumb {
+    border       = black
+    border_width = exact(1)
+    :hover   { border_width = exact(2) }
+    :pressed { border_width = exact(2)  shadow = elevation.thumb }
+    :focused { border = palette.focus.ring  border_width = exact(2) }
+  }
+
+  /// The thumb's inner ring, inside the outer one.
+  part thumb_inner {
+    border = white
+  }
+}

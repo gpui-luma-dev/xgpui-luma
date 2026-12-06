@@ -87,6 +87,10 @@ impl Render for SliderControl {
             .expect("slider always has a thumb");
 
         div()
+            // A vertical template's root fills the height it is given (`h_full`): pass the parent's height on to it.
+            .when(self.model.strategy.orientation() == crate::controls::slider::SliderOrientation::Vertical, |root| {
+                root.h_full()
+            })
             .when(self.interaction.is_pressed() && !self.model.strategy.is_angular(), |root| {
                 let entity = cx.entity();
                 // Track presses do not start GPUI's thumb drag. Keep following the pointer outside the track.

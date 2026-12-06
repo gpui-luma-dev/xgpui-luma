@@ -3,7 +3,6 @@ use super::track_context::ColorRingTrackContext;
 use super::types::ColorRingTrackDelegate;
 use crate::color_slider::color_spec::Hsv;
 use crate::shape::{Arc, ArcData};
-use crate::style::Size;
 use gpui::*;
 use std::f32::consts::TAU;
 
@@ -13,20 +12,14 @@ fn normalize_hue_degrees(hue: f32) -> f32 {
     hue.rem_euclid(360.0)
 }
 
-fn segments_for_size(size: Size) -> usize {
-    match size {
-        Size::XSmall | Size::Small => 180,
-        Size::Medium => 360,
-        Size::Large => 720,
-        Size::Size(px) => {
-            if px.as_f32() < 220.0 {
-                180
-            } else if px.as_f32() < 280.0 {
-                360
-            } else {
-                720
-            }
-        }
+/// How many segments a full turn of a dial `dial_size` pixels wide is drawn in.
+fn full_ring_segments(dial_size: f32) -> usize {
+    if dial_size < 220.0 {
+        180
+    } else if dial_size < 280.0 {
+        360
+    } else {
+        720
     }
 }
 
@@ -76,7 +69,7 @@ pub struct SaturationRingDelegate {
 impl ColorRingTrackDelegate for SaturationRingDelegate {
     fn paint_domain_track(&self, context: &ColorRingTrackContext, bounds: Bounds<Pixels>, window: &mut Window) {
         let hue_deg = normalize_hue_degrees(self.hue);
-        let segments = segments_for_size(context.size);
+        let segments = full_ring_segments(context.size_px());
         let ring_thickness = context.ring_thickness_px();
         let rotation_turns = context.rotation_turns();
         let hsv_value = self.hsv_value.clamp(0.0, 1.0);
@@ -107,7 +100,7 @@ impl ColorRingTrackDelegate for LightnessRingDelegate {
     fn paint_domain_track(&self, context: &ColorRingTrackContext, bounds: Bounds<Pixels>, window: &mut Window) {
         let hue = normalize_hue_degrees(self.hue) / 360.0;
         let saturation = self.saturation.clamp(0.0, 1.0);
-        let segments = segments_for_size(context.size);
+        let segments = full_ring_segments(context.size_px());
         let ring_thickness = context.ring_thickness_px();
         let rotation_turns = context.rotation_turns();
 
@@ -135,7 +128,7 @@ impl ColorRingTrackDelegate for HueRingDelegate {
     fn paint_domain_track(&self, context: &ColorRingTrackContext, bounds: Bounds<Pixels>, window: &mut Window) {
         let saturation = self.saturation;
         let lightness = self.lightness;
-        let segments = segments_for_size(context.size);
+        let segments = full_ring_segments(context.size_px());
         let ring_thickness = context.ring_thickness_px();
         let rotation_turns = context.rotation_turns();
 

@@ -68,7 +68,8 @@ pub enum ThumbSize {
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct ThumbConfig {
     pub position: ThumbPosition,
-    pub size: ThumbSize,
+    /// The thumb's size in place of the `.lss` `thumb_size`; `None` follows the track size.
+    pub size: Option<ThumbSize>,
     pub shape: ThumbShape,
 }
 

@@ -50,7 +50,6 @@ const COLOR_ENTRIES: &[ComponentCatalogEntry] = &[
     ComponentCatalogEntry { id: "color-field", label: "Color Field" },
     ComponentCatalogEntry { id: "color-ring", label: "Color Ring" },
     ComponentCatalogEntry { id: "color-slider", label: "Color Slider" },
-    ComponentCatalogEntry { id: "color-slider-revealed", label: "Color Slider Revealed" },
     ComponentCatalogEntry { id: "color-multi-mixer", label: "Multi Mixer" },
 ];
 
@@ -193,7 +192,6 @@ pub fn controls_exposition_id(gallery_id: &str) -> Option<&'static str> {
         "color-ring" => Some("color-ring"),
         "color-arc" => Some("color-arc"),
         "color-multi-mixer" => Some("color-multi-mixer"),
-        "color-slider-revealed" => Some("color-slider-revealed"),
         "dialog-modal" => Some("modal-overlay"),
         "dialog-modeless" => Some("modeless-overlay"),
         "dialog-positioning" => Some("overlay-positioning"),

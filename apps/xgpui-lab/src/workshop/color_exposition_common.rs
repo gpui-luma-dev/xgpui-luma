@@ -2,16 +2,10 @@
 
 use crate::theme::{ColorVizLookExt, Look, TextSize, TypographyExt};
 use gpui::{FontWeight, Hsla, div, prelude::*, px};
-use xgpui_luma_color::color_field::ColorFieldEvent;
 use xgpui_luma::controls::slider::SliderEvent;
-use xgpui_luma::{GridLayout, GridTrack};
 
-/// Fixed label column for compact slider rows (gallery color-slider-revealed layout).
-const SLIDER_LABEL_WIDTH: f32 = 74.0;
 /// Wider label column for multi-mixer channel names like "Blue-Yellow (b*)".
 const SLIDER_LABEL_WIDTH_WIDE: f32 = 118.0;
-const SLIDER_GRID_GAP_X: f32 = 12.0;
-const SLIDER_GRID_GAP_Y: f32 = 12.0;
 
 pub(super) fn composition_card_radius(look: &Look) -> f32 {
     look.radii().xl
@@ -52,35 +46,6 @@ pub(super) fn render_demo_section(
                 .child(div().typography_style(description_style).text_color(chrome.muted_text).child(description)),
         )
         .child(content)
-        .into_any_element()
-}
-
-pub(super) fn render_demo_card(look: &Look, width_px: f32, content: impl IntoElement) -> gpui::AnyElement {
-    render_demo_card_with_padding(look, width_px, 18.0, 18.0, content)
-}
-
-pub(super) fn render_demo_card_with_padding(
-    look: &Look,
-    width_px: f32,
-    horizontal_padding: f32,
-    vertical_padding: f32,
-    content: impl IntoElement,
-) -> gpui::AnyElement {
-    let chrome = look.chrome();
-
-    div()
-        .w(px(width_px))
-        .max_w_full()
-        .flex()
-        .flex_col()
-        .gap(px(14.0))
-        .rounded(px(composition_card_radius(look)))
-        .border_1()
-        .border_color(chrome.border)
-        .bg(chrome.panel_background)
-        .px(px(horizontal_padding))
-        .py(px(vertical_padding))
-        .child(div().w_full().min_w(px(0.0)).pb(px(2.0)).child(content))
         .into_any_element()
 }
 
@@ -192,18 +157,6 @@ pub(super) fn control_label_sized(look: &Look, label: &'static str, text_size: T
         .into_any_element()
 }
 
-pub(super) fn centered_field(content: impl gpui::IntoElement) -> gpui::AnyElement {
-    div().w_full().flex().items_center().justify_center().child(content).into_any_element()
-}
-
-pub(super) fn slider_labeled_row(
-    look: &Look,
-    label: &'static str,
-    slider: gpui::Entity<xgpui_luma::controls::slider::SliderControl>,
-) -> gpui::AnyElement {
-    slider_labeled_row_with_width(look, label, slider, SLIDER_LABEL_WIDTH)
-}
-
 pub(super) fn slider_labeled_row_wide(
     look: &Look,
     label: &'static str,
@@ -226,52 +179,6 @@ fn slider_labeled_row_with_width(
         .child(div().flex_shrink_0().w(px(label_width)).child(control_label(look, label)))
         .child(div().flex_1().min_w(px(0.0)).child(slider))
         .into_any_element()
-}
-
-pub(super) fn slider_grid_stack<const N: usize>(
-    look: &Look,
-    rows: [(&'static str, gpui::Entity<xgpui_luma::controls::slider::SliderControl>); N],
-) -> gpui::AnyElement {
-    let mut grid = GridLayout::new()
-        .rows(N)
-        .columns([GridTrack::Px(SLIDER_LABEL_WIDTH), GridTrack::Star(1.0)])
-        .gap_x(SLIDER_GRID_GAP_X)
-        .gap_y(SLIDER_GRID_GAP_Y);
-
-    for (row, (label, slider)) in rows.into_iter().enumerate() {
-        grid = grid.child(control_label(look, label), row, 0);
-        grid = grid.child(div().min_w(px(0.0)).w_full().child(slider), row, 1);
-    }
-
-    grid.into_any_element()
-}
-
-pub(super) fn format_color_field_event(event: &ColorFieldEvent) -> Option<String> {
-    match event {
-        ColorFieldEvent::Change(hsv) => Some(format!(
-            "ColorFieldEvent::Change(Hsv {{ h: {:.1}, s: {:.3}, v: {:.3}, a: {:.3} }})",
-            hsv.h, hsv.s, hsv.v, hsv.a
-        )),
-        ColorFieldEvent::Release(hsv) => Some(format!(
-            "ColorFieldEvent::Release(Hsv {{ h: {:.1}, s: {:.3}, v: {:.3}, a: {:.3} }})",
-            hsv.h, hsv.s, hsv.v, hsv.a
-        )),
-        ColorFieldEvent::DragStart { hsv } => Some(format!(
-            "ColorFieldEvent::DragStart {{ hsv: Hsv {{ h: {:.1}, s: {:.3}, v: {:.3} }} }}",
-            hsv.h, hsv.s, hsv.v
-        )),
-        ColorFieldEvent::DragEnd { hsv } => Some(format!(
-            "ColorFieldEvent::DragEnd {{ hsv: Hsv {{ h: {:.1}, s: {:.3}, v: {:.3} }} }}",
-            hsv.h, hsv.s, hsv.v
-        )),
-        ColorFieldEvent::HoverChanged { hovered } => {
-            Some(format!("ColorFieldEvent::HoverChanged {{ hovered: {hovered} }}"))
-        }
-        ColorFieldEvent::EnabledChanged { enabled } => {
-            Some(format!("ColorFieldEvent::EnabledChanged {{ enabled: {enabled} }}"))
-        }
-        _ => None,
-    }
 }
 
 pub(super) fn format_slider_event(source: &str, event: &SliderEvent) -> Option<String> {
@@ -351,5 +258,53 @@ fn hue_to_channel(p: f32, q: f32, t: f32) -> f32 {
         p + (q - p) * (4.0 - t)
     } else {
         p
+    }
+}
+
+/// The readout swatch's width on a design surface page.
+const READOUT_SWATCH_WIDTH: f32 = 48.;
+
+/// A design surface page's color readout (#545): a swatch of `color` and its HSL.
+pub(super) fn color_readout(color: Hsla) -> gpui::AnyElement {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .child(
+            div().w(px(READOUT_SWATCH_WIDTH)).child(
+                xgpui_luma_color::ColorSwatch::new(xgpui_luma::color::gpui_bridge::from_hsla(color))
+                    .checkerboard(true)
+                    .height(px(24.)),
+            ),
+        )
+        .child(div().font_family(super::pane_type::MONO).child(hsl_text(color)))
+        .into_any_element()
+}
+
+/// `color` as `hsl(210°, 100%, 50%)`, with its alpha when translucent (`hsl(210°, 100%, 50% / 40%)`).
+pub(super) fn hsl_text(color: Hsla) -> String {
+    let alpha = if color.a < 1. {
+        format!(" / {:.0}%", color.a * 100.)
+    } else {
+        String::new()
+    };
+    format!("hsl({:.0}°, {:.0}%, {:.0}%{alpha})", color.h * 360., color.s * 100., color.l * 100.)
+}
+
+/// Redraw a color slider, its thumb previews following its new colors.
+pub(super) fn refresh_color_slider(slider: &xgpui_luma::controls::slider::Slider, cx: &mut gpui::App) {
+    slider.update(cx, |slider, cx| {
+        slider.sync_domain_thumb_previews();
+        cx.notify();
+    });
+}
+
+/// The id a single-choice toggle group's change picks.
+pub(super) fn picked_id(event: &xgpui_luma::controls::control_group::ControlGroupEvent) -> Option<&str> {
+    match event {
+        xgpui_luma::controls::control_group::ControlGroupEvent::Change { selected_ids, .. } => {
+            selected_ids.first().map(|id| id.as_ref())
+        }
+        _ => None,
     }
 }

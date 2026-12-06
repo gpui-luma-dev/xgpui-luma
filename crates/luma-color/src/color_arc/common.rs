@@ -1,6 +1,5 @@
 #![allow(dead_code)]
 
-use crate::style::Size;
 use gpui::{Bounds, Pixels, Point, px};
 use std::f32::consts::TAU;
 
@@ -13,13 +12,88 @@ pub(crate) struct ArcGeometry {
     pub track_radius: f32,
 }
 
-pub(crate) fn size_px(size: Size) -> f32 {
-    match size {
-        Size::XSmall => 140.0,
-        Size::Small => 180.0,
-        Size::Medium => 220.0,
-        Size::Large => 280.0,
-        Size::Size(px) => px.as_f32(),
+/// One end of the arc's band, beyond its start or end angle (#545): a half rounded rectangle as wide as the band and
+/// reaching half its width past the angle, with its two far corners rounded. A radius of half the width is the
+/// round end the arc always had; zero squares it.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct EndCap {
+    /// Where the band's middle meets the end angle.
+    pub center: (f32, f32),
+    /// The unit direction out of the band, along it.
+    pub outward: (f32, f32),
+    /// The unit direction away from the arc's center.
+    pub radial: (f32, f32),
+    /// Half the band's width, and the far corners' radius (at most `half`).
+    pub half: f32,
+    pub radius: f32,
+}
+
+impl EndCap {
+    /// The end at `turn` of a band centered on the circle of `track_radius` around `center`: `at_end` is the end
+    /// angle (the band runs to it), otherwise the start angle (the band runs from it).
+    pub(crate) fn new(center: (f32, f32), track_radius: f32, turn: f32, at_end: bool, width: f32, radius: f32) -> Self {
+        let theta = turn_to_theta(turn.rem_euclid(1.0));
+        let radial = (theta.cos(), theta.sin());
+        let along = (-radial.1, radial.0);
+        let half = (width * 0.5).max(0.0);
+        Self {
+            center: (center.0 + track_radius * radial.0, center.1 + track_radius * radial.1),
+            outward: if at_end { along } else { (-along.0, -along.1) },
+            radial,
+            half,
+            radius: radius.clamp(0.0, half),
+        }
+    }
+
+    /// `point` in the cap's frame: how far past the end angle, and how far off the band's middle.
+    fn local(&self, point: (f32, f32)) -> (f32, f32) {
+        let d = (point.0 - self.center.0, point.1 - self.center.1);
+        (d.0 * self.outward.0 + d.1 * self.outward.1, d.0 * self.radial.0 + d.1 * self.radial.1)
+    }
+
+    /// Whether `point` is in the cap (past the end angle, inside the rounded corners).
+    pub(crate) fn contains(&self, point: (f32, f32)) -> bool {
+        let (u, v) = self.local(point);
+        if u < 0.0 || u > self.half || v.abs() > self.half {
+            return false;
+        }
+        let corner = self.half - self.radius;
+        let (cu, cv) = ((u - corner).max(0.0), (v.abs() - corner).max(0.0));
+        cu * cu + cv * cv <= self.radius * self.radius + 1e-4
+    }
+
+    /// The cap's outline, starting `overlap` back inside the band so it joins the band without a seam; each
+    /// rounded corner in `steps` segments.
+    pub(crate) fn outline(&self, overlap: f32, steps: usize) -> Vec<(f32, f32)> {
+        let (h, r) = (self.half, self.radius);
+        let corner = h - r;
+        let mut local = vec![(-overlap, -h), (corner, -h)];
+        let steps = if r > 0.0 { steps.max(1) } else { 0 };
+        // The far corner nearer the center (v < 0), then the outer one (v > 0).
+        for i in 1..=steps {
+            let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::FRAC_PI_2 * i as f32 / steps as f32;
+            local.push((corner + r * a.cos(), -corner + r * a.sin()));
+        }
+        if steps == 0 {
+            local.push((h, -h));
+            local.push((h, h));
+        } else {
+            local.push((h, corner));
+        }
+        for i in 1..=steps {
+            let a = std::f32::consts::FRAC_PI_2 * i as f32 / steps as f32;
+            local.push((corner + r * a.cos(), corner + r * a.sin()));
+        }
+        local.push((-overlap, h));
+        local
+            .into_iter()
+            .map(|(u, v)| {
+                (
+                    self.center.0 + u * self.outward.0 + v * self.radial.0,
+                    self.center.1 + u * self.outward.1 + v * self.radial.1,
+                )
+            })
+            .collect()
     }
 }
 
@@ -219,6 +293,42 @@ pub(crate) fn pointer_hits_arc_target(
     let on_arc = on_ring && arc_contains_turn(turn, arc_start_turn, arc_sweep_turn);
 
     on_arc || pointer_in_thumb_box(pointer, geometry, thumb_turn, thumb_size)
+}
+
+#[cfg(test)]
+mod end_cap_tests {
+    use super::EndCap;
+
+    #[test]
+    fn an_end_cap_rounds_its_far_corners_by_its_radius() {
+        // A band 20 wide on a circle of radius 100 around the origin, ending at the top (turn 0). The band runs
+        // clockwise, so past its end is to the right; away from the center is up.
+        let cap = |radius| EndCap::new((0.0, 0.0), 100.0, 0.0, true, 20.0, radius);
+        let square = cap(0.0);
+        assert!(square.center.0.abs() < 1e-4 && (square.center.1 + 100.0).abs() < 1e-4, "{:?}", square.center);
+        assert!((square.outward.0 - 1.0).abs() < 1e-4 && (square.radial.1 + 1.0).abs() < 1e-4);
+        // The start of the same band points the other way.
+        assert!((EndCap::new((0.0, 0.0), 100.0, 0.0, false, 20.0, 0.0).outward.0 + 1.0).abs() < 1e-4);
+        // (past the end, off the band's middle) → in the cap when square, at radius 4, and round?
+        let cases = [
+            ((5.0, 0.0), [true, true, true]),
+            ((9.5, 9.5), [true, false, false]),
+            ((9.0, -7.0), [true, true, false]),
+            ((1.0, 9.0), [true, true, true]),
+            ((-2.0, 0.0), [false, false, false]),
+            ((11.0, 0.0), [false, false, false]),
+        ];
+        for ((past, off), expected) in cases {
+            let point = (past, -100.0 - off);
+            for (radius, inside) in [0.0, 4.0, 10.0].into_iter().zip(expected) {
+                assert_eq!(cap(radius).contains(point), inside, "({past}, {off}) at radius {radius}");
+            }
+        }
+        // A radius past half the band is round, and the outline has each corner's segments.
+        assert_eq!(cap(30.0).radius, 10.0);
+        assert_eq!(cap(4.0).outline(0.5, 4).len(), 2 + 4 + 1 + 4 + 1);
+        assert_eq!(square.outline(0.5, 4).len(), 2 + 2 + 1);
+    }
 }
 
 #[cfg(test)]

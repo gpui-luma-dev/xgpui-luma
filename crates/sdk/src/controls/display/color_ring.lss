@@ -1,0 +1,48 @@
+// SDK color ring. Layer: sdk. Read by the color ring template (`xgpui-luma-color`,
+// `color_ring/template.rs`): its geometry, edges on both sides of the ring, a ringed thumb, and a disabled
+// wash over the ring. A builder's own dial size, thickness or thumb size wins over these.
+
+/// A color channel picked by dragging a thumb around a ring.
+color_ring {
+  /// The ring's diameter, the ring's thickness, and the thumb's diameter.
+  dial_size: length = exact(220)
+  ring_thickness: length = exact(20)
+  thumb_size: length = exact(16)
+
+  /// The ring's outer edge.
+  part outer_edge {
+    border       = palette.border.default
+    border_width = exact(metrics.border_width)
+  }
+
+  /// The ring's inner edge, around the center.
+  part inner_edge {
+    border       = palette.border.default
+    border_width = exact(metrics.border_width)
+  }
+
+  /// The ring's band: washed over while disabled. Only the band; the center is untouched.
+  part track {
+    :disabled { background = alpha(palette.surface.panel.background, 0.45) }
+  }
+
+  /// The hole inside the ring. Paints nothing; give it a `background` (e.g. `:disabled`) to fill it.
+  part center {
+    background = transparent
+  }
+
+  /// The thumb's outer ring: thicker under the pointer, lifted while dragged, and in the focus color when
+  /// the control has focus.
+  part thumb {
+    border       = black
+    border_width = exact(1)
+    :hover   { border_width = exact(2) }
+    :pressed { border_width = exact(2)  shadow = elevation.thumb }
+    :focused { border = palette.focus.ring  border_width = exact(2) }
+  }
+
+  /// The thumb's inner ring, inside the outer one.
+  part thumb_inner {
+    border = white
+  }
+}

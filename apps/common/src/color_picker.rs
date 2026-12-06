@@ -98,12 +98,14 @@ impl ColorPickerPopover {
                 .rounded(px(0.0))
         });
         let hue_slider = ColorSliderBuilder::hue(format!("{instance_id}-hue"), hsv.h)
-            .size(xgpui_luma_color::ColorControlSize::Small)
+            .track_thickness(14.0)
+            .thumb_small()
             .thumb_medium()
             .edge_to_edge()
             .spawn(cx);
         let alpha_builder = ColorSliderBuilder::alpha(format!("{instance_id}-alpha"), hsv.a, hsv)
-            .size(xgpui_luma_color::ColorControlSize::Small)
+            .track_thickness(14.0)
+            .thumb_small()
             .thumb_medium()
             .edge_to_edge();
         let alpha_domain = alpha_builder.domain_renderer();

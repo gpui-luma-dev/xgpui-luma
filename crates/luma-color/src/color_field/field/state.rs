@@ -3,14 +3,22 @@ use super::super::model::{
     ColorFieldModel2D, HsAtValueModel, HueSaturationLightnessModel, HueSaturationWheelModel, HvAtSaturationModel,
     SvAtHueModel,
 };
+use super::super::rotation::{FieldRotation, PlacedRotation};
 use super::paint_raster::{domain_outline_hash, model_kind_code, quantized_background_hsv, rasterize_domain_image};
 use crate::color_slider::color_spec::Hsv;
 use crate::mouse_behavior::{
     MouseCursorDecision, SharedMousePreset, SharedMousePresetContext, apply_hover_cursor, apply_window_cursor,
     reset_window_cursor_if_claimed, resolve_shared_mouse_preset,
 };
+use crate::style::color_control_style;
 use gpui::{prelude::*, *};
 use std::sync::Arc;
+use xgpui_luma::style::lss::Resolved;
+use xgpui_luma::style::{StyleBinding, StyleStates};
+use xgpui_luma::theme::InteractionState;
+
+/// The `.lss` control a field's chrome comes from (#545).
+pub const COLOR_FIELD_STYLE: &str = "color_field";
 
 const EDGE_TO_EDGE_THUMB_LIMIT_INSET_PX: f32 = 5.0;
 
@@ -103,6 +111,8 @@ struct FieldImageCacheKey {
     value: u16,
     alpha: u16,
     samples: u16,
+    /// The rotation in hundredths of a degree.
+    rotation: u32,
 }
 
 /// Field interaction events. Release ends a pointer gesture or a keyboard adjustment
@@ -112,10 +122,22 @@ struct FieldImageCacheKey {
 pub enum ColorFieldEvent {
     Change(Hsv),
     Release(Hsv),
-    DragStart { hsv: Hsv },
-    DragEnd { hsv: Hsv },
-    HoverChanged { hovered: bool },
-    EnabledChanged { enabled: bool },
+    DragStart {
+        hsv: Hsv,
+    },
+    DragEnd {
+        hsv: Hsv,
+    },
+    HoverChanged {
+        hovered: bool,
+    },
+    EnabledChanged {
+        enabled: bool,
+    },
+    /// The field took or lost keyboard focus.
+    FocusChanged {
+        focused: bool,
+    },
 }
 
 /// Optional field-background painter. Return an error to use the SDK vector fallback.
@@ -131,6 +153,8 @@ pub struct ColorFieldState {
     pub domain: Arc<dyn FieldDomain2D>,
     pub model: Arc<dyn ColorFieldModel2D>,
     pub style: StyleRefinement,
+    /// How far the field's picture is turned about its box's center (see [`FieldRotation`]).
+    rotation: FieldRotation,
     pub show_border: bool,
     pub thumb_position: FieldThumbPosition,
     pub renderer: ColorFieldRenderer,
@@ -139,6 +163,14 @@ pub struct ColorFieldState {
     pub samples_per_axis: usize,
     pub mouse_behavior: ColorFieldMouseBehavior,
     pub disabled: bool,
+    /// The field's own `.lss` (`color_field`); `None` reads the active look's theme. A field with its own takes
+    /// its thumb size from it too (#545).
+    pub(super) style_binding: Option<StyleBinding>,
+    /// States drawn in place of the live ones (a design surface's pinned states); input still follows `disabled`.
+    pub(super) pinned_states: Option<InteractionState>,
+    /// The thumb size the field's own `.lss` gave at the last render.
+    pub(super) lss_thumb_size: Option<f32>,
+    pub(super) focus_subscription: Option<Subscription>,
     pub(super) focus_handle: std::cell::OnceCell<FocusHandle>,
     pub(super) blur_subscription: Option<Subscription>,
     pub(super) tab_stop: bool,
@@ -156,7 +188,7 @@ pub struct ColorFieldState {
 impl ColorFieldState {
     fn circle_inside_max_radius_uv(&self, width_px: f32, height_px: f32) -> f32 {
         let half_thumb_uv = if width_px > 0.0 && height_px > 0.0 {
-            (self.thumb_size / width_px.min(height_px)).clamp(0.0, 1.0) * 0.5
+            (self.drawn_thumb_size() / width_px.min(height_px)).clamp(0.0, 1.0) * 0.5
         } else {
             0.0
         };
@@ -182,6 +214,7 @@ impl ColorFieldState {
             domain,
             model,
             style: StyleRefinement::default(),
+            rotation: FieldRotation::NONE,
             show_border: true,
             thumb_position: FieldThumbPosition::EdgeToEdge,
             renderer: ColorFieldRenderer::RasterImage,
@@ -190,6 +223,10 @@ impl ColorFieldState {
             samples_per_axis: 180,
             mouse_behavior: ColorFieldMouseBehavior::default(),
             disabled: false,
+            style_binding: None,
+            pinned_states: None,
+            lss_thumb_size: None,
+            focus_subscription: None,
             focus_handle: std::cell::OnceCell::new(),
             blur_subscription: None,
             tab_stop: true,
@@ -258,6 +295,78 @@ impl ColorFieldState {
     #[allow(dead_code)]
     pub fn hue_saturation_value(id: impl Into<SharedString>, hsv: Hsv, thumb_size: f32) -> Self {
         Self::hue_saturation_lightness(id, hsv, thumb_size)
+    }
+
+    /// Turn the field's picture `degrees` clockwise about the center of its box: the colors, the outline, the thumb,
+    /// the pointer and the arrow keys all follow. The picture shrinks as far as it must to stay inside the box (a
+    /// square at 45° is about 71% of its size); the domain and the model are unchanged. A rectangle loses its
+    /// rounded corners and fast gradient painting while it is turned. A custom background painter is not told the
+    /// rotation and has to turn its own picture.
+    pub fn rotation(mut self, degrees: f32) -> Self {
+        self.rotation = FieldRotation::from_degrees(degrees);
+        self
+    }
+
+    /// Turn the field to `degrees` clockwise (see [`Self::rotation`]).
+    pub fn set_rotation(&mut self, degrees: f32, cx: &mut Context<Self>) {
+        let rotation = FieldRotation::from_degrees(degrees);
+        if self.rotation != rotation {
+            self.rotation = rotation;
+            cx.notify();
+        }
+    }
+
+    /// The field's rotation.
+    pub fn field_rotation(&self) -> FieldRotation {
+        self.rotation
+    }
+
+    /// The rotation placed on the field's domain and its box as last measured.
+    pub(super) fn placed_rotation(&self) -> PlacedRotation {
+        self.rotation
+            .placed(self.domain.as_ref(), (self.bounds.size.width.as_f32(), self.bounds.size.height.as_f32()))
+    }
+
+    /// Draw the field from its own `.lss` (`color_field`, with the domain's `shape`): its edge, corner radius, thumb
+    /// rings and thumb size. Without one, the field reads the active look's theme and keeps the thumb size it was
+    /// built with.
+    pub fn style_binding(mut self, binding: StyleBinding) -> Self {
+        self.style_binding = Some(binding);
+        self
+    }
+
+    /// Replace the field's own `.lss` binding (`None`: the active look's theme and the built thumb size).
+    pub fn set_style_binding(&mut self, binding: Option<StyleBinding>, cx: &mut Context<Self>) {
+        self.style_binding = binding;
+        cx.notify();
+    }
+
+    /// Draw `states` in place of the field's live ones (`None`: the live ones). Input still follows the field's
+    /// enabled state.
+    pub fn set_pinned_states(&mut self, states: Option<InteractionState>, cx: &mut Context<Self>) {
+        self.pinned_states = states;
+        cx.notify();
+    }
+
+    /// The field's `.lss` for `live` (or the pinned states), with its domain's `shape`.
+    pub fn resolve_style(&self, live: InteractionState) -> Arc<Resolved> {
+        let binding = self.style_binding.clone().unwrap_or_else(|| color_control_style(COLOR_FIELD_STYLE));
+        let binding = match self.domain.lss_shape() {
+            Some(shape) => binding.attr("shape", shape),
+            None => binding,
+        };
+        let states = self.pinned_states.unwrap_or(InteractionState { disabled: self.disabled, ..live });
+        binding.resolve_states(StyleStates::new(states), 1.0)
+    }
+
+    /// The thumb's diameter as drawn: from the field's own `.lss` when it has one, else the size it was built with.
+    pub fn drawn_thumb_size(&self) -> f32 {
+        self.lss_thumb_size.unwrap_or(self.thumb_size)
+    }
+
+    /// Whether the pointer is over the field's domain.
+    pub(super) fn hovered(&self) -> bool {
+        self.hover_inside_domain
     }
 
     pub fn thumb_size(mut self, thumb_size: f32) -> Self {
@@ -487,10 +596,11 @@ impl ColorFieldState {
         }
     }
 
-    pub(super) fn resolved_corner_radii(&self, window: &Window) -> Corners<Pixels> {
+    /// The corners: the builder's own radius, else `lss_radius`, else 4px.
+    pub(super) fn resolved_corner_radii(&self, window: &Window, lss_radius: Option<Pixels>) -> Corners<Pixels> {
         let rem_size = window.rem_size();
         let corner_radii = self.style.corner_radii.clone();
-        let default_radius = px(4.0);
+        let default_radius = lss_radius.unwrap_or(px(4.0));
 
         Corners {
             top_left: corner_radii.top_left.map(|v| v.to_pixels(rem_size)).unwrap_or(default_radius),
@@ -543,7 +653,8 @@ impl ColorFieldState {
                 );
             }
         }
-        let uv = self.domain.clamp_uv(uv);
+        // The pointer is in the box; the domain and the model are in the field's own turned-back space.
+        let uv = self.domain.clamp_uv(self.placed_rotation().to_field(uv));
 
         let mut next = self.hsv;
         self.model.apply_uv(&mut next, uv);
@@ -567,7 +678,7 @@ impl ColorFieldState {
             return false;
         }
 
-        self.domain.contains_uv(uv)
+        self.domain.contains_uv(self.placed_rotation().to_field(uv))
     }
 
     #[allow(dead_code)]
@@ -711,7 +822,8 @@ impl ColorFieldState {
 
     pub(super) fn thumb_uv(&self, domain: &dyn FieldDomain2D, model: &dyn ColorFieldModel2D) -> (f32, f32) {
         let is_circle = domain.is_circle();
-        let raw_thumb_uv = domain.clamp_uv(model.uv_from_hsv(&self.hsv));
+        // The thumb's place in the field, then where that is drawn in the box.
+        let raw_thumb_uv = self.placed_rotation().to_screen(domain.clamp_uv(model.uv_from_hsv(&self.hsv)));
 
         match self.thumb_position {
             FieldThumbPosition::EdgeToEdge | FieldThumbPosition::EdgeToEdgeClipped => {
@@ -743,8 +855,9 @@ impl ColorFieldState {
                             (0.5 + (raw_thumb_uv.1 - 0.5) * scale).clamp(0.0, 1.0),
                         )
                     } else {
-                        let half_x = (self.thumb_size / 2.0 / self.bounds.size.width.as_f32()).clamp(0.0, 0.5);
-                        let half_y = (self.thumb_size / 2.0 / self.bounds.size.height.as_f32()).clamp(0.0, 0.5);
+                        let thumb_size = self.drawn_thumb_size();
+                        let half_x = (thumb_size / 2.0 / self.bounds.size.width.as_f32()).clamp(0.0, 0.5);
+                        let half_y = (thumb_size / 2.0 / self.bounds.size.height.as_f32()).clamp(0.0, 0.5);
                         (
                             (raw_thumb_uv.0 * (1.0 - 2.0 * half_x) + half_x).clamp(0.0, 1.0),
                             (raw_thumb_uv.1 * (1.0 - 2.0 * half_y) + half_y).clamp(0.0, 1.0),
@@ -775,6 +888,7 @@ impl ColorFieldState {
             value,
             alpha,
             samples: self.samples_per_axis.clamp(16, u16::MAX as usize) as u16,
+            rotation: (self.rotation.degrees() * 100.0).round() as u32,
         }
     }
 
@@ -790,9 +904,14 @@ impl ColorFieldState {
             return false;
         }
 
-        let Some(image) =
-            rasterize_domain_image(size, self.domain.as_ref(), self.model.as_ref(), self.hsv, self.samples_per_axis)
-        else {
+        let Some(image) = rasterize_domain_image(
+            size,
+            self.domain.as_ref(),
+            self.model.as_ref(),
+            self.hsv,
+            self.samples_per_axis,
+            self.rotation,
+        ) else {
             return false;
         };
 

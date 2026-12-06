@@ -1,0 +1,41 @@
+// SDK color arc. Layer: sdk. Read by the color arc template (`xgpui-luma-color`, `color_arc/template.rs`):
+// its geometry, the edge its renderers outline the arc with (band and ends), its ends' radius, a ringed thumb,
+// and a disabled fade of the arc. A builder's own dial size, thickness, thumb size, edge color or end radius wins
+// over these.
+
+/// A color channel picked by dragging a thumb along an arc.
+color_arc {
+  /// The arc's circle diameter, the arc's thickness, and the thumb's diameter.
+  dial_size: length = exact(220)
+  arc_thickness: length = exact(20)
+  thumb_size: length = exact(16)
+
+  /// The outline around the arc's band and ends, drawn with its colors.
+  part edge {
+    border       = palette.border.default
+    border_width = exact(1.6)
+  }
+
+  /// The arc's band: the radius of its ends' far corners (round by default, zero squares them; the ends reach half
+  /// the thickness past the arc's angles either way), and faded while disabled. Only the arc; the square around
+  /// it is untouched.
+  part track {
+    radius = exact(arc_thickness / 2)
+    :disabled { opacity = 0.55 }
+  }
+
+  /// The thumb's outer ring: thicker under the pointer, lifted while dragged, and in the focus color when
+  /// the control has focus.
+  part thumb {
+    border       = black
+    border_width = exact(1)
+    :hover   { border_width = exact(2) }
+    :pressed { border_width = exact(2)  shadow = elevation.thumb }
+    :focused { border = palette.focus.ring  border_width = exact(2) }
+  }
+
+  /// The thumb's inner ring, inside the outer one.
+  part thumb_inner {
+    border = white
+  }
+}

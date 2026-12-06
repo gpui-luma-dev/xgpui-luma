@@ -70,7 +70,7 @@ impl SvTriangleDemo {
         let metrics = SvTriangleMetrics::new();
 
         let ring = ColorRingBuilder::hue("controls-doc-sv-triangle-ring", initial_hsv.h, 1.0, 0.5)
-            .size(px(metrics.ring_size))
+            .dial_size(metrics.ring_size)
             .ring_thickness(metrics.ring_thickness)
             .thumb_size(metrics.thumb_size)
             .spawn(cx);

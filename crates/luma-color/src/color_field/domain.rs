@@ -10,6 +10,10 @@ pub trait FieldDomain2D: 'static {
     fn is_circle(&self) -> bool {
         false
     }
+    /// The `.lss` `shape` the domain draws as (`rect`, `triangle`, `wheel`), or `None` for another shape (#545).
+    fn lss_shape(&self) -> Option<&'static str> {
+        None
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -30,6 +34,10 @@ impl FieldDomain2D for RectDomain {
 
     fn is_rect(&self) -> bool {
         true
+    }
+
+    fn lss_shape(&self) -> Option<&'static str> {
+        Some("rect")
     }
 }
 
@@ -73,6 +81,10 @@ impl FieldDomain2D for CircleDomain {
 
     fn is_circle(&self) -> bool {
         true
+    }
+
+    fn lss_shape(&self) -> Option<&'static str> {
+        Some("wheel")
     }
 }
 
@@ -132,6 +144,10 @@ impl FieldDomain2D for TriangleDomain {
 
     fn outline_points(&self) -> Vec<(f32, f32)> {
         vec![self.a, self.b, self.c]
+    }
+
+    fn lss_shape(&self) -> Option<&'static str> {
+        Some("triangle")
     }
 }
 

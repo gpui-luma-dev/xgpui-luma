@@ -4,7 +4,6 @@
 use std::sync::Arc;
 
 use gpui::{Context, Entity, Hsla, Render, Subscription, Window, div, prelude::*, px};
-use xgpui_luma_color::ColorControlSize;
 use xgpui_luma_color::color_field::model::ColorFieldModel2D;
 use xgpui_luma_color::color_field::{
     CircleDomain, ColorFieldEvent, ColorFieldState, GammaCorrectedHsvWheelModel, HslWheelModel, OklchWheelModel,
@@ -114,7 +113,8 @@ impl WheelModelsDemo {
             .rounded(px(0.0))
             .thumb_small()
             .thumb_square()
-            .size(ColorControlSize::Small);
+            .track_thickness(14.0)
+            .thumb_small();
         let slider_v_domain = slider_v_builder.domain_renderer();
         let slider_v = slider_v_builder.spawn(cx);
 

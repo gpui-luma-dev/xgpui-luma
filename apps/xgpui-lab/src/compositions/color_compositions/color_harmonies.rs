@@ -146,7 +146,7 @@ impl ColorHarmoniesDemo {
         });
         let lightness_builder =
             ColorRingBuilder::lightness("controls-doc-color-harmonies-lightness", color.l, color.h * 360.0, color.s)
-                .size(px(metrics.ring_size))
+                .dial_size(metrics.ring_size)
                 .ring_thickness(metrics.ring_thickness)
                 .thumb_size(metrics.ring_thumb_size)
                 .allow_inner_target(true)

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use xgpui_luma_color::style::{ColorControlTheme, set_active_color_control_theme};
+use xgpui_luma_color::style::{ColorControlTheme, set_active_color_control_theme, set_active_color_style_source};
 use xgpui_luma::theme::{LumaThemeSyncExt, ThemeMode};
 use xgpui_luma_look_shadcn::ShadcnLook;
 use luma_app_common::{built_in_look, built_in_theme, built_in_themes, fallback_look};
@@ -72,6 +72,10 @@ pub fn sync_color_control_theme(look: &ShadcnLook) {
         chrome.panel_background,
         matches!(look.mode(), ThemeMode::Dark),
     ));
+    let source = look.clone();
+    set_active_color_style_source(Some(xgpui_luma::style::ThemeSource::Live(std::sync::Arc::new(move || {
+        source.style_theme()
+    }))));
 }
 
 pub fn toggle_shell_theme<C: LumaThemeSyncExt>(look: &ShadcnLook, cx: &mut C) {

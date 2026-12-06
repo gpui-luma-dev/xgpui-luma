@@ -168,6 +168,24 @@ impl ColorThumb {
         self
     }
 
+    /// The rings from a control's `.lss` (#545): the `thumb` part's border and width (the outer ring) and the
+    /// `thumb_inner` part's border.
+    pub(crate) fn ringed(self, style: &xgpui_luma::style::lss::Resolved) -> Self {
+        use xgpui_luma::style::PartRead;
+        use xgpui_luma::style::lss::PartId;
+        let (outer, inner) = (style.part(PartId::new("thumb")), style.part(PartId::new("thumb_inner")));
+        self.border_width(px(outer.number("border_width")))
+            .border_outer_color(outer.color("border"))
+            .border_inner_color(inner.color("border"))
+    }
+
+    /// The width of both rings (1px by default); the inner ring sits inside the outer one.
+    pub fn border_width(mut self, width: impl Into<Pixels>) -> Self {
+        self.style.border_width = width.into();
+        self.style.inner_inset = self.style.border_width * 2.0;
+        self
+    }
+
     #[allow(dead_code)] // Kept for future thumb-style experiments in stories.
     pub fn inner_border(mut self, show: bool) -> Self {
         self.style.show_inner_border = show;
@@ -274,4 +292,28 @@ impl RenderOnce for ColorThumb {
             )
         })
     }
+}
+
+/// A radial control's thumb (the color ring's and arc's) centered at `center`: a circle in `color`, ringed and
+/// shadowed from the control's `.lss` (#545): the `thumb` part's border, width and shadow (the outer ring), and the
+/// `thumb_inner` part's border.
+pub(crate) fn styled_radial_thumb(
+    id: impl Into<gpui::ElementId>,
+    center: (f32, f32),
+    size: f32,
+    color: Hsla,
+    style: &xgpui_luma::style::lss::Resolved,
+) -> gpui::Stateful<Div> {
+    use xgpui_luma::style::PartRead;
+    use xgpui_luma::style::lss::PartId;
+    let half = size * 0.5;
+    div()
+        .id(id)
+        .absolute()
+        .left(px(center.0 - half))
+        .top(px(center.1 - half))
+        .size(px(size))
+        .rounded_full()
+        .shadow(style.part(PartId::new("thumb")).box_shadow())
+        .child(ColorThumb::new(px(size)).shape(ThumbShape::Circle).active(false).color(color).ringed(style))
 }

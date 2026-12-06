@@ -13,6 +13,9 @@ use super::types::ColorSliderDelegate;
 pub struct ColorSliderDomainRenderer {
     inner: LockedDomain<dyn ColorSliderDelegate, ColorSliderTrackContext>,
     template_config: Arc<RwLock<ColorSliderTemplateConfig>>,
+    /// The track's end radius the template last drew with (its `.lss` `radius`), for painting the colors inside it
+    /// when the builder sets no corner radius of its own (#545).
+    track_radius: RwLock<Option<Pixels>>,
 }
 
 impl ColorSliderDomainRenderer {
@@ -21,7 +24,17 @@ impl ColorSliderDomainRenderer {
         context: ColorSliderTrackContext,
         template_config: Arc<RwLock<ColorSliderTemplateConfig>>,
     ) -> Self {
-        Self { inner: LockedDomain::new(delegate, context), template_config }
+        Self { inner: LockedDomain::new(delegate, context), template_config, track_radius: RwLock::new(None) }
+    }
+
+    /// The track end radius the colors are painted with, once the template has drawn.
+    pub fn track_radius(&self) -> Option<Pixels> {
+        *lock::read(&self.track_radius)
+    }
+
+    /// Paint the colors inside a track whose ends have `radius` (the template's resolved `.lss` radius).
+    pub fn set_track_radius(&self, radius: Pixels) {
+        *lock::write(&self.track_radius) = Some(radius);
     }
 
     pub fn thumb_painter(&self, position: f32) -> Option<super::color_thumb::ColorThumbPainter> {
@@ -52,6 +65,17 @@ impl DomainTrackRenderer for ColorSliderDomainRenderer {
         });
         let mut paint_context = self.inner.context();
         paint_context.corner_radii = lock::read(&self.template_config).corner_radii.clone();
+        if paint_context.corner_radii.top_left.is_none()
+            && let Some(radius) = *lock::read(&self.track_radius)
+        {
+            let radius = Some(gpui::AbsoluteLength::from(radius));
+            paint_context.corner_radii = gpui::CornersRefinement {
+                top_left: radius,
+                top_right: radius,
+                bottom_left: radius,
+                bottom_right: radius,
+            };
+        }
         self.inner.read_delegate().paint_domain_track(&paint_context, bounds, window);
     }
 

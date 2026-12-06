@@ -1,0 +1,39 @@
+// SDK color slider. Layer: sdk. Read by the color slider template (`xgpui-luma-color`,
+// `color_slider/template.rs`): its track thickness and thumb size, the track's edge, the blocked-range
+// overlay, the track's end radius, a disabled wash over the track, and the thumb's rings. A builder's own track
+// thickness, thumb size or corner radius wins over `track_thickness`, `thumb_size` or the track's `radius`.
+
+/// A color channel picked by dragging a thumb along a track.
+color_slider {
+  /// The track's thickness across the slider, and the thumb's size.
+  track_thickness: length = exact(24)
+  thumb_size: length = exact(20)
+
+  /// The track's edge, its ends' radius (round by default), and its wash while disabled.
+  part track {
+    border       = palette.border.default
+    border_width = exact(1)
+    radius       = exact(track_thickness / 2)
+    :disabled { background = alpha(palette.surface.panel.background, 0.45) }
+  }
+
+  /// The ranges of the track the value can't take (e.g. out of gamut).
+  part blocked {
+    background = palette.state.disabled.foreground
+  }
+
+  /// The thumb's outer ring: thicker under the pointer and while dragged, and in the focus color when the
+  /// slider has focus.
+  part thumb {
+    border       = black
+    border_width = exact(1)
+    :hover   { border_width = exact(2) }
+    :pressed { border_width = exact(2) }
+    :focused { border = palette.focus.ring  border_width = exact(2) }
+  }
+
+  /// The thumb's inner ring, inside the outer one.
+  part thumb_inner {
+    border = white
+  }
+}

@@ -12,7 +12,6 @@ use super::color_field::ColorFieldControlExposition;
 use super::color_multi_mixer::ColorMultiMixerControlExposition;
 use super::color_ring::ColorRingControlExposition;
 use super::color_slider::ColorSliderControlExposition;
-use super::color_slider_revealed::ColorSliderRevealedControlExposition;
 use super::combobox::ComboBoxControlExposition;
 use super::context_menu::ContextMenuControlExposition;
 use super::custom_button::CustomButtonControlExposition;
@@ -72,7 +71,6 @@ pub enum ControlExposition {
     ColorMultiMixer(Entity<ColorMultiMixerControlExposition>),
     ColorRing(Entity<ColorRingControlExposition>),
     ColorSlider(Entity<ColorSliderControlExposition>),
-    ColorSliderRevealed(Entity<ColorSliderRevealedControlExposition>),
     TextField(Entity<TextFieldControlExposition>),
     TextArea(Entity<TextAreaControlExposition>),
     Slider(Entity<SliderControlExposition>),
@@ -127,7 +125,6 @@ impl ControlExposition {
             Self::ColorMultiMixer(cx.new(|cx| ColorMultiMixerControlExposition::new(cx, look.clone()))),
             Self::ColorRing(cx.new(|cx| ColorRingControlExposition::new(cx, look.clone()))),
             Self::ColorSlider(cx.new(|cx| ColorSliderControlExposition::new(cx, look.clone()))),
-            Self::ColorSliderRevealed(cx.new(|cx| ColorSliderRevealedControlExposition::new(cx, look.clone()))),
             Self::TextField(cx.new(|cx| TextFieldControlExposition::new(cx, look.clone()))),
             Self::TextArea(cx.new(|cx| TextAreaControlExposition::new(cx, look.clone()))),
             Self::Slider(cx.new(|cx| SliderControlExposition::new(cx, look.clone()))),
@@ -183,7 +180,6 @@ impl ControlExposition {
             Self::ColorMultiMixer(entity) => entity.read(cx).entry(),
             Self::ColorRing(entity) => entity.read(cx).entry(),
             Self::ColorSlider(entity) => entity.read(cx).entry(),
-            Self::ColorSliderRevealed(entity) => entity.read(cx).entry(),
             Self::TextField(entity) => entity.read(cx).entry(),
             Self::TextArea(entity) => entity.read(cx).entry(),
             Self::Slider(entity) => entity.read(cx).entry(),
@@ -246,7 +242,6 @@ impl ControlExposition {
             Self::DockPanel(entity) => entity.read(cx).fills_viewport(),
             Self::ColorField(entity) => entity.read(cx).fills_viewport(),
             Self::ColorSlider(entity) => entity.read(cx).fills_viewport(),
-            Self::ColorSliderRevealed(entity) => entity.read(cx).fills_viewport(),
             Self::ColorRing(entity) => entity.read(cx).fills_viewport(),
             Self::ColorArc(entity) => entity.read(cx).fills_viewport(),
             Self::ModalOverlay(entity) => entity.read(cx).fills_viewport(),
@@ -293,7 +288,6 @@ impl ControlExposition {
             Self::ColorMultiMixer(entity) => entity.update(cx, |exposition, cx| exposition.sync_look(look, cx)),
             Self::ColorRing(entity) => entity.update(cx, |exposition, cx| exposition.sync_look(look, cx)),
             Self::ColorSlider(entity) => entity.update(cx, |exposition, cx| exposition.sync_look(look, cx)),
-            Self::ColorSliderRevealed(entity) => entity.update(cx, |exposition, cx| exposition.sync_look(look, cx)),
             Self::TextField(entity) => entity.update(cx, |exposition, cx| exposition.sync_look(look, cx)),
             Self::TextArea(entity) => entity.update(cx, |exposition, cx| exposition.sync_look(look, cx)),
             Self::Slider(entity) => entity.update(cx, |exposition, cx| exposition.sync_look(look, cx)),
@@ -345,7 +339,6 @@ impl ControlExposition {
             Self::ColorMultiMixer(entity) => entity.clone().into_any_element(),
             Self::ColorRing(entity) => entity.clone().into_any_element(),
             Self::ColorSlider(entity) => entity.clone().into_any_element(),
-            Self::ColorSliderRevealed(entity) => entity.clone().into_any_element(),
             Self::TextField(entity) => entity.clone().into_any_element(),
             Self::TextArea(entity) => entity.clone().into_any_element(),
             Self::Slider(entity) => entity.clone().into_any_element(),

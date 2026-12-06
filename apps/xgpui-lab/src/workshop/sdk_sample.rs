@@ -91,10 +91,12 @@ mod tests {
         let ambient = ColorControlTheme::new(gpui::rgb(0xff00ff).into(), gpui::rgb(0x00ffff).into(), false);
         set_active_color_control_theme(ambient);
         let tokens = ThemeTokens::default();
-        let context = with_sdk_defaults(|| {
-            xgpui_luma_color::color_arc::ColorArcBuilder::hue("isolated-arc", 90., 0.5, 0.5).track_context()
+        let (edge_color, _) = with_sdk_defaults(|| {
+            xgpui_luma_color::color_arc::ColorArcBuilder::hue("isolated-arc", 90., 0.5, 0.5)
+                .track_context()
+                .edge()
         });
-        assert_eq!(context.border_color, tokens.palette.border.default);
+        assert_eq!(edge_color, tokens.palette.border.default);
         assert_eq!(active_color_control_theme().border, ambient.border);
         let result = std::panic::catch_unwind(|| with_sdk_defaults(|| panic!("test scoped restoration")));
         assert!(result.is_err());

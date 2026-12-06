@@ -153,14 +153,15 @@ impl SliderSurface {
 }
 
 /// The picked states as the slider's interaction state.
-fn pinned_state(states: &StateSet) -> InteractionState {
+pub(super) fn pinned_state(states: &StateSet) -> InteractionState {
     InteractionState { invalid: false, ..states.interaction() }
 }
 
-/// Draws the base template with the picked states (Design mode), or as the slider is.
-struct PinnedSliderTemplate {
-    base: Arc<dyn SliderTemplate>,
-    pinned: Option<StateSet>,
+/// Draws the base template with the picked states (Design mode), or as the slider is. Any slider-based
+/// control's page can wrap its template in it (the color ring's does).
+pub(super) struct PinnedSliderTemplate {
+    pub(super) base: Arc<dyn SliderTemplate>,
+    pub(super) pinned: Option<StateSet>,
 }
 
 impl SliderTemplate for PinnedSliderTemplate {
@@ -206,7 +207,7 @@ impl SliderTemplate for PinnedSliderTemplate {
 }
 
 /// Handlers that do nothing, for a State matrix cell.
-fn inert_handlers() -> SliderTemplateHandlers {
+pub(super) fn inert_handlers() -> SliderTemplateHandlers {
     SliderTemplateHandlers {
         track_bounds: Box::new(|_, _, _| {}),
         hover: Box::new(|_, _, _| {}),

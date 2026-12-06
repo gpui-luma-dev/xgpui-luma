@@ -1,6 +1,7 @@
 use xgpui_luma::color::gpui_bridge;
 use super::super::domain::FieldDomain2D;
 use super::super::model::{ColorFieldModel2D, ColorFieldModelKind};
+use super::super::rotation::{FieldRotation, PlacedRotation};
 use crate::color_slider::color_spec::Hsv;
 use gpui::{black, white, *};
 use image::{Frame, ImageBuffer, Rgba};
@@ -74,9 +75,11 @@ pub(super) fn rasterize_domain_image(
     model: &dyn ColorFieldModel2D,
     hsv: Hsv,
     _samples_per_axis: usize,
+    rotation: FieldRotation,
 ) -> Option<Arc<RenderImage>> {
+    let rotation = rotation.placed(domain, (size.width.as_f32(), size.height.as_f32()));
     if domain.is_circle() && model.kind() == ColorFieldModelKind::HueSaturationWheel {
-        return rasterize_hue_saturation_wheel_image(size, model, hsv);
+        return rasterize_hue_saturation_wheel_image(size, model, hsv, &rotation);
     }
 
     let scale = raster_scale_for_size(size);
@@ -100,10 +103,11 @@ pub(super) fn rasterize_domain_image(
 
             for sy in RASTER_SUBSAMPLE_OFFSETS {
                 for sx in RASTER_SUBSAMPLE_OFFSETS {
-                    let uv = (
+                    // The pixel in the box, and the point of the field's own picture drawn there.
+                    let uv = rotation.to_field((
                         ((x as f32 + sx) / width as f32).clamp(0.0, 1.0),
                         ((y as f32 + sy) / height as f32).clamp(0.0, 1.0),
-                    );
+                    ));
                     if !domain.contains_uv(uv) {
                         continue;
                     }
@@ -172,6 +176,7 @@ fn rasterize_hue_saturation_wheel_image(
     size: Size<Pixels>,
     model: &dyn ColorFieldModel2D,
     hsv: Hsv,
+    rotation: &PlacedRotation,
 ) -> Option<Arc<RenderImage>> {
     let scale = raster_scale_for_size(size);
     let width = (size.width.as_f32() * scale).round() as u32;
@@ -194,10 +199,11 @@ fn rasterize_hue_saturation_wheel_image(
                 continue;
             }
 
-            let uv = (
+            // A circle is the same turned: only its colors move.
+            let uv = rotation.to_field((
                 ((x as f32 + 0.5) / width as f32).clamp(0.0, 1.0),
                 ((y as f32 + 0.5) / height as f32).clamp(0.0, 1.0),
-            );
+            ));
             let hsla = model.color_at_uv(&hsv, uv);
             let rgb = gpui_bridge::preview_rgba(hsla);
             let alpha = hsla.a.clamp(0.0, 1.0);
