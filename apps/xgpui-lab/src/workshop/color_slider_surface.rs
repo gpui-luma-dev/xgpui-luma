@@ -265,7 +265,7 @@ impl ColorSliderSurface {
         let design = Rc::new(Design { lengths: values.clone(), last: RefCell::default() });
 
         let toggle_group = |id: String, items: Vec<ControlGroupItem>, selected: &str, cx: &mut Context<ControlSide>| {
-            xgpui_luma_look_radix::control_group_builder(look.as_ref(), id, xgpui_luma_look_radix::RadixSize::One)
+            crate::lab_controls::toggle_group(look.as_ref(), id, xgpui_luma_look_radix::RadixSize::One)
                 .horizontal()
                 .single_required()
                 .items(items)

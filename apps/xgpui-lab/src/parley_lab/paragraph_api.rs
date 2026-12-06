@@ -110,7 +110,7 @@ struct Laid {
 impl ParagraphApiPage {
     pub fn new(look: Arc<Look>, cx: &mut Context<Self>) -> Self {
         let _ = cx.text_system().add_fonts(super::paragraph::FONTS.iter().map(|data| (*data).into()).collect());
-        let sample_choice = xgpui_luma_look_radix::control_group_builder(&look, "paragraph-api-sample", look.size())
+        let sample_choice = crate::lab_controls::toggle_group(&look, "paragraph-api-sample", look.size())
             .horizontal()
             .single_required()
             .items(SAMPLES.map(|(label, _)| label).iter().enumerate().map(|(index, label)| {
@@ -130,15 +130,14 @@ impl ParagraphApiPage {
             },
         )
         .detach();
-        let direction_choice =
-            xgpui_luma_look_radix::control_group_builder(&look, "paragraph-api-direction", look.size())
-                .horizontal()
-                .single_required()
-                .items(DIRECTIONS.map(|(label, _)| label).iter().enumerate().map(|(index, label)| {
-                    xgpui_luma::controls::control_group::ControlGroupItem::new(index.to_string()).label(*label)
-                }))
-                .selected_ids([(0).to_string()])
-                .spawn(cx);
+        let direction_choice = crate::lab_controls::toggle_group(&look, "paragraph-api-direction", look.size())
+            .horizontal()
+            .single_required()
+            .items(DIRECTIONS.map(|(label, _)| label).iter().enumerate().map(|(index, label)| {
+                xgpui_luma::controls::control_group::ControlGroupItem::new(index.to_string()).label(*label)
+            }))
+            .selected_ids([(0).to_string()])
+            .spawn(cx);
         cx.subscribe(
             &direction_choice,
             |this: &mut Self, _, event: &xgpui_luma::controls::control_group::ControlGroupEvent, cx| {
@@ -151,7 +150,7 @@ impl ParagraphApiPage {
             },
         )
         .detach();
-        let width_choice = xgpui_luma_look_radix::control_group_builder(&look, "paragraph-api-width", look.size())
+        let width_choice = crate::lab_controls::toggle_group(&look, "paragraph-api-width", look.size())
             .horizontal()
             .single_required()
             .items(WIDTHS.iter().enumerate().map(|(index, label)| {
@@ -456,7 +455,7 @@ impl Render for ParagraphApiPage {
 #[cfg(all(test, feature = "test-support"))]
 mod tests {
     use super::*;
-    use gpui::{TestAppContext, TestDispatcher, VisualTestContext, point, size};
+    use gpui::{TestAppContext, TestDispatcher, VisualTestContext, size};
 
     /// Where the paragraph's last (shortest) line sits.
     #[derive(Debug, PartialEq)]
@@ -477,7 +476,6 @@ mod tests {
         cx.update(|cx| xgpui_luma::init(cx).unwrap());
         let look = crate::theme::default_look();
         let window = cx.open_window(size(px(1000.0), px(900.0)), move |_, cx| ParagraphApiPage::new(look, cx));
-        let page = window.root(&mut cx).unwrap();
         window
             .update(&mut cx, |page, _, cx| {
                 crate::lab_controls::choose(&page.sample_choice, sample, cx);
@@ -485,9 +483,10 @@ mod tests {
             })
             .unwrap();
         let mut visual = VisualTestContext::from_window(window.into(), &cx);
-        visual.draw(point(px(0.0), px(0.0)), size(px(1000.0), px(900.0)), move |_, _| {
-            div().size_full().child(page.clone())
-        });
+        // The normal frame path: `VisualTestContext::draw` cannot paint the joined toggle group's deferred
+        // focus outline.
+        visual.simulate_resize(size(px(1000.0), px(900.0)));
+        visual.run_until_parked();
         let paper = visual.debug_bounds("paragraph-api-paper").expect("preview paper");
         window
             .update(&mut cx, |page, window, _| {

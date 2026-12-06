@@ -113,7 +113,7 @@ impl SliderSurface {
     pub(super) fn make(look: &Arc<Look>, cx: &mut Context<ControlSide>) -> Box<dyn SurfaceControl> {
         let slider = slider::new("workshop-sdk-slider").value(VALUE).spawn(cx);
         let binding = Rc::new(Binding { shape: Cell::new(Shape::Linear), last: RefCell::default() });
-        let shape_picker = xgpui_luma_look_radix::control_group_builder(
+        let shape_picker = crate::lab_controls::toggle_group(
             look.as_ref(),
             "workshop-surface-slider-shape",
             xgpui_luma_look_radix::RadixSize::One,

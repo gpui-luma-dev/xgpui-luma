@@ -369,7 +369,7 @@ impl Page {
             .label("Export…")
             .on_click(cx, |this: &mut Self, cx| this.export_svg(cx))
             .spawn(cx);
-        let svg_raster_view = xgpui_luma_look_radix::control_group_builder(&look, "svg-raster-view", look.size())
+        let svg_raster_view = crate::lab_controls::toggle_group(&look, "svg-raster-view", look.size())
             .horizontal()
             .single_required()
             .items(["Facets", "Merged"].iter().enumerate().map(|(index, label)| {
@@ -389,7 +389,7 @@ impl Page {
             },
         )
         .detach();
-        let svg_zoom_choice = xgpui_luma_look_radix::control_group_builder(&look, "svg-comparison-zoom", look.size())
+        let svg_zoom_choice = crate::lab_controls::toggle_group(&look, "svg-comparison-zoom", look.size())
             .horizontal()
             .single_required()
             .items(svg_screen::ZOOM_LABELS.iter().enumerate().map(|(index, label)| {
@@ -409,15 +409,14 @@ impl Page {
             },
         )
         .detach();
-        let svg_budget_choice =
-            xgpui_luma_look_radix::control_group_builder(&look, "svg-comparison-budget", look.size())
-                .horizontal()
-                .single_required()
-                .items(svg_screen::BUDGET_LABELS.iter().enumerate().map(|(index, label)| {
-                    xgpui_luma::controls::control_group::ControlGroupItem::new(index.to_string()).label(*label)
-                }))
-                .selected_ids([(svg_screen::DEFAULT_BUDGET_CHOICE).to_string()])
-                .spawn(cx);
+        let svg_budget_choice = crate::lab_controls::toggle_group(&look, "svg-comparison-budget", look.size())
+            .horizontal()
+            .single_required()
+            .items(svg_screen::BUDGET_LABELS.iter().enumerate().map(|(index, label)| {
+                xgpui_luma::controls::control_group::ControlGroupItem::new(index.to_string()).label(*label)
+            }))
+            .selected_ids([(svg_screen::DEFAULT_BUDGET_CHOICE).to_string()])
+            .spawn(cx);
         cx.subscribe(
             &svg_budget_choice,
             |this: &mut Self, _, event: &xgpui_luma::controls::control_group::ControlGroupEvent, cx| {
