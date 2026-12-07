@@ -255,20 +255,6 @@ check_look!(
 );
 
 check_look!(
-    control_group_factory_forwards_callbacks,
-    crate::control_group_builder::<xgpui_luma::controls::control_group::ControlGroupItem>(
-        &crate::Look::built_in(),
-        "callbacks",
-        crate::RadixSize::Two
-    ),
-    on_value_changed(_, _, _),
-    xgpui_luma::controls::control_group::ControlGroupEvent::Change {
-        changed_id: "a".into(),
-        selected: true,
-        selected_ids: vec!["a".into()]
-    }
-);
-check_look!(
     icon_group_factory_forwards_callbacks,
     crate::icon_group_builder::<xgpui_luma::controls::control_group::ControlGroupItem>(
         &crate::Look::built_in(),

@@ -12,7 +12,7 @@
 //! - Progress: [`Progress`] (Surface / Soft bars, sizes 1–3).
 //! - Navigation and collections: [`Tabs`], [`Toolbar`], [`PopupMenu`], [`ContextMenu`], [`TreeView`], [`ListBoxBuilder`].
 //! - Selection factories: [`autocomplete_builder`], [`combobox_builder`], [`search_selector_builder`], [`selection_panel_builder`].
-//! - Groups/navigation: [`control_group_builder`], [`icon_group_builder`], [`accordion_builder`], [`pager_builder`], [`stepper_builder`], [`sidebar_builder`].
+//! - Groups/navigation: [`icon_group_builder`], [`accordion_builder`], [`pager_builder`], [`stepper_builder`], [`sidebar_builder`].
 //! - Tables: [`table_builder`], [`paging_table_builder`], [`table_theme`], [`table_template`].
 //! - Resizing: [`dock_splitter_builder`], [`split_view_builder`].
 //! - Panels: [`resizable_panels_builder`], [`slide_panel_state`], [`render_slide_panel_overlay`], [`render_slide_panel_inset`].
@@ -244,8 +244,7 @@ pub use table::{table_builder, table_template, table_theme, paging_table_builder
 // Group and navigation composition retains the full SDK builder APIs.
 pub use accordion::{accordion_builder, accordion_template, accordion_theme};
 pub use control_group::{
-    control_group_builder, control_group_template, control_group_theme, control_group_item_template,
-    icon_group_builder, icon_group_template, icon_group_item_template,
+    control_group_template, control_group_theme, icon_group_builder, icon_group_template, icon_group_item_template,
 };
 pub use navigation::{stepper_builder, stepper_template, stepper_theme};
 pub use pager::{pager_builder, pager_template, pager_theme};
