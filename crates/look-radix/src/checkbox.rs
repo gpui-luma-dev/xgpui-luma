@@ -87,6 +87,17 @@ pub fn checkbox_template_for(
     size: CheckboxSize,
     radius: Radius,
 ) -> Arc<dyn ButtonTemplate<xgpui_luma::controls::checkbox::CheckboxData>> {
+    Arc::new(styled_checkbox_template_for(look, variant, paint, size, radius))
+}
+
+/// The Radix checkbox drawn from `.lss` (`style/checkbox.lss`), before it is shared as a `ButtonTemplate`.
+pub(crate) fn styled_checkbox_template_for(
+    look: &Look,
+    variant: CheckboxVariant,
+    paint: Paint,
+    size: CheckboxSize,
+    radius: Radius,
+) -> StyledCheckboxTemplate {
     let source = look.clone();
     let mut template = StyledCheckboxTemplate::live(Arc::new(move || source.style_theme()))
         .state("high_contrast", paint.high_contrast);
@@ -111,5 +122,5 @@ pub fn checkbox_template_for(
     if let Some(radius) = radius {
         template = template.attr("radius", radius);
     }
-    Arc::new(template)
+    template
 }

@@ -116,10 +116,32 @@ pub fn render_radio_button_option<T>(
 where
     T: ControlGroupItemLike + 'static,
 {
+    render_choice_option(item, item_template, button_template, &RadioButtonData::new, geometry, window, cx)
+}
+
+/// One group item drawn as a choice (a radio, a checkbox, ...): `button_template` draws the indicator, and
+/// `data` makes the indicator's data from whether the item is selected.
+///
+/// Without an item template the choice draws the item's label itself. With one, the choice is
+/// indicator-only and the template's content sits beside it, `geometry.item_gap` away. The group's
+/// selection, keyboard and focus stay the control group's; this only draws.
+pub fn render_choice_option<T, D>(
+    item: &ControlGroupItemRenderModel<'_, T>,
+    item_template: Option<&ControlGroupItemTemplate<T>>,
+    button_template: &Arc<dyn ButtonTemplate<D>>,
+    data: &dyn Fn(bool) -> D,
+    geometry: &RadioGroupGeometry,
+    window: &mut Window,
+    cx: &mut App,
+) -> gpui::Stateful<gpui::Div>
+where
+    T: ControlGroupItemLike + 'static,
+    D: Default + 'static,
+{
     if let Some(item_template) = item_template {
         let indicator_render_model = ButtonRenderModel {
             id: "indicator".into(),
-            data: RadioButtonData::new(item.selected),
+            data: data(item.selected),
             content: Arc::new(|_, _| div().into_any_element()),
             role: ButtonFamilyRole::Icon,
             state: item.state.interaction_state(),
@@ -148,7 +170,7 @@ where
     } else {
         let render_model = ButtonRenderModel {
             id: format!("{}-{}", item.group_id, item.item.id()).into(),
-            data: RadioButtonData::new(item.selected),
+            data: data(item.selected),
             content: Arc::new({
                 let label = item.item.label().clone();
                 move |_, _| div().child(label.clone()).into_any_element()
@@ -177,21 +199,43 @@ pub fn render_radio_button_rows<T>(
 where
     T: ControlGroupItemLike + 'static,
 {
+    render_choice_rows(model, handlers, button_template, &RadioButtonData::new, geometry, window, cx)
+        .into_iter()
+        .map(|mut row| {
+            if model.layout == ControlGroupLayout::Horizontal {
+                row = row.flex_1().h_full();
+            }
+            row.into_any_element()
+        })
+        .collect()
+}
+
+/// A group's items drawn as choices (see [`render_choice_option`]), each with the group's handlers.
+/// The rows carry no layout of their own: the caller's container lays them out.
+pub fn render_choice_rows<T, D>(
+    model: &ControlGroupRenderModel<'_, T>,
+    handlers: ControlGroupTemplateHandlers,
+    button_template: &Arc<dyn ButtonTemplate<D>>,
+    data: &dyn Fn(bool) -> D,
+    geometry: &RadioGroupGeometry,
+    window: &mut Window,
+    cx: &mut App,
+) -> Vec<gpui::Stateful<gpui::Div>>
+where
+    T: ControlGroupItemLike + 'static,
+    D: Default + 'static,
+{
     let mut rows = Vec::with_capacity(model.items.len());
 
     for (item, item_handlers) in model.items.iter().zip(handlers.into_item_handlers()) {
-        let mut row = render_radio_button_option(item, model.item_template, button_template, geometry, window, cx)
+        let mut row = render_choice_option(item, model.item_template, button_template, data, geometry, window, cx)
             .control_group_item_handlers(item_handlers);
-
-        if model.layout == ControlGroupLayout::Horizontal {
-            row = row.flex_1().h_full();
-        }
 
         if item.enabled {
             row = row.cursor_pointer();
         }
 
-        rows.push(row.into_any_element());
+        rows.push(row);
     }
 
     rows
