@@ -227,3 +227,42 @@ mod item_state_override_tests {
         });
     }
 }
+
+#[cfg(test)]
+mod disabled_group_tests {
+    use std::sync::{Arc, Mutex};
+
+    use crate::controls::control_group::{
+        ControlGroupControl, ControlGroupItem, ControlGroupItemRenderModel, make_control_group_item_template,
+    };
+    use gpui::{div, prelude::*};
+
+    /// A disabled group draws every item disabled; enabling it again leaves an item disabled on its own (#409).
+    #[test]
+    fn a_disabled_group_disables_every_item_and_keeps_each_items_own() {
+        let drawn: Arc<Mutex<[bool; 2]>> = Arc::default();
+        let seen = drawn.clone();
+        let mut app = gpui::TestAppContext::single();
+        let (group, cx) = app.add_window_view(|_, cx| {
+            let template = make_control_group_item_template(
+                move |item: &ControlGroupItemRenderModel<'_, ControlGroupItem>, _, _| {
+                    seen.lock().unwrap()[item.index] = item.state.disabled;
+                    div().into_any_element()
+                },
+            );
+            ControlGroupControl::from_builder(
+                ControlGroupControl::new("disabled-group")
+                    .items([ControlGroupItem::new("a"), ControlGroupItem::new("b").enabled(false)])
+                    .item_template(template),
+                cx,
+            )
+        });
+        cx.run_until_parked();
+        assert_eq!(*drawn.lock().unwrap(), [false, true]);
+        for (enabled, expected) in [(false, [true, true]), (true, [false, true])] {
+            group.update(cx, |group, cx| group.set_enabled(enabled, cx));
+            cx.run_until_parked();
+            assert_eq!(*drawn.lock().unwrap(), expected, "group enabled: {enabled}");
+        }
+    }
+}
