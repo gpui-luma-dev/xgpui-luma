@@ -11,7 +11,8 @@ use super::{
     layout_surface, listbox_surface, menu_surface, pager_surface, popover_surface, progress_surface,
     radio_button_surface, radio_group_surface, scrollbar_surface, selection_surface, shadow_button, sidebar_surface,
     slide_panel_surface, slider_surface, stepper_surface, surface_control, surface_page, switch_surface, table_surface,
-    tabs_surface, textarea_surface, textfield_surface, toggle_surface, toolbar_surface, tree_view_surface,
+    tabs_surface, textarea_surface, textfield_surface, toggle_group_surface, toggle_surface, toolbar_surface,
+    tree_view_surface,
 };
 use crate::theme::Look;
 
@@ -116,10 +117,11 @@ const CHOICE_ENTRIES: &[ComponentCatalogEntry] = &[
     ComponentCatalogEntry::surface("radio-group", "Radio Group", "radio", radio_group_surface::RadioGroupSurface::make),
     ComponentCatalogEntry::surface("switch", "Switch", "switch", switch_surface::SwitchSurface::make),
     ComponentCatalogEntry::surface("toggle", "Toggle", "toggle", toggle_surface::ToggleSurface::make),
-    ComponentCatalogEntry::unavailable(
+    ComponentCatalogEntry::surface(
         "toggle-group",
         "Toggle Group",
-        "The SDK does not provide a dedicated Toggle Group control.",
+        "control_group",
+        toggle_group_surface::ToggleGroupSurface::make,
     ),
 ];
 

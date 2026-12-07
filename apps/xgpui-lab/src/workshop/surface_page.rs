@@ -14,10 +14,7 @@ use gpui::{
 };
 use xgpui_luma::{GridLayout, GridTrack};
 use xgpui_luma::controls::button::Button;
-use xgpui_luma::controls::control_group::{
-    ControlGroup, ControlGroupEvent, ControlGroupItem, ControlGroupItemLike, ControlGroupItemRenderModel,
-    make_control_group_item_template,
-};
+use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupEvent, ControlGroupItem, ControlGroupItemLike};
 use xgpui_luma::controls::resizable_panels::{ResizablePanelSpec, ResizablePanels, ResizablePanelsOrientation};
 use xgpui_luma::controls::slider::Slider;
 use xgpui_luma::controls::button::ButtonContentContext;
@@ -28,7 +25,7 @@ use xgpui_luma::style::lss::{ControlId, Source, StateId, StyleKey, Stylesheet, T
 use super::event_stream::ControlEventStream;
 use super::lss_inspector::{self, LssInspector, TAB_ROW_HEIGHT};
 use super::sample_layout::centered_ruled_background;
-use super::state_icons::state_icon;
+use super::state_icons::{state_icon, state_icon_in_text_color};
 use super::surface_control::{MakeSurfaceControl, StateSet, SurfaceControl};
 use super::pane_type;
 use super::stage_rulers::{self, RULER_SIZE, RulerColors};
@@ -251,7 +248,7 @@ fn text_width(window: &Window, look: &Look, text: &str) -> f32 {
     f32::from(window.text_system().shape_line(text.to_string().into(), px(body.size), &[run], None).width)
 }
 
-/// The interaction picker's item for no state of the exclusive group.
+/// The interaction picker's item for no interaction state: picking it turns the others off.
 const NO_INTERACTION: &str = "none";
 
 /// The work pane: the control side (two thirds) and the inspector (a third), with a draggable divider
@@ -512,10 +509,9 @@ pub(super) struct ControlSide {
     work_mode: WorkMode,
     /// Radix toggle group: Test · Design.
     work_mode_picker: ControlGroup<ControlGroupItem>,
-    /// The config's exclusive states the key uses, weakest first (e.g. hover, pressed, disabled): only
-    /// one counts, so Design mode picks one with `interaction`.
-    exclusive: Vec<StateId>,
-    /// Radix toggle group: none or one of `exclusive`.
+    /// The interaction states the key uses (e.g. hover, pressed, disabled), picked in `interaction`.
+    interaction_states: Vec<StateId>,
+    /// Radix toggle group: none, or any of `interaction_states`.
     interaction: Option<ControlGroup<ControlGroupItem>>,
     reset: Entity<Button>,
     key: StyleKey,
@@ -615,7 +611,7 @@ impl ControlSide {
                 cx.notify();
             })
             .spawn(cx);
-        let work_mode_picker = xgpui_luma_look_radix::control_group_builder(
+        let work_mode_picker = crate::lab_controls::toggle_group(
             look.as_ref(),
             "workshop-surface-work-mode",
             xgpui_luma_look_radix::RadixSize::One,
@@ -642,49 +638,47 @@ impl ControlSide {
         })
         .detach();
         let key_states: Vec<StateId> = states.iter().map(|s| s.state).collect();
-        let mut exclusive: Vec<StateId> = config
+        let mut interaction_states: Vec<StateId> = config
             .exclusive_states()
             .filter_map(|n| config.state(n))
             .filter(|s| key_states.contains(s))
             .collect();
-        exclusive.reverse();
-        let interaction = (!exclusive.is_empty()).then(|| {
-            let items =
-                std::iter::once(ControlGroupItem::new(NO_INTERACTION).label("None")).chain(exclusive.iter().map(|s| {
+        interaction_states.reverse();
+        let interaction = (!interaction_states.is_empty()).then(|| {
+            let items = std::iter::once(ControlGroupItem::new(NO_INTERACTION).label("None")).chain(
+                interaction_states.iter().map(|s| {
                     let name = config.state_name(*s);
                     let label = surface.state_label(name).unwrap_or(name);
                     ControlGroupItem::new(name.to_string()).label(format!(":{label}"))
-                }));
-            let group = xgpui_luma_look_radix::control_group_builder(
-                look.as_ref(),
-                "workshop-surface-interaction",
-                look.size(),
-            )
-            .horizontal()
-            .single_required()
-            .items(items)
+                }),
+            );
             // Each item: its state's icon (the default icon for none), then its label (`:` and the state as
-            // the control names it).
-            .item_template(make_control_group_item_template(
-                |item: &ControlGroupItemRenderModel<'_, ControlGroupItem>, _: &mut Window, _: &mut gpui::App| {
-                    let state = (item.item.id().as_ref() != NO_INTERACTION)
-                        .then(|| item.item.label().as_ref().trim_start_matches(':'));
-                    let color = item.foreground.unwrap_or_else(gpui::transparent_black);
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(4.))
-                        .children(state_icon(state, color))
-                        .child(item.item.label().clone())
-                },
-            ))
-            .selected_ids([NO_INTERACTION])
-            .spawn(cx);
+            // the control names it), on the Radix toggle face.
+            let group = xgpui_luma_look_radix::icon_group_builder(look.as_ref(), "workshop-surface-interaction")
+                .item_template(xgpui_luma_look_radix::text_group_item_template(
+                    look.as_ref(),
+                    xgpui_luma_look_radix::RadixSize::One,
+                    |item: &ControlGroupItem| {
+                        let state = (item.id().as_ref() != NO_INTERACTION)
+                            .then(|| item.label().as_ref().trim_start_matches(':'));
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .children(state_icon_in_text_color(state))
+                            .child(item.label().clone())
+                            .into_any_element()
+                    },
+                ))
+                .horizontal()
+                .multiple()
+                .independent_toggles(true)
+                .items(items)
+                .selected_ids([NO_INTERACTION])
+                .spawn(cx);
             cx.subscribe(&group, |this: &mut Self, _, event: &ControlGroupEvent, cx| {
-                if let ControlGroupEvent::Change { selected_ids, .. } = event
-                    && let Some(id) = selected_ids.first()
-                {
-                    this.pick_interaction(id, cx);
+                if let ControlGroupEvent::Change { changed_id, selected, .. } = event {
+                    this.toggle_interaction(changed_id, *selected, cx);
                 }
             })
             .detach();
@@ -764,7 +758,7 @@ impl ControlSide {
             states,
             work_mode: WorkMode::Test,
             work_mode_picker,
-            exclusive,
+            interaction_states,
             interaction,
             reset,
             key: StyleKey::new(control),
@@ -976,9 +970,9 @@ impl ControlSide {
             }
         }
         if let Some(group) = &self.interaction {
-            let id = self.interaction_id();
-            if group.read(cx).selected_id().map(|s| s.as_ref()) != Some(id.as_str()) {
-                group.update(cx, |group, cx| group.set_selected_ids([id], cx));
+            let ids = self.interaction_ids();
+            if group.read(cx).selected_ids() != ids.as_slice() {
+                group.update(cx, |group, cx| group.set_selected_ids(ids, cx));
             }
         }
         self.inspector.update(cx, |inspector, cx| inspector.set_key(key, cx));
@@ -986,23 +980,35 @@ impl ControlSide {
         cx.notify();
     }
 
-    /// The interaction picker's item for the key: its strongest exclusive state, or none.
-    fn interaction_id(&self) -> String {
+    /// The interaction picker's lit items: the key's interaction states, or none.
+    fn interaction_ids(&self) -> Vec<gpui::SharedString> {
         let config = self.theme.stylesheet().config();
-        self.exclusive
+        let mut ids: Vec<gpui::SharedString> = self
+            .interaction_states
             .iter()
-            .rev()
-            .find(|s| self.key.active_states().contains(**s))
-            .map_or_else(|| NO_INTERACTION.to_string(), |s| config.state_name(*s).to_string())
+            .filter(|s| self.key.active_states().contains(**s))
+            .map(|s| config.state_name(*s).to_string().into())
+            .collect();
+        if ids.is_empty() {
+            ids.push(NO_INTERACTION.into());
+        }
+        ids
     }
 
-    /// Pick one exclusive state (or none) for the key, as the interaction picker does.
-    fn pick_interaction(&mut self, id: &str, cx: &mut Context<Self>) {
-        if id == self.interaction_id() {
-            return;
-        }
+    /// Turn the interaction state `id` on or off in the key, as a click in the picker does; none turns
+    /// them all off.
+    fn toggle_interaction(&mut self, id: &str, on: bool, cx: &mut Context<Self>) {
         let config = self.theme.stylesheet().config().clone();
-        let key = self.exclusive.iter().fold(self.key, |key, s| key.set_state(*s, config.state_name(*s) == id));
+        let key = self.interaction_states.iter().fold(self.key, |key, s| {
+            if id == NO_INTERACTION {
+                key.set_state(*s, false)
+            } else if config.state_name(*s) == id {
+                key.set_state(*s, on)
+            } else {
+                key
+            }
+        });
+        // Applied even when unchanged: clicking a lit None has already put it out in the picker.
         self.apply(key, cx);
     }
 
@@ -1344,7 +1350,7 @@ impl ControlSide {
     }
 
     /// Design mode's lower panel: the states the control draws, grouped like a designer's state
-    /// picker. One interaction state (the exclusive group), any of the other states, and the states the
+    /// picker. Any interaction states, any of the other states, and the states the
     /// control can never reach, shown but not settable.
     fn states_panel(&self, cx: &gpui::App) -> AnyElement {
         let chrome = self.look.chrome();
@@ -1368,7 +1374,7 @@ impl ControlSide {
                 .child(div().debug_selector(move || selector.clone()).child(s.switch.clone()))
         };
         let others: Vec<&KeyState> =
-            self.states.iter().filter(|s| s.reachable && !self.exclusive.contains(&s.state)).collect();
+            self.states.iter().filter(|s| s.reachable && !self.interaction_states.contains(&s.state)).collect();
         let unreachable: Vec<&KeyState> = self.states.iter().filter(|s| !s.reachable).collect();
         let row = || div().flex().flex_wrap().items_center().gap(px(14.)).min_h(px(28.));
         div()
@@ -1538,10 +1544,18 @@ impl ControlSide {
         self.work_mode
     }
 
-    /// Pick an interaction state (or `"none"`) as the picker would, for tests.
+    /// Leave just one interaction state (or `"none"`) on, as clicking None and then it would, for tests.
     #[cfg(all(test, feature = "test-support"))]
     pub(super) fn choose_interaction(&mut self, id: &str, cx: &mut Context<Self>) {
-        self.pick_interaction(id, cx);
+        self.toggle_interaction(NO_INTERACTION, true, cx);
+        self.toggle_interaction(id, true, cx);
+    }
+
+    /// The interaction picker's lit items, for tests.
+    #[cfg(all(test, feature = "test-support"))]
+    pub(super) fn interaction_selection(&self, cx: &gpui::App) -> Vec<String> {
+        let group = self.interaction.as_ref().expect("an interaction picker");
+        group.read(cx).selected_ids().iter().map(ToString::to_string).collect()
     }
 
     /// Drag the corner resize handle `by` (window pixels), for tests.
@@ -2537,12 +2551,28 @@ mod tests {
         assert!(cx.update(|_, cx| *checkbox.read(cx).data()), "Design: the click is ignored");
         assert_eq!(logged(cx), in_test, "Design: no new events");
 
-        // One interaction state at a time; picking :pressed replaces :hover.
-        side.update(cx, |side, cx| side.choose_interaction("hover", cx));
-        side.update(cx, |side, cx| side.choose_interaction("pressed", cx));
-        cx.run_until_parked();
-        assert!(cx.update(|_, cx| side.read(cx).state_on("pressed")));
-        assert!(!cx.update(|_, cx| side.read(cx).state_on("hover")));
+        // The interaction items are separate toggles: click to turn on, again to turn off; None clears them.
+        let click = |cx: &mut gpui::VisualTestContext, id: &'static str| {
+            let at = cx.debug_bounds(id).expect("an interaction item").center();
+            cx.simulate_click(at, gpui::Modifiers::none());
+            cx.run_until_parked();
+        };
+        let on = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|_, cx| ["hover", "pressed"].map(|name| side.read(cx).state_on(name)))
+        };
+        // Design keeps the :hover the Test click left; start from none.
+        click(cx, "workshop-surface-interaction-none");
+        click(cx, "workshop-surface-interaction-hover");
+        assert_eq!(on(cx), [true, false]);
+        click(cx, "workshop-surface-interaction-pressed");
+        assert_eq!(on(cx), [true, true]);
+        click(cx, "workshop-surface-interaction-hover");
+        assert_eq!(on(cx), [false, true]);
+        click(cx, "workshop-surface-interaction-none");
+        assert_eq!(on(cx), [false, false]);
+        click(cx, "workshop-surface-interaction-none");
+        assert_eq!(cx.update(|_, cx| side.read(cx).interaction_selection(cx)), ["none"], "None stays lit");
+        click(cx, "workshop-surface-interaction-pressed");
         let pinned = cx.update(|_, cx| side.read(cx).pinned()).expect("Design draws picked states");
         assert!(pinned.has("pressed") && !pinned.has("hover") && pinned.has("checked"), "{pinned:?}");
 

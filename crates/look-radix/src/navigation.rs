@@ -40,8 +40,6 @@ pub fn stepper_template(look: &Look) -> Arc<dyn StepperTemplate> {
 /// use xgpui_luma::controls::{control_group::{ControlGroupItem, ControlGroupItemLike}, accordion::{AccordionItem, AccordionTrigger, AccordionContent}};
 /// use xgpui_luma_look_radix::*;
 /// fn navigation<M: 'static>(look: &Look, cx: &mut Context<M>) {
-///     let group = control_group_builder(look, "group", RadixSize::Two)
-///         .items([ControlGroupItem::new("day").label("Day")]).horizontal().spawn(cx);
 ///     let icons = icon_group_builder(look, "icons")
 ///         .item_template(icon_group_item_template(look, RadixSize::One, |item: &ControlGroupItem| {
 ///             gpui::div().child(item.label().clone()).into_any_element()

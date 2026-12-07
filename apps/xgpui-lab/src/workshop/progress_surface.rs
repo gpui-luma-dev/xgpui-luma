@@ -57,7 +57,7 @@ impl ProgressSurface {
     pub(super) fn make(look: &Arc<Look>, cx: &mut Context<ControlSide>) -> Box<dyn SurfaceControl> {
         let progress = progress::ProgressBuilder::new("workshop-sdk-progress").value(VALUE).spawn(cx);
         let binding = Rc::new(Binding::default());
-        let shape_picker = xgpui_luma_look_radix::control_group_builder(
+        let shape_picker = crate::lab_controls::toggle_group(
             look.as_ref(),
             "workshop-surface-progress-shape",
             xgpui_luma_look_radix::RadixSize::One,

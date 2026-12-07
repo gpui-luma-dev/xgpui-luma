@@ -1,14 +1,28 @@
 //! Labeled, directly selectable lab settings. Numeric IDs stay independent of display labels.
 use std::{cell::RefCell, rc::Rc};
 use gpui::{prelude::*, Context, Entity, SharedString, div};
+use xgpui_luma::controls::control_group::{ControlGroupBuilder, ControlGroupItemLike};
 use xgpui_luma::controls::selector::{Selector, SelectorItem};
-use xgpui_luma_look_radix::{ButtonSize, Look, Selector as RadixSelector};
+use xgpui_luma_look_radix::{ButtonSize, Look, RadixSize, Selector as RadixSelector};
 
 #[derive(Clone)]
 pub(crate) struct Choice {
     pub selector: Entity<Selector>,
     label: SharedString,
     labels: Rc<RefCell<Vec<String>>>,
+}
+
+/// A Radix toggle group of text segments: the joined style Radix Studio shows (`icon_group_builder` with
+/// `icon_group_item_template`), each item drawn as its label. Add `.single_required()` and the items.
+pub(crate) fn toggle_group<T>(look: &Look, id: impl Into<SharedString>, size: RadixSize) -> ControlGroupBuilder<T>
+where
+    T: ControlGroupItemLike + Clone + Send + Sync + 'static,
+{
+    xgpui_luma_look_radix::icon_group_builder(look, id).item_template(xgpui_luma_look_radix::text_group_item_template(
+        look,
+        size,
+        |item: &T| div().child(ControlGroupItemLike::label(item).clone()).into_any_element(),
+    ))
 }
 
 pub(crate) fn labels(values: &[&str]) -> Vec<String> {

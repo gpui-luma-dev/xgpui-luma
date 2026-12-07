@@ -206,7 +206,7 @@ impl LssInspector {
             .spawn(cx);
         // Part, Show and Group are Radix toggle groups at the small size (Radix size 1).
         let small = look.with_size(xgpui_luma_look_radix::RadixSize::One);
-        let part_tabs = xgpui_luma_look_radix::control_group_builder(&small, "lss-inspector-part", small.size())
+        let part_tabs = crate::lab_controls::toggle_group(&small, "lss-inspector-part", small.size())
             .horizontal()
             .multiple()
             // Each click turns one part on or off; without this a plain click selects only that part.
@@ -226,7 +226,7 @@ impl LssInspector {
         let inspector = cx.weak_entity();
         let part_bodies =
             (0..parts.len()).map(|part| cx.new(|_| PartBody { inspector: inspector.clone(), part })).collect();
-        let filter_tabs = xgpui_luma_look_radix::control_group_builder(&small, "lss-inspector-filter", small.size())
+        let filter_tabs = crate::lab_controls::toggle_group(&small, "lss-inspector-filter", small.size())
             .horizontal()
             .single_required()
             .items([
@@ -257,13 +257,12 @@ impl LssInspector {
                 cx.notify();
             })
             .spawn(cx);
-        let grouping_tabs =
-            xgpui_luma_look_radix::control_group_builder(&small, "lss-inspector-grouping", small.size())
-                .horizontal()
-                .single_required()
-                .items([ControlGroupItem::new("file").label("File"), ControlGroupItem::new("kind").label("Kind")])
-                .selected_ids(["file"])
-                .spawn(cx);
+        let grouping_tabs = crate::lab_controls::toggle_group(&small, "lss-inspector-grouping", small.size())
+            .horizontal()
+            .single_required()
+            .items([ControlGroupItem::new("file").label("File"), ControlGroupItem::new("kind").label("Kind")])
+            .selected_ids(["file"])
+            .spawn(cx);
         cx.subscribe(&grouping_tabs, |this: &mut Self, _, event: &ControlGroupEvent, cx| {
             if let ControlGroupEvent::Change { selected_ids, .. } = event {
                 this.grouping = if selected_ids.first().is_some_and(|id| id.as_ref() == "kind") {

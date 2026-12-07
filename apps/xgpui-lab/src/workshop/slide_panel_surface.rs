@@ -155,7 +155,7 @@ impl SlidePanelSurface {
             state: None,
             reopen: false,
         });
-        let edge_picker = xgpui_luma_look_radix::control_group_builder(
+        let edge_picker = crate::lab_controls::toggle_group(
             look.as_ref(),
             "workshop-surface-slide-panel-edge",
             xgpui_luma_look_radix::RadixSize::One,

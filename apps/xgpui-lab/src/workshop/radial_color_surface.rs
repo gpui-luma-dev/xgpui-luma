@@ -435,7 +435,7 @@ impl<K: RadialColor> RadialColorSurface<K> {
         let picked = Rc::new(Picked { channel: Cell::new(Channel::Hue), draw: Cell::new(Draw::Raster) });
         let cell_renderer = K::renderer(Channel::Hue, Draw::Raster, K::cell_context(&live[0].context));
         let mut toggle_group = |option: &str, items: Vec<ControlGroupItem>, selected: &'static str| {
-            xgpui_luma_look_radix::control_group_builder(
+            crate::lab_controls::toggle_group(
                 look.as_ref(),
                 format!("workshop-surface-color-{}-{option}", K::ID),
                 xgpui_luma_look_radix::RadixSize::One,

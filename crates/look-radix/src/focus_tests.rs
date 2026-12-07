@@ -106,7 +106,6 @@ fn text_and_popup_triggers_keep_their_focus_space() {
 
 fn composite_item(
     look: &Look,
-    icon: bool,
     state: xgpui_luma::theme::InteractionState,
     selected: bool,
     window: &mut gpui::Window,
@@ -138,13 +137,9 @@ fn composite_item(
         selection_mode: ControlSelectionMode::Multiple,
         foreground: None,
     };
-    if icon {
-        crate::icon_group_item_template(look, RadixSize::Two, |item: &ControlGroupItem| {
-            gpui::div().child(item.label().clone()).into_any_element()
-        })(&model, window, cx)
-    } else {
-        crate::control_group_item_template(look, RadixSize::Two)(&model, None, window, cx).into_any_element()
-    }
+    crate::icon_group_item_template(look, RadixSize::Two, |item: &ControlGroupItem| {
+        gpui::div().child(item.label().clone()).into_any_element()
+    })(&model, window, cx)
 }
 
 #[test]
@@ -153,42 +148,36 @@ fn composites_draw_the_focus_ring_only_when_focused_and_enabled() {
     use xgpui_luma::theme::InteractionState;
     struct Composite {
         look: Look,
-        icon: bool,
         state: InteractionState,
     }
     impl Render for Composite {
         fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-            composite_item(&self.look, self.icon, self.state, false, window, cx)
+            composite_item(&self.look, self.state, false, window, cx)
         }
     }
-    // Rows and joined icon faces both draw their ring in the focus role (`.lss`), only when focused and enabled.
-    for icon in [false, true] {
-        {
-            let look = Look::built_in().fork();
-            let expected_focus = look.resolve_role(SemanticRole::Focus).hsla();
-            let mut app = gpui::TestAppContext::single();
-            let paint_look = look.clone();
-            let (view, cx) =
-                app.add_window_view(|_, _| Composite { look: paint_look, icon, state: InteractionState::default() });
-            for (focused, disabled) in [(false, false), (true, false), (true, true), (false, false)] {
-                view.update(cx, |view, cx| {
-                    view.state.focused = focused;
-                    view.state.disabled = disabled;
-                    cx.notify();
-                });
-                cx.run_until_parked();
-                cx.update(|window, _| {
-                    let quads = window.painted_quads();
-                    let near = |c: gpui::Hsla| {
-                        let (x, y) = (c.to_rgb(), expected_focus.to_rgb());
-                        [(x.r, y.r), (x.g, y.g), (x.b, y.b), (x.a, y.a)].iter().all(|(p, q)| (p - q).abs() < 2e-3)
-                    };
-                    assert_eq!(quads.iter().any(|q| near(q.border_color)), focused && !disabled, "icon {icon}");
-                });
-            }
-            assert_stable_layout(move |state, selected, window, cx| {
-                composite_item(&look, icon, state, selected, window, cx).into_any_element()
-            });
-        }
+    // Joined icon faces draw their ring in the focus role (`.lss`), only when focused and enabled.
+    let look = Look::built_in().fork();
+    let expected_focus = look.resolve_role(SemanticRole::Focus).hsla();
+    let mut app = gpui::TestAppContext::single();
+    let paint_look = look.clone();
+    let (view, cx) = app.add_window_view(|_, _| Composite { look: paint_look, state: InteractionState::default() });
+    for (focused, disabled) in [(false, false), (true, false), (true, true), (false, false)] {
+        view.update(cx, |view, cx| {
+            view.state.focused = focused;
+            view.state.disabled = disabled;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.update(|window, _| {
+            let quads = window.painted_quads();
+            let near = |c: gpui::Hsla| {
+                let (x, y) = (c.to_rgb(), expected_focus.to_rgb());
+                [(x.r, y.r), (x.g, y.g), (x.b, y.b), (x.a, y.a)].iter().all(|(p, q)| (p - q).abs() < 2e-3)
+            };
+            assert_eq!(quads.iter().any(|q| near(q.border_color)), focused && !disabled);
+        });
     }
+    assert_stable_layout(move |state, selected, window, cx| {
+        composite_item(&look, state, selected, window, cx).into_any_element()
+    });
 }

@@ -175,9 +175,10 @@ fn wrapped_section(
     }
     let window =
         cx.open_window(size(px(1100.), px(3000.)), |_, cx| ParagraphApiPage::new(crate::theme::default_look(), cx));
-    let lab = window.root(&mut cx).unwrap();
     let mut visual = VisualTestContext::from_window(window.into(), &cx);
-    visual.draw(point(px(0.), px(0.)), size(px(1100.), px(3000.)), |_, _| div().size_full().child(lab.clone()));
+    // The normal frame path: `VisualTestContext::draw` cannot paint the joined toggle group's deferred focus outline.
+    visual.simulate_resize(size(px(1100.), px(3000.)));
+    visual.run_until_parked();
     let sizes: Vec<_> = ["rtl-wrap-plain", "rtl-wrap-typeset", "rtl-clamp-plain", "rtl-clamp-typeset"]
         .into_iter()
         .map(|selector| {

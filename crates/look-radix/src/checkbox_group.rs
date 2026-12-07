@@ -2,16 +2,16 @@
 
 use std::sync::Arc;
 use gpui::{Context, SharedString, div, prelude::*};
-use xgpui_luma::controls::button::ButtonRenderModel;
 use xgpui_luma::controls::checkbox::CheckboxData;
 use xgpui_luma::controls::control_group::{
-    self, ControlGroupBuilder, ControlGroupItem, ControlGroupItemLike, ControlGroupItemHandlerExt, ControlGroupLayout,
-    ControlGroupTemplate,
+    self, ControlGroupBuilder, ControlGroupItem, ControlGroupItemLike, ControlGroupLayout, ControlGroupTemplate,
 };
-use crate::{Look, Paint, CheckboxSize, CheckboxVariant, Radius, checkbox_template_for};
+use xgpui_luma::controls::radio_group::{RadioGroupGeometry, render_choice_rows};
+use crate::{Look, Paint, CheckboxSize, CheckboxVariant, Radius};
 use crate::look::resolve_look;
 
-/// Checkbox rows with SDK-owned focus, disabled state and multiple selection.
+/// Checkbox rows with SDK-owned focus, disabled state and multiple selection. The SDK draws each item
+/// as a choice (`render_choice_rows`); this lays the rows out.
 pub fn checkbox_group_template<T: ControlGroupItemLike + 'static>(
     look: &Look,
     variant: CheckboxVariant,
@@ -19,29 +19,17 @@ pub fn checkbox_group_template<T: ControlGroupItemLike + 'static>(
     size: CheckboxSize,
     radius: Radius,
 ) -> ControlGroupTemplate<T> {
-    let template = checkbox_template_for(look, variant, paint, size, radius);
+    let checkbox: Arc<dyn xgpui_luma::controls::button::ButtonTemplate<CheckboxData>> =
+        Arc::new(crate::checkbox::styled_checkbox_template_for(look, variant, paint, size, radius).with_modifier(
+            |element, model| {
+                let selector = model.id.to_string();
+                element.debug_selector(move || selector.clone())
+            },
+        ));
+    let binding = xgpui_luma::style::StyleBinding::new("radio_group", crate::textfield::live_source(look));
     Arc::new(move |model, handlers, window, cx| {
-        let rows = model
-            .items
-            .iter()
-            .zip(handlers.into_item_handlers())
-            .map(|(item, handlers)| {
-                let label = item.item.label().clone();
-                let button = ButtonRenderModel {
-                    id: format!("{}-{}", item.group_id, item.item.id()).into(),
-                    data: CheckboxData::new(item.selected),
-                    content: Arc::new(move |_, _| div().child(label.clone()).into_any_element()),
-                    state: item.state.interaction_state(),
-                    ..Default::default()
-                };
-                let selector = button.id.to_string();
-                template
-                    .render(&button, window, cx)
-                    .debug_selector(move || selector.clone())
-                    .control_group_item_handlers(handlers)
-                    .into_any_element()
-            })
-            .collect::<Vec<_>>();
+        let geometry = RadioGroupGeometry::from_binding(&binding);
+        let rows = render_choice_rows(model, handlers, &checkbox, &CheckboxData::new, &geometry, window, cx);
         div()
             .id(model.id.clone())
             .flex()
@@ -216,5 +204,82 @@ impl<T: ControlGroupItemLike + 'static> CheckboxGroup<T> {
         };
         callbacks.bind(&control, cx);
         control
+    }
+}
+
+#[cfg(all(test, feature = "test-support"))]
+mod tests {
+    use gpui::{Context, Render, TestAppContext, Window, px};
+    use xgpui_luma::controls::control_group::{ControlGroup, make_control_group_item_template};
+
+    use super::*;
+
+    struct Host(ControlGroup<ControlGroupItem>);
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().size_full().child(self.0.clone())
+        }
+    }
+
+    fn items() -> [ControlGroupItem; 2] {
+        [ControlGroupItem::new("a").label("Alpha"), ControlGroupItem::new("b").label("Beta")]
+    }
+
+    /// Rows are 8px apart, stacked in a vertical group and side by side in a horizontal one, and line up at
+    /// the start of the other axis (#409).
+    #[test]
+    fn rows_are_laid_out_by_the_group_with_an_8px_gap() {
+        for horizontal in [false, true] {
+            let mut app = TestAppContext::single();
+            let (_host, cx) = app.add_window_view(|_, cx| {
+                let look = Look::built_in();
+                let group = CheckboxGroup::new("g").look(&look).items(items());
+                Host(if horizontal { group.horizontal() } else { group }.spawn(cx))
+            });
+            cx.simulate_resize(gpui::size(px(600.0), px(400.0)));
+            cx.run_until_parked();
+            let (a, b) = (cx.debug_bounds("g-a").expect("row a"), cx.debug_bounds("g-b").expect("row b"));
+            if horizontal {
+                assert_eq!(b.left() - a.right(), px(8.0), "side by side, 8px apart");
+                assert_eq!(a.top(), b.top(), "aligned at the top");
+            } else {
+                assert_eq!(b.top() - a.bottom(), px(8.0), "stacked, 8px apart");
+                assert_eq!(a.left(), b.left(), "aligned at the start");
+            }
+        }
+    }
+
+    /// A group's item template supplies the content beside an indicator-only checkbox. The group used to
+    /// ignore it (#409).
+    #[test]
+    fn an_item_template_supplies_the_content_beside_the_checkbox() {
+        let mut app = TestAppContext::single();
+        let (_host, cx) = app.add_window_view(|_, cx| {
+            let look = Look::built_in();
+            let group = control_group::new("g")
+                .items(items())
+                .multiple()
+                .item_template(make_control_group_item_template::<ControlGroupItem, _, _>(|item, _, _| {
+                    let id = item.item.id().clone();
+                    div().debug_selector(move || format!("content-{id}")).child(format!("Custom {}", item.item.id()))
+                }))
+                .template(checkbox_group_template(
+                    &look,
+                    CheckboxVariant::Surface,
+                    Paint::accent(),
+                    CheckboxSize::Two,
+                    Radius::Medium,
+                ))
+                .spawn(cx);
+            Host(group)
+        });
+        cx.simulate_resize(gpui::size(px(600.0), px(400.0)));
+        cx.run_until_parked();
+        for (content, row) in [("content-a", "g-a"), ("content-b", "g-b")] {
+            let bounds = cx.debug_bounds(content).unwrap_or_else(|| panic!("missing {content}"));
+            assert!(bounds.size.width > px(0.0), "{content} has width");
+            assert!(cx.debug_bounds(row).is_none(), "{row}: an item template makes the row indicator-only");
+        }
     }
 }

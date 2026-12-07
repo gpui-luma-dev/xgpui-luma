@@ -251,7 +251,7 @@ impl<K: FieldShape> ColorFieldSurface<K> {
             field
         });
         let mut toggle_group = |option: &str, items: Vec<ControlGroupItem>, selected: &'static str| {
-            xgpui_luma_look_radix::control_group_builder(
+            crate::lab_controls::toggle_group(
                 look.as_ref(),
                 format!("workshop-surface-color-{}-{option}", K::ID),
                 xgpui_luma_look_radix::RadixSize::One,

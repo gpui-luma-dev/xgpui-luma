@@ -115,7 +115,7 @@ pub(super) struct DialogSurface {
 impl DialogSurface {
     pub(super) fn make(look: &Arc<Look>, cx: &mut Context<ControlSide>) -> Box<dyn SurfaceControl> {
         let host = cx.new(|_| DialogHost { theme: None, mode: OverlayWindowMode::Modeless });
-        let variant_picker = xgpui_luma_look_radix::control_group_builder(
+        let variant_picker = crate::lab_controls::toggle_group(
             look.as_ref(),
             "workshop-surface-dialog-variant",
             xgpui_luma_look_radix::RadixSize::One,
