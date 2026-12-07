@@ -67,10 +67,36 @@ pub fn icon_group_template<T: ControlGroupItemLike + 'static>(look: &Look) -> Co
 
 /// Toggle items for an icon group, composed with the SDK toggle renderer.
 /// Supply this through `ControlGroupBuilder::item_template`; content supplies only
-/// text, icons, or both; the SDK renders adjoining rectangular toggle faces.
+/// the icon, and the SDK renders adjoining square toggle faces. For items with text
+/// use [`text_group_item_template`].
 pub fn icon_group_item_template<T>(
     look: &Look,
     size: crate::RadixSize,
+    content: impl Fn(&T) -> AnyElement + Send + Sync + 'static,
+) -> ControlGroupItemTemplate<T>
+where
+    T: ControlGroupItemLike + Clone + Send + Sync + 'static,
+{
+    joined_item_template(look, size, false, content)
+}
+
+/// [`icon_group_item_template`] for items with text (alone or beside an icon): the same joined faces with the
+/// wider side padding of `toggle.lss`'s `text_padding_x`.
+pub fn text_group_item_template<T>(
+    look: &Look,
+    size: crate::RadixSize,
+    content: impl Fn(&T) -> AnyElement + Send + Sync + 'static,
+) -> ControlGroupItemTemplate<T>
+where
+    T: ControlGroupItemLike + Clone + Send + Sync + 'static,
+{
+    joined_item_template(look, size, true, content)
+}
+
+fn joined_item_template<T>(
+    look: &Look,
+    size: crate::RadixSize,
+    text: bool,
     content: impl Fn(&T) -> AnyElement + Send + Sync + 'static,
 ) -> ControlGroupItemTemplate<T>
 where
@@ -87,6 +113,7 @@ where
         let template = Arc::new(IconGroupToggleTemplate {
             look: look.clone(),
             size,
+            text,
             first: item.index == 0,
             last: item.index + 1 == item.sibling_count,
             layout: item.layout,
@@ -101,6 +128,7 @@ where
 struct IconGroupToggleTemplate {
     look: Look,
     size: crate::ButtonSize,
+    text: bool,
     first: bool,
     last: bool,
     layout: ControlGroupLayout,
@@ -120,7 +148,9 @@ impl ButtonTemplate<ToggleData> for IconGroupToggleTemplate {
             self.size,
         )
         .variant("icon_group");
-        let height = template.resolve_face(model.role, model.state, window.scale_factor()).root().number("height");
+        let resolved = template.resolve_face(model.role, model.state, window.scale_factor());
+        let height = resolved.root().number("height");
+        let text_padding = self.text.then(|| px(resolved.root().number("text_padding_x")));
         let model = ButtonRenderModel {
             id: model.id.clone(),
             data: model.data,
@@ -158,6 +188,7 @@ impl ButtonTemplate<ToggleData> for IconGroupToggleTemplate {
                 face.border_0()
                     .rounded_none()
                     .min_w(px(height))
+                    .when_some(text_padding, |face, padding| face.px(padding))
                     .when(first && !vertical, |face| face.rounded_tl(radius).rounded_bl(radius))
                     .when(last && !vertical, |face| face.rounded_tr(radius).rounded_br(radius))
                     .when(first && vertical, |face| face.rounded_tl(radius).rounded_tr(radius))
@@ -489,6 +520,41 @@ mod tests {
                         }
                     });
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn text_items_take_segmented_control_padding_and_icon_items_stay_square() {
+        for (size, height, text_padding) in [
+            (crate::RadixSize::One, 24., 12.),
+            (crate::RadixSize::Two, 32., 16.),
+            (crate::RadixSize::Three, 40., 16.),
+        ] {
+            for text in [false, true] {
+                let mut app = TestAppContext::single();
+                let (_, cx) = app.add_window_view(|_, cx| {
+                    let look = Look::built_in();
+                    let template = if text {
+                        crate::control_group::text_group_item_template
+                    } else {
+                        icon_group_item_template
+                    };
+                    let template = template(&look, size, |_: &ControlGroupItem| {
+                        div().debug_selector(|| "content".into()).size(px(16.0)).into_any_element()
+                    });
+                    let group = icon_group_builder(&look, "padded")
+                        .items([ControlGroupItem::new("a")])
+                        .item_template(template)
+                        .spawn(cx);
+                    Harness { group, changes: 0 }
+                });
+                cx.run_until_parked();
+                let face = cx.debug_bounds("padded-a").unwrap();
+                let content = cx.debug_bounds("content").unwrap();
+                let width = if text { 16. + 2. * text_padding } else { height };
+                assert_eq!(face.size, gpui::size(px(width), px(height)), "{size:?} text={text}");
+                assert_eq!(content.center(), face.center(), "{size:?} text={text}");
             }
         }
     }

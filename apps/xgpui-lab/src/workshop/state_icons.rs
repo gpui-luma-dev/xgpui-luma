@@ -2,7 +2,7 @@
 //! guide marks (default, hover, focused, pressed, disabled), plus invalid and each control's own word for
 //! being on: checked (checkbox), on (switch), selected (radio, toggle).
 
-use gpui::{AnyElement, Hsla, IntoElement, Styled, px, svg};
+use gpui::{AnyElement, App, Hsla, IntoElement, RenderOnce, Styled, Window, px, svg};
 use lucide_svg_static::Icon;
 
 /// Drawn at the pane's body text size.
@@ -27,14 +27,36 @@ pub(super) fn state_icon_for(state: Option<&str>) -> Option<Icon> {
 
 /// The state's icon in `color`, or nothing for a state with no icon.
 pub(super) fn state_icon(state: Option<&str>, color: Hsla) -> Option<AnyElement> {
-    state_icon_for(state).map(|icon| {
-        svg()
-            .flex_none()
-            .size(px(STATE_ICON_SIZE))
-            .path(icon.asset_path())
-            .text_color(color)
-            .into_any_element()
-    })
+    state_icon_svg(state).map(|icon| icon.text_color(color).into_any_element())
+}
+
+/// The state's icon in the text color around it (a toggle face's, in each of its states), or nothing for a state
+/// with no icon. An `svg` paints only in its own text color, never an inherited one, so this reads the surrounding
+/// color and sets it.
+pub(super) fn state_icon_in_text_color(state: Option<&str>) -> Option<AnyElement> {
+    state_icon_for(state).map(icon_in_text_color)
+}
+
+/// `icon` at the state icons' size, in the text color around it.
+pub(super) fn icon_in_text_color(icon: Icon) -> AnyElement {
+    TextColorIcon(icon_svg(icon)).into_any_element()
+}
+
+#[derive(IntoElement)]
+struct TextColorIcon(gpui::Svg);
+
+impl RenderOnce for TextColorIcon {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        self.0.text_color(window.text_style().color)
+    }
+}
+
+fn state_icon_svg(state: Option<&str>) -> Option<gpui::Svg> {
+    state_icon_for(state).map(icon_svg)
+}
+
+fn icon_svg(icon: Icon) -> gpui::Svg {
+    svg().flex_none().size(px(STATE_ICON_SIZE)).path(icon.asset_path())
 }
 
 #[cfg(test)]

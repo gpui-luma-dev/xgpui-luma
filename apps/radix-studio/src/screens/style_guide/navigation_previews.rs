@@ -301,7 +301,12 @@ fn group_sample(look: &Look, id: &SharedString, cell: &Cell, window: &mut Window
     let icons = !text || cell.variant >= 2;
     let content_look = look.clone();
     let disabled = cell.state.disabled;
-    let glyphs = radix::icon_group_item_template(look, cell.size, move |item: &group::ControlGroupItem| {
+    let item_template = if text {
+        radix::text_group_item_template
+    } else {
+        radix::icon_group_item_template
+    };
+    let glyphs = item_template(look, cell.size, move |item: &group::ControlGroupItem| {
         use lucide_svg_static::Icon;
         let path = match (multiple, item.id().as_ref()) {
             (false, "0") => Icon::TextAlignStart.asset_path(),

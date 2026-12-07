@@ -42,6 +42,7 @@ mod checkbox_surface;
 mod switch_surface;
 mod radio_button_surface;
 mod toggle_surface;
+mod toggle_group_surface;
 mod button_surface;
 mod toolbar_surface;
 mod surface_control;
@@ -409,7 +410,7 @@ mod tests {
         });
         cx.update(|_, cx| {
             assert_eq!(view.read(cx).page_look.mode(), ThemeMode::Light);
-            assert_eq!(view.read(cx).samples.len(), 51);
+            assert_eq!(view.read(cx).samples.len(), 52);
             assert_eq!(view.read(cx).samples["color-field"].view().entity_id(), field);
             assert_eq!(view.read(cx).shell_look.mode(), ThemeMode::Light);
         });
@@ -446,20 +447,6 @@ mod tests {
         cx.run_until_parked();
         assert!(cx.debug_bounds("workshop-sdk-unavailable").is_some());
         cx.update(|_, cx| assert!(!view.read(cx).samples.contains_key("split-view-inset")));
-    }
-
-    #[test]
-    fn missing_sdk_toggle_group_shows_message_without_a_substitute_control() {
-        let mut app = TestAppContext::single();
-        let (view, cx) = app.add_window_view(|_, cx| Workshop::new(crate::theme::default_look(), cx));
-        view.update(cx, |v, cx| v.select("toggle-group", cx));
-        cx.run_until_parked();
-        assert!(cx.debug_bounds("workshop-sdk-unavailable").is_some());
-        cx.update(|_, cx| {
-            let workshop = view.read(cx);
-            assert_eq!(workshop.selected, "toggle-group");
-            assert!(!workshop.samples.contains_key("toggle-group"));
-        });
     }
 
     struct NavigationHost {

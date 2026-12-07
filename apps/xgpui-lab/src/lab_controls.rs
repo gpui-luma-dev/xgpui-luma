@@ -18,7 +18,7 @@ pub(crate) fn toggle_group<T>(look: &Look, id: impl Into<SharedString>, size: Ra
 where
     T: ControlGroupItemLike + Clone + Send + Sync + 'static,
 {
-    xgpui_luma_look_radix::icon_group_builder(look, id).item_template(xgpui_luma_look_radix::icon_group_item_template(
+    xgpui_luma_look_radix::icon_group_builder(look, id).item_template(xgpui_luma_look_radix::text_group_item_template(
         look,
         size,
         |item: &T| div().child(ControlGroupItemLike::label(item).clone()).into_any_element(),
