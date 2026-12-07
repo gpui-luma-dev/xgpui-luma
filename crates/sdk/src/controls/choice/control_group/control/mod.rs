@@ -236,6 +236,11 @@ where
         cx.notify();
     }
 
+    /// Enable or disable the whole group. A disabled group draws its frame with `control_group.lss`'s `:disabled`
+    /// and every item disabled, each with its own template's `:disabled`; there is no separate "inside a disabled
+    /// group" look. An item disabled on its own (its record says so) stays disabled when the group is enabled again.
+    /// A disabled item, for either reason, also fades by `control_group.lss`'s `part item` `:disabled` opacity
+    /// (none in the SDK), unless an item element template draws it.
     pub fn set_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
         self.model.enabled = enabled;
         self.focus_handle = self.focus_handle.clone().tab_stop(enabled && self.model.tab_stop);

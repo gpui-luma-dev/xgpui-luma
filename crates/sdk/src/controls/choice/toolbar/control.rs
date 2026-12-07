@@ -277,3 +277,30 @@ impl Render for ToolbarControl {
 pub fn horizontal_arrow_policy() -> ControlGroupArrowPolicy {
     ControlGroupArrowPolicy::ChildOwnsHorizontalWhenFocused
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::controls::toolbar::{ToolbarBuilder, ToolbarItem};
+    use gpui::AppContext;
+
+    /// A disabled toolbar disables the controls it hosts; one already disabled stays so afterwards (#409).
+    #[test]
+    fn a_disabled_toolbar_disables_hosted_controls_and_restores_only_those() {
+        let mut app = gpui::TestAppContext::single();
+        // The window view only lends the builders a context to spawn from.
+        let (_, cx) = app.add_window_view(|_, _| gpui::Empty);
+        let owner = cx.new(|_| ());
+        owner.update(cx, |_, cx| {
+            let on = crate::controls::button::Button::new("on").spawn(cx);
+            let off = crate::controls::button::Button::new("off").enabled(false).spawn(cx);
+            let toolbar = ToolbarBuilder::new("bar")
+                .item(ToolbarItem::command_button("on", on.clone(), cx))
+                .item(ToolbarItem::command_button("off", off.clone(), cx))
+                .spawn(cx);
+            for (enabled, expected) in [(false, [false, false]), (true, [true, false])] {
+                toolbar.update(cx, |toolbar, cx| toolbar.set_enabled(enabled, cx));
+                assert_eq!([&on, &off].map(|button| button.read(cx).is_enabled()), expected, "toolbar: {enabled}");
+            }
+        });
+    }
+}
