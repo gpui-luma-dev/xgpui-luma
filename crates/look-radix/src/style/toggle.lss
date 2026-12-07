@@ -39,9 +39,11 @@ toggle {
   }
 
   // A face in a joined icon group: the group draws the edges, separators and focus ring, so the face has
-  // none. Unselected it is the surface, selected an accent tint.
+  // none. Unselected it is the surface, selected an accent tint. `padding_x` squares an icon item;
+  // `text_padding_x` is an item with text, as Radix's segmented control pads it (12, 16, 16).
   variant icon_group {
     padding_x = exact(max((height - 16) / 2, 0))
+    text_padding_x = exact(min((height - 16) / 2 + 8, 16))
     padding_y = 0
     part root {
       background   := radix.role.surface

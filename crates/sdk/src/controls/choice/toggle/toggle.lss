@@ -2,6 +2,9 @@
 
 /// A button that is on or off.
 toggle extends button {
+  /// Side padding of a face with text, where a look gives text more room than a lone icon (a joined group).
+  text_padding_x: length = padding_x
+
   part root {
     :selected { background = palette.state.selected.background  foreground = palette.state.selected.foreground }
     // `button`'s :hover and :pressed only set the background, which would leave the selected (light on
