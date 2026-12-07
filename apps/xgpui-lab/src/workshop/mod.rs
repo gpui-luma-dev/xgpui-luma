@@ -43,6 +43,8 @@ mod switch_surface;
 mod radio_button_surface;
 mod toggle_surface;
 mod toggle_group_surface;
+mod group_surface;
+mod segmented_surface;
 mod button_surface;
 mod toolbar_surface;
 mod surface_control;
@@ -345,12 +347,12 @@ mod tests {
                 "Prototypes"
             ]
         );
-        assert_eq!(all.len(), 53);
+        assert_eq!(all.len(), 54);
         assert_eq!(
             COMPONENT_CATALOG.iter().map(|g| g.entries.len()).collect::<Vec<_>>(),
-            [4, 8, 4, 4, 7, 3, 5, 2, 9, 6, 1]
+            [4, 9, 4, 4, 7, 3, 5, 2, 9, 6, 1]
         );
-        assert_eq!(all.iter().map(|(id, _)| id).collect::<std::collections::HashSet<_>>().len(), 53);
+        assert_eq!(all.iter().map(|(id, _)| id).collect::<std::collections::HashSet<_>>().len(), 54);
         assert_eq!(
             COMPONENT_CATALOG.iter().map(|g| g.id).collect::<Vec<_>>(),
             [
@@ -410,7 +412,7 @@ mod tests {
         });
         cx.update(|_, cx| {
             assert_eq!(view.read(cx).page_look.mode(), ThemeMode::Light);
-            assert_eq!(view.read(cx).samples.len(), 52);
+            assert_eq!(view.read(cx).samples.len(), 53);
             assert_eq!(view.read(cx).samples["color-field"].view().entity_id(), field);
             assert_eq!(view.read(cx).shell_look.mode(), ThemeMode::Light);
         });

@@ -7,34 +7,27 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui::{AnyElement, AnyView, App, Context, Entity, SharedString, Subscription, Window, div, prelude::*, px};
-use lucide_svg_static::Icon;
+use gpui::{AnyElement, AnyView, App, Context, SharedString, Subscription, Window, prelude::*};
 use xgpui_luma::controls::button::{ButtonTemplate, StyledButtonTemplate};
 use xgpui_luma::controls::control_group::{
-    self, ControlFocusState, ControlGroup, ControlGroupEvent, ControlGroupItem, ControlGroupItemLike,
-    ControlGroupItemRenderModel, ControlGroupItemState, ControlGroupItemTemplate, ControlGroupLayout,
-    ControlGroupRenderModel, ControlGroupTemplate, ControlGroupTemplateHandlers, ControlSelectionMode,
-    StyledControlGroupTheme, ThemedControlGroupTemplate, animated_toggle_button_item_template, resolve_control_group,
+    self, ControlGroup, ControlGroupEvent, ControlGroupItem, ControlGroupItemState, ControlGroupItemTemplate,
+    ControlGroupLayout, ControlGroupTemplate, ControlSelectionMode, StyledControlGroupTheme,
+    ThemedControlGroupTemplate, animated_toggle_button_item_template, resolve_control_group,
 };
 use xgpui_luma::controls::switch::Switch;
 use xgpui_luma::controls::toggle::{ToggleData, default_toggle_template};
-use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma::style::PartRead;
 use xgpui_luma::style::lss::Theme;
 use xgpui_luma::style::{StyleBinding, ThemeSource};
 use xgpui_luma::theme::MetricTokens;
-use xgpui_luma_look_radix::RadixSize;
 
-use super::state_icons::icon_in_text_color;
+use super::group_surface::{self, StillGroup};
 use super::surface_control::{OnSurfaceEvent, StateSet, SurfaceControl, SurfaceEvent};
 use super::surface_page::ControlSide;
 use crate::theme::Look;
 
-/// The items, with ascenders and descenders; the middle one starts selected.
-const ITEMS: [(&str, &str); 3] = [("left", "Left"), ("center", "Center"), ("right", "Right")];
+/// The middle item starts selected.
 const SELECTED: &str = "center";
-/// The item the "Disabled item" option disables.
-const DISABLED_ITEM: &str = "right";
 
 /// How the group is set up (not `.lss` states), and what the page last bound it to.
 #[derive(Clone)]
@@ -47,13 +40,6 @@ struct Setup {
 }
 
 impl Setup {
-    /// The items as the options have them.
-    fn items(&self) -> [ControlGroupItem; 3] {
-        ITEMS.map(|(id, label)| {
-            ControlGroupItem::new(id).label(label).enabled(!(self.disabled_item && id == DISABLED_ITEM))
-        })
-    }
-
     /// The SDK toggle face from `theme` (the SDK's own until the page binds one), with a label or an icon.
     fn item_template(&self, theme: Option<&Theme>) -> ControlGroupItemTemplate<ControlGroupItem> {
         let face: Arc<dyn ButtonTemplate<ToggleData>> = match theme.cloned() {
@@ -62,36 +48,9 @@ impl Setup {
         };
         let icons = self.icons;
         animated_toggle_button_item_template(face, false, move |item: &ControlGroupItem| {
-            let id = item.id().clone();
-            let content = if icons {
-                icon_in_text_color(match id.as_ref() {
-                    "left" => Icon::TextAlignStart,
-                    "center" => Icon::TextAlignCenter,
-                    _ => Icon::TextAlignEnd,
-                })
-            } else {
-                div().child(ControlGroupItemLike::label(item).clone()).into_any_element()
-            };
-            div().debug_selector(move || format!("toggle-group-item-{id}")).child(content).into_any_element()
+            group_surface::content(item, icons)
         })
     }
-
-    /// An item under the group's `states`: the whole group's disabled or focus (the ring is on the active item),
-    /// never hover or press, and the selection as it is.
-    fn item_state(&self, states: &StateSet, id: &str, selected: bool, active: bool) -> ControlGroupItemState {
-        let disabled = states.has("disabled") || (self.disabled_item && id == DISABLED_ITEM);
-        let focused = active && !disabled && states.has("focused");
-        ControlGroupItemState { disabled, selected, active: focused, focus_visible: focused, ..Default::default() }
-    }
-}
-
-/// The item the group's focus is on: its active one, else the first that is on, else the first.
-fn active_item(
-    group: &Entity<xgpui_luma::controls::control_group::ControlGroupControl<ControlGroupItem>>,
-    cx: &App,
-) -> SharedString {
-    let group = group.read(cx);
-    group.active_id().or_else(|| group.selected_id()).cloned().unwrap_or_else(|| ITEMS[0].0.into())
 }
 
 /// The SDK control group frame from `theme`'s `control_group.lss`. `drawn_enabled` draws it enabled or disabled
@@ -113,13 +72,13 @@ fn frame_template(theme: &Theme, drawn_enabled: Option<bool>) -> ControlGroupTem
 
 /// Put the setup on the live group.
 fn apply(setup: &Setup, group: &ControlGroup<ControlGroupItem>, cx: &mut App) {
-    let active = active_item(group, cx);
+    let active = group_surface::active_item(group, cx);
     let drawn_enabled = setup.pinned.as_ref().map(|states| !states.has("disabled"));
     let item_template = setup.item_template(setup.theme.as_ref());
     let state_override = setup.pinned.clone().map(|states| {
-        let setup = setup.clone();
+        let disabled_item = setup.disabled_item;
         Arc::new(move |id: &SharedString, live: ControlGroupItemState| {
-            setup.item_state(&states, id, live.selected, *id == active)
+            group_surface::item_state(&states, id, disabled_item, live.selected, *id == active)
         }) as _
     });
     group.update(cx, |group, cx| {
@@ -131,50 +90,12 @@ fn apply(setup: &Setup, group: &ControlGroup<ControlGroupItem>, cx: &mut App) {
     });
 }
 
-/// Callbacks for a group drawn with no live control behind it (a matrix cell).
-fn still_handlers(count: usize) -> ControlGroupTemplateHandlers {
-    ControlGroupTemplateHandlers {
-        item_bounds: (0..count).map(|_| Box::new(|_: &_, _: &mut Window, _: &mut App| {}) as _).collect(),
-        item_hovers: (0..count).map(|_| Box::new(|_: &_, _: &mut Window, _: &mut App| {}) as _).collect(),
-        item_mouse_downs: (0..count).map(|_| Box::new(|_: &_, _: &mut Window, _: &mut App| {}) as _).collect(),
-        item_mouse_ups: (0..count).map(|_| Box::new(|_: &_, _: &mut Window, _: &mut App| {}) as _).collect(),
-        item_mouse_up_outs: (0..count).map(|_| Box::new(|_: &_, _: &mut Window, _: &mut App| {}) as _).collect(),
-        item_clicks: (0..count).map(|_| Box::new(|_: &_, _: &mut Window, _: &mut App| {}) as _).collect(),
-    }
-}
-
 pub(super) struct ToggleGroupSurface {
     group: ControlGroup<ControlGroupItem>,
     setup: Rc<RefCell<Setup>>,
     /// Single · Multiple, Horizontal · Vertical, Text · Icons.
     pickers: [ControlGroup<ControlGroupItem>; 3],
     disabled_item: Switch,
-}
-
-/// An option: a small one-of toggle group of `choices` (id, label), starting at `selected`, calling `pick`.
-fn picker(
-    look: &Look,
-    id: &'static str,
-    choices: &[(&'static str, &'static str)],
-    selected: &'static str,
-    cx: &mut Context<ControlSide>,
-    pick: impl Fn(&str, &mut App) + 'static,
-) -> ControlGroup<ControlGroupItem> {
-    let picker = crate::lab_controls::toggle_group(look, id, RadixSize::One)
-        .horizontal()
-        .single_required()
-        .items(choices.iter().map(|(id, label)| ControlGroupItem::new(*id).label(*label)))
-        .selected_ids([selected])
-        .spawn(cx);
-    cx.subscribe(&picker, move |_: &mut ControlSide, _, event: &ControlGroupEvent, cx| {
-        if let ControlGroupEvent::Change { changed_id, .. } = event {
-            pick(changed_id, cx);
-            // The matrix draws from the setup too.
-            cx.notify();
-        }
-    })
-    .detach();
-    picker
 }
 
 impl ToggleGroupSurface {
@@ -190,7 +111,7 @@ impl ToggleGroupSurface {
         let group = control_group::new("workshop-sdk-toggle-group")
             .horizontal()
             .item_template(initial.item_template(None))
-            .items(initial.items())
+            .items(group_surface::items(initial.disabled_item))
             .multiple()
             .independent_toggles(true)
             .selected_ids([SELECTED])
@@ -201,13 +122,13 @@ impl ToggleGroupSurface {
             Rc::new(move |edit: &dyn Fn(&mut Setup), cx: &mut App| {
                 edit(&mut setup.borrow_mut());
                 let setup = setup.borrow().clone();
-                group.update(cx, |group, cx| group.set_items(setup.items(), cx));
+                group.update(cx, |group, cx| group.set_items(group_surface::items(setup.disabled_item), cx));
                 apply(&setup, &group, cx);
             })
         };
         let mode = {
             let group = group.clone();
-            picker(
+            group_surface::picker(
                 look,
                 "workshop-surface-toggle-group-mode",
                 &[("single", "Single"), ("multiple", "Multiple")],
@@ -225,7 +146,7 @@ impl ToggleGroupSurface {
         };
         let layout = {
             let (group, change) = (group.clone(), change.clone());
-            picker(
+            group_surface::picker(
                 look,
                 "workshop-surface-toggle-group-layout",
                 &[("horizontal", "Horizontal"), ("vertical", "Vertical")],
@@ -245,7 +166,7 @@ impl ToggleGroupSurface {
         };
         let content = {
             let change = change.clone();
-            picker(
+            group_surface::picker(
                 look,
                 "workshop-surface-toggle-group-content",
                 &[("text", "Text"), ("icons", "Icons")],
@@ -257,16 +178,12 @@ impl ToggleGroupSurface {
                 },
             )
         };
-        let disabled_item = xgpui_luma_look_radix::Switch::new("workshop-surface-toggle-group-disabled-item")
-            .look(look.as_ref())
-            .size(xgpui_luma_look_radix::SwitchSize::One)
-            .label("Disabled item")
-            .checked(false)
-            .on_value_changed(cx, move |_: &mut ControlSide, on, cx| {
-                change(&|setup| setup.disabled_item = on, cx);
-                cx.notify();
-            })
-            .spawn(cx);
+        let disabled_item = group_surface::disabled_item_switch(
+            look,
+            "workshop-surface-toggle-group-disabled-item",
+            cx,
+            move |on, cx| change(&|setup| setup.disabled_item = on, cx),
+        );
         Box::new(Self { group, setup, pickers: [mode, layout, content], disabled_item })
     }
 
@@ -331,75 +248,28 @@ impl SurfaceControl for ToggleGroupSurface {
         cx: &mut App,
     ) -> AnyElement {
         let setup = self.setup.borrow().clone();
-        let item_template = setup.item_template(Some(theme));
-        let selected = self.group.read(cx).selected_ids().to_vec();
-        let active = active_item(&self.group, cx);
-        let layout = if setup.vertical {
-            ControlGroupLayout::Vertical
-        } else {
-            ControlGroupLayout::Horizontal
-        };
-        let stylesheet = Default::default();
-        let records = setup.items();
-        let enabled = !states.has("disabled");
-        let focused = enabled && states.has("focused");
-        let items = records
-            .iter()
-            .enumerate()
-            .map(|(index, item)| {
-                let item_id = item.id();
-                let state = setup.item_state(states, item_id, selected.contains(item_id), *item_id == active);
-                ControlGroupItemRenderModel {
-                    group_id: &id,
-                    stylesheet: &stylesheet,
-                    layout,
-                    item,
-                    index,
-                    sibling_count: records.len(),
-                    selected: state.selected,
-                    selection_progress: if state.selected { 1. } else { 0. },
-                    active: state.active,
-                    enabled: !state.disabled,
-                    state,
-                    selection_mode: ControlSelectionMode::Multiple,
-                    foreground: None,
-                }
-            })
-            .collect();
-        let model = ControlGroupRenderModel {
-            id: &id,
-            stylesheet: &stylesheet,
-            items,
-            selected_ids: &selected,
-            active_id: Some(&active),
-            selection_mode: ControlSelectionMode::Multiple,
-            state_mode: control_group::ControlGroupStateMode::Unmanaged,
-            enabled,
-            layout,
-            scroll_handle: None,
-            focus: ControlFocusState { focused, focus_visible: focused },
-            focus_strategy: control_group::ControlGroupFocusStrategy::ActiveDescendant,
-            item_template: Some(&item_template),
-            item_element_template: None,
-        };
-        frame_template(theme, None)(&model, still_handlers(records.len()), window, cx).into_any_element()
+        StillGroup {
+            id,
+            states,
+            disabled_item: setup.disabled_item,
+            layout: if setup.vertical {
+                ControlGroupLayout::Vertical
+            } else {
+                ControlGroupLayout::Horizontal
+            },
+            live: &self.group,
+            item_template: setup.item_template(Some(theme)),
+            template: frame_template(theme, None),
+        }
+        .draw(window, cx)
     }
 
     fn options(&self) -> Option<AnyElement> {
-        Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(10.))
-                .children(self.pickers.clone())
-                .child(
-                    div()
-                        .debug_selector(|| "workshop-surface-toggle-group-disabled-item".into())
-                        .child(self.disabled_item.clone()),
-                )
-                .into_any_element(),
-        )
+        Some(group_surface::options_row(
+            &self.pickers,
+            "workshop-surface-toggle-group-disabled-item",
+            &self.disabled_item,
+        ))
     }
 
     #[cfg(all(test, feature = "test-support"))]
@@ -447,12 +317,12 @@ mod tests {
         click(cx, "workshop-surface-toggle-group-mode-single");
         cx.update(|_, cx| assert_eq!(group.read(cx).selected_ids().len(), 1, "single keeps one on"));
         click(cx, "workshop-surface-toggle-group-layout-vertical");
-        let top = cx.debug_bounds("toggle-group-item-left").unwrap();
-        assert!(cx.debug_bounds("toggle-group-item-center").unwrap().top() >= top.bottom(), "stacked");
+        let top = cx.debug_bounds("group-item-left").unwrap();
+        assert!(cx.debug_bounds("group-item-center").unwrap().top() >= top.bottom(), "stacked");
         click(cx, "workshop-surface-toggle-group-content-icons");
         click(cx, "workshop-surface-toggle-group-disabled-item");
         let before = cx.update(|_, cx| group.read(cx).selected_ids().to_vec());
-        click(cx, "toggle-group-item-right");
+        click(cx, "group-item-right");
         cx.update(|_, cx| assert_eq!(group.read(cx).selected_ids(), before, "a disabled item ignores the click"));
 
         // Design draws the group's states and leaves the selection alone.
