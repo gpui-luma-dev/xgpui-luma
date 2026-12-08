@@ -372,12 +372,6 @@ impl ToolbarBuilder {
         self.focus_strategy(ControlGroupFocusStrategy::RovingItemFocus)
     }
 
-    /// The bar owns focus and draws the active item as focused; arrow keys move it. Hosted controls keep their own
-    /// tab stops. See [`ControlGroupFocusStrategy::ActiveDescendant`].
-    pub fn sequential_focus(self) -> Self {
-        self.focus_strategy(ControlGroupFocusStrategy::ActiveDescendant)
-    }
-
     pub fn template(mut self, template: Arc<dyn ToolbarTemplate>) -> Self {
         self.model.template = template;
         self
@@ -442,14 +436,10 @@ mod tests {
     }
 
     #[test]
-    fn sequential_focus_sets_active_descendant() {
-        let builder = ToolbarBuilder::new("toolbar-test").sequential_focus();
-        assert_eq!(builder.model.focus_strategy, ControlGroupFocusStrategy::ActiveDescendant);
-    }
-
-    #[test]
     fn roving_item_focus_sets_strategy() {
-        let builder = ToolbarBuilder::new("toolbar-test").sequential_focus().roving_item_focus();
+        let builder = ToolbarBuilder::new("toolbar-test")
+            .focus_strategy(ControlGroupFocusStrategy::ActiveDescendant)
+            .roving_item_focus();
         assert_eq!(builder.model.focus_strategy, ControlGroupFocusStrategy::RovingItemFocus);
     }
 }
