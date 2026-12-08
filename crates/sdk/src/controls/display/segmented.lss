@@ -22,10 +22,12 @@ segmented {
     font_size   = typography.text.label.size
     line_height = typography.text.label.line_height
     :hover            { background = palette.state.hover.background  border = palette.state.hover.background }
-    :selected         { background = palette.state.selected.background  border = palette.border.default }
-    :selected:hover   { background = palette.state.selected.background  border = palette.border.default }
+    // The selected fill is the palette's inverse one, so its text is the selected foreground; pressed, it
+    // takes the pressed gray with the normal text, as the toggle does.
+    :selected         { background = palette.state.selected.background  foreground = palette.state.selected.foreground  border = palette.border.default }
+    :selected:hover   { background = palette.state.selected.background  foreground = palette.state.selected.foreground  border = palette.border.default }
     :pressed          { background = palette.state.pressed.background  border = palette.state.pressed.background }
-    :selected:pressed { background = palette.state.pressed.background  border = palette.border.default }
+    :selected:pressed { background = palette.state.pressed.background  foreground = palette.app.foreground  border = palette.border.default }
     :disabled         { foreground = palette.state.disabled.foreground }
   }
 }

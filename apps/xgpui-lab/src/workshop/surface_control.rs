@@ -108,6 +108,12 @@ pub(super) trait SurfaceControl {
         None
     }
 
+    /// States of the page's `.lss` file that belong to single items of the control, not to what the page shows
+    /// (a segment's hover): left off its state picker and matrix.
+    fn item_states(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// States the template reads that the live control can never reach: shown, never settable.
     fn unreachable_states(&self) -> &'static [&'static str] {
         &[]

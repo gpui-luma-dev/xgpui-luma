@@ -83,7 +83,7 @@ pub fn segmented_template<T: ControlGroupItemLike + 'static>(styled: StyledSegme
                     hovered: item.state.hovered,
                     pressed: item.state.pressed,
                     focus_visible: item.state.focus_visible,
-                    disabled: !item.enabled,
+                    disabled: item.state.disabled,
                 };
                 let resolved = styled.resolve_segment(state);
                 let segment = resolved.part(PartId::new("item"));
@@ -190,5 +190,87 @@ mod tests {
         let at_a = quads_filled_with(cx, selected_fill);
         assert_eq!(at_a.len(), 1, "still one segment is selected");
         assert!(at_a[0] < at_b[0], "the selected fill moved from the second segment to the first");
+    }
+
+    /// Content that notes the text color around it when drawn.
+    #[derive(IntoElement)]
+    struct Probe(std::sync::Arc<std::sync::Mutex<Option<Hsla>>>);
+
+    impl gpui::RenderOnce for Probe {
+        fn render(self, window: &mut Window, _: &mut gpui::App) -> impl IntoElement {
+            *self.0.lock().unwrap() = Some(window.text_style().color);
+            div()
+        }
+    }
+
+    /// A segment draws the disabled state it is given, so a state override shows on an enabled group (#409).
+    #[test]
+    fn a_segment_draws_its_given_disabled_state() {
+        use crate::controls::control_group::{ControlGroupItemRenderModel, make_control_group_item_template};
+        use crate::infra::state::CompositeItemState;
+
+        let seen = std::sync::Arc::<std::sync::Mutex<Option<Hsla>>>::default();
+        let probe = seen.clone();
+        let mut app = TestAppContext::single();
+        let (host, cx) = app.add_window_view(|_, cx| {
+            let content =
+                make_control_group_item_template(move |_: &ControlGroupItemRenderModel<'_, ControlGroupItem>, _, _| {
+                    Probe(probe.clone())
+                });
+            Host(
+                radio_group::horizontal("segmented")
+                    .items([ControlGroupItem::new("a")])
+                    .item_template(content)
+                    .template(segmented_template(StyledSegmented::sdk()))
+                    .spawn(cx),
+            )
+        });
+        let foreground = |disabled| {
+            StyledSegmented::sdk()
+                // The group's only item is selected.
+                .resolve_segment(SegmentState { selected: true, disabled, ..Default::default() })
+                .part(PartId::new("item"))
+                .color("foreground")
+        };
+        cx.run_until_parked();
+        assert_eq!(*seen.lock().unwrap(), Some(foreground(false)));
+
+        host.update(cx, |host, cx| {
+            host.0.update(cx, |group, cx| {
+                group.set_item_state_override(
+                    Some(std::sync::Arc::new(|_: &gpui::SharedString, state: CompositeItemState| CompositeItemState {
+                        disabled: true,
+                        ..state
+                    })),
+                    cx,
+                )
+            })
+        });
+        cx.run_until_parked();
+        assert_eq!(*seen.lock().unwrap(), Some(foreground(true)));
+    }
+
+    /// Every segment state keeps its content readable on its fill, in both modes.
+    #[test]
+    fn segment_content_stands_out_from_its_fill_in_every_state() {
+        for mode in ["light", "dark"] {
+            let theme = crate::style::default_theme().with_mode(mode).unwrap();
+            let styled = StyledSegmented::new(StyleBinding::new("segmented", crate::style::ThemeSource::Fixed(theme)));
+            for selected in [false, true] {
+                for state in [
+                    SegmentState::default(),
+                    SegmentState { hovered: true, ..Default::default() },
+                    SegmentState { hovered: true, pressed: true, ..Default::default() },
+                    SegmentState { disabled: true, ..Default::default() },
+                ] {
+                    let state = SegmentState { selected, ..state };
+                    let resolved = styled.resolve_segment(state);
+                    let item = resolved.part(PartId::new("item"));
+                    let contrast = (item.color("background").l - item.color("foreground").l).abs();
+                    // Disabled text is meant to be faint, but not gone.
+                    assert!(contrast >= 0.2, "{mode} {state:?}: lightness contrast {contrast}");
+                }
+            }
+        }
     }
 }

@@ -573,6 +573,7 @@ impl ControlSide {
             .state_names()
             .filter_map(|name| config.state(name).map(|state| (state, name.to_string())))
             .filter(|(state, _)| rule_states.contains(state) || template_states.contains(state))
+            .filter(|(_, name)| !surface.item_states().contains(&name.as_str()))
             .map(|(state, name)| {
                 // A state the live control can never reach is shown but never settable.
                 let reachable = !unreachable.contains(&name.as_str());
