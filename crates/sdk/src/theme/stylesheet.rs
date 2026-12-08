@@ -386,10 +386,8 @@ impl CommonStylesheet {
     /// Prepare an immutable SDK-only or custom-look token snapshot. Rebuild tokens after editing the sheet.
     ///
     /// ```
-    /// use xgpui_luma::{
-    ///     xgpui_color::GamutMapping,
-    ///     theme::{ThemeMode, stylesheet::{CommonStylesheet, RowLimits}},
-    /// };
+    /// use xgpui_color::GamutMapping;
+    /// use xgpui_luma::theme::{ThemeMode, stylesheet::{CommonStylesheet, RowLimits}};
     /// let sheet = CommonStylesheet::sdk_default().clone().with(|sheet| {
     ///     sheet.row_limits.0.insert("pager".into(), RowLimits { min: Some(3), max: Some(9) });
     /// });
