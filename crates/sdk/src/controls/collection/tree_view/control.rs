@@ -9,8 +9,8 @@ use std::{
 };
 
 use gpui::{
-    App, ClickEvent, Context, EventEmitter, FocusOutEvent, Focusable, FocusHandle, IntoElement, ListAlignment,
-    ListState, Render, SharedString, Subscription, Window, div, list, prelude::*, px,
+    MouseDownEvent, MouseButton, App, ClickEvent, Context, EventEmitter, FocusOutEvent, Focusable, FocusHandle,
+    IntoElement, ListAlignment, ListState, Render, SharedString, Subscription, Window, div, list, prelude::*, px,
 };
 
 use super::{
@@ -49,15 +49,38 @@ where
     T: Clone,
 {
     DragDrop(super::TreeViewDragEvent),
-    Activate { item_id: SharedString, data: T },
-    SelectionPolicyChanged { policy: super::TreeViewSelectionPolicy },
-    ExpandedChanged { item_id: SharedString, data: T, expanded: bool },
-    SelectionChanged { selected_ids: HashSet<SharedString> },
-    ActiveItemChanged { item_id: Option<SharedString> },
-    ScrollChanged { top_index: usize },
-    FocusChanged { focused: bool },
-    ItemHoverChanged { item_id: SharedString, index: usize, hovered: bool },
-    EnabledChanged { enabled: bool },
+    Activate {
+        item_id: SharedString,
+        data: T,
+    },
+    ExpandedChanged {
+        item_id: SharedString,
+        data: T,
+        expanded: bool,
+    },
+    SelectionChanged {
+        selected_ids: HashSet<SharedString>,
+    },
+    ActiveItemChanged {
+        item_id: Option<SharedString>,
+    },
+    ScrollChanged {
+        top_index: usize,
+    },
+    /// The secondary button went down on a row; `position` is in window coordinates.
+    ItemContextRequested {
+        item_id: SharedString,
+        data: T,
+        position: gpui::Point<gpui::Pixels>,
+    },
+    FocusChanged {
+        focused: bool,
+    },
+    ItemHoverChanged {
+        item_id: SharedString,
+        index: usize,
+        hovered: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -400,7 +423,6 @@ where
             self.emit_focus_changed(false, cx);
         }
 
-        cx.emit(TreeViewEvent::EnabledChanged { enabled });
         cx.notify();
     }
 
@@ -893,10 +915,24 @@ where
                     this.handle_row_hover(idx, *hovered, cx);
                 }
             })),
-            mouse_down: Rc::new(cx.listener(move |this, _, window, cx| {
+            mouse_down: Rc::new(cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                 let Some(idx) = this.flat_index_for_id(&press_id) else {
                     return;
                 };
+                if event.button == MouseButton::Right
+                    && this.model.enabled
+                    && let Some(node) = this.flat_cache.get(idx).filter(|node| node.enabled)
+                {
+                    let data = node.data.clone();
+                    cx.emit(TreeViewEvent::ItemContextRequested {
+                        item_id: press_id.clone(),
+                        data,
+                        position: event.position,
+                    });
+                }
+                if event.button != MouseButton::Left {
+                    return;
+                }
                 if this.model.enabled && this.flat_cache.get(idx).is_some_and(|node| node.enabled) {
                     this.cancel_position();
                     this.prepare_selection_anchor();

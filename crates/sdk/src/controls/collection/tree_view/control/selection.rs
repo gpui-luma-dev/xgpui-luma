@@ -39,7 +39,6 @@ impl<T: Clone + Send + Sync + 'static> TreeViewControl<T> {
             TreeViewSelectionMode::Multiple | TreeViewSelectionMode::Extended => {}
         }
         self.emit_selection_delta(&before, cx);
-        cx.emit(TreeViewEvent::SelectionPolicyChanged { policy });
         cx.notify();
     }
 

@@ -247,6 +247,6 @@ fn format_selector_event(event: &SelectorEvent) -> String {
         SelectorEvent::OpenChanged { open } => format!("SelectorEvent::OpenChanged {{ open: {open} }}"),
         SelectorEvent::Dismiss => "SelectorEvent::Dismiss".to_string(),
         SelectorEvent::FocusChanged { focused } => format!("SelectorEvent::FocusChanged {{ focused: {focused} }}"),
-        _ => "SelectorEvent::(unknown)".to_string(),
+        other => format!("{other:?}"),
     }
 }

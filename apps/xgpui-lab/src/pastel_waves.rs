@@ -812,7 +812,7 @@ mod tests {
             assert!(!page.active);
         });
         let scrub = cx.update(|_, cx| page.read(cx).scrub.clone());
-        scrub.update(cx, |slider, cx| slider.set_thumb_position(slider.primary_thumb_id(), 0.5, cx));
+        scrub.update(cx, |slider, cx| crate::lab_controls::move_thumb(slider, 0.5, cx));
         page.update(cx, |page, _| {
             assert!(!page.playing);
             assert!((page.phase - std::f32::consts::FRAC_PI_2).abs() < 0.02);

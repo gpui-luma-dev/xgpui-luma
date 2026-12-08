@@ -18,7 +18,6 @@ pub enum DockSplitterEvent {
     ResizeEnded,
     FocusChanged { focused: bool },
     HoverChanged { hovered: bool },
-    EnabledChanged { enabled: bool },
 }
 
 #[derive(Clone, Debug)]
@@ -82,7 +81,6 @@ impl DockSplitter {
             self.dragging = false;
             self.emit_focus_changed(false, cx);
         }
-        cx.emit(DockSplitterEvent::EnabledChanged { enabled });
         cx.notify();
     }
 

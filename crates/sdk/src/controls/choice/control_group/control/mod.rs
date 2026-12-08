@@ -27,6 +27,11 @@ pub enum ControlGroupEvent {
         selected: bool,
         selected_ids: Vec<SharedString>,
     },
+    /// The secondary button went down on an item; `position` is in window coordinates.
+    ItemContextRequested {
+        item_id: SharedString,
+        position: gpui::Point<Pixels>,
+    },
     ItemBoundsChanged {
         item_id: SharedString,
         bounds: Bounds<Pixels>,

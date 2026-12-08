@@ -392,15 +392,11 @@ impl<K: FieldShape> SurfaceControl for ColorFieldSurface<K> {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.field, move |side: &mut ControlSide, _, event: &ColorFieldEvent, cx| {
-            // Enabling is the page's own doing (Design disables input), not something the person did.
-            if matches!(event, ColorFieldEvent::EnabledChanged { .. }) {
-                return;
-            }
             let state = match event {
                 ColorFieldEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 ColorFieldEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
                 ColorFieldEvent::DragStarted { .. } => Some(("pressed", true)),
-                ColorFieldEvent::DragEnded { .. } => Some(("pressed", false)),
+                ColorFieldEvent::DragEnded => Some(("pressed", false)),
                 _ => None,
             };
             on_event(side, SurfaceEvent { line: format!("{event:?}"), state }, cx);

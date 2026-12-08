@@ -811,7 +811,7 @@ mod tests {
             )
         });
         saturation.update(cx, |slider, cx| {
-            slider.set_thumb_position(slider.primary_thumb_id(), 0., cx);
+            crate::lab_controls::move_thumb(slider, 0., cx);
         });
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(page.read(cx).values[7], 0.));
@@ -862,7 +862,7 @@ mod tests {
         });
         let hue =
             cx.update(|_, cx| page.read(cx).sliders.iter().find(|(id, _)| *id == Parameter::Hue).unwrap().1.clone());
-        hue.update(cx, |slider, cx| slider.set_thumb_position(slider.primary_thumb_id(), 0.25, cx));
+        hue.update(cx, |slider, cx| crate::lab_controls::move_thumb(slider, 0.25, cx));
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(field(page.read(cx), Parameter::Hue).read(cx).value(), "90.0"));
         page.update(cx, |page, cx| page.action(Action::Filters, cx));

@@ -77,7 +77,7 @@ impl PopoverPanel {
         if let Some(opener) = opener {
             self.restore_focus = Some(opener);
         }
-        self.set_open(true, cx);
+        self.change_open(true, cx);
     }
 
     pub fn open_guarded(&mut self, cx: &mut Context<Self>) {
@@ -89,15 +89,15 @@ impl PopoverPanel {
             self.restore_focus = Some(opener);
         }
         self.dismiss_guard = true;
-        self.set_open(true, cx);
+        self.change_open(true, cx);
     }
 
     pub fn close(&mut self, cx: &mut Context<Self>) {
-        self.set_open(false, cx);
+        self.change_open(false, cx);
     }
 
     pub fn dismiss(&mut self, cx: &mut Context<Self>) {
-        if self.close_internal(cx) {
+        if self.close_internal(true, cx) {
             cx.emit(PopoverPanelEvent::Dismiss);
             cx.notify();
         }
@@ -115,11 +115,21 @@ impl PopoverPanel {
         }
     }
 
+    /// Open or close. Silent; [`Self::open_from`], [`Self::close`] and the toggles report.
     pub fn set_open(&mut self, open: bool, cx: &mut Context<Self>) {
         if open {
-            self.open_internal(cx);
+            self.open_internal(false, cx);
         } else {
-            self.close_internal(cx);
+            self.close_internal(false, cx);
+        }
+        cx.notify();
+    }
+
+    fn change_open(&mut self, open: bool, cx: &mut Context<Self>) {
+        if open {
+            self.open_internal(true, cx);
+        } else {
+            self.close_internal(true, cx);
         }
         cx.notify();
     }
@@ -197,7 +207,7 @@ impl PopoverPanel {
         }
     }
 
-    fn open_internal(&mut self, cx: &mut Context<Self>) -> bool {
+    fn open_internal(&mut self, emit: bool, cx: &mut Context<Self>) -> bool {
         let was_open = self.model.open;
         self.model.open = true;
         self.pending_focus_restore = false;
@@ -205,20 +215,20 @@ impl PopoverPanel {
         if self.model.focus_on_open {
             self.pending_focus = true;
         }
-        if !was_open {
+        if emit && !was_open {
             cx.emit(PopoverPanelEvent::OpenChanged { open: true });
         }
         !was_open
     }
 
-    fn close_internal(&mut self, cx: &mut Context<Self>) -> bool {
+    fn close_internal(&mut self, emit: bool, cx: &mut Context<Self>) -> bool {
         let was_open = self.model.open;
         self.model.open = false;
         self.pending_focus = false;
         self.pending_focus_restore = self.restore_focus.is_some();
         self.dismiss_guard = false;
         self.presence.set_open(false);
-        if was_open {
+        if emit && was_open {
             cx.emit(PopoverPanelEvent::OpenChanged { open: false });
         }
         was_open

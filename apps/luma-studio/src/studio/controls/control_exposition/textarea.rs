@@ -319,9 +319,6 @@ fn format_textarea_event(event: &TextAreaEvent) -> Option<String> {
         TextAreaEvent::FocusChanged { focused } => {
             Some(format!("TextAreaEvent::FocusChanged {{ focused: {focused} }}"))
         }
-        TextAreaEvent::EnabledChanged { enabled } => {
-            Some(format!("TextAreaEvent::EnabledChanged {{ enabled: {enabled} }}"))
-        }
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }

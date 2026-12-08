@@ -223,10 +223,7 @@ fn format_accordion_event(event: &AccordionEvent) -> Option<String> {
         AccordionEvent::ItemHoverChanged { item_id, hovered } => {
             Some(format!("AccordionEvent::ItemHoverChanged {{ item_id: \"{item_id}\", hovered: {hovered} }}"))
         }
-        AccordionEvent::EnabledChanged { enabled } => {
-            Some(format!("AccordionEvent::EnabledChanged {{ enabled: {enabled} }}"))
-        }
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }
 

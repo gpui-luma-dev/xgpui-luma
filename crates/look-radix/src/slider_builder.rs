@@ -86,11 +86,11 @@ impl Slider {
     pub fn on_drag_ended<M: 'static>(
         self,
         cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, &xgpui_luma::controls::slider::ThumbId, f32, &mut gpui::Context<M>) + 'static,
+        callback: impl Fn(&mut M, &xgpui_luma::controls::slider::ThumbId, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::slider::SliderEvent::DragEnded { thumb_id, value } = event {
-                callback(owner, thumb_id, *value, cx);
+            if let xgpui_luma::controls::slider::SliderEvent::DragEnded { thumb_id } = event {
+                callback(owner, thumb_id, cx);
             }
         })
     }
@@ -134,6 +134,25 @@ impl Slider {
         })
     }
 
+    /// Handle a right-click: the thumb under the pointer if any, the value there, and where in the window.
+    pub fn on_context_requested<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(
+            &mut M,
+            Option<xgpui_luma::controls::slider::ThumbId>,
+            f32,
+            gpui::Point<gpui::Pixels>,
+            &mut gpui::Context<M>,
+        ) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let xgpui_luma::controls::slider::SliderEvent::ContextRequested { thumb_id, value, position } = event {
+                callback(owner, *thumb_id, *value, *position, cx);
+            }
+        })
+    }
+
     /// Handle `SliderEvent::FocusChanged` through the existing event stream.
     pub fn on_focus_changed<M: 'static>(
         self,
@@ -156,19 +175,6 @@ impl Slider {
         self.on_event(cx, move |owner, event, cx| {
             if let xgpui_luma::controls::slider::SliderEvent::HoverChanged { hovered } = event {
                 callback(owner, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `SliderEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::slider::SliderEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

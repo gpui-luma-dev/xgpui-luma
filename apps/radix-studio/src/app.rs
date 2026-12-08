@@ -318,7 +318,7 @@ impl RadixStudioApp {
         }
 
         mode_selector.clone().on_event(cx, |this, event: &RadioGroupEvent, cx| {
-            if let RadioGroupEvent::SelectionChanged { item_id: Some(value) } = event {
+            if let RadioGroupEvent::SelectionChanged { item_id: Some(value), .. } = event {
                 this.set_mode(
                     if value.as_ref() == "light" {
                         ThemeMode::Light

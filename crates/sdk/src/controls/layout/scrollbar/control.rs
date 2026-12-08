@@ -19,12 +19,21 @@ use crate::theme::observe_theme_revision;
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum ScrollbarEvent {
-    ValueChanged { value: f32 },
+    ValueChanged {
+        value: f32,
+    },
     DragStarted,
-    DragEnded { value: f32 },
-    FocusChanged { focused: bool },
-    HoverChanged { hovered: bool },
-    EnabledChanged { enabled: bool },
+    DragEnded,
+    /// The final value of a drag, a key step or a wheel step.
+    Commit {
+        value: f32,
+    },
+    FocusChanged {
+        focused: bool,
+    },
+    HoverChanged {
+        hovered: bool,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -220,14 +229,13 @@ impl Scrollbar {
             self.drag_anchor = None;
             self.scroll_remainder = 0.0;
             if was_pressed {
-                cx.emit(ScrollbarEvent::DragEnded { value: self.model.value });
+                cx.emit(ScrollbarEvent::DragEnded);
             }
             if was_hovered {
                 cx.emit(ScrollbarEvent::HoverChanged { hovered: false });
             }
             self.emit_focus_changed(false, cx);
         }
-        cx.emit(ScrollbarEvent::EnabledChanged { enabled });
         cx.notify();
     }
 
@@ -415,7 +423,8 @@ impl Scrollbar {
     fn handle_mouse_up(&mut self, _event: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
         self.drag_anchor = None;
         if self.interaction.handle_mouse_up() {
-            cx.emit(ScrollbarEvent::DragEnded { value: self.model.value });
+            cx.emit(ScrollbarEvent::Commit { value: self.model.value });
+            cx.emit(ScrollbarEvent::DragEnded);
             cx.notify();
         }
     }
@@ -447,6 +456,7 @@ impl Scrollbar {
         self.scroll_remainder = clamped_target - value;
 
         if self.set_value_internal(clamped_target, true, cx) {
+            cx.emit(ScrollbarEvent::Commit { value: self.model.value });
             self.scroll_remainder -= self.model.value - value;
         }
 
@@ -459,7 +469,11 @@ impl Scrollbar {
         }
 
         self.scroll_remainder = 0.0;
-        self.set_value_internal(self.model.value + delta, true, cx)
+        let changed = self.set_value_internal(self.model.value + delta, true, cx);
+        if changed {
+            cx.emit(ScrollbarEvent::Commit { value: self.model.value });
+        }
+        changed
     }
 
     fn move_to_value(&mut self, value: f32, cx: &mut Context<Self>) {
@@ -468,7 +482,9 @@ impl Scrollbar {
         }
 
         self.scroll_remainder = 0.0;
-        self.set_value_internal(value, true, cx);
+        if self.set_value_internal(value, true, cx) {
+            cx.emit(ScrollbarEvent::Commit { value: self.model.value });
+        }
     }
 
     fn handle_decrease_value(&mut self, _: &DecreaseValue, _window: &mut Window, cx: &mut Context<Self>) {

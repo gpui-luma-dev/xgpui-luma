@@ -68,13 +68,13 @@ impl Toggle {
         self
     }
 
-    /// Append an owner-bound callback; registrations are additive and owners are weak.
-    pub fn on_enabled_changed<M: 'static>(
+    /// Handle presses: down or up, and the key (`None` for the mouse).
+    pub fn on_pressed_changed<M: 'static>(
         mut self,
         cx: &Context<M>,
-        callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
+        callback: impl Fn(&mut M, bool, &Option<gpui::SharedString>, &mut Context<M>) + 'static,
     ) -> Self {
-        self.callbacks = self.callbacks.on_enabled_changed(cx, callback);
+        self.callbacks = self.callbacks.on_pressed_changed(cx, callback);
         self
     }
 
@@ -279,7 +279,6 @@ mod callback_tests {
                     .on_value_changed(cx, |owner, value, _| owner.log.push(value))
                     .on_focus_changed(cx, |owner, value, _| owner.log.push(value))
                     .on_hover_changed(cx, |owner, value, _| owner.log.push(value))
-                    .on_enabled_changed(cx, |owner, value, _| owner.log.push(value))
                     .with_data(true)
                     .spawn(cx);
                 Owner { control, log: vec![] }
@@ -292,9 +291,8 @@ mod callback_tests {
                 cx.emit(ToggleEvent::ValueChanged { selected: true });
                 cx.emit(ToggleEvent::FocusChanged { focused: true });
                 cx.emit(ToggleEvent::HoverChanged { hovered: true });
-                cx.emit(ToggleEvent::EnabledChanged { enabled: true });
             })
         });
-        app.read(|cx| assert_eq!(owner.read(cx).log, [false, true, false, true, false, true, false, true]));
+        app.read(|cx| assert_eq!(owner.read(cx).log, [false, true, false, true, false, true]));
     }
 }

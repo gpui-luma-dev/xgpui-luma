@@ -197,6 +197,32 @@ impl<M: 'static, T: 'static, K: Clone + Eq + Hash + 'static> ListBoxControl<M, T
         })
     }
 
+    /// Handle a right-click on an item: which one, and where in the window.
+    pub fn on_item_context_requested(
+        self,
+        cx: &mut Context<M>,
+        callback: impl Fn(&mut M, &K, gpui::Point<gpui::Pixels>, &mut Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let ListBoxEvent::ItemContextRequested { item_key, position } = event {
+                callback(owner, item_key, *position, cx);
+            }
+        })
+    }
+
+    /// Handle the pointer moving onto or off an item.
+    pub fn on_item_hover_changed(
+        self,
+        cx: &mut Context<M>,
+        callback: impl Fn(&mut M, &K, bool, &mut Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let ListBoxEvent::ItemHoverChanged { item_key, hovered } = event {
+                callback(owner, item_key, *hovered, cx);
+            }
+        })
+    }
+
     /// Handle `ListBoxEvent::ProjectionChanged` after the transaction commits.
     pub fn on_projection_changed(
         self,

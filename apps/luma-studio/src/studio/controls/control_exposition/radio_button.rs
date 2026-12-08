@@ -253,12 +253,9 @@ fn format_radio_event(event: &RadioButtonEvent) -> String {
         RadioButtonEvent::FocusChanged { focused } => {
             format!("RadioButtonEvent::FocusChanged {{ focused: {focused} }}")
         }
-        RadioButtonEvent::EnabledChanged { enabled } => {
-            format!("RadioButtonEvent::EnabledChanged {{ enabled: {enabled} }}")
-        }
         RadioButtonEvent::HoverChanged { hovered } => {
             format!("RadioButtonEvent::HoverChanged {{ hovered: {hovered} }}")
         }
-        _ => "RadioButtonEvent::(unknown)".to_string(),
+        other => format!("{other:?}"),
     }
 }

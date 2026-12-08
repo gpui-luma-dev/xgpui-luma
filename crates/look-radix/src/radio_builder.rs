@@ -69,19 +69,6 @@ impl Radio {
         })
     }
 
-    /// Handle `RadioButtonEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::radio_button::RadioButtonEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
-            }
-        })
-    }
-
     /// Handle `RadioButtonEvent::HoverChanged` through the existing event stream.
     pub fn on_hover_changed<M: 'static>(
         self,
@@ -91,6 +78,19 @@ impl Radio {
         self.on_event(cx, move |owner, event, cx| {
             if let xgpui_luma::controls::radio_button::RadioButtonEvent::HoverChanged { hovered } = event {
                 callback(owner, *hovered, cx);
+            }
+        })
+    }
+
+    /// Handle presses: down or up, and the key (`None` for the mouse).
+    pub fn on_pressed_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &Option<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let xgpui_luma::controls::radio_button::RadioButtonEvent::PressedChanged { pressed, key } = event {
+                callback(owner, *pressed, key, cx);
             }
         })
     }

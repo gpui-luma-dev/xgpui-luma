@@ -23,11 +23,12 @@ pub enum TextAreaEvent {
     ValueChanged {
         value: String,
     },
+    /// Focus left and the user had changed the value. A text set by your code while focused is not an edit.
+    Commit {
+        value: String,
+    },
     FocusChanged {
         focused: bool,
-    },
-    EnabledChanged {
-        enabled: bool,
     },
     /// The pointer moved onto (`hovered`) or off the text area.
     HoverChanged {
@@ -77,6 +78,8 @@ pub struct TextArea {
     change_count: usize,
     focus_count: usize,
     blur_count: usize,
+    /// The value as of focus arriving or the last submit, while focused.
+    value_to_commit: Option<String>,
     caret_visible: bool,
     caret_paused: bool,
     caret_epoch: usize,
@@ -157,6 +160,7 @@ impl TextArea {
             change_count: 0,
             focus_count: 0,
             blur_count: 0,
+            value_to_commit: None,
             caret_visible: false,
             caret_paused: false,
             caret_epoch: 0,
@@ -228,12 +232,14 @@ impl TextArea {
             self.mouse_selecting = false;
             self.stop_selection_autoscroll();
         }
-        cx.emit(TextAreaEvent::EnabledChanged { enabled });
         cx.notify();
     }
 
     pub fn set_value(&mut self, value: impl Into<String>, cx: &mut Context<Self>) {
         self.model.value = value.into().into();
+        if self.value_to_commit.is_some() {
+            self.value_to_commit = Some(self.model.value.to_string());
+        }
         self.state.cursor = self.model.value.chars().count();
         self.state.clear_selection();
         self.state.preferred_column = None;
@@ -311,6 +317,7 @@ impl TextArea {
             self.state.preferred_column = None;
             self.state.set_focus_visible(true);
             self.focus_count += 1;
+            self.value_to_commit = Some(self.model.value.to_string());
             cx.emit(TextAreaEvent::FocusChanged { focused: true });
             self.start_caret_blink(cx);
         } else {
@@ -322,6 +329,9 @@ impl TextArea {
                 self.state.cursor = self.model.value.chars().count();
             }
             self.blur_count += 1;
+            if self.value_to_commit.take().is_some_and(|before| before != self.model.value.as_ref()) {
+                cx.emit(TextAreaEvent::Commit { value: self.model.value.to_string() });
+            }
             cx.emit(TextAreaEvent::FocusChanged { focused: false });
             self.stop_caret_blink(cx);
         }

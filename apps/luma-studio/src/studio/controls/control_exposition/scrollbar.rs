@@ -173,19 +173,15 @@ fn format_scrollbar_event(axis: &str, event: &ScrollbarEvent) -> Option<String> 
             Some(format!("ScrollbarEvent::ValueChanged {{ value: {value:.0} }} ({axis})"))
         }
         ScrollbarEvent::DragStarted => Some(format!("ScrollbarEvent::DragStarted ({axis})")),
-        ScrollbarEvent::DragEnded { value } => {
-            Some(format!("ScrollbarEvent::DragEnded {{ value: {value:.0} }} ({axis})"))
-        }
+        ScrollbarEvent::DragEnded => Some(format!("ScrollbarEvent::DragEnded ({axis})")),
+        ScrollbarEvent::Commit { value } => Some(format!("ScrollbarEvent::Commit {{ value: {value:.0} }} ({axis})")),
         ScrollbarEvent::FocusChanged { focused } => {
             Some(format!("ScrollbarEvent::FocusChanged {{ focused: {focused} }} ({axis})"))
         }
         ScrollbarEvent::HoverChanged { hovered } => {
             Some(format!("ScrollbarEvent::HoverChanged {{ hovered: {hovered} }} ({axis})"))
         }
-        ScrollbarEvent::EnabledChanged { enabled } => {
-            Some(format!("ScrollbarEvent::EnabledChanged {{ enabled: {enabled} }} ({axis})"))
-        }
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }
 

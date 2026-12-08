@@ -23,11 +23,8 @@ fn named_callbacks_filter_events_preserve_payloads_and_coexist_with_subscribers(
                 .on_value_changed(cx, |owner: &mut Owner, hsv, _| owner.log.push(ColorFieldEvent::ValueChanged(hsv)))
                 .on_commit(cx, |owner, hsv, _| owner.log.push(ColorFieldEvent::Commit(hsv)))
                 .on_drag_started(cx, |owner, hsv, _| owner.log.push(ColorFieldEvent::DragStarted { hsv }))
-                .on_drag_ended(cx, |owner, hsv, _| owner.log.push(ColorFieldEvent::DragEnded { hsv }))
-                .on_hover_changed(cx, |owner, hovered, _| owner.log.push(ColorFieldEvent::HoverChanged { hovered }))
-                .on_enabled_changed(cx, |owner, enabled, _| {
-                    owner.log.push(ColorFieldEvent::EnabledChanged { enabled })
-                });
+                .on_drag_ended(cx, |owner, _| owner.log.push(ColorFieldEvent::DragEnded))
+                .on_hover_changed(cx, |owner, hovered, _| owner.log.push(ColorFieldEvent::HoverChanged { hovered }));
             let observed = observed.clone();
             let observer = cx.subscribe(&field, move |_: &mut Owner, _, _: &ColorFieldEvent, _| {
                 observed.set(observed.get() + 1);
@@ -40,9 +37,8 @@ fn named_callbacks_filter_events_preserve_payloads_and_coexist_with_subscribers(
         ColorFieldEvent::DragStarted { hsv: hsv() },
         ColorFieldEvent::ValueChanged(Hsv { h: 100.0, ..hsv() }),
         ColorFieldEvent::Commit(Hsv { v: 0.4, ..hsv() }),
-        ColorFieldEvent::DragEnded { hsv: Hsv { s: 0.3, ..hsv() } },
+        ColorFieldEvent::DragEnded,
         ColorFieldEvent::HoverChanged { hovered: true },
-        ColorFieldEvent::EnabledChanged { enabled: false },
     ];
     for event in &events {
         app.update(|cx| field.update(cx, |_, cx| cx.emit(event.clone())));
@@ -63,7 +59,7 @@ fn callbacks_append_and_can_update_the_field() {
                     owner.log.push(ColorFieldEvent::Commit(value));
                     owner.field.update(cx, |field, cx| field.set_enabled(false, cx));
                 })
-                .on_value_changed(cx, |owner, hsv, _| owner.log.push(ColorFieldEvent::DragEnded { hsv }));
+                .on_value_changed(cx, |owner, _, _| owner.log.push(ColorFieldEvent::DragEnded));
             Owner { field, log: vec![], _observer: None }
         })
     });
@@ -72,12 +68,7 @@ fn callbacks_append_and_can_update_the_field() {
     app.read(|cx| {
         assert_eq!(
             owner.read(cx).log,
-            [
-                ColorFieldEvent::ValueChanged(hsv()),
-                ColorFieldEvent::Commit(hsv()),
-                ColorFieldEvent::DragEnded { hsv: hsv() },
-                ColorFieldEvent::EnabledChanged { enabled: false },
-            ]
+            [ColorFieldEvent::ValueChanged(hsv()), ColorFieldEvent::Commit(hsv()), ColorFieldEvent::DragEnded,]
         );
         assert!(field.read(cx).disabled);
     });

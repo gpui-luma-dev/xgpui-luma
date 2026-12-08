@@ -180,9 +180,6 @@ fn format_selection_panel_event(event: &SelectionPanelEvent) -> String {
         SelectionPanelEvent::FocusChanged { focused } => {
             format!("SelectionPanelEvent::FocusChanged {{ focused: {focused} }}")
         }
-        SelectionPanelEvent::OpenChanged { open } => {
-            format!("SelectionPanelEvent::OpenChanged {{ open: {open} }}")
-        }
-        _ => "SelectionPanelEvent::(unknown)".to_string(),
+        other => format!("{other:?}"),
     }
 }

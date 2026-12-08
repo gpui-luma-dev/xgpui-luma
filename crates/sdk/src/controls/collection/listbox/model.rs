@@ -190,6 +190,16 @@ pub enum ListBoxInput<K> {
     /// Uses plain selection policy, but never toggles an existing selection off.
     /// In `None` mode this only activates; an already-selected group is preserved.
     ConfirmActive,
+    /// Report a context request for an enabled item; changes no state. `position` is in window coordinates.
+    RequestContext {
+        key: K,
+        position: gpui::Point<gpui::Pixels>,
+    },
+    /// The pointer moved onto or off an item; changes no state.
+    Hover {
+        key: K,
+        hovered: bool,
+    },
     Focus(bool),
 }
 
@@ -210,6 +220,16 @@ pub enum ListBoxEvent<K> {
     },
     Activate {
         item_key: K,
+    },
+    /// The secondary button went down on an item; `position` is in window coordinates.
+    ItemContextRequested {
+        item_key: K,
+        position: gpui::Point<gpui::Pixels>,
+    },
+    /// The pointer moved onto (`hovered`) or off an item.
+    ItemHoverChanged {
+        item_key: K,
+        hovered: bool,
     },
     ProjectionChanged {
         visible_count: usize,
@@ -458,6 +478,7 @@ impl<T, K: Clone + Eq + Hash> ListBoxState<T, K> {
         let previous = self.previous();
         let mut reveal = None;
         let mut activated = None;
+        let mut pointer = None;
         match input {
             ListBoxInput::Select(key) => self.select_item(key, ListBoxSelectionModifiers::default()),
             ListBoxInput::SelectWithModifiers { key, modifiers } => self.select_item(key, modifiers),
@@ -520,6 +541,14 @@ impl<T, K: Clone + Eq + Hash> ListBoxState<T, K> {
                     activated = Some(key);
                 }
             }
+            ListBoxInput::RequestContext { key, position } => {
+                if self.is_visible_enabled(&key) {
+                    pointer = Some(ListBoxEvent::ItemContextRequested { item_key: key, position });
+                }
+            }
+            ListBoxInput::Hover { key, hovered } => {
+                pointer = Some(ListBoxEvent::ItemHoverChanged { item_key: key, hovered });
+            }
             ListBoxInput::Focus(focused) => self.focused = focused,
         }
         let mut update = self.finish(previous);
@@ -527,6 +556,7 @@ impl<T, K: Clone + Eq + Hash> ListBoxState<T, K> {
         if let Some(key) = activated {
             update.events.push(ListBoxEvent::Activate { item_key: key });
         }
+        update.events.extend(pointer);
         update
     }
 
@@ -686,6 +716,16 @@ mod tests {
         assert!(!list.apply(ListBoxInput::Select(99)).changed);
         let flags: Vec<_> = list.visible_items().map(|item| item.state.selected).collect();
         assert_eq!(flags, vec![false, false, false, true]);
+    }
+
+    #[test]
+    fn a_context_request_names_the_item_and_changes_nothing() {
+        let mut list = multiple();
+        let position = gpui::point(gpui::px(3.), gpui::px(4.));
+        let update = list.apply(ListBoxInput::RequestContext { key: 1, position });
+        assert!(!update.changed);
+        assert_eq!(update.events, vec![ListBoxEvent::ItemContextRequested { item_key: 1, position }]);
+        assert!(list.apply(ListBoxInput::RequestContext { key: 99, position }).events.is_empty());
     }
 
     #[test]

@@ -222,6 +222,6 @@ fn format_search_selector_event(event: &SearchSelectorEvent) -> String {
         SearchSelectorEvent::FocusChanged { focused } => {
             format!("SearchSelectorEvent::FocusChanged {{ focused: {focused} }}")
         }
-        _ => "SearchSelectorEvent::(unknown)".to_string(),
+        other => format!("{other:?}"),
     }
 }

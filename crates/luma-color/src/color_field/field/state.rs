@@ -125,14 +125,9 @@ pub enum ColorFieldEvent {
     DragStarted {
         hsv: Hsv,
     },
-    DragEnded {
-        hsv: Hsv,
-    },
+    DragEnded,
     HoverChanged {
         hovered: bool,
-    },
-    EnabledChanged {
-        enabled: bool,
     },
     /// The field took or lost keyboard focus.
     FocusChanged {
@@ -591,7 +586,6 @@ impl ColorFieldState {
                 self.end_interaction(cx);
                 self.emit_hover_changed(false, cx);
             }
-            cx.emit(ColorFieldEvent::EnabledChanged { enabled });
             cx.notify();
         }
     }
@@ -774,7 +768,7 @@ impl ColorFieldState {
         }
         self.interaction_active = false;
         cx.emit(ColorFieldEvent::Commit(self.hsv));
-        cx.emit(ColorFieldEvent::DragEnded { hsv: self.hsv });
+        cx.emit(ColorFieldEvent::DragEnded);
     }
 
     pub(super) fn is_interaction_active(&self) -> bool {

@@ -310,9 +310,6 @@ fn format_dock_splitter_event(name: &str, event: &DockSplitterEvent) -> Option<S
         DockSplitterEvent::HoverChanged { hovered } => {
             Some(format!("DockSplitterEvent::HoverChanged {{ hovered: {hovered} }} ({name})"))
         }
-        DockSplitterEvent::EnabledChanged { enabled } => {
-            Some(format!("DockSplitterEvent::EnabledChanged {{ enabled: {enabled} }} ({name})"))
-        }
         _ => None,
     }
 }

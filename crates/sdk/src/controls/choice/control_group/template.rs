@@ -73,7 +73,7 @@ where
             (handlers.bounds)(&bounds, window, cx);
         })
         .on_hover(handlers.hover)
-        .on_mouse_down(MouseButton::Left, handlers.mouse_down)
+        .on_any_mouse_down(handlers.mouse_down)
         .on_mouse_up(MouseButton::Left, handlers.mouse_up)
         .on_mouse_up_out(MouseButton::Left, handlers.mouse_up_out)
         .on_click(handlers.click)

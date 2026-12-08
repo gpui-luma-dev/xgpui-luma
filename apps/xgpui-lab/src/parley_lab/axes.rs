@@ -181,7 +181,7 @@ impl AxesLab {
                     controls.set(index, value);
                 }
             }
-            SliderEvent::DragEnded { value, .. } | SliderEvent::Commit { value, .. } => {
+            SliderEvent::Commit { value, .. } => {
                 self.dragging = None;
                 controls.set(index, value);
             }

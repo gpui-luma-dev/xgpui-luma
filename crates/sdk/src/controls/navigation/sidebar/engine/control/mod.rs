@@ -27,8 +27,9 @@ pub enum SidebarPanelEngineEvent {
     CollapsedChanged { collapsed: bool },
     FocusChanged { focused: bool },
     ItemFocused { node_id: SharedString, label: SharedString },
+    ItemContextRequested { node_id: SharedString, position: gpui::Point<gpui::Pixels> },
     ItemHoverChanged { node_id: SharedString, hovered: bool },
-    ItemPressedChanged { node_id: SharedString, pressed: bool },
+    ItemPressedChanged { node_id: SharedString, pressed: bool, key: Option<SharedString> },
     RailSubmenuOpenChanged { node_id: Option<SharedString> },
     EnabledChanged { enabled: bool },
 }
@@ -44,6 +45,8 @@ pub struct SidebarPanelEngine {
     drag_scroll_pending: std::rc::Rc<std::cell::Cell<bool>>,
     hovered_node: Option<SharedString>,
     pressed_node: Option<SharedString>,
+    /// The key the pressed node was pressed by, so a key coming up ends it.
+    key_held: Option<SharedString>,
     row_focus_handles: HashMap<SharedString, FocusHandle>,
     rail_focus_handles: HashMap<SharedString, FocusHandle>,
     rail_node_bounds: HashMap<SharedString, Bounds<Pixels>>,
@@ -153,6 +156,7 @@ impl SidebarPanelEngine {
             drag_scroll_pending: Default::default(),
             hovered_node: None,
             pressed_node: None,
+            key_held: None,
             row_focus_handles: HashMap::new(),
             rail_focus_handles: HashMap::new(),
             rail_node_bounds: HashMap::new(),
@@ -321,12 +325,18 @@ impl SidebarPanelEngine {
     }
 
     pub fn set_collapsed(&mut self, collapsed: bool, cx: &mut Context<Self>) {
+        self.change_collapsed(collapsed, false, cx);
+    }
+
+    fn change_collapsed(&mut self, collapsed: bool, emit: bool, cx: &mut Context<Self>) {
         if self.model.collapsed != collapsed {
             self.model.collapsed = collapsed;
             self.clear_hovered_node(cx);
             self.set_pressed_node(None, cx);
             self.close_rail_submenu(cx);
-            cx.emit(SidebarPanelEngineEvent::CollapsedChanged { collapsed });
+            if emit {
+                cx.emit(SidebarPanelEngineEvent::CollapsedChanged { collapsed });
+            }
             cx.notify();
         }
     }
@@ -335,10 +345,15 @@ impl SidebarPanelEngine {
         if !self.model.enabled {
             return;
         }
-        self.set_collapsed(!self.model.collapsed, cx);
+        self.change_collapsed(!self.model.collapsed, true, cx);
     }
 
-    pub fn set_node_expanded(&mut self, node_id: impl Into<SharedString>, expanded: bool, cx: &mut Context<Self>) {
+    pub(super) fn change_node_expanded(
+        &mut self,
+        node_id: impl Into<SharedString>,
+        expanded: bool,
+        cx: &mut Context<Self>,
+    ) {
         let node_id = node_id.into();
         if set_expanded_in_nodes(&mut self.model.nodes, &node_id, expanded)
             || set_expanded_in_nodes(&mut self.model.header_nodes, &node_id, expanded)

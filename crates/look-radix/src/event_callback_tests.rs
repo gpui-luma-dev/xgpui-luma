@@ -63,7 +63,7 @@ check_look!(
     radio_group_forwards_callbacks,
     crate::RadioGroup::<xgpui_luma::controls::control_group::ControlGroupItem>::new("callbacks"),
     on_selection_changed(_),
-    xgpui_luma::controls::radio_group::RadioGroupEvent::SelectionChanged { item_id: None }
+    xgpui_luma::controls::radio_group::RadioGroupEvent::SelectionChanged { item_id: None, selected_ids: Vec::new() }
 );
 check_look!(
     popup_menu_forwards_callbacks,

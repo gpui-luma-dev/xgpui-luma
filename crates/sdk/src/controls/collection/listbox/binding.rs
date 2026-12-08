@@ -1,6 +1,6 @@
 use gpui::{
-    App, ClickEvent, Context, Div, FocusHandle, KeyDownEvent, MouseButton, Role, Stateful, Subscription, Window,
-    prelude::*,
+    MouseDownEvent, App, ClickEvent, Context, Div, FocusHandle, KeyDownEvent, MouseButton, Role, Stateful,
+    Subscription, Window, prelude::*,
 };
 
 use super::{ListBoxInput, ListBoxItemState, ListBoxNavigation, ListBoxSelectionModifiers, SelectionMode};
@@ -96,6 +96,7 @@ impl ListBoxBinding {
 
     /// Attach to a look-styled row with a stable element ID derived from its
     /// list identity and key. Content and dimensions remain host choices.
+    /// The binding takes the row's `on_hover`, so a host must not set its own.
     pub fn bind_row<M: 'static, K: Clone + 'static>(
         &self,
         row: Stateful<Div>,
@@ -113,7 +114,20 @@ impl ListBoxBinding {
         }
         let focus = self.focus.clone();
         let pointer_focus = self.pointer_focus;
-        row.on_mouse_down(MouseButton::Left, move |_, window, cx| {
+        let context_key = key.clone();
+        let hover_key = key.clone();
+        row.on_hover(cx.listener(move |owner, hovered: &bool, window, cx| {
+            let input = ListBoxInput::Hover { key: hover_key.clone(), hovered: *hovered };
+            on_input(owner, input, window, cx);
+        }))
+        .on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |owner, event: &MouseDownEvent, window, cx| {
+                let input = ListBoxInput::RequestContext { key: context_key.clone(), position: event.position };
+                on_input(owner, input, window, cx);
+            }),
+        )
+        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
             pointer_focus.apply(&focus, window, cx);
             cx.stop_propagation();
         })

@@ -276,8 +276,7 @@ fn format_checkbox_event(event: &CheckboxEvent) -> String {
     match event {
         CheckboxEvent::ValueChanged { checked } => format!("CheckboxEvent::ValueChanged {{ checked: {checked} }}"),
         CheckboxEvent::FocusChanged { focused } => format!("CheckboxEvent::FocusChanged {{ focused: {focused} }}"),
-        CheckboxEvent::EnabledChanged { enabled } => format!("CheckboxEvent::EnabledChanged {{ enabled: {enabled} }}"),
         CheckboxEvent::HoverChanged { hovered } => format!("CheckboxEvent::HoverChanged {{ hovered: {hovered} }}"),
-        _ => "CheckboxEvent::(unknown)".to_string(),
+        other => format!("{other:?}"),
     }
 }

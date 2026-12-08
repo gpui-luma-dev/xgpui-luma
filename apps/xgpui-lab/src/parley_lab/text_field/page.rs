@@ -169,10 +169,9 @@ impl TextFieldPage {
                     .invert_colors(invert_colors)
                     .on_event(cx, move |this: &mut Self, event, cx| {
                         this.last_event = match event {
-                            ParleyTextFieldEvent::Change { value } => format!("{label}: changed to {value:?}"),
+                            ParleyTextFieldEvent::ValueChanged { value } => format!("{label}: changed to {value:?}"),
                             ParleyTextFieldEvent::Submit { value } => format!("{label}: submitted {value:?}"),
                             ParleyTextFieldEvent::FocusChanged { focused } => format!("{label}: focused {focused}"),
-                            ParleyTextFieldEvent::EnabledChanged { enabled } => format!("{label}: enabled {enabled}"),
                         };
                         cx.notify();
                     });

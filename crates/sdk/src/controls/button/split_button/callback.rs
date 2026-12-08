@@ -87,19 +87,6 @@ pub trait SplitButtonEventExt: Sized {
             }
         })
     }
-
-    /// Handle `SplitButtonEvent::EnabledChanged` through the existing event stream.
-    fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &mut gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::split_button::SplitButtonEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
-            }
-        })
-    }
 }
 
 impl SplitButtonEventExt for gpui::Entity<crate::controls::split_button::SplitButton> {

@@ -77,10 +77,6 @@ impl SurfaceControl for RadioButtonSurface {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.radio, move |side: &mut ControlSide, _, event: &RadioButtonEvent, cx| {
-            // Enabling is the page's own doing (Design disables input), not something the person did.
-            if matches!(event, RadioButtonEvent::EnabledChanged { .. }) {
-                return;
-            }
             let state = match event {
                 RadioButtonEvent::ValueChanged { selected } => Some(("selected", *selected)),
                 RadioButtonEvent::HoverChanged { hovered } => Some(("hover", *hovered)),

@@ -290,6 +290,32 @@ where
         })
     }
 
+    /// Handle a right-click on a row: its index, and where in the window.
+    pub fn on_item_context_requested<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, usize, gpui::Point<gpui::Pixels>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let xgpui_luma::controls::table::TableEvent::ItemContextRequested { index, position, .. } = event {
+                callback(owner, *index, *position, cx);
+            }
+        })
+    }
+
+    /// Handle a row being double-clicked or Enter pressed on it.
+    pub fn on_activate<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, usize, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let xgpui_luma::controls::table::TableEvent::Activate { index, .. } = event {
+                callback(owner, *index, cx);
+            }
+        })
+    }
+
     /// Handle `TableEvent::FocusChanged` through the existing event stream.
     pub fn on_focus_changed<M: 'static>(
         self,
@@ -312,19 +338,6 @@ where
         self.on_event(cx, move |owner, event, cx| {
             if let xgpui_luma::controls::table::TableEvent::ItemHoverChanged { index, hovered } = event {
                 callback(owner, *index, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `TableEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::table::TableEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

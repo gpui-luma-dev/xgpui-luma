@@ -269,7 +269,6 @@ fn format_table_event(event: &TableEvent) -> Option<String> {
         TableEvent::ItemHoverChanged { index, hovered } => {
             Some(format!("TableEvent::ItemHoverChanged {{ index: {index}, hovered: {hovered} }}"))
         }
-        TableEvent::EnabledChanged { enabled } => Some(format!("TableEvent::EnabledChanged {{ enabled: {enabled} }}")),
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }

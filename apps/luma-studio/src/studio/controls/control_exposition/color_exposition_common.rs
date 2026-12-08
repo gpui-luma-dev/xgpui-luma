@@ -243,17 +243,11 @@ pub(super) fn format_color_field_event(event: &ColorFieldEvent) -> Option<String
             "ColorFieldEvent::DragStarted {{ hsv: Hsv {{ h: {:.1}, s: {:.3}, v: {:.3} }} }}",
             hsv.h, hsv.s, hsv.v
         )),
-        ColorFieldEvent::DragEnded { hsv } => Some(format!(
-            "ColorFieldEvent::DragEnded {{ hsv: Hsv {{ h: {:.1}, s: {:.3}, v: {:.3} }} }}",
-            hsv.h, hsv.s, hsv.v
-        )),
+        ColorFieldEvent::DragEnded => Some("ColorFieldEvent::DragEnded".to_string()),
         ColorFieldEvent::HoverChanged { hovered } => {
             Some(format!("ColorFieldEvent::HoverChanged {{ hovered: {hovered} }}"))
         }
-        ColorFieldEvent::EnabledChanged { enabled } => {
-            Some(format!("ColorFieldEvent::EnabledChanged {{ enabled: {enabled} }}"))
-        }
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }
 
@@ -262,13 +256,10 @@ pub(super) fn format_slider_event(source: &str, event: &SliderEvent) -> Option<S
         SliderEvent::ValueChanged { value, .. } => Some(format!("SliderEvent::ValueChanged - {source} ({value:.3})")),
         SliderEvent::Commit { value, .. } => Some(format!("SliderEvent::Commit - {source} ({value:.3})")),
         SliderEvent::DragStarted { .. } => Some(format!("SliderEvent::DragStarted - {source}")),
-        SliderEvent::DragEnded { value, .. } => Some(format!("SliderEvent::DragEnded - {source} ({value:.3})")),
+        SliderEvent::DragEnded { .. } => Some(format!("SliderEvent::DragEnded - {source}")),
         SliderEvent::FocusChanged { focused } => Some(format!("SliderEvent::FocusChanged {{ focused: {focused} }}")),
         SliderEvent::HoverChanged { hovered } => Some(format!("SliderEvent::HoverChanged {{ hovered: {hovered} }}")),
-        SliderEvent::EnabledChanged { enabled } => {
-            Some(format!("SliderEvent::EnabledChanged {{ enabled: {enabled} }}"))
-        }
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }
 

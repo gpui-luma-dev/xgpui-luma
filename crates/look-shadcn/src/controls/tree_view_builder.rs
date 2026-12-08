@@ -248,20 +248,6 @@ where
         })
     }
 
-    /// Handle `TreeViewEvent::SelectionPolicyChanged` through the existing event stream.
-    pub fn on_selection_policy_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, &xgpui_luma::controls::tree_view::TreeViewSelectionPolicy, &mut gpui::Context<M>)
-        + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::tree_view::TreeViewEvent::SelectionPolicyChanged { policy } = event {
-                callback(owner, policy, cx);
-            }
-        })
-    }
-
     /// Handle `TreeViewEvent::ExpandedChanged` through the existing event stream.
     pub fn on_expanded_changed<M: 'static>(
         self,
@@ -314,6 +300,21 @@ where
         })
     }
 
+    /// Handle a right-click on an item: which one, and where in the window.
+    pub fn on_item_context_requested<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, &gpui::SharedString, gpui::Point<gpui::Pixels>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let xgpui_luma::controls::tree_view::TreeViewEvent::ItemContextRequested { item_id, position, .. } =
+                event
+            {
+                callback(owner, item_id, *position, cx);
+            }
+        })
+    }
+
     /// Handle `TreeViewEvent::FocusChanged` through the existing event stream.
     pub fn on_focus_changed<M: 'static>(
         self,
@@ -341,19 +342,6 @@ where
             } = event
             {
                 callback(owner, node_id, *index, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `TreeViewEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::tree_view::TreeViewEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

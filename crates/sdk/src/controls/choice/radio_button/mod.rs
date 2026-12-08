@@ -38,13 +38,23 @@ impl Default for RadioButtonData {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum RadioButtonEvent {
-    ValueChanged { selected: bool },
-    FocusChanged { focused: bool },
-    EnabledChanged { enabled: bool },
-    HoverChanged { hovered: bool },
+    ValueChanged {
+        selected: bool,
+    },
+    FocusChanged {
+        focused: bool,
+    },
+    HoverChanged {
+        hovered: bool,
+    },
+    /// The control went down (`pressed`) or up; `key` as in `ButtonEvent::PressedChanged`.
+    PressedChanged {
+        pressed: bool,
+        key: Option<SharedString>,
+    },
 }
 
 pub struct RadioButtonControl {
@@ -181,10 +191,10 @@ impl RadioButtonControl {
                 cx.notify();
             }
             ButtonEvent::FocusChanged { focused } => cx.emit(RadioButtonEvent::FocusChanged { focused: *focused }),
-            ButtonEvent::EnabledChanged { enabled } => cx.emit(RadioButtonEvent::EnabledChanged { enabled: *enabled }),
             ButtonEvent::HoverChanged { hovered } => cx.emit(RadioButtonEvent::HoverChanged { hovered: *hovered }),
-            // RadioButtonEvent has no press event.
-            ButtonEvent::PressedChanged { .. } => {}
+            ButtonEvent::PressedChanged { pressed, key } => {
+                cx.emit(RadioButtonEvent::PressedChanged { pressed: *pressed, key: key.clone() })
+            }
         }
     }
 }
@@ -269,19 +279,6 @@ impl RadioButtonBuilder {
         })
     }
 
-    /// Handle `RadioButtonEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::radio_button::RadioButtonEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
-            }
-        })
-    }
-
     /// Handle `RadioButtonEvent::HoverChanged` through the existing event stream.
     pub fn on_hover_changed<M: 'static>(
         self,
@@ -291,6 +288,19 @@ impl RadioButtonBuilder {
         self.on_event(cx, move |owner, event, cx| {
             if let crate::controls::radio_button::RadioButtonEvent::HoverChanged { hovered } = event {
                 callback(owner, *hovered, cx);
+            }
+        })
+    }
+
+    /// Handle presses: down or up, and the key (`None` for the mouse).
+    pub fn on_pressed_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &Option<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::radio_button::RadioButtonEvent::PressedChanged { pressed, key } = event {
+                callback(owner, *pressed, key, cx);
             }
         })
     }

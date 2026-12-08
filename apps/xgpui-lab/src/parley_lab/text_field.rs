@@ -50,7 +50,7 @@ const AUTOSCROLL_MAX_LINES: f32 = 6.0;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ParleyTextFieldEvent {
     /// The text changed; line breaks are `\n`.
-    Change {
+    ValueChanged {
         value: String,
     },
     /// Enter in a one-line field.
@@ -59,9 +59,6 @@ pub enum ParleyTextFieldEvent {
     },
     FocusChanged {
         focused: bool,
-    },
-    EnabledChanged {
-        enabled: bool,
     },
 }
 
@@ -392,7 +389,6 @@ impl ParleyTextField {
             self.hovered = false;
             self.dragging = false;
         }
-        cx.emit(ParleyTextFieldEvent::EnabledChanged { enabled });
         cx.notify();
     }
 
@@ -878,7 +874,7 @@ impl ParleyTextField {
         self.reveal_caret = true;
         if changed {
             self.recompute_invalid();
-            cx.emit(ParleyTextFieldEvent::Change { value: self.value() });
+            cx.emit(ParleyTextFieldEvent::ValueChanged { value: self.value() });
         }
         self.pause_caret_blink(cx);
         cx.notify();
@@ -933,7 +929,7 @@ impl ParleyTextField {
         self.geometry = None;
         self.reveal_caret = true;
         self.recompute_invalid();
-        cx.emit(ParleyTextFieldEvent::Change { value: self.value() });
+        cx.emit(ParleyTextFieldEvent::ValueChanged { value: self.value() });
         self.pause_caret_blink(cx);
         cx.notify();
     }

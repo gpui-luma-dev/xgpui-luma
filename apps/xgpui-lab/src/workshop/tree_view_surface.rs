@@ -171,8 +171,8 @@ impl SurfaceControl for TreeViewSurface {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.tree, move |side: &mut ControlSide, _, event: &TreeViewEvent<()>, cx| {
-            // Enabling is the page's own doing (Design disables input); scrolling reports are noise.
-            if matches!(event, TreeViewEvent::EnabledChanged { .. } | TreeViewEvent::ScrollChanged { .. }) {
+            // Scrolling reports are noise.
+            if matches!(event, TreeViewEvent::ScrollChanged { .. }) {
                 return;
             }
             let state = match event {

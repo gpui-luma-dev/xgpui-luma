@@ -10,7 +10,6 @@ pub enum PagerEvent {
     PageChanged { page: usize },
     PageSizeChanged { page_size: usize },
     PageSizeOpenChanged { open: bool },
-    EnabledChanged { enabled: bool },
 }
 
 pub struct PagerControl {
@@ -115,7 +114,6 @@ impl PagerControl {
         if !enabled {
             self.set_page_size_open(false, true, cx);
         }
-        cx.emit(PagerEvent::EnabledChanged { enabled });
         cx.notify();
     }
 
@@ -127,6 +125,10 @@ impl PagerControl {
         self.model.style = style;
         self.page_size_open = false;
         cx.notify();
+    }
+
+    pub(crate) fn has_info_text(&self) -> bool {
+        self.model.info_text.is_some()
     }
 
     pub fn set_info_text(&mut self, info_text: Option<impl Into<SharedString>>, cx: &mut Context<Self>) {

@@ -118,7 +118,7 @@ fn shader_fields_keep_sorted_stop_selection_and_switches_follow_edits() {
     cx.update(|_, cx| assert_eq!(offset.read(cx).value(), "0.820"));
     let radius =
         cx.update(|_, cx| page.read(cx).sliders.iter().find(|(id, _)| *id == Parameter::RadiusX).unwrap().1.clone());
-    radius.update(cx, |slider, cx| slider.set_thumb_position(slider.primary_thumb_id(), 0.5, cx));
+    radius.update(cx, |slider, cx| crate::lab_controls::move_thumb(slider, 0.5, cx));
     cx.run_until_parked();
     cx.update(|_, cx| {
         let page = page.read(cx);

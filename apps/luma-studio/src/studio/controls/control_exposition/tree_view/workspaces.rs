@@ -233,6 +233,7 @@ impl Workspaces {
                 };
                 format!("Ended: {} · {reason}", ids(node_ids))
             }
+            _ => "Other drag event".to_string(),
         }
     }
 

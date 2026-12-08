@@ -273,9 +273,7 @@ impl ThemedTreeViewTemplate {
         if node.enabled {
             row = row
                 .on_hover(move |event, window, cx| (handlers.hover)(event, window, cx))
-                .on_mouse_down(gpui::MouseButton::Left, move |event, window, cx| {
-                    (handlers.mouse_down)(event, window, cx)
-                })
+                .on_any_mouse_down(move |event, window, cx| (handlers.mouse_down)(event, window, cx))
                 .on_mouse_up(gpui::MouseButton::Left, move |event, window, cx| (handlers.mouse_up)(event, window, cx))
                 .on_click(move |event, window, cx| (handlers.click)(event, window, cx));
         }

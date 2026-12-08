@@ -7,8 +7,8 @@ use super::model::{ToolbarBuilder, ToolbarItem, ToolbarItemSource};
 use super::theme::ToolbarVariant;
 use crate::controls::button::ButtonEvent;
 use crate::controls::control_group::{
-    ControlGroupArrowPolicy, ControlGroupControl, ControlGroupFocusStrategy, ControlGroupFocusTarget,
-    ControlGroupLayout, ControlSelectionMode,
+    ControlGroupEvent, ControlGroupArrowPolicy, ControlGroupControl, ControlGroupFocusStrategy,
+    ControlGroupFocusTarget, ControlGroupLayout, ControlSelectionMode,
 };
 use crate::controls::popup_menu::PopupMenuEvent;
 use crate::controls::selector::SelectorEvent;
@@ -24,6 +24,8 @@ pub enum ToolbarValue {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum ToolbarEvent {
+    /// Focus entered or left the toolbar.
+    FocusChanged { focused: bool },
     /// Triggered when a button or toggle is clicked.
     Activate { item_id: SharedString },
     /// Triggered when a toggle, menu, selector, or text field value changes.
@@ -81,6 +83,13 @@ impl ToolbarControl {
             held_disabled: Vec::new(),
             _item_subscriptions: Vec::new(),
         };
+        // The group owns the toolbar's focus.
+        cx.subscribe(&toolbar.group, |_, _, event: &ControlGroupEvent, cx| {
+            if let ControlGroupEvent::FocusChanged { focused } = event {
+                cx.emit(ToolbarEvent::FocusChanged { focused: *focused });
+            }
+        })
+        .detach();
         toolbar.rewire_item_subscriptions(cx);
         toolbar.hold_sources(cx);
         toolbar

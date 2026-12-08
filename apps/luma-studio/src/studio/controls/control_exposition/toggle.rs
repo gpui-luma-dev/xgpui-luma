@@ -301,10 +301,7 @@ fn format_toggle_event(source: &str, event: &ToggleEvent) -> Option<String> {
         ToggleEvent::HoverChanged { hovered } => {
             Some(format!("ToggleEvent::HoverChanged - {source} (hovered: {hovered})"))
         }
-        ToggleEvent::EnabledChanged { enabled } => {
-            Some(format!("ToggleEvent::EnabledChanged - {source} (enabled: {enabled})"))
-        }
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }
 

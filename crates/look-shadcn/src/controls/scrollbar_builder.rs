@@ -58,10 +58,23 @@ impl Scrollbar {
     pub fn on_drag_ended<M: 'static>(
         self,
         cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let xgpui_luma::controls::scrollbar::ScrollbarEvent::DragEnded = event {
+                callback(owner, cx);
+            }
+        })
+    }
+
+    /// Handle a drag release, key step or wheel step settling on a value.
+    pub fn on_commit<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, f32, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::scrollbar::ScrollbarEvent::DragEnded { value } = event {
+            if let xgpui_luma::controls::scrollbar::ScrollbarEvent::Commit { value } = event {
                 callback(owner, *value, cx);
             }
         })
@@ -89,19 +102,6 @@ impl Scrollbar {
         self.on_event(cx, move |owner, event, cx| {
             if let xgpui_luma::controls::scrollbar::ScrollbarEvent::HoverChanged { hovered } = event {
                 callback(owner, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `ScrollbarEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::scrollbar::ScrollbarEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

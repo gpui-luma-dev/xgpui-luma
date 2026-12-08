@@ -143,3 +143,17 @@ pub(crate) fn choose(
         });
     });
 }
+
+/// Move a slider's thumb as a person would, for tests: the setter is silent, so report the change too.
+#[cfg(test)]
+pub(crate) fn move_thumb(
+    slider: &mut xgpui_luma::controls::slider::SliderControl,
+    position: f32,
+    cx: &mut gpui::Context<xgpui_luma::controls::slider::SliderControl>,
+) {
+    let thumb_id = slider.primary_thumb_id();
+    slider.set_thumb_position(thumb_id, position, cx);
+    if let Some(value) = slider.thumb_value(thumb_id) {
+        cx.emit(xgpui_luma::controls::slider::SliderEvent::ValueChanged { thumb_id, value });
+    }
+}

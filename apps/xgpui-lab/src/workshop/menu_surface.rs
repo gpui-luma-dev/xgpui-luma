@@ -311,10 +311,6 @@ impl SurfaceControl for ContextMenuSurface {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.menu, move |side: &mut ControlSide, _, event: &ContextMenuEvent, cx| {
-            // Enabling is the page's own doing (Design disables input), not something the person did.
-            if matches!(event, ContextMenuEvent::EnabledChanged { .. }) {
-                return;
-            }
             let state = match event {
                 ContextMenuEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
                 ContextMenuEvent::FocusChanged { focused } => Some(("focused", *focused)),
@@ -392,10 +388,6 @@ impl SurfaceControl for PopupMenuSurface {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.menu, move |side: &mut ControlSide, _, event: &PopupMenuEvent, cx| {
-            // Enabling is the page's own doing (Design disables input), not something the person did.
-            if matches!(event, PopupMenuEvent::EnabledChanged { .. }) {
-                return;
-            }
             let state = match event {
                 PopupMenuEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
                 PopupMenuEvent::FocusChanged { focused } => Some(("focused", *focused)),

@@ -61,11 +61,11 @@ pub trait ColorFieldEventExt: Sized {
     fn on_drag_ended<M: 'static>(
         self,
         cx: &mut Context<M>,
-        callback: impl Fn(&mut M, Hsv, &mut Context<M>) + 'static,
+        callback: impl Fn(&mut M, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ColorFieldEvent::DragEnded { hsv } = event {
-                callback(owner, *hsv, cx);
+            if let ColorFieldEvent::DragEnded = event {
+                callback(owner, cx);
             }
         })
     }
@@ -79,19 +79,6 @@ pub trait ColorFieldEventExt: Sized {
         self.on_event(cx, move |owner, event, cx| {
             if let ColorFieldEvent::HoverChanged { hovered } = event {
                 callback(owner, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle enablement changes.
-    fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &mut Context<M>,
-        callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let ColorFieldEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

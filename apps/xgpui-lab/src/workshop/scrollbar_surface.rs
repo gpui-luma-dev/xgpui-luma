@@ -129,14 +129,10 @@ impl SurfaceControl for ScrollbarSurface {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.scrollbar, move |side: &mut ControlSide, _, event: &ScrollbarEvent, cx| {
-            // Enabling is the page's own doing (Design disables input), not something the person did.
-            if matches!(event, ScrollbarEvent::EnabledChanged { .. }) {
-                return;
-            }
             let state = match event {
                 ScrollbarEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
                 ScrollbarEvent::DragStarted => Some(("pressed", true)),
-                ScrollbarEvent::DragEnded { .. } => Some(("pressed", false)),
+                ScrollbarEvent::DragEnded => Some(("pressed", false)),
                 _ => None,
             };
             on_event(side, SurfaceEvent { line: format!("{event:?}"), state }, cx);

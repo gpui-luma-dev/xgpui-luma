@@ -336,7 +336,7 @@ mod tests {
         let (pane, cx) = app.add_window_view(|_, cx| GridPane::new(crate::theme::default_look(), cx));
         cx.run_until_parked();
         let slider = cx.update(|_, cx| pane.read(cx).sliders[0].clone());
-        slider.update(cx, |slider, cx| slider.set_thumb_position(slider.primary_thumb_id(), 0.5, cx));
+        slider.update(cx, |slider, cx| crate::lab_controls::move_thumb(slider, 0.5, cx));
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(pane.read(cx).settings.grid.grid_dimensions, 51.));
         let toggle = cx.update(|_, cx| pane.read(cx).buttons[0].clone());

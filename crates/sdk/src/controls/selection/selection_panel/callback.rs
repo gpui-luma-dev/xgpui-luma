@@ -69,19 +69,6 @@ where
             }
         })
     }
-
-    /// Handle `SelectionPanelEvent::OpenChanged` through the existing event stream.
-    fn on_open_changed<M: 'static>(
-        self,
-        cx: &mut gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::selection_panel::SelectionPanelEvent::OpenChanged { open } = event {
-                callback(owner, *open, cx);
-            }
-        })
-    }
 }
 
 impl<T> SelectionPanelEventExt<T> for gpui::Entity<crate::controls::selection_panel::SelectionPanelControl<T>>

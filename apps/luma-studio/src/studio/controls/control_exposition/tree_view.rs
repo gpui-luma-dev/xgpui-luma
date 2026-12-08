@@ -265,7 +265,7 @@ fn format_tree_view_event(event: &TreeViewEvent<SharedString>) -> Option<String>
         TreeViewEvent::ItemHoverChanged { item_id: node_id, index, hovered } => Some(format!(
             "TreeViewEvent::ItemHoverChanged {{ item_id: {node_id:?}, index: {index}, hovered: {hovered} }}"
         )),
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }
 

@@ -195,10 +195,6 @@ impl SurfaceControl for SidebarSurface {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.sidebar, move |side: &mut ControlSide, _, event: &SidebarEvent, cx| {
-            // Enabling is the page's own doing (Design disables input), not something the person did.
-            if matches!(event, SidebarEvent::EnabledChanged { .. }) {
-                return;
-            }
             let state = match event {
                 SidebarEvent::HoverChanged { item_id: id } => Some(("hover", id.is_some())),
                 SidebarEvent::Activate { .. } => Some(("selected", true)),

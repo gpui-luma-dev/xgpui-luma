@@ -99,7 +99,6 @@ fn callbacks_relay_state_and_can_update_emitter() {
                 })
                 .on_focus_changed(cx, |owner, value, _| owner.log.push(format!("focus:{value}")))
                 .on_hover_changed(cx, |owner, value, _| owner.log.push(format!("hover:{value}")))
-                .on_enabled_changed(cx, |owner, value, _| owner.log.push(format!("enabled:{value}")))
                 .spawn(cx);
             Owner { control, log: vec![], _observer: None }
         })
@@ -114,7 +113,7 @@ fn callbacks_relay_state_and_can_update_emitter() {
     });
     app.update(|cx| activate(&control, cx));
     app.update(|cx| control.update(cx, |control, cx| control.set_enabled(false, cx)));
-    app.read(|cx| assert_eq!(owner.read(cx).log, ["focus:true", "hover:true", "change:true", "enabled:false"]));
+    app.read(|cx| assert_eq!(owner.read(cx).log, ["focus:true", "hover:true", "change:true"]));
 }
 
 #[test]

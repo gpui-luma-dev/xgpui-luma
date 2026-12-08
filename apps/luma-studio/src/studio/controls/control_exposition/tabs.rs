@@ -199,7 +199,8 @@ fn format_tabs_event(event: &TabsEvent) -> Option<String> {
         TabsEvent::Reactivate { item_id: tab_id, label } => {
             Some(format!("TabsEvent::Reactivate {{ item_id: \"{tab_id}\", label: \"{label}\" }}"))
         }
-        _ => None,
+        TabsEvent::ItemBoundsChanged { .. } => None,
+        other => Some(format!("{other:?}")),
     }
 }
 

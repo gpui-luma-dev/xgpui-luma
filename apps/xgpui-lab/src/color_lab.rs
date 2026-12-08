@@ -439,7 +439,7 @@ mod tests {
         });
         cx.update(|_, cx| source.select(2, cx));
         red.update(cx, |slider, cx| {
-            slider.set_thumb_position(slider.primary_thumb_id(), 0.9, cx);
+            crate::lab_controls::move_thumb(slider, 0.9, cx);
         });
         cx.update(|_, cx| preset.select(1, cx));
         cx.run_until_parked();

@@ -61,6 +61,7 @@ fn phases(events: &[TreeViewDragEvent]) -> Vec<&'static str> {
             TreeViewDragEvent::Dropped { .. } => "drop",
             TreeViewDragEvent::DropRejected { .. } => "reject",
             TreeViewDragEvent::DragEnded { .. } => "end",
+            _ => "other",
         })
         .collect()
 }

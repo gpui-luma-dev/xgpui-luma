@@ -12,7 +12,6 @@ pub enum SplitButtonEvent {
     Dismiss,
     FocusChanged { focused: bool },
     HoverChanged { hovered: bool },
-    EnabledChanged { enabled: bool },
 }
 
 /// A distinct retained control; one shared popup engine owns all input and focus.
@@ -45,7 +44,6 @@ impl SplitButton {
                 PopupMenuEvent::Dismiss => SplitButtonEvent::Dismiss,
                 PopupMenuEvent::FocusChanged { focused } => SplitButtonEvent::FocusChanged { focused: *focused },
                 PopupMenuEvent::HoverChanged { hovered } => SplitButtonEvent::HoverChanged { hovered: *hovered },
-                PopupMenuEvent::EnabledChanged { enabled } => SplitButtonEvent::EnabledChanged { enabled: *enabled },
             };
             cx.emit(event);
             cx.notify();

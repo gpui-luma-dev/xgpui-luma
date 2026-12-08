@@ -37,12 +37,32 @@ use super::text_selection::{self, TextSelectionEvent};
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum SearchSelectorEvent {
-    QueryChanged { query: SharedString },
-    Select { item_id: SharedString, label: SharedString },
-    Complete { item_id: SharedString, label: SharedString },
+    /// The pointer moved onto (`hovered`) or off the control.
+    HoverChanged {
+        hovered: bool,
+    },
+    QueryChanged {
+        query: SharedString,
+    },
+    /// The highlight in the open list moved; `None` when nothing is highlighted or the list closes.
+    ActiveItemChanged {
+        item_id: Option<SharedString>,
+    },
+    Select {
+        item_id: SharedString,
+        label: SharedString,
+    },
+    Complete {
+        item_id: SharedString,
+        label: SharedString,
+    },
     Clear,
-    FocusChanged { focused: bool },
-    OpenChanged { open: bool },
+    FocusChanged {
+        focused: bool,
+    },
+    OpenChanged {
+        open: bool,
+    },
     Dismiss,
 }
 
@@ -64,6 +84,7 @@ pub struct SearchSelectorControl {
     trigger_toggle_pending: bool,
     disclosure_transition: DisclosureMotion,
     _subscriptions: Vec<Subscription>,
+    reported_highlight: Option<SharedString>,
 }
 
 impl EventEmitter<SearchSelectorEvent> for SearchSelectorControl {}
@@ -107,6 +128,7 @@ impl SearchSelectorControl {
         popup_surface.set_scrolling_enabled(model.scrolling);
 
         let subscriptions = vec![
+            cx.observe_self(Self::report_highlight),
             cx.subscribe(&popup_search_textfield, |this, _, event: &crate::controls::textfield::TextFieldEvent, cx| {
                 if let Some(event) = text_selection::map_event(event) {
                     this.handle_popup_search_event(event, cx);
@@ -142,6 +164,7 @@ impl SearchSelectorControl {
             trigger_toggle_pending: false,
             disclosure_transition: DisclosureMotion::with_transition(0.0, motion_enabled, motion.disclosure.clone()),
             _subscriptions: subscriptions,
+            reported_highlight: None,
         }
     }
 
@@ -480,6 +503,7 @@ impl SearchSelectorControl {
 
     fn handle_trigger_hover(&mut self, hovered: &bool, _window: &mut Window, cx: &mut Context<Self>) {
         if self.interaction.handle_hover(*hovered) {
+            cx.emit(SearchSelectorEvent::HoverChanged { hovered: self.interaction.hovered() });
             cx.notify();
         }
     }
@@ -564,7 +588,11 @@ impl SearchSelectorControl {
         }
 
         self.model.enabled = enabled;
+        let was_hovered = self.interaction.hovered();
         self.interaction.set_enabled(enabled);
+        if was_hovered && !self.interaction.hovered() {
+            cx.emit(SearchSelectorEvent::HoverChanged { hovered: false });
+        }
         self.popup_search_textfield.update(cx, |textfield, cx| textfield.set_enabled(enabled, cx));
         if !enabled {
             let was_open = self.behavior.state.open;
@@ -642,6 +670,15 @@ impl SearchSelectorControl {
     ) {
         self.model.item_template = template;
         cx.notify();
+    }
+
+    /// The highlight moves from many places, all of which redraw, so it is reported from here.
+    fn report_highlight(&mut self, cx: &mut Context<Self>) {
+        let item_id = self.behavior.highlighted_id(&self.model.items);
+        if self.reported_highlight != item_id {
+            self.reported_highlight = item_id.clone();
+            cx.emit(SearchSelectorEvent::ActiveItemChanged { item_id });
+        }
     }
 
     fn sync_popup_highlight_visibility(&self, cx: &mut Context<Self>) {

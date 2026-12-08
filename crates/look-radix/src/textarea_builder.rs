@@ -57,6 +57,32 @@ impl TextArea {
         })
     }
 
+    /// Handle focus leaving after the user changed the value.
+    pub fn on_commit<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, &String, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let xgpui_luma::controls::textarea::TextAreaEvent::Commit { value } = event {
+                callback(owner, value, cx);
+            }
+        })
+    }
+
+    /// Handle the pointer moving onto or off the control.
+    pub fn on_hover_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let xgpui_luma::controls::textarea::TextAreaEvent::HoverChanged { hovered } = event {
+                callback(owner, *hovered, cx);
+            }
+        })
+    }
+
     /// Handle `TextAreaEvent::FocusChanged` through the existing event stream.
     pub fn on_focus_changed<M: 'static>(
         self,
@@ -66,19 +92,6 @@ impl TextArea {
         self.on_event(cx, move |owner, event, cx| {
             if let xgpui_luma::controls::textarea::TextAreaEvent::FocusChanged { focused } = event {
                 callback(owner, *focused, cx);
-            }
-        })
-    }
-
-    /// Handle `TextAreaEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::textarea::TextAreaEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

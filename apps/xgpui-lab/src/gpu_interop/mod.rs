@@ -949,7 +949,7 @@ mod tests {
         cx.update(|_, cx| assert!(boids.read(cx).settings.threaded));
         let speed = cx.update(|_, cx| boids.read(cx).sliders[0].clone());
         speed.update(cx, |slider, cx| {
-            slider.set_thumb_position(slider.primary_thumb_id(), 1., cx);
+            crate::lab_controls::move_thumb(slider, 1., cx);
         });
         cx.update(|_, cx| assert_eq!(boids.read(cx).settings.speed, 4.));
         let reset_speed = cx.update(|_, cx| boids.read(cx).buttons[6].clone());
@@ -964,14 +964,14 @@ mod tests {
         view.update(cx, |page, _| page.runtime = Some(runtime));
         let sliders = cx.update(|_, cx| view.read(cx).sliders.clone());
         sliders[0].update(cx, |slider, cx| {
-            slider.set_thumb_position(slider.primary_thumb_id(), 1., cx);
+            crate::lab_controls::move_thumb(slider, 1., cx);
         });
         let Command::Settings(settings) = received.try_recv().unwrap() else {
             panic!("radius setting")
         };
         assert_eq!(settings.radius, 40.);
         sliders[1].update(cx, |slider, cx| {
-            slider.set_thumb_position(slider.primary_thumb_id(), 0., cx);
+            crate::lab_controls::move_thumb(slider, 0., cx);
         });
         let Command::Settings(settings) = received.try_recv().unwrap() else {
             panic!("opacity setting")

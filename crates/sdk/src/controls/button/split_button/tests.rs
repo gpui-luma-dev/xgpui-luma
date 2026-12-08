@@ -180,15 +180,14 @@ fn builder_and_entity_callbacks_remain_ordered_and_allow_reentry() {
                     owner.control.update(cx, |split, cx| split.set_enabled(false, cx));
                 })
                 .on_activate(cx, |owner, _| owner.log.push("second"))
-                .spawn(cx)
-                .on_enabled_changed(cx, |owner, _, _| owner.log.push("disabled"));
+                .spawn(cx);
             Owner { control, log: Vec::new() }
         })
     });
     let control = app.read(|cx| owner.read(cx).control.clone());
     app.update(|cx| control.update(cx, |control, cx| control.activate(cx)));
     app.update(|cx| control.update(cx, |control, cx| control.activate(cx)));
-    app.read(|cx| assert_eq!(owner.read(cx).log, ["first", "second", "disabled"]));
+    app.read(|cx| assert_eq!(owner.read(cx).log, ["first", "second"]));
 }
 
 #[test]

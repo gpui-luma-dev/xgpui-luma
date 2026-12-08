@@ -767,7 +767,7 @@ mod tests {
         cx.update(|_, cx| next_point.select(1, cx));
         cx.run_until_parked();
         x_slider.update(cx, |slider, cx| {
-            slider.set_thumb_position(slider.primary_thumb_id(), 0.6, cx);
+            crate::lab_controls::move_thumb(slider, 0.6, cx);
         });
         cx.run_until_parked();
         cx.update(|_, cx| {

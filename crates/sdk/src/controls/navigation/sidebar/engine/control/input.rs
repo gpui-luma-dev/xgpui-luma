@@ -2,7 +2,8 @@ use crate::infra::focus_report::ReportsFocus as _;
 use std::rc::Rc;
 
 use gpui::{
-    Bounds, ClickEvent, Context, FocusHandle, FocusOutEvent, MouseDownEvent, MouseUpEvent, Pixels, SharedString, Window,
+    Bounds, ClickEvent, Context, FocusHandle, FocusOutEvent, KeyUpEvent, MouseButton, MouseDownEvent, MouseUpEvent,
+    Pixels, SharedString, Window,
 };
 
 use super::super::{
@@ -36,6 +37,7 @@ fn clone_row_handlers(handlers: &SidebarPanelTemplateHandlers) -> SidebarPanelTe
         // A struct update from Default constructs and drops seven unused Rc
         // containers, even though every row field above is supplied explicitly.
         rail_submenu_mouse_down_out: None,
+        rail_submenu_context: None,
         rail_submenu_item_hovers: Vec::new(),
         rail_submenu_item_clicks: Vec::new(),
         rail_submenu_bounds: None,
@@ -79,6 +81,7 @@ impl SidebarPanelEngine {
                     branch_count
                 })),
                 rail_submenu_mouse_down_out: None,
+                rail_submenu_context: None,
                 rail_submenu_item_hovers: Vec::new(),
                 rail_submenu_item_clicks: Vec::new(),
                 rail_submenu_bounds: None,
@@ -112,6 +115,10 @@ impl SidebarPanelEngine {
             })));
             let parent_node_id = rail_submenu.parent_node_id.clone();
             handlers.rail_submenu_mouse_down_out = Some(Rc::new(cx.listener(Self::handle_rail_submenu_mouse_down_out)));
+            let context_parent = parent_node_id.clone();
+            handlers.rail_submenu_context = Some(Rc::new(cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                this.request_rail_submenu_context(&context_parent, event.position, cx);
+            })));
             handlers.rail_submenu_item_hovers = (0..rail_submenu.items.len())
                 .map(|index| {
                     let parent_node_id = parent_node_id.clone();
@@ -216,14 +223,20 @@ impl SidebarPanelEngine {
     pub(super) fn handle_node_mouse_down(
         &mut self,
         node_id: SharedString,
-        _event: &MouseDownEvent,
+        event: &MouseDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.can_interact_with_default_node(&node_id) {
+        if event.button == MouseButton::Right && self.can_interact_with_default_node(&node_id) {
+            let position = event.position;
+            cx.emit(SidebarPanelEngineEvent::ItemContextRequested { node_id: node_id.clone(), position });
+        }
+        if event.button == MouseButton::Left && self.can_interact_with_default_node(&node_id) {
             if let Some(focus_handle) = self.row_focus_handles.get(&node_id) {
                 focus_handle.focus(window, cx);
             }
+            // The mouse takes over from a held key.
+            self.release_key(cx);
             self.set_pressed_node(Some(node_id), cx);
             cx.notify();
         }
@@ -280,11 +293,15 @@ impl SidebarPanelEngine {
     pub(super) fn handle_rail_node_mouse_down(
         &mut self,
         node_id: SharedString,
-        _event: &MouseDownEvent,
+        event: &MouseDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.can_interact_with_rail_node(&node_id) {
+        if event.button == MouseButton::Right && self.can_interact_with_rail_node(&node_id) {
+            let position = event.position;
+            cx.emit(SidebarPanelEngineEvent::ItemContextRequested { node_id: node_id.clone(), position });
+        }
+        if event.button == MouseButton::Left && self.can_interact_with_rail_node(&node_id) {
             if let Some(focus_handle) = self.rail_focus_handles.get(&node_id) {
                 focus_handle.focus(window, cx);
             }
@@ -351,6 +368,26 @@ impl SidebarPanelEngine {
         }
     }
 
+    /// The submenu does not scroll, so the highlighted row is the one under the pointer.
+    fn request_rail_submenu_context(
+        &mut self,
+        parent_node_id: &SharedString,
+        position: gpui::Point<gpui::Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(MenuPath::Root(index)) = self.rail_submenu_active_path else {
+            return;
+        };
+        let node_id = self
+            .find_top_level_main_node(parent_node_id)
+            .and_then(|parent| parent.children.iter().filter(|node| node.visible).nth(index))
+            .filter(|node| node.enabled)
+            .map(|node| node.id.clone());
+        if let Some(node_id) = node_id {
+            cx.emit(SidebarPanelEngineEvent::ItemContextRequested { node_id, position });
+        }
+    }
+
     pub(super) fn handle_rail_submenu_item_hover(
         &mut self,
         parent_node_id: SharedString,
@@ -414,10 +451,18 @@ impl SidebarPanelEngine {
             return;
         }
         if let Some(node_id) = self.pressed_node.take() {
-            cx.emit(SidebarPanelEngineEvent::ItemPressedChanged { node_id, pressed: false });
+            cx.emit(SidebarPanelEngineEvent::ItemPressedChanged {
+                node_id,
+                pressed: false,
+                key: self.key_held.clone(),
+            });
         }
         if let Some(node_id) = pressed_node {
-            cx.emit(SidebarPanelEngineEvent::ItemPressedChanged { node_id: node_id.clone(), pressed: true });
+            cx.emit(SidebarPanelEngineEvent::ItemPressedChanged {
+                node_id: node_id.clone(),
+                pressed: true,
+                key: self.key_held.clone(),
+            });
             self.pressed_node = Some(node_id);
         }
     }
@@ -491,7 +536,7 @@ impl SidebarPanelEngine {
             return;
         };
 
-        self.set_node_expanded(node_id, true, cx);
+        self.change_node_expanded(node_id, true, cx);
     }
 
     pub(super) fn handle_close_submenu(&mut self, _: &CloseSubmenu, window: &mut Window, cx: &mut Context<Self>) {
@@ -511,10 +556,28 @@ impl SidebarPanelEngine {
             return;
         };
 
-        self.set_node_expanded(node_id, false, cx);
+        self.change_node_expanded(node_id, false, cx);
     }
 
-    pub(super) fn handle_activate_control(&mut self, _: &ActivateControl, window: &mut Window, cx: &mut Context<Self>) {
+    /// Any key: the activating one is not known here.
+    pub(super) fn handle_key_up(&mut self, _: &KeyUpEvent, _: &mut Window, cx: &mut Context<Self>) {
+        self.release_key(cx);
+    }
+
+    fn release_key(&mut self, cx: &mut Context<Self>) {
+        if self.key_held.is_some() {
+            self.set_pressed_node(None, cx);
+            self.key_held = None;
+            cx.notify();
+        }
+    }
+
+    pub(super) fn handle_activate_control(
+        &mut self,
+        activate: &ActivateControl,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if !self.model.enabled {
             return;
         }
@@ -522,6 +585,12 @@ impl SidebarPanelEngine {
         let Some(node_id) = self.focused_target(window) else {
             return;
         };
+
+        // Nothing changes while the key repeats, or while the mouse already holds the row.
+        if self.pressed_node.as_ref() != Some(&node_id) && self.can_interact_with_default_node(&node_id) {
+            self.key_held = Some(activate.key.clone());
+            self.set_pressed_node(Some(node_id.clone()), cx);
+        }
 
         if self.model.collapsed {
             if self.find_top_level_main_node(&node_id).is_some_and(|node| !node.has_children()) {
@@ -564,6 +633,7 @@ impl SidebarPanelEngine {
                 &focus_handle,
                 window,
                 move |this, _: FocusOutEvent, window, cx| {
+                    this.release_key(cx);
                     if !this.any_focus_target_focused(window) && this.emit_focus_changed(false, cx) {
                         cx.notify();
                     }
@@ -771,6 +841,52 @@ pub(super) fn next_focus_target(
 }
 
 #[cfg(all(test, feature = "test-support"))]
+#[test]
+fn an_item_in_the_rail_submenu_reports_context_requests() {
+    let mut app = gpui::TestAppContext::single();
+    let (engine, cx) = app.add_window_view(|_, cx| {
+        SidebarPanelEngine::from_builder(
+            super::super::SidebarPanelEngineBuilder::new("rail-context")
+                .motion_enabled(false)
+                .collapsed(true)
+                .item(NavNode::new("branch").icon(lucide_svg_static::Icon::Search).child(NavNode::new("child"))),
+            cx,
+        )
+    });
+    let seen = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let _subscription = cx.update(|_, cx| {
+        let seen = seen.clone();
+        cx.subscribe(&engine, move |_, event: &SidebarPanelEngineEvent, _| {
+            if let SidebarPanelEngineEvent::ItemContextRequested { node_id, .. } = event {
+                seen.borrow_mut().push(node_id.to_string());
+            }
+        })
+    });
+    cx.run_until_parked();
+    // A real press on the rail button, wherever the template centers it.
+    for (x, y) in (0..1920).step_by(8).flat_map(|x| (0..400).step_by(8).map(move |y| (x, y))) {
+        if !seen.borrow().is_empty() {
+            break;
+        }
+        let position = gpui::point(gpui::px(x as f32), gpui::px(y as f32));
+        cx.simulate_event(MouseDownEvent { position, button: MouseButton::Right, ..Default::default() });
+    }
+    assert_eq!(std::mem::take(&mut *seen.borrow_mut()), ["branch"]);
+    cx.update(|window, app| {
+        let handlers = engine.update(app, |view, cx| {
+            view.set_open_rail_submenu("branch".into(), cx);
+            let model = view.render_model(window, cx);
+            view.template_handlers(&model, cx)
+        });
+        let context = handlers.rail_submenu_context.expect("an open submenu takes context requests");
+        let event = MouseDownEvent { button: MouseButton::Right, ..Default::default() };
+        context(&event, window, app);
+        (handlers.rail_submenu_item_hovers[0])(&true, window, app);
+        context(&event, window, app);
+    });
+    assert_eq!(*seen.borrow(), ["child"], "only once a row is under the pointer");
+}
+
 #[test]
 fn row_handlers_reuse_and_follow_projection_and_mode_changes() {
     let mut app = gpui::TestAppContext::single();

@@ -186,12 +186,9 @@ pub(super) fn format_slider_event(source: &str, event: &SliderEvent) -> Option<S
         SliderEvent::ValueChanged { value, .. } => Some(format!("SliderEvent::ValueChanged - {source} ({value:.3})")),
         SliderEvent::Commit { value, .. } => Some(format!("SliderEvent::Commit - {source} ({value:.3})")),
         SliderEvent::DragStarted { .. } => Some(format!("SliderEvent::DragStarted - {source}")),
-        SliderEvent::DragEnded { value, .. } => Some(format!("SliderEvent::DragEnded - {source} ({value:.3})")),
+        SliderEvent::DragEnded { .. } => Some(format!("SliderEvent::DragEnded - {source}")),
         SliderEvent::FocusChanged { focused } => Some(format!("SliderEvent::FocusChanged {{ focused: {focused} }}")),
         SliderEvent::HoverChanged { hovered } => Some(format!("SliderEvent::HoverChanged {{ hovered: {hovered} }}")),
-        SliderEvent::EnabledChanged { enabled } => {
-            Some(format!("SliderEvent::EnabledChanged {{ enabled: {enabled} }}"))
-        }
         _ => None,
     }
 }

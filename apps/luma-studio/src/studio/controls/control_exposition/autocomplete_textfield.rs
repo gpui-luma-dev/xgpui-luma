@@ -221,6 +221,6 @@ fn format_autocomplete_event(event: &AutocompleteEvent) -> String {
         AutocompleteEvent::FocusChanged { focused } => {
             format!("AutocompleteEvent::FocusChanged {{ focused: {focused} }}")
         }
-        _ => "AutocompleteEvent::(unknown)".to_string(),
+        other => format!("{other:?}"),
     }
 }

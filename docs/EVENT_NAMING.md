@@ -1,7 +1,8 @@
 # SDK event naming
 
-Conventions for the SDK's events and callbacks, and every rename needed to meet them. Names only: **no event
-fires at a different time**, except where two or three variants become one (marked below).
+Conventions for the SDK's events and callbacks, every rename needed to meet them, and the events added and
+removed with the renames. A rename alone does not change when an event fires; where behaviour changes, it is
+listed below.
 
 Status: applied on `refactor/event-names` (from `main` after #569).
 
@@ -19,6 +20,8 @@ Status: applied on `refactor/event-names` (from `main` after #569).
 | 8 | A part of a control is prefixed: `Item…`, `Handle…`, `Thumb…` | `ItemHoverChanged` |
 | 9 | A string id is `item_id`; a data row's own key is `item_key`; `key` alone is a keyboard key | |
 | 10 | On/off words stay as the control says them: `checked`, `on`, `selected` | |
+| 11 | A `set_*` method never reports the value it sets. Commands (`open`, `toggle`, `select_all`, paging) and the user do. A call that ends a hover, press or open popup (disabling, say) reports the end | |
+| 12 | A right-click is `ItemContextRequested` on an item and `ContextRequested` on a control, with the window position. It selects and moves nothing | |
 
 ## Renames
 
@@ -272,6 +275,7 @@ Variant names already follow the rules. Only the field changes, on every variant
 | Tree `NodeExpanded` + `NodeCollapsed` → `ExpandedChanged { expanded }` | one variant, read the flag |
 | `OverlayWindowEvent` `Opened` + `Dismissed` → `OpenChanged { open }` | the same |
 | `TooltipEvent` `Shown` + `Hidden` → `OpenChanged { open }` | the same |
+| Escape on an open combo box or autocomplete | closes the list and sends `Dismiss`, keeping the text; a second Escape clears it |
 
 ## Also renamed
 
@@ -283,26 +287,48 @@ Variant names already follow the rules. Only the field changes, on every variant
 - **Sidebar `HoverChanged`** keeps its shape (`item_id: Option`). It also reports the rail submenu opening, so
   splitting it into "left" and "entered" would not have been a rename.
 
-- `FocusChanged`, `HoverChanged`, `EnabledChanged`, `PressedChanged`, `OpenChanged`, `PageChanged`,
-  `SelectionChanged` where already named so.
+- `FocusChanged`, `HoverChanged`, `PressedChanged`, `OpenChanged`, `PageChanged`, `SelectionChanged` where
+  already named so.
 - `Select` on menus and search pickers, `Complete`, `Clear`, `Dismiss`, `Submit`.
 - `TableEvent::SelectedKeysChanged`: it matches the table's `row_key` and `set_selected_keys`.
 - `ThumbAdded`, `ThumbRemoved`, `ThumbSelected`, `RowDrag`, `DragDrop`, `ProjectionChanged`.
 - The press events' `key` (a keyboard key).
 - `SelectionEvent`, `TextSelectionEvent`, `SidebarPanelEngineEvent`: internal, not part of this.
 
-## Not part of this
+## Added
 
-Missing events (right-click, table row activation and so on), whether setters emit, removing
-`EnabledChanged`, and carrying input details on events.
+| Event | On |
+| --- | --- |
+| `Activate` | table (double-click, Enter) |
+| `ItemContextRequested` | list box, tree, table, tabs, sidebar, control group, radio group |
+| `ContextRequested` | slider (`thumb_id`, `value`) |
+| `ActiveItemChanged` | combo box, autocomplete, search selector (the highlight in the open list) |
+| `Commit` | text field and text area (focus leaves after an edit), scrollbar (a value settles) |
+| `PressedChanged { pressed, key }` | checkbox, toggle, switch, radio button; keyboard presses on accordion and sidebar |
+| `HoverChanged` | selector, search selector, combo box, autocomplete, popover button |
+| `ItemHoverChanged` | list box |
+| `FocusChanged` | toolbar, popover button |
+| `Dismiss` | popover button, overlay window |
 
-## Delivery
+`RadioGroupEvent::SelectionChanged` also carries `selected_ids`. Every named variant above has a callback, and
+so do the older variants that lacked one (sidebar focus, tab, group and radio item hover, text hover).
 
-All of it is breaking, so it should reach one release. Suggested pull requests into one epic branch:
+`ListBoxInput` gains `RequestContext` and `Hover`; `bind_row` sends both and takes the row's `on_hover`.
+`TooltipEvent`, `TreeViewDragEvent` and `PopoverButtonEvent` are `non_exhaustive`.
 
-1. `Click` → `Activate` (about 100 `ButtonEvent::Click` matches, the largest single change).
-2. Values, selection and query (`Change` splits three ways).
-3. Item identity and active item.
-4. Phases, hover, expand and open.
+## Removed
 
-No deprecated aliases: enum variants cannot have them, and half-renamed events are worse than one break.
+- `EnabledChanged` everywhere: only the application's own code caused it.
+- `SidebarEvent::PresentationChanged`, `SelectionPanelEvent::OpenChanged`,
+  `TreeViewEvent::SelectionPolicyChanged`: only a setter caused them.
+- The value on `DragEnded` (slider, scrollbar, color field): `Commit` carries it.
+
+## Decided against
+
+- Item bounds and panel sizes stay in the event stream.
+- The three resize payloads stay different (width, delta, sizes).
+- The list box keeps returning its events as well as emitting them.
+- The scroll container has no events.
+- `Activate` does not carry mouse button or modifiers, and Return and keypad Enter are one key.
+- Split view, resizable panels and pager have no control-level focus: the first and last have nothing
+  focusable, and resizable panels report their handles.

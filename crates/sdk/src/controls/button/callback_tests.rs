@@ -55,7 +55,6 @@ fn callbacks_receive_secondary_events_and_idempotent_setters_do_not_repeat() {
             let button = Button::new("states")
                 .on_focus_changed(cx, |owner: &mut Owner, value, _| owner.log.push(format!("focus:{value}")))
                 .on_hover_changed(cx, |owner, value, _| owner.log.push(format!("hover:{value}")))
-                .on_enabled_changed(cx, |owner, value, _| owner.log.push(format!("enabled:{value}")))
                 .spawn(cx);
             Owner { button, log: Vec::new(), _observer: None }
         })
@@ -69,9 +68,7 @@ fn callbacks_receive_secondary_events_and_idempotent_setters_do_not_repeat() {
     });
     app.update(|cx| button.update(cx, |button, cx| button.set_enabled(false, cx)));
     app.update(|cx| button.update(cx, |button, cx| button.set_enabled(false, cx)));
-    app.read(|cx| {
-        assert_eq!(owner.read(cx).log, ["focus:true", "hover:true", "enabled:false", "hover:false", "focus:false"])
-    });
+    app.read(|cx| assert_eq!(owner.read(cx).log, ["focus:true", "hover:true", "hover:false", "focus:false"]));
 }
 
 #[test]
@@ -85,7 +82,6 @@ fn callbacks_can_update_the_emitter_and_queue_followup_events() {
                     owner.button.update(cx, |button, cx| button.set_enabled(false, cx));
                     cx.notify();
                 })
-                .on_enabled_changed(cx, |owner, enabled, _| owner.log.push(format!("enabled:{enabled}")))
                 .spawn(cx);
             Owner { button, log: Vec::new(), _observer: None }
         })
@@ -93,7 +89,7 @@ fn callbacks_can_update_the_emitter_and_queue_followup_events() {
     let button = app.read(|cx| owner.read(cx).button.clone());
     app.update(|cx| activate(&button, cx));
     app.update(|cx| activate(&button, cx));
-    app.read(|cx| assert_eq!(owner.read(cx).log, ["click", "enabled:false"]));
+    app.read(|cx| assert_eq!(owner.read(cx).log, ["click"]));
 }
 
 #[test]
@@ -206,8 +202,7 @@ fn factory_buttons_retain_multiple_entity_callbacks_without_replacing_builder_ca
                 .spawn(cx)
                 .on_activate(cx, |owner, _| owner.log.push("entity".into()))
                 .on_focus_changed(cx, |owner, value, _| owner.log.push(format!("focus:{value}")))
-                .on_hover_changed(cx, |owner, value, _| owner.log.push(format!("hover:{value}")))
-                .on_enabled_changed(cx, |owner, value, _| owner.log.push(format!("enabled:{value}")));
+                .on_hover_changed(cx, |owner, value, _| owner.log.push(format!("hover:{value}")));
             Owner { button, log: Vec::new(), _observer: None }
         })
     });
@@ -224,7 +219,7 @@ fn factory_buttons_retain_multiple_entity_callbacks_without_replacing_builder_ca
         let log = &owner.read(cx).log;
         assert_eq!(log.iter().filter(|entry| entry.as_str() == "builder").count(), 1);
         assert_eq!(log.iter().filter(|entry| entry.as_str() == "entity").count(), 1);
-        for event in ["focus:true", "hover:true", "enabled:false", "focus:false", "hover:false"] {
+        for event in ["focus:true", "hover:true", "focus:false", "hover:false"] {
             assert!(log.iter().any(|entry| entry == event), "missing {event}");
         }
     });

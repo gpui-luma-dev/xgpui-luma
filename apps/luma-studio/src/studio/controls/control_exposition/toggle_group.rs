@@ -337,6 +337,7 @@ fn format_icon_group_event(event: &IconGroupEvent) -> Option<String> {
         IconGroupEvent::FocusChanged { focused } => {
             Some(format!("IconGroupEvent::FocusChanged {{ focused: {focused} }}"))
         }
-        _ => None,
+        IconGroupEvent::ItemBoundsChanged { .. } => None,
+        other => Some(format!("{other:?}")),
     }
 }

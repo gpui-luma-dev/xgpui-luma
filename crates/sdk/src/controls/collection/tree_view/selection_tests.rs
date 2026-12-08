@@ -222,7 +222,6 @@ fn runtime_policies_retain_single_deterministically_and_opt_in_to_following() {
     let (tree, cx) = setup(&mut app);
     click(cx, "c", Modifiers::default());
     click(cx, "a", Modifiers { platform: true, ..Default::default() });
-    let events = record(&tree, cx);
     tree.update(cx, |tree, cx| {
         let policy = TreeViewSelectionPolicy {
             mode: TreeViewSelectionMode::Single,
@@ -238,14 +237,6 @@ fn runtime_policies_retain_single_deterministically_and_opt_in_to_following() {
     click(cx, "b", Modifiers::default());
     selected(&tree, cx, &[]);
     cx.run_until_parked();
-    assert_eq!(
-        events
-            .borrow()
-            .iter()
-            .filter(|event| matches!(event, TreeViewEvent::SelectionPolicyChanged { .. }))
-            .count(),
-        1
-    );
     tree.update(cx, |tree, cx| {
         tree.set_selection_policy(TreeViewSelectionPolicy::new(TreeViewSelectionMode::Multiple), cx)
     });

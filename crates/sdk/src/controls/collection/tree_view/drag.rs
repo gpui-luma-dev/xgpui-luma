@@ -41,6 +41,7 @@ pub enum TreeDragEndReason {
 /// emitted only for changed commits, never for no-ops, rejection or cancellation.
 /// Downstream matches must allow additional lifecycle variants.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum TreeViewDragEvent {
     /// Committed transfer removal, delivered to the source before target add.
     ItemsRemoved {

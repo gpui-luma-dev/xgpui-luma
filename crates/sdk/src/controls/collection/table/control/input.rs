@@ -1,6 +1,8 @@
 use crate::infra::item_tracker::ItemChange;
 use crate::infra::focus_report::ReportsFocus as _;
-use gpui::{ClickEvent, Context, FocusOutEvent, MouseDownEvent, MouseUpEvent, ScrollEvent, TouchPhase, Window, px};
+use gpui::{
+    ClickEvent, Context, FocusOutEvent, MouseButton, MouseDownEvent, MouseUpEvent, ScrollEvent, TouchPhase, Window, px,
+};
 
 use super::selection::{TableDirection, next_enabled_index};
 use super::{TableControl, TableEvent, TableSelectionMode};
@@ -119,11 +121,15 @@ where
     pub(super) fn handle_item_mouse_down(
         &mut self,
         index: usize,
-        _event: &MouseDownEvent,
+        event: &MouseDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.can_use_item(index) {
+        if event.button == MouseButton::Right && self.can_use_item(index) {
+            let item_key = self.row_keys.get(index).cloned();
+            cx.emit(TableEvent::ItemContextRequested { index, item_key, position: event.position });
+        }
+        if event.button == MouseButton::Left && self.can_use_item(index) {
             let changes = self.rows_pointer.press(index);
             self.emit_row_changes(changes, cx);
             self.model.pointer_focus.apply(&self.focus_handle, window, cx);
@@ -149,6 +155,13 @@ where
         } else {
             self.set_active_index_internal(Some(index), None, cx);
         }
+        if event.click_count() == 2 {
+            self.emit_activate(index, cx);
+        }
+    }
+
+    fn emit_activate(&mut self, index: usize, cx: &mut Context<Self>) {
+        cx.emit(TableEvent::Activate { index, item_key: self.row_keys.get(index).cloned() });
     }
 
     pub(super) fn move_active(&mut self, direction: TableDirection, cx: &mut Context<Self>) {
@@ -208,13 +221,17 @@ where
 
     pub(super) fn handle_activate_control(
         &mut self,
-        _: &ActivateControl,
+        action: &ActivateControl,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.clear_pointer_interaction(cx);
         if let Some(index) = self.model.active_index {
             self.select_index(index, false, false, cx);
+            // Space only selects; Enter also activates.
+            if action.key.as_ref() == "enter" && self.can_use_item(index) {
+                self.emit_activate(index, cx);
+            }
         }
     }
 

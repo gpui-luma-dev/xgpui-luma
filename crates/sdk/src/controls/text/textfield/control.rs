@@ -42,14 +42,15 @@ pub enum TextFieldEvent {
     ValueChanged {
         value: String,
     },
+    /// Focus left and the user had changed the value. Enter reports `Submit` instead; leaving after that without further edits reports nothing.
+    Commit {
+        value: String,
+    },
     Submit {
         value: String,
     },
     FocusChanged {
         focused: bool,
-    },
-    EnabledChanged {
-        enabled: bool,
     },
     /// The pointer moved onto (`hovered`) or off the field.
     HoverChanged {
@@ -84,6 +85,8 @@ pub struct TextFieldControl {
     submit_count: usize,
     focus_count: usize,
     blur_count: usize,
+    /// The value as of focus arriving or the last submit, while focused.
+    value_to_commit: Option<String>,
     caret_visible: bool,
     caret_paused: bool,
     caret_epoch: usize,
@@ -116,6 +119,7 @@ impl TextFieldControl {
             submit_count: 0,
             focus_count: 0,
             blur_count: 0,
+            value_to_commit: None,
             caret_visible: false,
             caret_paused: false,
             caret_epoch: 0,
@@ -184,7 +188,6 @@ impl TextFieldControl {
             }
             self.mouse_selecting = false;
         }
-        cx.emit(TextFieldEvent::EnabledChanged { enabled });
         cx.notify();
     }
 
@@ -208,6 +211,9 @@ impl TextFieldControl {
         self.state.preferred_column = None;
         self.marked_range = None;
         self.recompute_invalid();
+        if self.value_to_commit.is_some() {
+            self.value_to_commit = Some(self.model.value.to_string());
+        }
         cx.notify();
     }
 
@@ -399,6 +405,7 @@ impl TextFieldControl {
             self.state.preferred_column = None;
             self.state.set_focus_visible(true);
             self.focus_count += 1;
+            self.value_to_commit = Some(self.model.value.to_string());
             cx.emit(TextFieldEvent::FocusChanged { focused: true });
             self.start_caret_blink(cx);
         } else {
@@ -408,6 +415,9 @@ impl TextFieldControl {
                 self.state.cursor = self.model.value.chars().count();
             }
             self.blur_count += 1;
+            if self.value_to_commit.take().is_some_and(|before| before != self.model.value.as_ref()) {
+                cx.emit(TextFieldEvent::Commit { value: self.model.value.to_string() });
+            }
             cx.emit(TextFieldEvent::FocusChanged { focused: false });
             self.stop_caret_blink(cx);
         }
@@ -642,6 +652,7 @@ impl TextFieldControl {
 
         if result.submitted {
             self.submit_count += 1;
+            self.value_to_commit = Some(self.model.value.to_string());
             cx.emit(TextFieldEvent::Submit { value: self.model.value.to_string() });
         }
 

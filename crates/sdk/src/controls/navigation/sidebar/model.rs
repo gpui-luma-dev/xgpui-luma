@@ -581,19 +581,6 @@ impl SidebarControlBuilder {
         self
     }
 
-    /// Handle `SidebarEvent::PresentationChanged` through the existing event stream.
-    pub fn on_presentation_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, &crate::controls::sidebar::SidebarPresentation, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarEvent::PresentationChanged { presentation } = event {
-                callback(owner, presentation, cx);
-            }
-        })
-    }
-
     /// Handle `SidebarEvent::Activate` through the existing event stream.
     pub fn on_activate<M: 'static>(
         self,
@@ -620,6 +607,45 @@ impl SidebarControlBuilder {
         })
     }
 
+    /// Handle item presses: which item, down or up, and the key (`None` for the mouse).
+    pub fn on_item_pressed_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, &gpui::SharedString, bool, &Option<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::sidebar::SidebarEvent::ItemPressedChanged { item_id, pressed, key } = event {
+                callback(owner, item_id, *pressed, key, cx);
+            }
+        })
+    }
+
+    /// Handle a right-click on an item: which one, and where in the window.
+    pub fn on_item_context_requested<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, &gpui::SharedString, gpui::Point<gpui::Pixels>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::sidebar::SidebarEvent::ItemContextRequested { item_id, position } = event {
+                callback(owner, item_id, *position, cx);
+            }
+        })
+    }
+
+    /// Handle keyboard focus entering or leaving the sidebar.
+    pub fn on_focus_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::sidebar::SidebarEvent::FocusChanged { focused } = event {
+                callback(owner, *focused, cx);
+            }
+        })
+    }
+
     /// Handle `SidebarEvent::HoverChanged` through the existing event stream.
     pub fn on_hover_changed<M: 'static>(
         self,
@@ -642,19 +668,6 @@ impl SidebarControlBuilder {
         self.on_event(cx, move |owner, event, cx| {
             if let crate::controls::sidebar::SidebarEvent::ExpandedChanged { item_id: id, expanded: open } = event {
                 callback(owner, id, *open, cx);
-            }
-        })
-    }
-
-    /// Handle `SidebarEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

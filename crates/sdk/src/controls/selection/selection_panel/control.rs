@@ -30,7 +30,6 @@ pub enum SelectionPanelEvent {
     Activate { source_index: usize, visible_index: usize, item_id: SharedString },
     ActiveItemChanged { visible_index: Option<usize> },
     FocusChanged { focused: bool },
-    OpenChanged { open: bool },
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -183,7 +182,6 @@ where
             if let Some(active_visible_index) = self.state.active_visible_index() {
                 self.popup_surface.ensure_item_visible(active_visible_index, cx);
             }
-            cx.emit(SelectionPanelEvent::ActiveItemChanged { visible_index: self.state.active_visible_index() });
             cx.notify();
         }
     }
@@ -193,7 +191,6 @@ where
             return;
         }
         self.model.open = open;
-        cx.emit(SelectionPanelEvent::OpenChanged { open });
         cx.notify();
     }
 

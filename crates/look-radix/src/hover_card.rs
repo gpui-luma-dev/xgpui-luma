@@ -196,7 +196,9 @@ impl HoverCardBuilder {
                         _ => {}
                     }),
                     cx.subscribe(&popup, |_, _, event: &PopoverButtonEvent, cx| {
-                        let PopoverButtonEvent::OpenChanged { open } = event;
+                        let PopoverButtonEvent::OpenChanged { open } = event else {
+                            return;
+                        };
                         cx.emit(HoverCardEvent::OpenChanged { open: *open });
                     }),
                 ];

@@ -451,12 +451,12 @@ fn format_slider_event(source: &str, event: &SliderEvent) -> Option<String> {
         SliderEvent::ValueChanged { value, .. } => Some(format!("SliderEvent::ValueChanged - {source} ({value:.0})")),
         SliderEvent::Commit { value, .. } => Some(format!("SliderEvent::Commit - {source} ({value:.0})")),
         SliderEvent::DragStarted { .. } => Some(format!("SliderEvent::DragStarted - {source}")),
-        SliderEvent::DragEnded { value, .. } => Some(format!("SliderEvent::DragEnded - {source} ({value:.0})")),
+        SliderEvent::DragEnded { .. } => Some(format!("SliderEvent::DragEnded - {source}")),
         SliderEvent::ThumbSelected { thumb_id } => {
             Some(format!("SliderEvent::ThumbSelected {{ thumb_id: {thumb_id:?} }}"))
         }
         SliderEvent::FocusChanged { focused } => Some(format!("SliderEvent::FocusChanged {{ focused: {focused} }}")),
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }
 

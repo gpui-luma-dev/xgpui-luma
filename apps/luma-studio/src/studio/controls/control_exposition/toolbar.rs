@@ -291,6 +291,6 @@ fn format_toolbar_event(event: &ToolbarEvent) -> Option<String> {
             };
             Some(format!("ToolbarEvent::ItemValueChanged {{ item_id: \"{id}\", value: {payload} }}"))
         }
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }

@@ -231,6 +231,6 @@ pub(crate) fn format_combobox_event(event: &ComboBoxEvent) -> String {
         ComboBoxEvent::OpenChanged { open } => format!("ComboBoxEvent::OpenChanged {{ open: {open} }}"),
         ComboBoxEvent::Dismiss => "ComboBoxEvent::Dismiss".to_string(),
         ComboBoxEvent::FocusChanged { focused } => format!("ComboBoxEvent::FocusChanged {{ focused: {focused} }}"),
-        _ => "ComboBoxEvent::(unknown)".to_string(),
+        other => format!("{other:?}"),
     }
 }

@@ -19,48 +19,36 @@ pub struct PagingTableControl<T: 'static> {
     pager: Entity<PagerControl>,
 }
 
+/// Show the table's page, size and selection count on its pager.
+fn follow_table<T: 'static>(list: &Entity<TableControl<T>>, pager: &Entity<PagerControl>, cx: &mut App) {
+    let list = list.read(cx);
+    let (selected, total) = (list.selected_indices().len(), list.items().len());
+    let page = list.page_size().map(|size| (size, list.page_count(), list.current_page()));
+    pager.update(cx, |pager, cx| {
+        if let Some((page_size, page_count, current_page)) = page {
+            pager.set_page_count(page_count, cx);
+            pager.set_page_size(page_size, cx);
+            pager.set_page(current_page, cx);
+        }
+        // A pager with no count line gets one at the first selection, and keeps it.
+        if selected > 0 || pager.has_info_text() {
+            pager.set_info_text(Some(selection_summary(selected, total)), cx);
+        }
+    });
+}
+
 impl<T: 'static> PagingTableControl<T> {
     pub fn new(list: Entity<TableControl<T>>, pager: Entity<PagerControl>, cx: &mut Context<Self>) -> Self {
         let pager_clone = pager.clone();
-        cx.subscribe(&list, move |_, list_control, event, cx| {
-            let list = list_control.read(cx);
-            match event {
-                TableEvent::SelectionChanged { selected_indices } => {
-                    let count = selected_indices.len();
-                    let total = list.items().len();
-                    pager_clone.update(cx, |pager, cx| pager.set_info_text(Some(selection_summary(count, total)), cx));
-                }
-                TableEvent::PageChanged { page } => {
-                    let page_size = list.page_size().unwrap_or(10);
-                    let page_count = list.page_count();
-                    pager_clone.update(cx, |pager, cx| {
-                        pager.set_page_count(page_count, cx);
-                        pager.set_page_size(page_size, cx);
-                        pager.set_page(*page, cx);
-                    });
-                }
-                TableEvent::PageSizeChanged { page_size } => {
-                    let current_page = list.current_page();
-                    let page_count = list.page_count();
-                    pager_clone.update(cx, |pager, cx| {
-                        pager.set_page_size(*page_size, cx);
-                        pager.set_page_count(page_count, cx);
-                        pager.set_page(current_page, cx);
-                    });
-                }
-                TableEvent::ActiveItemChanged { .. } => {}
-                _ => {}
-            }
-        })
-        .detach();
+        cx.observe(&list, move |_, list, cx| follow_table(&list, &pager_clone, cx)).detach();
 
         let list_clone = list.clone();
         cx.subscribe(&pager, move |_, _, event, cx| {
             list_clone.update(cx, |list_control, cx| {
                 if let PagerEvent::PageChanged { page } = event {
-                    list_control.set_page(*page, cx);
+                    list_control.change_page(*page, true, cx);
                 } else if let PagerEvent::PageSizeChanged { page_size } = event {
-                    list_control.set_page_size(*page_size, cx);
+                    list_control.change_page_size(*page_size, true, cx);
                 }
             });
         })
@@ -433,6 +421,32 @@ impl<T: 'static> PagingTableBuilder<T> {
         })
     }
 
+    /// Handle a right-click on a row: its index, and where in the window.
+    pub fn on_item_context_requested<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, usize, gpui::Point<gpui::Pixels>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::table::TableEvent::ItemContextRequested { index, position, .. } = event {
+                callback(owner, *index, *position, cx);
+            }
+        })
+    }
+
+    /// Handle a row being double-clicked or Enter pressed on it.
+    pub fn on_activate<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, usize, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::table::TableEvent::Activate { index, .. } = event {
+                callback(owner, *index, cx);
+            }
+        })
+    }
+
     /// Handle `TableEvent::FocusChanged` through the existing event stream.
     pub fn on_focus_changed<M: 'static>(
         self,
@@ -455,19 +469,6 @@ impl<T: 'static> PagingTableBuilder<T> {
         self.on_event(cx, move |owner, event, cx| {
             if let crate::controls::table::TableEvent::ItemHoverChanged { index, hovered } = event {
                 callback(owner, *index, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `TableEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::table::TableEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }
@@ -531,4 +532,43 @@ impl<T: 'static> PagingTableBuilder<T> {
 
 fn selection_summary(selected_count: usize, total_rows: usize) -> String {
     format!("{} of {} row(s) selected.", selected_count, total_rows)
+}
+
+#[cfg(test)]
+mod silent_setter_tests {
+    use std::sync::{Arc, Mutex};
+
+    use gpui::TestAppContext;
+
+    use super::*;
+    use crate::controls::pager::PagerBuilder;
+
+    /// A setter reports nothing, and the pager still follows the table; the pager's own picks are reported (#409).
+    #[test]
+    fn setting_the_page_is_silent_and_the_pager_follows() {
+        let app = TestAppContext::single();
+        let paging = app.update(|cx| {
+            let table = TableBuilder::new_typed("rows").items(0..30).paged(10);
+            PagingTableBuilder::new(table, PagerBuilder::new("rows-pager")).spawn(cx)
+        });
+        let (list, pager) = app.read(|cx| (paging.read(cx).list().clone(), paging.read(cx).pager().clone()));
+        let pages: Arc<Mutex<Vec<usize>>> = Arc::default();
+        let _subscription = app.update(|cx| {
+            let pages = pages.clone();
+            cx.subscribe(&list, move |_, event: &TableEvent, _| {
+                if let TableEvent::PageChanged { page } = event {
+                    pages.lock().unwrap().push(*page);
+                }
+            })
+        });
+
+        app.update(|cx| list.update(cx, |list, cx| list.set_page(2, cx)));
+        app.run_until_parked();
+        assert!(pages.lock().unwrap().is_empty(), "a setter reports nothing");
+        app.read(|cx| assert_eq!(pager.read(cx).current_page(), 2, "the pager follows"));
+
+        app.update(|cx| pager.update(cx, |_, cx| cx.emit(PagerEvent::PageChanged { page: 1 })));
+        app.run_until_parked();
+        assert_eq!(*pages.lock().unwrap(), [1], "a pick on the pager is reported");
+    }
 }

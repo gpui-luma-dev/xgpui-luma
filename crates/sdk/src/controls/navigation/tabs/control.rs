@@ -34,6 +34,12 @@ pub enum TabsEvent {
         label: SharedString,
         bounds: Option<Bounds<Pixels>>,
     },
+    /// The secondary button went down on a tab; `position` is in window coordinates.
+    ItemContextRequested {
+        item_id: SharedString,
+        label: SharedString,
+        position: gpui::Point<Pixels>,
+    },
     ItemBoundsChanged {
         item_id: SharedString,
         bounds: Bounds<Pixels>,
@@ -603,6 +609,12 @@ fn translate_group_event(
             };
             vec![TabsEvent::ActiveItemChanged { item_id: tab_id, label }]
         }
+        ControlGroupEvent::ItemContextRequested { item_id, position } => match item_event_payload(items, item_id) {
+            Some((tab_id, label)) => {
+                vec![TabsEvent::ItemContextRequested { item_id: tab_id, label, position: *position }]
+            }
+            None => Vec::new(),
+        },
         ControlGroupEvent::ItemHoverChanged { item_id, hovered } => match item_event_payload(items, item_id) {
             Some((tab_id, _)) => vec![TabsEvent::ItemHoverChanged { item_id: tab_id, hovered: *hovered }],
             None => Vec::new(),

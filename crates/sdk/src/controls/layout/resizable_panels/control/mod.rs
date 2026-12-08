@@ -62,9 +62,6 @@ pub enum ResizablePanelsEvent {
         handle_index: usize,
         hovered: bool,
     },
-    EnabledChanged {
-        enabled: bool,
-    },
 }
 pub struct ResizablePanels {
     model: ResizablePanelsModel,
@@ -212,7 +209,6 @@ impl ResizablePanels {
             }
             self.clear_all_restore_state(cx);
         }
-        cx.emit(ResizablePanelsEvent::EnabledChanged { enabled });
         cx.notify();
     }
 

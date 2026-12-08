@@ -85,7 +85,7 @@ fn drags_preview_releases_apply_and_presets_move_the_sliders() {
         lab.slider_event(0, &SliderEvent::ValueChanged { thumb_id, value: 650. }, cx);
         let controls = lab.controls.as_ref().unwrap();
         assert!(controls.font.variations.is_preview(), "a drag previews");
-        lab.slider_event(0, &SliderEvent::DragEnded { thumb_id, value: 660. }, cx);
+        lab.slider_event(0, &SliderEvent::Commit { thumb_id, value: 660. }, cx);
         let controls = lab.controls.as_ref().unwrap();
         assert_eq!(controls.values[0], 660.);
         assert!(!controls.font.variations.is_preview(), "releasing applies the exact value");

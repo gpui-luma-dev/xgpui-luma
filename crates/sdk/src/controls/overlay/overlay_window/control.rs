@@ -100,6 +100,7 @@ impl OverlayWindowControl {
         self.pending_focus_restore = self.restore_focus.is_some();
         self.dragging = None;
         cx.emit(OverlayWindowEvent::OpenChanged { open: false });
+        cx.emit(OverlayWindowEvent::Dismiss);
         cx.notify();
     }
 

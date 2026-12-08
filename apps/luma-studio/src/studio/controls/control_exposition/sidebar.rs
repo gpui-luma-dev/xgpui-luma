@@ -234,18 +234,10 @@ impl SidebarControlExposition {
         });
         sidebar_control.clone().on_event(cx, {
             let event_stream = event_stream.downgrade();
-            let left_pane = left_pane.downgrade();
             move |_, event: &SidebarEvent, cx| {
                 let Some(event_stream) = event_stream.upgrade() else {
                     return;
                 };
-                let Some(left_pane) = left_pane.upgrade() else {
-                    return;
-                };
-                if let SidebarEvent::PresentationChanged { presentation } = event {
-                    control_open_cell.set(*presentation == SidebarPresentation::Expanded);
-                    left_pane.update(cx, |_, cx| cx.notify());
-                }
                 if let Some(line) = format_sidebar_control_event(event) {
                     event_stream.update(cx, |stream, cx| stream.append_line(&line, cx));
                 }
@@ -253,6 +245,7 @@ impl SidebarControlExposition {
         });
         sidebar_toggle.clone().on_activate(cx, {
             let sidebar_control = sidebar_control.downgrade();
+            let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(sidebar_control) = sidebar_control.upgrade() else {
                     return;
@@ -265,7 +258,12 @@ impl SidebarControlExposition {
                         SidebarPresentation::Expanded
                     };
                     sidebar.set_presentation(presentation, cx);
+                    // A setter is silent: note the new state here.
+                    control_open_cell.set(presentation == SidebarPresentation::Expanded);
                 });
+                if let Some(left_pane) = left_pane.upgrade() {
+                    left_pane.update(cx, |_, cx| cx.notify());
+                }
             }
         });
         user_menu.clone().on_event(cx, {
@@ -523,9 +521,6 @@ fn format_user_menu_event(event: &PopupMenuEvent) -> String {
         PopupMenuEvent::HoverChanged { hovered } => {
             format!("PopupMenuEvent::HoverChanged {{ hovered: {hovered} }}")
         }
-        PopupMenuEvent::EnabledChanged { enabled } => {
-            format!("PopupMenuEvent::EnabledChanged {{ enabled: {enabled} }}")
-        }
         _ => "PopupMenuEvent::(unknown)".to_string(),
     }
 }
@@ -546,9 +541,6 @@ fn property_leaf_menu_item(
 fn format_sidebar_control_event(event: &SidebarEvent) -> Option<String> {
     match event {
         SidebarEvent::DragDrop(event) => Some(format!("SidebarEvent::DragDrop {event:?}")),
-        SidebarEvent::PresentationChanged { presentation } => {
-            Some(format!("SidebarEvent::PresentationChanged {{ presentation: {presentation:?} }}"))
-        }
         SidebarEvent::Activate { item_id: id } => Some(format!("SidebarEvent::Activate {{ item_id: \"{id}\" }}")),
         SidebarEvent::ActiveItemChanged { item_id: id } => {
             Some(format!("SidebarEvent::ActiveItemChanged {{ item_id: \"{id}\" }}"))
@@ -560,9 +552,6 @@ fn format_sidebar_control_event(event: &SidebarEvent) -> Option<String> {
         SidebarEvent::ExpandedChanged { item_id: id, expanded: open } => {
             Some(format!("SidebarEvent::ExpandedChanged {{ item_id: \"{id}\", open: {open} }}"))
         }
-        SidebarEvent::EnabledChanged { enabled } => {
-            Some(format!("SidebarEvent::EnabledChanged {{ enabled: {enabled} }}"))
-        }
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }

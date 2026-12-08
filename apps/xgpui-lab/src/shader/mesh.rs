@@ -489,7 +489,7 @@ mod tests {
             assert_eq!(x, format!("{:.3}", page.editor.value(Control::HermiteX)), "the numbers show it");
             page.channels[1].slider.clone()
         });
-        green.update(cx, |slider, cx| slider.set_thumb_position(slider.primary_thumb_id(), 0.5, cx));
+        green.update(cx, |slider, cx| crate::lab_controls::move_thumb(slider, 0.5, cx));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let editor = &page.read(cx).editor;

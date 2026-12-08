@@ -643,7 +643,7 @@ mod tests {
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(input.read(cx).value(), "0.125"));
         let slider = cx.update(|_, cx| page.read(cx).channels[1].slider.clone());
-        slider.update(cx, |slider, cx| slider.set_thumb_position(slider.primary_thumb_id(), 0.7, cx));
+        slider.update(cx, |slider, cx| crate::lab_controls::move_thumb(slider, 0.7, cx));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let page = page.read(cx);
@@ -729,7 +729,7 @@ mod tests {
         cx.run_until_parked();
         assert!(cx.debug_bounds("color-space-sRGB-disabled").is_some());
         let saturation = cx.update(|_, cx| page.read(cx).saturation.clone());
-        saturation.update(cx, |slider, cx| slider.set_thumb_position(slider.primary_thumb_id(), 0.62, cx));
+        saturation.update(cx, |slider, cx| crate::lab_controls::move_thumb(slider, 0.62, cx));
         cx.run_until_parked();
         let bounds = cx.debug_bounds("interactive-spaces-field-bounds").unwrap();
         cx.simulate_click(
@@ -751,7 +751,7 @@ mod tests {
                 assert!((painted - selected).abs() < 1e-5);
             }
         });
-        saturation.update(cx, |slider, cx| slider.set_thumb_position(slider.primary_thumb_id(), 0., cx));
+        saturation.update(cx, |slider, cx| crate::lab_controls::move_thumb(slider, 0., cx));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let page = page.read(cx);

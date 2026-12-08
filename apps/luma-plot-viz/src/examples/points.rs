@@ -52,7 +52,7 @@ impl PointExamples {
                 ))
                 .spawn(cx);
             selector.clone().on_event(cx, |this, event: &RadioGroupEvent, cx| {
-                if let RadioGroupEvent::SelectionChanged { item_id: Some(value) } = event {
+                if let RadioGroupEvent::SelectionChanged { item_id: Some(value), .. } = event {
                     this.visibility = theme::points::visibility(value.as_ref());
                     cx.notify();
                 }
@@ -71,7 +71,7 @@ impl PointExamples {
                 ))
                 .spawn(cx);
             motion_selector.clone().on_event(cx, |this, event: &RadioGroupEvent, cx| {
-                if let RadioGroupEvent::SelectionChanged { item_id: Some(value) } = event {
+                if let RadioGroupEvent::SelectionChanged { item_id: Some(value), .. } = event {
                     this.motion = theme::points::motion(value.as_ref());
                     cx.notify();
                 }
@@ -90,7 +90,7 @@ impl PointExamples {
                 ))
                 .spawn(cx);
             placement_selector.clone().on_event(cx, |this, event: &RadioGroupEvent, cx| {
-                if let RadioGroupEvent::SelectionChanged { item_id: Some(value) } = event {
+                if let RadioGroupEvent::SelectionChanged { item_id: Some(value), .. } = event {
                     this.placement = theme::points::placement(value.as_ref());
                     cx.notify();
                 }

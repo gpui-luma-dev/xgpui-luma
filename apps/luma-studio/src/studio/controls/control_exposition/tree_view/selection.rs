@@ -112,10 +112,6 @@ impl Selection {
                         Some(format!("Active: {}", node_id.as_deref().unwrap_or("none")))
                     }
                     TreeViewEvent::Activate { item_id: node_id, .. } => Some(format!("Activated: {node_id}")),
-                    TreeViewEvent::SelectionPolicyChanged { policy } => Some(format!(
-                        "Policy: {:?}; unselect {}; follow {}",
-                        policy.mode, policy.toggle_off, policy.selection_follows_active
-                    )),
                     _ => None,
                 };
                 if let Some(line) = line {

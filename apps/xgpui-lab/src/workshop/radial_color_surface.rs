@@ -598,10 +598,6 @@ impl<K: RadialColor> SurfaceControl for RadialColorSurface<K> {
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         let mut subscriptions = self.live.iter().map(|live| {
             cx.subscribe(&live.slider, move |side: &mut ControlSide, _, event: &SliderEvent, cx| {
-                // Enabling is the page's own doing (Design disables input), not something the person did.
-                if matches!(event, SliderEvent::EnabledChanged { .. }) {
-                    return;
-                }
                 let state = match event {
                     SliderEvent::FocusChanged { focused } => Some(("focused", *focused)),
                     SliderEvent::HoverChanged { hovered } => Some(("hover", *hovered)),

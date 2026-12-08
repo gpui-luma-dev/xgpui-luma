@@ -361,6 +361,19 @@ impl AccordionBuilder {
         })
     }
 
+    /// Handle item presses: which item, down or up, and the key (`None` for the mouse).
+    pub fn on_item_pressed_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, &gpui::SharedString, bool, &Option<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::accordion::AccordionEvent::ItemPressedChanged { item_id, pressed, key } = event {
+                callback(owner, item_id, *pressed, key, cx);
+            }
+        })
+    }
+
     /// Handle `AccordionEvent::ItemHoverChanged` through the existing event stream.
     pub fn on_item_hover_changed<M: 'static>(
         self,
@@ -370,19 +383,6 @@ impl AccordionBuilder {
         self.on_event(cx, move |owner, event, cx| {
             if let crate::controls::accordion::AccordionEvent::ItemHoverChanged { item_id, hovered } = event {
                 callback(owner, item_id, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `AccordionEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::accordion::AccordionEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

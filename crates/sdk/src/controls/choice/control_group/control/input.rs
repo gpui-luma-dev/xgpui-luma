@@ -1,8 +1,8 @@
 use crate::infra::item_tracker::ItemChange;
 use crate::infra::focus_report::ReportsFocus as _;
 use gpui::{
-    App, Bounds, ClickEvent, Context, FocusOutEvent, KeyUpEvent, Modifiers, MouseDownEvent, MouseUpEvent, Pixels,
-    SharedString, Window,
+    App, Bounds, ClickEvent, Context, FocusOutEvent, KeyUpEvent, Modifiers, MouseButton, MouseDownEvent, MouseUpEvent,
+    Pixels, SharedString, Window,
 };
 
 use super::super::model::{
@@ -317,11 +317,15 @@ where
     pub(super) fn handle_item_mouse_down(
         &mut self,
         index: usize,
-        _event: &MouseDownEvent,
+        event: &MouseDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.can_use_item(index) {
+        if event.button == MouseButton::Right && self.can_use_item(index) {
+            let item_id = self.model.items[index].id().clone();
+            cx.emit(ControlGroupEvent::ItemContextRequested { item_id, position: event.position });
+        }
+        if event.button == MouseButton::Left && self.can_use_item(index) {
             // The mouse takes over from a held key.
             self.release_key(cx);
             let changes = self.items_pointer.press(self.model.items[index].id().clone());

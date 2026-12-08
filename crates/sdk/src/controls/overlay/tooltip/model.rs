@@ -27,6 +27,7 @@ pub enum TooltipDismissal {
 
 /// Observable presentation lifecycle, independent of the owner's input events.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TooltipEvent {
     OpenChanged { open: bool },
 }

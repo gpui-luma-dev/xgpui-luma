@@ -59,7 +59,7 @@ impl PlotVizApp {
         .visibility(ScrollbarVisibility::AutoHide)
         .auto_hide_activate(ScrollbarAutoHideActivate::HoverOrMove);
         mode_selector.clone().on_event(cx, |this, event: &RadioGroupEvent, cx| {
-            if let RadioGroupEvent::SelectionChanged { item_id: Some(value) } = event {
+            if let RadioGroupEvent::SelectionChanged { item_id: Some(value), .. } = event {
                 this.set_mode(theme::mode_for_id(value.as_ref()), cx);
             }
         });
@@ -240,8 +240,9 @@ mod tests {
         });
         for (id, expected) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
             host.update(cx, |app, cx| {
-                app.mode_selector
-                    .update(cx, |_, cx| cx.emit(RadioGroupEvent::SelectionChanged { item_id: Some(id.into()) }));
+                app.mode_selector.update(cx, |_, cx| {
+                    cx.emit(RadioGroupEvent::SelectionChanged { item_id: Some(id.into()), selected_ids: Vec::new() })
+                });
             });
             host.read_with(cx, |app, cx| {
                 assert_eq!(app.look.mode(), expected);

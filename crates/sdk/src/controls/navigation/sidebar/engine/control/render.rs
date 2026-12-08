@@ -234,6 +234,7 @@ impl Render for SidebarPanelEngine {
             .on_action(cx.listener(Self::handle_open_submenu))
             .on_action(cx.listener(Self::handle_close_submenu))
             .on_action(cx.listener(Self::handle_activate_control))
+            .on_key_up(cx.listener(Self::handle_key_up))
             .child(self.model.template.render(model, &self.main_scroll, handlers, window, cx))
             .into_any_element();
         self.drop_layout.configure_transition(&self.model.motion.profile().drop_layout);

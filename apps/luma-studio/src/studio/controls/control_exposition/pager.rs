@@ -490,7 +490,6 @@ fn format_pager_event(event: &PagerEvent) -> Option<String> {
             Some(format!("PagerEvent::PageSizeChanged {{ page_size: {page_size} }}"))
         }
         PagerEvent::PageSizeOpenChanged { open } => Some(format!("PagerEvent::PageSizeOpenChanged {{ open: {open} }}")),
-        PagerEvent::EnabledChanged { enabled } => Some(format!("PagerEvent::EnabledChanged {{ enabled: {enabled} }}")),
         _ => None,
     }
 }

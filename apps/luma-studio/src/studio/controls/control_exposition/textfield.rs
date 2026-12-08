@@ -213,9 +213,6 @@ fn format_textfield_event(event: &TextFieldEvent) -> String {
         TextFieldEvent::FocusChanged { focused } => {
             format!("TextFieldEvent::FocusChanged {{ focused: {focused} }}")
         }
-        TextFieldEvent::EnabledChanged { enabled } => {
-            format!("TextFieldEvent::EnabledChanged {{ enabled: {enabled} }}")
-        }
-        _ => "TextFieldEvent::(unknown)".to_string(),
+        other => format!("{other:?}"),
     }
 }

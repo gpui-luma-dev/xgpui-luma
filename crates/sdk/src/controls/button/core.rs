@@ -21,9 +21,6 @@ pub enum CommandEvent {
     FocusChanged {
         focused: bool,
     },
-    EnabledChanged {
-        enabled: bool,
-    },
     HoverChanged {
         hovered: bool,
     },
@@ -70,9 +67,6 @@ impl CommandCore {
         self.interaction.set_enabled(enabled);
 
         let mut changed = old_enabled != enabled;
-        if changed {
-            cx.emit(CommandEvent::EnabledChanged { enabled });
-        }
 
         if old_hovered != self.interaction.hovered() {
             changed = true;

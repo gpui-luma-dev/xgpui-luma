@@ -198,8 +198,7 @@ fn format_switch_event(event: &SwitchEvent) -> String {
     match event {
         SwitchEvent::ValueChanged { on } => format!("SwitchEvent::ValueChanged {{ on: {on} }}"),
         SwitchEvent::FocusChanged { focused } => format!("SwitchEvent::FocusChanged {{ focused: {focused} }}"),
-        SwitchEvent::EnabledChanged { enabled } => format!("SwitchEvent::EnabledChanged {{ enabled: {enabled} }}"),
         SwitchEvent::HoverChanged { hovered } => format!("SwitchEvent::HoverChanged {{ hovered: {hovered} }}"),
-        _ => "SwitchEvent::(unknown)".to_string(),
+        other => format!("{other:?}"),
     }
 }

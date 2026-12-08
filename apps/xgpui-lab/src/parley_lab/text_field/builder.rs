@@ -277,7 +277,7 @@ impl ParleyTextFieldBuilder {
         callback: impl Fn(&mut M, &String, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ParleyTextFieldEvent::Change { value } = event {
+            if let ParleyTextFieldEvent::ValueChanged { value } = event {
                 callback(owner, value, cx);
             }
         })
@@ -303,18 +303,6 @@ impl ParleyTextFieldBuilder {
         self.on_event(cx, move |owner, event, cx| {
             if let ParleyTextFieldEvent::FocusChanged { focused } = event {
                 callback(owner, *focused, cx);
-            }
-        })
-    }
-
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &Context<M>,
-        callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let ParleyTextFieldEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

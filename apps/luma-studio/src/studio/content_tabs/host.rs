@@ -96,7 +96,9 @@ impl ContentPaneHost {
             _ => {}
         });
         picker_for_sub.clone().on_event(cx, |host, event: &PopoverButtonEvent, cx| {
-            let PopoverButtonEvent::OpenChanged { open } = event;
+            let PopoverButtonEvent::OpenChanged { open } = event else {
+                return;
+            };
             host.tabs.update(cx, |tabs, cx| {
                 tabs.set_item_disclosure_open("controls", *open, cx);
             });

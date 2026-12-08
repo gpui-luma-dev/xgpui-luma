@@ -36,6 +36,19 @@ pub trait ToolbarEventExt: Sized {
             }
         })
     }
+
+    /// Handle focus entering or leaving the toolbar.
+    fn on_focus_changed<M: 'static>(
+        self,
+        cx: &mut gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::toolbar::ToolbarEvent::FocusChanged { focused } = event {
+                callback(owner, *focused, cx);
+            }
+        })
+    }
 }
 
 impl ToolbarEventExt for gpui::Entity<crate::controls::toolbar::ToolbarControl> {
