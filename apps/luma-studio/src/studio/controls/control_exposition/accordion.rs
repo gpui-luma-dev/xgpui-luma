@@ -172,7 +172,7 @@ impl AccordionControlExposition {
                 let Some(interactive) = interactive.upgrade() else {
                     return;
                 };
-                if matches!(event, TextFieldEvent::Change { .. }) {
+                if matches!(event, TextFieldEvent::ValueChanged { .. }) {
                     interactive.update(cx, |_, cx| cx.notify());
                 }
             }
@@ -214,8 +214,8 @@ fn format_accordion_event(event: &AccordionEvent) -> Option<String> {
         AccordionEvent::ExpandedChanged { item_id, expanded } => {
             Some(format!("AccordionEvent::ExpandedChanged {{ item_id: \"{item_id}\", expanded: {expanded} }}"))
         }
-        AccordionEvent::ItemFocused { item_id } => {
-            Some(format!("AccordionEvent::ItemFocused {{ item_id: \"{item_id}\" }}"))
+        AccordionEvent::ActiveItemChanged { item_id } => {
+            Some(format!("AccordionEvent::ActiveItemChanged {{ item_id: \"{item_id}\" }}"))
         }
         AccordionEvent::FocusChanged { focused } => {
             Some(format!("AccordionEvent::FocusChanged {{ focused: {focused} }}"))
@@ -223,10 +223,7 @@ fn format_accordion_event(event: &AccordionEvent) -> Option<String> {
         AccordionEvent::ItemHoverChanged { item_id, hovered } => {
             Some(format!("AccordionEvent::ItemHoverChanged {{ item_id: \"{item_id}\", hovered: {hovered} }}"))
         }
-        AccordionEvent::EnabledChanged { enabled } => {
-            Some(format!("AccordionEvent::EnabledChanged {{ enabled: {enabled} }}"))
-        }
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }
 

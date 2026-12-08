@@ -156,12 +156,8 @@ impl SurfaceControl for TextFieldSurface {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.field, move |side: &mut ControlSide, field, event: &TextFieldEvent, cx| {
-            // Enabling is the page's own doing (Design disables input), not something the person did.
-            if matches!(event, TextFieldEvent::EnabledChanged { .. }) {
-                return;
-            }
             let state = match event {
-                TextFieldEvent::Change { .. } => Some(("invalid", field.read(cx).state().invalid)),
+                TextFieldEvent::ValueChanged { .. } => Some(("invalid", field.read(cx).state().invalid)),
                 TextFieldEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 TextFieldEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
                 _ => None,

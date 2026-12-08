@@ -13,12 +13,11 @@ use crate::motion::{VisualTransition};
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum SplitViewEvent {
-    ResizeStart,
+    ResizeStarted,
     SidebarWidthChanged { width: Pixels },
-    ResizeEnd { width: Pixels },
+    ResizeEnded { width: Pixels },
     CollapsedChanged { collapsed: bool },
     SeparatorHoverChanged { hovered: bool },
-    EnabledChanged { enabled: bool },
 }
 
 #[derive(Clone, Debug)]
@@ -129,18 +128,30 @@ impl SplitView {
         cx.notify();
     }
 
+    /// Set the width. Silent, like every setter: events report what the user or a command did.
     pub fn set_sidebar_width(&mut self, width: Pixels, cx: &mut Context<Self>) {
+        self.change_sidebar_width(width, false, cx);
+    }
+
+    fn change_sidebar_width(&mut self, width: Pixels, emit: bool, cx: &mut Context<Self>) {
         let width = clamp_sidebar_width(width, self.model.sidebar_min_width, self.model.sidebar_max_width);
         if (self.model.sidebar_width.as_f32() - width.as_f32()).abs() <= f32::EPSILON {
             return;
         }
 
         self.model.sidebar_width = width;
-        cx.emit(SplitViewEvent::SidebarWidthChanged { width });
+        if emit {
+            cx.emit(SplitViewEvent::SidebarWidthChanged { width });
+        }
         cx.notify();
     }
 
+    /// Collapse or expand. Silent; [`Self::toggle_collapsed`] reports.
     pub fn set_collapsed(&mut self, collapsed: bool, cx: &mut Context<Self>) {
+        self.change_collapsed(collapsed, false, cx);
+    }
+
+    fn change_collapsed(&mut self, collapsed: bool, emit: bool, cx: &mut Context<Self>) {
         if self.model.collapsed == collapsed {
             return;
         }
@@ -155,12 +166,14 @@ impl SplitView {
         self.dragging_separator = false;
         self.drag_moved = false;
         self.suppress_next_separator_click = false;
-        cx.emit(SplitViewEvent::CollapsedChanged { collapsed });
+        if emit {
+            cx.emit(SplitViewEvent::CollapsedChanged { collapsed });
+        }
         cx.notify();
     }
 
     pub fn toggle_collapsed(&mut self, cx: &mut Context<Self>) {
-        self.set_collapsed(!self.model.collapsed, cx);
+        self.change_collapsed(!self.model.collapsed, true, cx);
     }
 
     pub fn motion_enabled(&self) -> bool {
@@ -190,7 +203,7 @@ impl SplitView {
         self.model.enabled = enabled;
         if !enabled {
             if self.dragging_separator && self.drag_moved {
-                cx.emit(SplitViewEvent::ResizeEnd { width: self.model.sidebar_width });
+                cx.emit(SplitViewEvent::ResizeEnded { width: self.model.sidebar_width });
             }
             if self.separator_hovered {
                 cx.emit(SplitViewEvent::SeparatorHoverChanged { hovered: false });
@@ -200,7 +213,6 @@ impl SplitView {
             self.drag_moved = false;
             self.suppress_next_separator_click = false;
         }
-        cx.emit(SplitViewEvent::EnabledChanged { enabled });
         cx.notify();
     }
 
@@ -288,10 +300,10 @@ impl SplitView {
 
         if !self.drag_moved {
             self.drag_moved = true;
-            cx.emit(SplitViewEvent::ResizeStart);
+            cx.emit(SplitViewEvent::ResizeStarted);
         }
 
-        self.set_sidebar_width(self.drag_start_width + px(delta), cx);
+        self.change_sidebar_width(self.drag_start_width + px(delta), true, cx);
     }
 
     fn handle_mouse_up(&mut self, _event: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
@@ -302,7 +314,7 @@ impl SplitView {
         self.dragging_separator = false;
         if self.drag_moved {
             self.suppress_next_separator_click = true;
-            cx.emit(SplitViewEvent::ResizeEnd { width: self.model.sidebar_width });
+            cx.emit(SplitViewEvent::ResizeEnded { width: self.model.sidebar_width });
             cx.notify();
         }
     }
@@ -316,7 +328,7 @@ impl SplitView {
         self.suppress_next_separator_click = false;
         if self.drag_moved {
             self.drag_moved = false;
-            cx.emit(SplitViewEvent::ResizeEnd { width: self.model.sidebar_width });
+            cx.emit(SplitViewEvent::ResizeEnded { width: self.model.sidebar_width });
             cx.notify();
         }
     }

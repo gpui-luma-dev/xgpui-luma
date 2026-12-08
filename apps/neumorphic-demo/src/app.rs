@@ -153,7 +153,7 @@ impl NeumorphicDemoApp {
     }
 
     fn handle_power_event(&mut self, _slot: PanelSlot, event: &ToggleEvent, cx: &mut Context<Self>) {
-        if !matches!(event, ToggleEvent::Change { .. }) {
+        if !matches!(event, ToggleEvent::ValueChanged { .. }) {
             return;
         }
 
@@ -161,7 +161,7 @@ impl NeumorphicDemoApp {
     }
 
     fn handle_switch_event(&mut self, _slot: PanelSlot, event: &SwitchEvent, cx: &mut Context<Self>) {
-        if !matches!(event, SwitchEvent::Change { .. }) {
+        if !matches!(event, SwitchEvent::ValueChanged { .. }) {
             return;
         }
 

@@ -428,7 +428,7 @@ fn lifecycle_registrations_hold_owners_weakly_and_release_captures() {
     assert!(weak_owner.upgrade().is_none());
     app.update(|cx| {
         a.update(cx, |_, cx| {
-            cx.emit(AccordionEvent::DragDrop(E::DragStarted { source: cx.entity_id(), keys: vec!["a".into()] }))
+            cx.emit(AccordionEvent::DragDrop(E::DragStarted { source: cx.entity_id(), item_keys: vec!["a".into()] }))
         })
     });
     drop(a);

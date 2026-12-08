@@ -551,7 +551,7 @@ fn spawn_rail(
     }
     let navigation = xgpui_luma_look_radix::sidebar_builder(look, "shell-2026-rail")
         .selected_id("home")
-        .on_select(cx, |app: &mut XgpuiLabApp, id, cx| match id.as_ref() {
+        .on_activate(cx, |app: &mut XgpuiLabApp, id, cx| match id.as_ref() {
             "home" => app.switch_destination(Destination::Explorer, cx),
             "control-workshop" => app.switch_destination(Destination::Workshop, cx),
             "custom-controls" => app.switch_destination(Destination::CustomControls, cx),
@@ -730,7 +730,7 @@ mod tests {
         });
         let mut workshop = None;
         for _ in 0..3 {
-            rail.update(cx, |_, cx| cx.emit(SidebarEvent::Select { id: "control-workshop".into() }));
+            rail.update(cx, |_, cx| cx.emit(SidebarEvent::Activate { item_id: "control-workshop".into() }));
             cx.run_until_parked();
             cx.update(|_, cx| {
                 let shell = view.read(cx);
@@ -741,7 +741,7 @@ mod tests {
                 assert_eq!(shell.panels, panels);
                 assert_eq!(shell.active_page, "harmonies");
             });
-            rail.update(cx, |_, cx| cx.emit(SidebarEvent::Select { id: "home".into() }));
+            rail.update(cx, |_, cx| cx.emit(SidebarEvent::Activate { item_id: "home".into() }));
             cx.run_until_parked();
             cx.update(|_, cx| {
                 let shell = view.read(cx);
@@ -828,7 +828,7 @@ mod tests {
             (crate::color_gamut_page::APP.id, "Chromaticity & Gamut"),
         ] {
             let button = cx.update(|_, cx| lazy_nav_button(&view, workspace, page, cx));
-            button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
+            button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Activate));
             cx.run_until_parked();
             cx.update(|_, cx| {
                 let shell = view.read(cx);
@@ -1358,7 +1358,7 @@ mod tests {
         cx.run_until_parked();
         let select = |workspace, page, cx: &mut gpui::VisualTestContext| {
             let button = cx.update(|_, cx| lazy_nav_button(&view, workspace, page, cx));
-            button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
+            button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Activate));
         };
         let mut retained = None;
         for (workspace, page) in [
@@ -1385,7 +1385,7 @@ mod tests {
                 }
             });
             let play = cx.update(|_, cx| waves.read(cx).play_button());
-            play.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
+            play.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Activate));
             cx.update(|_, cx| assert!(waves.read(cx).is_playing()));
             select(workspace, page, cx);
             cx.update(|_, cx| {

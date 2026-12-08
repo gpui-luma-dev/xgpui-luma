@@ -181,10 +181,14 @@ mod tests {
             ("conic", GradientType::Conic),
             ("linear", GradientType::Linear),
         ] {
-            types.update(cx, |_, cx| cx.emit(SelectorEvent::Change { item_id: type_id.into(), label: type_id.into() }));
+            types.update(cx, |_, cx| {
+                cx.emit(SelectorEvent::SelectionChanged { item_id: type_id.into(), label: type_id.into() })
+            });
             cx.run_until_parked();
             for id in ["shader_paint", "shader_brush", "render", "render_async", "quads"] {
-                selector.update(cx, |_, cx| cx.emit(SelectorEvent::Change { item_id: id.into(), label: id.into() }));
+                selector.update(cx, |_, cx| {
+                    cx.emit(SelectorEvent::SelectionChanged { item_id: id.into(), label: id.into() })
+                });
                 cx.run_until_parked();
                 view.update(cx, |view, cx| {
                     assert_eq!(view.rotation_deg, 37.);

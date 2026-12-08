@@ -53,6 +53,8 @@ pub struct SidebarPanelTemplateHandlers {
     pub row_clicks: Rc<Vec<SidebarPanelClickHandler>>,
     pub children_height_reports: Rc<std::collections::HashMap<SharedString, SidebarPanelChildrenHeightHandler>>,
     pub rail_submenu_mouse_down_out: Option<SidebarPanelMouseDownHandler>,
+    /// A secondary press inside the rail submenu.
+    pub rail_submenu_context: Option<SidebarPanelMouseDownHandler>,
     pub rail_submenu_item_hovers: Vec<FloatingMenuHoverHandler>,
     pub rail_submenu_item_clicks: Vec<FloatingMenuClickHandler>,
     pub rail_submenu_bounds: Option<SidebarPanelBoundsHandler>,
@@ -153,6 +155,7 @@ impl SidebarPanelTemplate for ThemedSidebarPanelTemplate {
             row_clicks,
             children_height_reports,
             rail_submenu_mouse_down_out,
+            rail_submenu_context,
             rail_submenu_item_hovers,
             rail_submenu_item_clicks,
             rail_submenu_bounds,
@@ -216,6 +219,7 @@ impl SidebarPanelTemplate for ThemedSidebarPanelTemplate {
                         rail_submenu_item_clicks,
                         rail_submenu_bounds,
                         rail_submenu_mouse_down_out.expect("rail submenu should have outside click handler"),
+                        rail_submenu_context,
                         PopupSpace::of(window, cx),
                     ))
                     .with_priority(1),
@@ -661,7 +665,7 @@ fn render_item_row(
             row = row.on_hover(move |event, window, cx| hover(event, window, cx));
         }
         if let Some(mouse_down) = mouse_down {
-            row = row.on_mouse_down(MouseButton::Left, move |event, window, cx| mouse_down(event, window, cx));
+            row = row.on_any_mouse_down(move |event, window, cx| mouse_down(event, window, cx));
         }
         if let Some(mouse_up) = mouse_up {
             row = row.on_mouse_up(MouseButton::Left, move |event, window, cx| mouse_up(event, window, cx));
@@ -774,7 +778,7 @@ fn render_collapsed_rail_node(
             row = row.on_hover(move |event, window, cx| hover(event, window, cx));
         }
         if let Some(mouse_down) = mouse_down {
-            row = row.on_mouse_down(MouseButton::Left, move |event, window, cx| mouse_down(event, window, cx));
+            row = row.on_any_mouse_down(move |event, window, cx| mouse_down(event, window, cx));
         }
         if let Some(mouse_up) = mouse_up {
             row = row.on_mouse_up(MouseButton::Left, move |event, window, cx| mouse_up(event, window, cx));
@@ -813,6 +817,7 @@ fn render_rail_submenu_overlay(
     item_clicks: Vec<FloatingMenuClickHandler>,
     bounds_handler: Option<SidebarPanelBoundsHandler>,
     mouse_down_out: SidebarPanelMouseDownHandler,
+    context: Option<SidebarPanelMouseDownHandler>,
     viewport: PopupSpace,
 ) -> impl IntoElement {
     let menu = render_floating_menu(
@@ -839,6 +844,9 @@ fn render_rail_submenu_overlay(
             .on_mouse_down_out(move |event, window, cx| mouse_down_out(event, window, cx))
             .on_prepaint(move |bounds, window, cx| {
                 bounds_handler(&bounds, window, cx);
+            })
+            .when_some(context, |content, context| {
+                content.on_mouse_down(MouseButton::Right, move |event, window, cx| context(event, window, cx))
             })
             .opacity(submenu.presence.opacity())
             .child(menu)

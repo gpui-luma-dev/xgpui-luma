@@ -75,13 +75,19 @@ fn delayed_radar_tooltip_cancels_quick_pass_and_reports_all_original_values(cx: 
     assert_eq!(created.borrow()[0].points.len(), 2);
     assert_eq!(created.borrow()[0].points[0].sample_index, 1);
     assert_eq!(created.borrow()[0].points[0].sample.y, 40.0);
-    assert!(!events.lock().unwrap().iter().any(|event| matches!(event, TooltipEvent::Shown)));
+    assert!(!events.lock().unwrap().iter().any(|event| matches!(event, TooltipEvent::OpenChanged { open: true })));
     draw(point(px(150.0), px(150.0)), 30, cx);
-    assert!(!events.lock().unwrap().iter().any(|event| matches!(event, TooltipEvent::Shown)));
+    assert!(!events.lock().unwrap().iter().any(|event| matches!(event, TooltipEvent::OpenChanged { open: true })));
     draw(point(px(150.0), px(80.0)), 30, cx);
-    assert!(events.lock().unwrap().iter().any(|event| matches!(event, TooltipEvent::Shown)));
+    assert!(events.lock().unwrap().iter().any(|event| matches!(event, TooltipEvent::OpenChanged { open: true })));
     draw(point(px(220.0), px(150.0)), 30, cx);
     assert_eq!(created.borrow().last().unwrap().category, "Right");
     draw(point(px(0.0), px(0.0)), 4, cx);
-    assert!(events.lock().unwrap().iter().any(|event| matches!(event, TooltipEvent::Hidden)));
+    assert!(
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| matches!(event, TooltipEvent::OpenChanged { open: false }))
+    );
 }

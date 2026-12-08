@@ -104,7 +104,7 @@ impl Editor {
                 MenuItem::new(&quot;save-copy&quot;).label(&quot;Save a copy&quot;),
                 MenuItem::new(&quot;revert&quot;).label(&quot;Revert changes&quot;),
             ])
-            .on_action_click(cx, |editor: &amp;mut Self, cx| {
+            .on_activate(cx, |editor: &amp;mut Self, cx| {
                 editor.saved = editor.draft.clone();
                 editor.status = &quot;Saved&quot;.into();
                 editor.sync_save_state(cx);
@@ -150,7 +150,7 @@ impl Render for Editor {
     }
 }</code></pre></div>
 <p>The template reads <code>split_state.primary</code> and <code>split_state.disclosure</code> independently, plus composite focus, enablement, and menu-open state. The base renderer keeps each face’s feedback and input bindings; the custom template adds a state-dependent frame and hint. Pass the handlers through so keyboard, pointer, and menu events retain their existing behavior.</p>
-<p>Application work stays in <code>on_action_click</code> and <code>on_select</code>. Editing enables Save; saving or reverting disables only the primary face, leaving alternatives available. Render <code>Editor</code> inside your normal SDK focus scope with default control/focus key bindings.</p>
+<p>Application work stays in <code>on_activate</code> and <code>on_select</code>. Editing enables Save; saving or reverting disables only the primary face, leaving alternatives available. Render <code>Editor</code> inside your normal SDK focus scope with default control/focus key bindings.</p>
 <p><strong>That’s all you need for use in your application.</strong> Add behavior functions only if the interaction changes. SplitButton’s primary action calls <code>activate_primary</code>; its disclosure reuses the existing menu-toggle behavior.</p>
 </section>
 <section id="contribute"><h2>Optional: contribute the control to the repository</h2>

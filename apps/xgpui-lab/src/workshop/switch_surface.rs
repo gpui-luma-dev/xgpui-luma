@@ -79,12 +79,8 @@ impl SurfaceControl for SwitchSurface {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.switch, move |side: &mut ControlSide, _, event: &SwitchEvent, cx| {
-            // Enabling is the page's own doing (Design disables input), not something the person did.
-            if matches!(event, SwitchEvent::EnabledChanged { .. }) {
-                return;
-            }
             let state = match event {
-                SwitchEvent::Change { on } => Some(("checked", *on)),
+                SwitchEvent::ValueChanged { on } => Some(("checked", *on)),
                 SwitchEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
                 SwitchEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 _ => None,

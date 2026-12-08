@@ -130,7 +130,7 @@ impl DashboardPanel {
         });
 
         let subscriptions = vec![cx.observe(&sidebar, |_, _, cx| cx.notify())];
-        sidebar_toggle.clone().on_click(cx, |panel, cx| {
+        sidebar_toggle.clone().on_activate(cx, |panel, cx| {
             panel.sidebar_open = !panel.sidebar_open;
             let presentation = if panel.sidebar_open {
                 SidebarPresentation::Expanded
@@ -327,7 +327,7 @@ mod tests {
             !events
                 .borrow()
                 .iter()
-                .any(|event| matches!(event, SidebarEvent::Select { .. } | SidebarEvent::SubMenuToggle { .. }))
+                .any(|event| matches!(event, SidebarEvent::Activate { .. } | SidebarEvent::ExpandedChanged { .. }))
         );
         events.borrow_mut().clear();
         let start = cx.debug_bounds("sidebar-drag-summary").unwrap().center();

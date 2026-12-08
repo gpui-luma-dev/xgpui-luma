@@ -161,7 +161,10 @@ mod coverage_tests {
                 let position = gpui::point(gpui::px(10.0), gpui::px(10.0));
                 cx.simulate_event(gpui::MouseMoveEvent { position, ..Default::default() });
                 cx.run_until_parked();
-                assert_eq!(tips.lock().unwrap().as_slice(), &[xgpui_luma::controls::tooltip::TooltipEvent::Shown]);
+                assert_eq!(
+                    tips.lock().unwrap().as_slice(),
+                    &[xgpui_luma::controls::tooltip::TooltipEvent::OpenChanged { open: true }]
+                );
                 cx.simulate_click(position, Default::default());
                 cx.run_until_parked();
                 if openings.lock().unwrap().last() != Some(&true) {
@@ -170,7 +173,10 @@ mod coverage_tests {
                     cx.run_until_parked();
                 }
                 assert_eq!(openings.lock().unwrap().last(), Some(&true));
-                assert_eq!(tips.lock().unwrap().last(), Some(&xgpui_luma::controls::tooltip::TooltipEvent::Hidden));
+                assert_eq!(
+                    tips.lock().unwrap().last(),
+                    Some(&xgpui_luma::controls::tooltip::TooltipEvent::OpenChanged { open: false })
+                );
                 let count = tips.lock().unwrap().len();
                 cx.simulate_event(gpui::MouseMoveEvent {
                     position: gpui::point(gpui::px(600.0), gpui::px(600.0)),
@@ -199,7 +205,7 @@ mod coverage_tests {
         selector_help_preserves_selection,
         crate::Selector::new("selector").items([xgpui_luma::controls::selector::SelectorItem::new("one").label("One")]),
         xgpui_luma::controls::selector::SelectorEvent,
-        ControlEvent::Change { .. }
+        ControlEvent::SelectionChanged { .. }
     );
     popup_behavior!(
         search_help_preserves_selection,

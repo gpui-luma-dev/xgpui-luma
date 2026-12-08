@@ -71,7 +71,7 @@ impl InterpolationExample {
                 ))
                 .spawn(cx);
             selector.clone().on_event(cx, |this, event: &RadioGroupEvent, cx| {
-                if let RadioGroupEvent::Change { value: Some(value) } = event {
+                if let RadioGroupEvent::SelectionChanged { item_id: Some(value), .. } = event {
                     this.interpolation = if value.as_ref() == "monotone" {
                         Interpolation::Monotone
                     } else {
@@ -84,7 +84,7 @@ impl InterpolationExample {
                 .template(look.button_template())
                 .label("Replay")
                 .spawn(cx)
-                .on_click(cx, |this, cx| {
+                .on_activate(cx, |this, cx| {
                     this.motion.snap_to(0.0);
                     this.motion.set_target(1.0);
                     cx.notify();

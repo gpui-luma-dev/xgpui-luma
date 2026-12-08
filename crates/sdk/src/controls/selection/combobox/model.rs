@@ -81,14 +81,14 @@ impl ComboBoxBuilder {
         self
     }
 
-    /// Handle `ComboBoxEvent::Change` through the existing event stream.
-    pub fn on_value_changed<M: 'static>(
+    /// Handle `ComboBoxEvent::QueryChanged` through the existing event stream.
+    pub fn on_query_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::combobox::ComboBoxEvent::Change { query } = event {
+            if let crate::controls::combobox::ComboBoxEvent::QueryChanged { query } = event {
                 callback(owner, query, cx);
             }
         })
@@ -129,6 +129,32 @@ impl ComboBoxBuilder {
         self.on_event(cx, move |owner, event, cx| {
             if let crate::controls::combobox::ComboBoxEvent::Clear = event {
                 callback(owner, cx);
+            }
+        })
+    }
+
+    /// Handle the highlight moving in the open list.
+    pub fn on_active_item_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, Option<&gpui::SharedString>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::combobox::ComboBoxEvent::ActiveItemChanged { item_id } = event {
+                callback(owner, item_id.as_ref(), cx);
+            }
+        })
+    }
+
+    /// Handle the pointer moving onto or off the control.
+    pub fn on_hover_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::combobox::ComboBoxEvent::HoverChanged { hovered } = event {
+                callback(owner, *hovered, cx);
             }
         })
     }

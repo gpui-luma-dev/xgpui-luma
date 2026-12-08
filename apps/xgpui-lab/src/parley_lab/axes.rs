@@ -172,8 +172,8 @@ impl AxesLab {
     fn slider_event(&mut self, index: usize, event: &SliderEvent, cx: &mut Context<Self>) {
         let Ok(controls) = &mut self.controls else { return };
         match *event {
-            SliderEvent::DragStart { .. } => self.dragging = Some(index),
-            SliderEvent::Change { value, .. } => {
+            SliderEvent::DragStarted { .. } => self.dragging = Some(index),
+            SliderEvent::ValueChanged { value, .. } => {
                 if self.dragging == Some(index) {
                     controls.values[index] = value;
                     controls.preview();
@@ -181,7 +181,7 @@ impl AxesLab {
                     controls.set(index, value);
                 }
             }
-            SliderEvent::DragEnd { value, .. } | SliderEvent::Release { value, .. } => {
+            SliderEvent::Commit { value, .. } => {
                 self.dragging = None;
                 controls.set(index, value);
             }
@@ -286,7 +286,7 @@ impl Widgets {
                     .look(look)
                     .outline()
                     .label(*label)
-                    .on_click(cx, move |lab: &mut AxesLab, cx| {
+                    .on_activate(cx, move |lab: &mut AxesLab, cx| {
                         if let Ok(controls) = &mut lab.controls {
                             controls.preset(index);
                         }

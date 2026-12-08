@@ -33,7 +33,7 @@ fn record(tree: &Entity<TreeViewControl<()>>, cx: &mut VisualTestContext) -> Rc<
         app.subscribe(tree, move |_, event, _| {
             // Relayout may move the pointer to another row or shift a keyed
             // scroll anchor. These tests assert semantic state transactions.
-            if !matches!(event, TreeViewEvent::RowHoverChanged { .. } | TreeViewEvent::ScrollChanged { .. }) {
+            if !matches!(event, TreeViewEvent::ItemHoverChanged { .. } | TreeViewEvent::ScrollChanged { .. }) {
                 events.borrow_mut().push(event.clone());
             }
         })
@@ -83,7 +83,7 @@ fn active_reparenting_prefers_new_visible_ancestor_and_removal_prefers_old_ances
         assert!(tree.selected_ids().contains("x"));
     });
     cx.run_until_parked();
-    assert_eq!(events.borrow().iter().filter(|e| matches!(e, TreeViewEvent::ActiveNodeChanged { .. })).count(), 1);
+    assert_eq!(events.borrow().iter().filter(|e| matches!(e, TreeViewEvent::ActiveItemChanged { .. })).count(), 1);
     events.borrow_mut().clear();
     tree.update(cx, |tree, cx| {
         tree.expand("b", cx);
@@ -99,7 +99,9 @@ fn active_reparenting_prefers_new_visible_ancestor_and_removal_prefers_old_ances
     cx.run_until_parked();
     let events = events.borrow();
     assert!(matches!(&events[0], TreeViewEvent::SelectionChanged { selected_ids } if selected_ids.is_empty()));
-    assert!(matches!(&events[1], TreeViewEvent::ActiveNodeChanged { node_id } if node_id.as_deref() == Some("b")));
+    assert!(
+        matches!(&events[1], TreeViewEvent::ActiveItemChanged { item_id: node_id } if node_id.as_deref() == Some("b"))
+    );
     assert_eq!(events.len(), 2, "{events:?}");
 }
 
@@ -227,7 +229,7 @@ fn no_selection_mode_only_changes_active_state() {
     cx.run_until_parked();
     assert_eq!(events.borrow().len(), 1);
     assert!(
-        matches!(&events.borrow()[0], TreeViewEvent::ActiveNodeChanged { node_id } if node_id.as_deref() == Some("x"))
+        matches!(&events.borrow()[0], TreeViewEvent::ActiveItemChanged { item_id: node_id } if node_id.as_deref() == Some("x"))
     );
 }
 

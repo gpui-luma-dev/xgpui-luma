@@ -83,7 +83,7 @@ fn native_group_move_and_reparent_preserve_selection_and_branch() {
     cx.update(|_,cx| { let page=page.read(cx);let sidebar=page.sidebar.read(cx);let panel=sidebar.model.sidebar.as_ref().unwrap();
         assert_eq!(location(panel,&"a".into()),Some(SidebarDropLocation{group_id:"two".into(),parent_id:None,before:Some("c".into())}));
         assert_eq!(sidebar.model.selected_id.as_deref(),Some("a")); assert!(item(panel,&"branch".into()).unwrap().expanded.unwrap());
-        assert!(!page.events.iter().any(|e| matches!(e,SidebarEvent::Select{..}|SidebarEvent::SubMenuToggle{..})));
+        assert!(!page.events.iter().any(|e| matches!(e,SidebarEvent::Activate{..}|SidebarEvent::ExpandedChanged{..})));
         let events=page.events.iter().filter_map(|e| if let SidebarEvent::DragDrop(e)=e{Some(e)}else{None}).collect::<Vec<_>>();
         assert_eq!(events.len(),4);assert!(matches!(events[1],SidebarDragEvent::ItemsReordered{location,..} if location.group_id.as_ref()=="two" && location.before.as_deref()==Some("c")));
         assert!(matches!(events[3],SidebarDragEvent::DragEnded{reason:DragEndReason::Reordered,..}));

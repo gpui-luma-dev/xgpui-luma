@@ -114,17 +114,23 @@ where
         cx: &mut Context<Self>,
     ) {
         match event {
-            ControlGroupEvent::Change { selected_ids, .. } => {
-                cx.emit(RadioGroupEvent::Change { value: selected_ids.first().cloned() });
+            ControlGroupEvent::SelectionChanged { selected_ids, .. } => {
+                cx.emit(RadioGroupEvent::SelectionChanged {
+                    item_id: selected_ids.first().cloned(),
+                    selected_ids: selected_ids.clone(),
+                });
             }
-            ControlGroupEvent::Activate { activated_id } => {
-                cx.emit(RadioGroupEvent::Activate { value: activated_id.clone() });
+            ControlGroupEvent::Activate { item_id: activated_id } => {
+                cx.emit(RadioGroupEvent::Activate { item_id: activated_id.clone() });
             }
             ControlGroupEvent::FocusChanged { focused } => {
                 cx.emit(RadioGroupEvent::FocusChanged { focused: *focused });
             }
-            ControlGroupEvent::ItemFocused { item_id } => {
-                cx.emit(RadioGroupEvent::ItemFocused { item_id: item_id.clone() });
+            ControlGroupEvent::ActiveItemChanged { item_id } => {
+                cx.emit(RadioGroupEvent::ActiveItemChanged { item_id: item_id.clone() });
+            }
+            ControlGroupEvent::ItemContextRequested { item_id, position } => {
+                cx.emit(RadioGroupEvent::ItemContextRequested { item_id: item_id.clone(), position: *position });
             }
             ControlGroupEvent::ItemHoverChanged { item_id, hovered } => {
                 cx.emit(RadioGroupEvent::ItemHoverChanged { item_id: item_id.clone(), hovered: *hovered });

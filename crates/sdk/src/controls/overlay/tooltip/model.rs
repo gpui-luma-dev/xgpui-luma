@@ -27,9 +27,9 @@ pub enum TooltipDismissal {
 
 /// Observable presentation lifecycle, independent of the owner's input events.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum TooltipEvent {
-    Shown,
-    Hidden,
+    OpenChanged { open: bool },
 }
 
 /// Configuration is independent of the target control and its button/slider template.
@@ -119,22 +119,9 @@ impl Tooltip {
         self
     }
 
-    /// Append a callback when help becomes visible.
-    pub fn on_shown(self, callback: impl Fn() + Send + Sync + 'static) -> Self {
-        self.on_event(move |event| {
-            if event == TooltipEvent::Shown {
-                callback();
-            }
-        })
-    }
-
-    /// Append a callback when visible help is hidden.
-    pub fn on_hidden(self, callback: impl Fn() + Send + Sync + 'static) -> Self {
-        self.on_event(move |event| {
-            if event == TooltipEvent::Hidden {
-                callback();
-            }
-        })
+    /// Append a callback when help becomes visible (`open`) or is hidden.
+    pub fn on_open_changed(self, callback: impl Fn(bool) + Send + Sync + 'static) -> Self {
+        self.on_event(move |TooltipEvent::OpenChanged { open }| callback(open))
     }
 
     /// Override the look bound to the owner. Ordinary help uses the owner's look.
@@ -178,14 +165,12 @@ mod callback_tests {
         let log = Arc::new(Mutex::new(Vec::new()));
         let all = log.clone();
         let shown = log.clone();
-        let hidden = log.clone();
         let tooltip = Tooltip::new("Help")
             .on_event(move |_| all.lock().unwrap().push("all"))
-            .on_shown(move || shown.lock().unwrap().push("shown"))
-            .on_hidden(move || hidden.lock().unwrap().push("hidden"));
+            .on_open_changed(move |open| shown.lock().unwrap().push(if open { "shown" } else { "hidden" }));
         let handler = tooltip.on_event.as_ref().unwrap();
-        handler(TooltipEvent::Shown);
-        handler(TooltipEvent::Hidden);
+        handler(TooltipEvent::OpenChanged { open: true });
+        handler(TooltipEvent::OpenChanged { open: false });
         assert_eq!(*log.lock().unwrap(), ["all", "shown", "all", "hidden"]);
     }
 }

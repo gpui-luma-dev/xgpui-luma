@@ -598,15 +598,11 @@ impl<K: RadialColor> SurfaceControl for RadialColorSurface<K> {
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         let mut subscriptions = self.live.iter().map(|live| {
             cx.subscribe(&live.slider, move |side: &mut ControlSide, _, event: &SliderEvent, cx| {
-                // Enabling is the page's own doing (Design disables input), not something the person did.
-                if matches!(event, SliderEvent::EnabledChanged { .. }) {
-                    return;
-                }
                 let state = match event {
                     SliderEvent::FocusChanged { focused } => Some(("focused", *focused)),
                     SliderEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
-                    SliderEvent::DragStart { .. } => Some(("pressed", true)),
-                    SliderEvent::DragEnd { .. } | SliderEvent::Release { .. } => Some(("pressed", false)),
+                    SliderEvent::DragStarted { .. } => Some(("pressed", true)),
+                    SliderEvent::DragEnded { .. } | SliderEvent::Commit { .. } => Some(("pressed", false)),
                     _ => None,
                 };
                 on_event(side, SurfaceEvent { line: format!("{event:?}"), state }, cx);
@@ -751,8 +747,8 @@ mod tests {
 
         let choose = |picker: &ControlGroup<ControlGroupItem>, id: &'static str, cx: &mut gpui::VisualTestContext| {
             picker.update(cx, |_, cx| {
-                cx.emit(ControlGroupEvent::Change {
-                    changed_id: id.into(),
+                cx.emit(ControlGroupEvent::SelectionChanged {
+                    item_id: id.into(),
                     selected: true,
                     selected_ids: vec![id.into()],
                 })
@@ -786,7 +782,7 @@ mod tests {
                 .length_sliders()
         });
         for (slider, value) in sliders.iter().zip([40., 24.]) {
-            slider.update(cx, |_, cx| cx.emit(SliderEvent::Change { thumb_id: ThumbId::next(), value }));
+            slider.update(cx, |_, cx| cx.emit(SliderEvent::ValueChanged { thumb_id: ThumbId::next(), value }));
         }
         cx.run_until_parked();
         let drawn = |cx: &mut gpui::VisualTestContext| {
@@ -813,13 +809,13 @@ mod tests {
             assert_eq!(end_radius(cx), Some(20.), "{id}: round ends on the 40px band");
             let radius = &sliders[2];
             assert_eq!(cx.update(|_, cx| radius.read(cx).range().end), 20., "Radius goes to half the band");
-            radius.update(cx, |_, cx| cx.emit(SliderEvent::Change { thumb_id: ThumbId::next(), value: 6. }));
+            radius.update(cx, |_, cx| cx.emit(SliderEvent::ValueChanged { thumb_id: ThumbId::next(), value: 6. }));
             cx.run_until_parked();
             assert_eq!(end_radius(cx), Some(6.), "{id} draws the overridden radius");
-            sliders[0].update(cx, |_, cx| cx.emit(SliderEvent::Change { thumb_id: ThumbId::next(), value: 8. }));
+            sliders[0].update(cx, |_, cx| cx.emit(SliderEvent::ValueChanged { thumb_id: ThumbId::next(), value: 8. }));
             cx.run_until_parked();
             assert_eq!(end_radius(cx), Some(4.), "{id}: a thinner band caps the radius");
-            sliders[0].update(cx, |_, cx| cx.emit(SliderEvent::Change { thumb_id: ThumbId::next(), value: 40. }));
+            sliders[0].update(cx, |_, cx| cx.emit(SliderEvent::ValueChanged { thumb_id: ThumbId::next(), value: 40. }));
             cx.run_until_parked();
         }
 

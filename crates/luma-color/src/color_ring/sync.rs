@@ -10,7 +10,7 @@ use super::types::ColorRingTrackDelegate;
 
 pub fn primary_slider_value(event: &SliderEvent) -> Option<f32> {
     match event {
-        SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => Some(*value),
+        SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => Some(*value),
         _ => None,
     }
 }

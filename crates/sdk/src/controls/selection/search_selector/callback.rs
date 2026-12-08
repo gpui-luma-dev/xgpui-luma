@@ -10,14 +10,14 @@ pub trait SearchSelectorEventExt: Sized {
         callback: impl Fn(&mut M, &crate::controls::search_selector::SearchSelectorEvent, &mut gpui::Context<M>) + 'static,
     ) -> Self;
 
-    /// Handle `SearchSelectorEvent::Change` through the existing event stream.
-    fn on_value_changed<M: 'static>(
+    /// Handle `SearchSelectorEvent::QueryChanged` through the existing event stream.
+    fn on_query_changed<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::search_selector::SearchSelectorEvent::Change { query } = event {
+            if let crate::controls::search_selector::SearchSelectorEvent::QueryChanged { query } = event {
                 callback(owner, query, cx);
             }
         })
@@ -58,6 +58,32 @@ pub trait SearchSelectorEventExt: Sized {
         self.on_event(cx, move |owner, event, cx| {
             if let crate::controls::search_selector::SearchSelectorEvent::Clear = event {
                 callback(owner, cx);
+            }
+        })
+    }
+
+    /// Handle the highlight moving in the open list.
+    fn on_active_item_changed<M: 'static>(
+        self,
+        cx: &mut gpui::Context<M>,
+        callback: impl Fn(&mut M, Option<&gpui::SharedString>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::search_selector::SearchSelectorEvent::ActiveItemChanged { item_id } = event {
+                callback(owner, item_id.as_ref(), cx);
+            }
+        })
+    }
+
+    /// Handle the pointer moving onto or off the control.
+    fn on_hover_changed<M: 'static>(
+        self,
+        cx: &mut gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::search_selector::SearchSelectorEvent::HoverChanged { hovered } = event {
+                callback(owner, *hovered, cx);
             }
         })
     }

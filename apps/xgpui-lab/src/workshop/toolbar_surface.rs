@@ -198,13 +198,13 @@ fn editing_toolbar(cx: &mut Context<ControlSide>) -> Toolbar {
 
 fn format_toolbar_event(event: &ToolbarEvent) -> Option<String> {
     match event {
-        ToolbarEvent::Click { id } => Some(format!("ToolbarEvent::Click {{ id: \"{id}\" }}")),
-        ToolbarEvent::Change { id, value } => {
+        ToolbarEvent::Activate { item_id: id } => Some(format!("ToolbarEvent::Activate {{ item_id: \"{id}\" }}")),
+        ToolbarEvent::ItemValueChanged { item_id: id, value } => {
             let payload = match value {
                 ToolbarValue::Bool(on) => format!("bool({on})"),
                 ToolbarValue::String(value) => format!("string(\"{value}\")"),
             };
-            Some(format!("ToolbarEvent::Change {{ id: \"{id}\", value: {payload} }}"))
+            Some(format!("ToolbarEvent::ItemValueChanged {{ item_id: \"{id}\", value: {payload} }}"))
         }
         _ => None,
     }

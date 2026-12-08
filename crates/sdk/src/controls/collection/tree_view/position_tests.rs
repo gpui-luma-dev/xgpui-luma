@@ -208,7 +208,7 @@ fn wheel_keyboard_scrollbar_and_projection_changes_interrupt_motion() {
                 cx.simulate_keystrokes("down");
             }
             2 => tree.update(cx, |tree, cx| {
-                tree.handle_scrollbar(&crate::controls::scrollbar::ScrollbarEvent::DragStart, cx)
+                tree.handle_scrollbar(&crate::controls::scrollbar::ScrollbarEvent::DragStarted, cx)
             }),
             3 => tree.update(cx, |tree, cx| tree.set_filter(|_| true, cx)),
             _ => tree.update(cx, |tree, cx| tree.replace_items(tree.items().to_vec(), cx).unwrap()),

@@ -22,15 +22,15 @@ fn callbacks_append_in_order_and_coexist_with_subscribers() {
         cx.new(|cx| {
             let button = Button::new("save")
                 .on_event(cx, |owner: &mut Owner, event, _| {
-                    if event.is_click() {
+                    if event.is_activate() {
                         owner.log.push("all".into());
                     }
                 })
-                .on_click(cx, |owner, _| owner.log.push("first".into()))
-                .on_click(cx, |owner, _| owner.log.push("second".into()))
+                .on_activate(cx, |owner, _| owner.log.push("first".into()))
+                .on_activate(cx, |owner, _| owner.log.push("second".into()))
                 .spawn(cx);
             let observer = cx.subscribe(&button, |owner: &mut Owner, _, event: &ButtonEvent, _| {
-                if event.is_click() {
+                if event.is_activate() {
                     owner.log.push("observer".into());
                 }
             });
@@ -55,7 +55,6 @@ fn callbacks_receive_secondary_events_and_idempotent_setters_do_not_repeat() {
             let button = Button::new("states")
                 .on_focus_changed(cx, |owner: &mut Owner, value, _| owner.log.push(format!("focus:{value}")))
                 .on_hover_changed(cx, |owner, value, _| owner.log.push(format!("hover:{value}")))
-                .on_enabled_changed(cx, |owner, value, _| owner.log.push(format!("enabled:{value}")))
                 .spawn(cx);
             Owner { button, log: Vec::new(), _observer: None }
         })
@@ -69,9 +68,7 @@ fn callbacks_receive_secondary_events_and_idempotent_setters_do_not_repeat() {
     });
     app.update(|cx| button.update(cx, |button, cx| button.set_enabled(false, cx)));
     app.update(|cx| button.update(cx, |button, cx| button.set_enabled(false, cx)));
-    app.read(|cx| {
-        assert_eq!(owner.read(cx).log, ["focus:true", "hover:true", "enabled:false", "hover:false", "focus:false"])
-    });
+    app.read(|cx| assert_eq!(owner.read(cx).log, ["focus:true", "hover:true", "hover:false", "focus:false"]));
 }
 
 #[test]
@@ -80,12 +77,11 @@ fn callbacks_can_update_the_emitter_and_queue_followup_events() {
     let owner = app.update(|cx| {
         cx.new(|cx| {
             let button = Button::new("save")
-                .on_click(cx, |owner: &mut Owner, cx| {
+                .on_activate(cx, |owner: &mut Owner, cx| {
                     owner.log.push("click".into());
                     owner.button.update(cx, |button, cx| button.set_enabled(false, cx));
                     cx.notify();
                 })
-                .on_enabled_changed(cx, |owner, enabled, _| owner.log.push(format!("enabled:{enabled}")))
                 .spawn(cx);
             Owner { button, log: Vec::new(), _observer: None }
         })
@@ -93,7 +89,7 @@ fn callbacks_can_update_the_emitter_and_queue_followup_events() {
     let button = app.read(|cx| owner.read(cx).button.clone());
     app.update(|cx| activate(&button, cx));
     app.update(|cx| activate(&button, cx));
-    app.read(|cx| assert_eq!(owner.read(cx).log, ["click", "enabled:false"]));
+    app.read(|cx| assert_eq!(owner.read(cx).log, ["click"]));
 }
 
 #[test]
@@ -106,7 +102,7 @@ fn owner_is_weak_and_button_drop_releases_callback_captures() {
             let calls = calls.clone();
             let captured = captured.clone();
             let button = Button::new("lifetime")
-                .on_click(cx, move |_: &mut Owner, _| {
+                .on_activate(cx, move |_: &mut Owner, _| {
                     let _ = &captured;
                     calls.set(calls.get() + 1);
                 })
@@ -131,7 +127,7 @@ fn typed_conversion_preserves_callbacks_and_unspawned_builders_release_them() {
     app.update(|cx| {
         let owner = cx.new(|cx| {
             let captured = captured.clone();
-            let builder = Button::new("draft").on_click(cx, move |_: &mut (), _| {
+            let builder = Button::new("draft").on_activate(cx, move |_: &mut (), _| {
                 let _ = &captured;
             });
             drop(builder.typed(42_u32));
@@ -146,7 +142,7 @@ fn typed_conversion_preserves_callbacks_and_unspawned_builders_release_them() {
     let owner = app.update(|cx| {
         cx.new(|cx| {
             let button = Button::new("typed")
-                .on_click(cx, |owner: &mut TypedOwner, _| owner.clicks += 1)
+                .on_activate(cx, |owner: &mut TypedOwner, _| owner.clicks += 1)
                 .typed(42_u32)
                 .spawn(cx);
             TypedOwner { button, clicks: 0 }
@@ -166,8 +162,9 @@ fn pointer_and_keyboard_activation_dispatch_once_each_and_respect_disabled() {
     let app = TestAppContext::single();
     let owner = app.update(|cx| {
         cx.new(|cx| {
-            let button =
-                Button::new("input").on_click(cx, |owner: &mut Owner, _| owner.log.push("click".into())).spawn(cx);
+            let button = Button::new("input")
+                .on_activate(cx, |owner: &mut Owner, _| owner.log.push("click".into()))
+                .spawn(cx);
             Owner { button, log: Vec::new(), _observer: None }
         })
     });
@@ -201,12 +198,11 @@ fn factory_buttons_retain_multiple_entity_callbacks_without_replacing_builder_ca
     let owner = app.update(|cx| {
         cx.new(|cx| {
             let button = Button::new("factory")
-                .on_click(cx, |owner: &mut Owner, _| owner.log.push("builder".into()))
+                .on_activate(cx, |owner: &mut Owner, _| owner.log.push("builder".into()))
                 .spawn(cx)
-                .on_click(cx, |owner, _| owner.log.push("entity".into()))
+                .on_activate(cx, |owner, _| owner.log.push("entity".into()))
                 .on_focus_changed(cx, |owner, value, _| owner.log.push(format!("focus:{value}")))
-                .on_hover_changed(cx, |owner, value, _| owner.log.push(format!("hover:{value}")))
-                .on_enabled_changed(cx, |owner, value, _| owner.log.push(format!("enabled:{value}")));
+                .on_hover_changed(cx, |owner, value, _| owner.log.push(format!("hover:{value}")));
             Owner { button, log: Vec::new(), _observer: None }
         })
     });
@@ -223,7 +219,7 @@ fn factory_buttons_retain_multiple_entity_callbacks_without_replacing_builder_ca
         let log = &owner.read(cx).log;
         assert_eq!(log.iter().filter(|entry| entry.as_str() == "builder").count(), 1);
         assert_eq!(log.iter().filter(|entry| entry.as_str() == "entity").count(), 1);
-        for event in ["focus:true", "hover:true", "enabled:false", "focus:false", "hover:false"] {
+        for event in ["focus:true", "hover:true", "focus:false", "hover:false"] {
             assert!(log.iter().any(|entry| entry == event), "missing {event}");
         }
     });
@@ -236,9 +232,9 @@ fn callback_can_bind_another_handler_for_subsequent_events() {
     let owner = app.update(|cx| {
         cx.new(|cx| {
             let button = Button::new("register")
-                .on_click(cx, |owner: &mut Owner, cx| {
+                .on_activate(cx, |owner: &mut Owner, cx| {
                     if owner.log.is_empty() {
-                        owner.button.clone().on_click(cx, |owner, _| owner.log.push("late".into()));
+                        owner.button.clone().on_activate(cx, |owner, _| owner.log.push("late".into()));
                     }
                     owner.log.push("first".into());
                 })

@@ -129,7 +129,7 @@ impl ScreenNav {
                             return;
                         };
 
-                        if matches!(event, ToggleEvent::Change { .. }) {
+                        if matches!(event, ToggleEvent::ValueChanged { .. }) {
                             if this.active == tab {
                                 toggle.update(cx, |toggle, cx| toggle.set_data(true, cx));
                             } else {
@@ -141,19 +141,19 @@ impl ScreenNav {
                 (tab, toggle)
             })
             .collect();
-        tooltip_toggle.clone().on_click(cx, |this, cx| {
+        tooltip_toggle.clone().on_activate(cx, |this, cx| {
             let enabled = cx.try_global::<TooltipSettings>().is_none_or(|settings| settings.enabled);
             cx.set_global(TooltipSettings { enabled: !enabled });
             this.tooltip_toggle.update(cx, |_, cx| cx.notify());
             cx.refresh_windows();
         });
-        radix_link.clone().on_click(cx, |_, cx| {
+        radix_link.clone().on_activate(cx, |_, cx| {
             cx.open_url("https://www.radix-ui.com/primitives/docs/overview/introduction");
         });
-        github.clone().on_click(cx, |_, cx| {
+        github.clone().on_activate(cx, |_, cx| {
             cx.open_url("https://github.com/gpui-luma-dev/xgpui-luma");
         });
-        theme_reset.clone().on_click(cx, |_, cx| {
+        theme_reset.clone().on_activate(cx, |_, cx| {
             cx.emit(ScreenNavEvent::ResetTheme);
         });
         subscriptions.push(cx.observe(&tabs, |this, tabs, cx| {
@@ -162,7 +162,7 @@ impl ScreenNav {
                 this.select(*tab, cx);
             }
         }));
-        theme_toggle.clone().on_click(cx, |this, cx| {
+        theme_toggle.clone().on_activate(cx, |this, cx| {
             let mode = match this.look.mode() {
                 ThemeMode::Dark => ThemeMode::Light,
                 ThemeMode::Light => ThemeMode::Dark,

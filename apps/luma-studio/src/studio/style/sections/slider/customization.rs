@@ -117,25 +117,25 @@ impl SliderCustomizationPreview {
 
     fn subscribe(&mut self, cx: &mut Context<Self>) {
         self.reversed_slider.clone().on_event(cx, |this, event: &SliderEvent, cx| {
-            if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                 this.reversed_value = *value;
                 cx.notify();
             }
         });
         self.blocked_slider.clone().on_event(cx, |this, event: &SliderEvent, cx| {
-            if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                 this.blocked_value = *value;
                 cx.notify();
             }
         });
         self.angular_slider.clone().on_event(cx, |this, event: &SliderEvent, cx| {
-            if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                 this.angular_value = *value;
                 cx.notify();
             }
         });
         self.wrapping_slider.clone().on_event(cx, |this, event: &SliderEvent, cx| {
-            if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                 this.wrapping_value = *value;
                 cx.notify();
             }

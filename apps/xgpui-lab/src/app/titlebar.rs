@@ -100,7 +100,7 @@ fn open_configured_shell_window(
                                         .gap(px(BUTTON_GAP))
                                         .child(titlebar.button("shell-2026-toggle-sidebar", cx, |cx| {
                                             icon_button("shell-2026-toggle-sidebar", Icon::PanelLeft, &app.look)
-                                                .on_click(cx, |app: &mut XgpuiLabApp, cx| {
+                                                .on_activate(cx, |app: &mut XgpuiLabApp, cx| {
                                                     app.panels.update(cx, |panels, cx| {
                                                         panels.toggle_panel_hidden(0, PanelHideMode::Completely, cx)
                                                     });
@@ -155,7 +155,7 @@ fn open_configured_shell_window(
                                             )
                                         }
                                     })
-                                    .on_click(cx, move |app: &mut XgpuiLabApp, cx| {
+                                    .on_activate(cx, move |app: &mut XgpuiLabApp, cx| {
                                         let mode = match app.look.mode() {
                                             ThemeMode::Light => ThemeMode::Dark,
                                             ThemeMode::Dark => ThemeMode::Light,

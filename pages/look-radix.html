@@ -29,7 +29,7 @@ struct Example { save_requests: usize }
 
 fn save_button(cx: &amp;mut Context&lt;Example&gt;) -&gt; Entity&lt;Button&gt; {
     radix::Button::new(&quot;save&quot;).solid().label(&quot;Save&quot;)
-        .on_click(cx, |app, cx| {
+        .on_activate(cx, |app, cx| {
             app.save_requests += 1;
             cx.notify();
         })
@@ -45,7 +45,7 @@ fn save_button(cx: &amp;mut Context&lt;Example&gt;) -&gt; Entity&lt;Button&gt; {
 <tr><th scope="row"><a href="checkbox.html">Checkbox</a></th><td>Supported</td><td><code>Checkbox</code> builder. Classic, Surface, Soft.</td></tr>
 <tr><th scope="row"><a href="combobox.html">ComboBox</a></th><td>Supported</td><td><code>combobox_builder()</code>; SDK callbacks, interaction policies, and template customization remain available.</td></tr>
 <tr><th scope="row"><a href="context-menu.html">Context Menu</a></th><td>Supported</td><td><code>ContextMenu</code> builder.</td></tr>
-<tr><th scope="row"><a href="control-group.html">Control Group</a></th><td>Supported</td><td>Shared base styling for derived groups via <code>control_group_builder()</code> and theme/template helpers; no standalone Style Guide section.</td></tr>
+<tr><th scope="row"><a href="control-group.html">Control Group</a></th><td>Supported</td><td>Shared base styling for derived groups via <code>icon_group_builder()</code> and theme/template helpers; no standalone Style Guide section.</td></tr>
 <tr><th scope="row"><a href="dock-splitter.html">Dock Splitter</a></th><td>Supported</td><td><code>dock_splitter_builder</code>, live theme, and optional grip template retain SDK pointer/keyboard resizing and callbacks.</td></tr>
 <tr><th scope="row"><a href="floating-menu.html">Floating Menu</a></th><td>Supported</td><td><code>floating_menu_binding_for()</code> returns the shared panel, row, and separator style binding for the SDK renderer; no separate entity or builder.</td></tr>
 <tr><th scope="row"><a href="frame.html">Frame</a></th><td>Styling not needed</td><td>Use SDK Frame for layout and optional decoration; no Look is required.</td></tr>

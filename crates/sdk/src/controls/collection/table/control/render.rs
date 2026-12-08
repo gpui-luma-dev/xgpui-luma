@@ -162,12 +162,9 @@ where
         .on_hover(cx.listener(move |this, hovered, _window, cx| {
             this.handle_item_hover(index, *hovered, cx);
         }))
-        .on_mouse_down(
-            MouseButton::Left,
-            cx.listener(move |this, event, window, cx| {
-                this.handle_item_mouse_down(index, event, window, cx);
-            }),
-        )
+        .on_any_mouse_down(cx.listener(move |this, event, window, cx| {
+            this.handle_item_mouse_down(index, event, window, cx);
+        }))
         .on_mouse_up(MouseButton::Left, cx.listener(Self::handle_item_mouse_up))
         .on_mouse_up_out(MouseButton::Left, cx.listener(Self::handle_item_mouse_up))
         .on_click(cx.listener(move |this, event, _window, cx| {

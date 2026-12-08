@@ -264,7 +264,7 @@ impl StepperControlExposition {
             awaiting_start: false,
         });
 
-        start_button.clone().on_click(cx, {
+        start_button.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -274,7 +274,7 @@ impl StepperControlExposition {
                 left_pane.update(cx, |pane, cx| pane.handle_start(cx));
             }
         });
-        previous_button.clone().on_click(cx, {
+        previous_button.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -284,7 +284,7 @@ impl StepperControlExposition {
                 left_pane.update(cx, |pane, cx| pane.handle_previous(cx));
             }
         });
-        next_button.clone().on_click(cx, {
+        next_button.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -294,7 +294,7 @@ impl StepperControlExposition {
                 left_pane.update(cx, |pane, cx| pane.handle_next(cx));
             }
         });
-        enable_toggle_button.clone().on_click(cx, {
+        enable_toggle_button.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {

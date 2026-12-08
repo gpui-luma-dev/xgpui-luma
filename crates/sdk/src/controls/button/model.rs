@@ -296,12 +296,12 @@ impl<D: Clone + 'static> ButtonBuilder<D> {
     /// Repeated registrations append in order. The owner is held weakly; the
     /// Button retains the callback until dropped. Events use the existing SDK
     /// event stream, including programmatic state changes that emit events.
-    pub fn on_click<M: 'static>(
+    pub fn on_activate<M: 'static>(
         mut self,
         cx: &Context<M>,
         callback: impl Fn(&mut M, &mut Context<M>) + 'static,
     ) -> Self {
-        self.callbacks = self.callbacks.on_click(cx, callback);
+        self.callbacks = self.callbacks.on_activate(cx, callback);
         self
     }
 
@@ -333,17 +333,17 @@ impl<D: Clone + 'static> ButtonBuilder<D> {
         self
     }
 
-    /// Append an owner-bound enabled-state callback.
+    /// Handle presses: down or up, and the key (`None` for the mouse).
     ///
     /// Repeated registrations append in order. The owner is held weakly; the
     /// Button retains the callback until dropped. Events use the existing SDK
     /// event stream, including programmatic state changes that emit events.
-    pub fn on_enabled_changed<M: 'static>(
+    pub fn on_pressed_changed<M: 'static>(
         mut self,
         cx: &Context<M>,
-        callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
+        callback: impl Fn(&mut M, bool, &Option<gpui::SharedString>, &mut Context<M>) + 'static,
     ) -> Self {
-        self.callbacks = self.callbacks.on_enabled_changed(cx, callback);
+        self.callbacks = self.callbacks.on_pressed_changed(cx, callback);
         self
     }
 

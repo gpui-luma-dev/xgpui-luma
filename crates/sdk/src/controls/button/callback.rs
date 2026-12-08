@@ -30,9 +30,13 @@ impl ButtonCallbacks {
     }
 
     /// Append an activation callback (pointer and keyboard share Click).
-    pub fn on_click<M: 'static>(self, cx: &Context<M>, callback: impl Fn(&mut M, &mut Context<M>) + 'static) -> Self {
+    pub fn on_activate<M: 'static>(
+        self,
+        cx: &Context<M>,
+        callback: impl Fn(&mut M, &mut Context<M>) + 'static,
+    ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ButtonEvent::Click = event {
+            if let ButtonEvent::Activate = event {
                 callback(owner, cx);
             }
         })
@@ -64,15 +68,15 @@ impl ButtonCallbacks {
         })
     }
 
-    /// Append a callback for the semantic EnabledChanged event.
-    pub fn on_enabled_changed<M: 'static>(
+    /// Handle presses: down or up, and the key (`None` for the mouse).
+    pub fn on_pressed_changed<M: 'static>(
         self,
         cx: &Context<M>,
-        callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
+        callback: impl Fn(&mut M, bool, &Option<gpui::SharedString>, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ButtonEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
+            if let ButtonEvent::PressedChanged { pressed, key } = event {
+                callback(owner, *pressed, key, cx);
             }
         })
     }
@@ -115,9 +119,13 @@ pub trait ButtonEventExt: Sized {
     ) -> Self;
 
     /// Attach an activation callback to an existing Button.
-    fn on_click<M: 'static>(self, cx: &mut Context<M>, callback: impl Fn(&mut M, &mut Context<M>) + 'static) -> Self {
+    fn on_activate<M: 'static>(
+        self,
+        cx: &mut Context<M>,
+        callback: impl Fn(&mut M, &mut Context<M>) + 'static,
+    ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ButtonEvent::Click = event {
+            if let ButtonEvent::Activate = event {
                 callback(owner, cx);
             }
         })
@@ -148,16 +156,15 @@ pub trait ButtonEventExt: Sized {
             }
         })
     }
-
-    /// Attach a callback for the semantic EnabledChanged event.
-    fn on_enabled_changed<M: 'static>(
+    /// Handle presses: down or up, and the key (`None` for the mouse).
+    fn on_pressed_changed<M: 'static>(
         self,
         cx: &mut Context<M>,
-        callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
+        callback: impl Fn(&mut M, bool, &Option<gpui::SharedString>, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ButtonEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
+            if let ButtonEvent::PressedChanged { pressed, key } = event {
+                callback(owner, *pressed, key, cx);
             }
         })
     }

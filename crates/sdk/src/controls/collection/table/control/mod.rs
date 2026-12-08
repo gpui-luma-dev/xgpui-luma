@@ -42,8 +42,8 @@ pub enum TableEvent {
     SelectedKeysChanged {
         selected_keys: Vec<SharedString>,
     },
-    ActiveIndexChanged {
-        active_index: Option<usize>,
+    ActiveItemChanged {
+        index: Option<usize>,
     },
     PageChanged {
         page: usize,
@@ -57,12 +57,20 @@ pub enum TableEvent {
     FocusChanged {
         focused: bool,
     },
-    RowHoverChanged {
+    /// The secondary button went down on a row; `position` is in window coordinates.
+    ItemContextRequested {
+        index: usize,
+        item_key: Option<SharedString>,
+        position: gpui::Point<gpui::Pixels>,
+    },
+    /// A row was double-clicked, or Enter pressed on the active row.
+    Activate {
+        index: usize,
+        item_key: Option<SharedString>,
+    },
+    ItemHoverChanged {
         index: usize,
         hovered: bool,
-    },
-    EnabledChanged {
-        enabled: bool,
     },
 }
 
@@ -286,7 +294,17 @@ where
     /// Owner-driven replacement. Preserves focus, active row and scroll position;
     /// invalid/disabled indices are discarded and Single keeps the first valid row.
     /// Changed membership resets the range anchor; an owner echo preserves it.
+    /// Select these rows. Silent, like every setter.
     pub fn set_selected_indices(&mut self, selected_indices: impl IntoIterator<Item = usize>, cx: &mut Context<Self>) {
+        self.change_selected_indices(selected_indices, false, cx);
+    }
+
+    pub(super) fn change_selected_indices(
+        &mut self,
+        selected_indices: impl IntoIterator<Item = usize>,
+        emit: bool,
+        cx: &mut Context<Self>,
+    ) {
         let previous = self.selection_snapshot();
         let next = selection::normalize_selected_indices(
             self.model.selection_mode,
@@ -299,7 +317,9 @@ where
         }
         self.model.selected_indices = next;
         self.selection_anchor = None;
-        self.emit_selection_changes(previous, cx);
+        if emit {
+            self.emit_selection_changes(previous, cx);
+        }
         cx.notify();
     }
 
@@ -337,7 +357,12 @@ where
         cx.notify();
     }
 
+    /// Show a page. Silent; the page commands report.
     pub fn set_page(&mut self, page: usize, cx: &mut Context<Self>) {
+        self.change_page(page, false, cx);
+    }
+
+    pub(crate) fn change_page(&mut self, page: usize, emit: bool, cx: &mut Context<Self>) {
         if !self.is_paged() {
             return;
         }
@@ -349,28 +374,35 @@ where
 
         self.current_page = next;
         self.sync_list_state();
-        cx.emit(TableEvent::PageChanged { page: next });
+        if emit {
+            cx.emit(TableEvent::PageChanged { page: next });
+        }
         cx.notify();
     }
 
     pub fn next_page(&mut self, cx: &mut Context<Self>) {
-        self.set_page(self.current_page.saturating_add(1), cx);
+        self.change_page(self.current_page.saturating_add(1), true, cx);
     }
 
     pub fn prev_page(&mut self, cx: &mut Context<Self>) {
-        self.set_page(self.current_page.saturating_sub(1), cx);
+        self.change_page(self.current_page.saturating_sub(1), true, cx);
     }
 
     pub fn first_page(&mut self, cx: &mut Context<Self>) {
-        self.set_page(0, cx);
+        self.change_page(0, true, cx);
     }
 
     pub fn last_page(&mut self, cx: &mut Context<Self>) {
         let last = self.page_count().saturating_sub(1);
-        self.set_page(last, cx);
+        self.change_page(last, true, cx);
     }
 
+    /// Set the page size. Silent.
     pub fn set_page_size(&mut self, page_size: usize, cx: &mut Context<Self>) {
+        self.change_page_size(page_size, false, cx);
+    }
+
+    pub(crate) fn change_page_size(&mut self, page_size: usize, emit: bool, cx: &mut Context<Self>) {
         let page_size = page_size.max(1);
         if self.page_size() == Some(page_size) {
             return;
@@ -383,8 +415,10 @@ where
         self.model.scroll_mode = TableScrollMode::Paged { page_size };
         self.current_page = next_page;
         self.sync_list_state();
-        cx.emit(TableEvent::PageSizeChanged { page_size });
-        cx.emit(TableEvent::PageChanged { page: self.current_page });
+        if emit {
+            cx.emit(TableEvent::PageSizeChanged { page_size });
+            cx.emit(TableEvent::PageChanged { page: self.current_page });
+        }
         cx.notify();
     }
 
@@ -402,7 +436,7 @@ where
     pub fn scroll_to_row(&mut self, index: usize, cx: &mut Context<Self>) {
         if self.is_paged() {
             let page_size = self.page_size().unwrap_or(1);
-            self.set_page(index / page_size, cx);
+            self.change_page(index / page_size, true, cx);
             self.set_active_index_internal(Some(index), None, cx);
             return;
         }
@@ -459,7 +493,6 @@ where
             self.emit_focus_changed(false, cx);
         }
 
-        cx.emit(TableEvent::EnabledChanged { enabled });
         cx.notify();
     }
 

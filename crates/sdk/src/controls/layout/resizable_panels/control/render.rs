@@ -75,7 +75,7 @@ impl Render for ResizablePanels {
                 entity.update(cx, |_, cx| {
                     cx.emit(ResizablePanelsEvent::SizesChanged { sizes_px: sizes_px.clone() });
                     if !now_animating {
-                        cx.emit(ResizablePanelsEvent::ResizeEnd { sizes_px });
+                        cx.emit(ResizablePanelsEvent::ResizeEnded { sizes_px });
                     }
                 });
             });

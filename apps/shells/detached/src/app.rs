@@ -62,10 +62,10 @@ impl DetachedShellApp {
 
         let subscriptions = Vec::new();
         wire_split_nav_sync(split_view.clone(), sidebar.clone(), cx);
-        theme_toggle_button.clone().on_click(cx, |this, cx| {
+        theme_toggle_button.clone().on_activate(cx, |this, cx| {
             handle_theme_toggle(this, cx);
         });
-        toggle_button.clone().on_click(cx, {
+        toggle_button.clone().on_activate(cx, {
             let split_view = split_view.downgrade();
             move |_, cx| {
                 let Some(split_view) = split_view.upgrade() else {

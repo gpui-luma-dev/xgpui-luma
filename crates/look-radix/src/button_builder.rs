@@ -102,12 +102,12 @@ impl<D: Clone + 'static> Button<D> {
     /// Repeated registrations append in order. The owner is held weakly; the
     /// Button retains the callback until dropped. Events use the existing SDK
     /// event stream, including programmatic state changes that emit events.
-    pub fn on_click<M: 'static>(
+    pub fn on_activate<M: 'static>(
         mut self,
         cx: &Context<M>,
         callback: impl Fn(&mut M, &mut Context<M>) + 'static,
     ) -> Self {
-        self.callbacks = self.callbacks.on_click(cx, callback);
+        self.callbacks = self.callbacks.on_activate(cx, callback);
         self
     }
 
@@ -139,17 +139,17 @@ impl<D: Clone + 'static> Button<D> {
         self
     }
 
-    /// Append an owner-bound enabled-state callback.
+    /// Handle presses: down or up, and the key (`None` for the mouse).
     ///
     /// Repeated registrations append in order. The owner is held weakly; the
     /// Button retains the callback until dropped. Events use the existing SDK
     /// event stream, including programmatic state changes that emit events.
-    pub fn on_enabled_changed<M: 'static>(
+    pub fn on_pressed_changed<M: 'static>(
         mut self,
         cx: &Context<M>,
-        callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
+        callback: impl Fn(&mut M, bool, &Option<gpui::SharedString>, &mut Context<M>) + 'static,
     ) -> Self {
-        self.callbacks = self.callbacks.on_enabled_changed(cx, callback);
+        self.callbacks = self.callbacks.on_pressed_changed(cx, callback);
         self
     }
 
@@ -475,15 +475,14 @@ mod callback_tests {
             cx.new(|cx| {
                 let button = Button::new("callbacks")
                     .on_event(cx, |owner: &mut Owner, event, _| {
-                        if event.is_click() {
+                        if event.is_activate() {
                             owner.log.push("all".into());
                         }
                     })
-                    .on_click(cx, |owner, _| owner.log.push("click".into()))
+                    .on_activate(cx, |owner, _| owner.log.push("click".into()))
                     .typed(42_u32)
                     .on_focus_changed(cx, |owner, value, _| owner.log.push(format!("focus:{value}")))
                     .on_hover_changed(cx, |owner, value, _| owner.log.push(format!("hover:{value}")))
-                    .on_enabled_changed(cx, |owner, value, _| owner.log.push(format!("enabled:{value}")))
                     .spawn(cx);
                 Owner { button, log: Vec::new() }
             })
@@ -491,12 +490,12 @@ mod callback_tests {
         let button = app.read(|cx| owner.read(cx).button.clone());
         app.update(|cx| {
             button.update(cx, |_, cx| {
-                cx.emit(ButtonEvent::Click);
+                cx.emit(ButtonEvent::Activate);
                 cx.emit(ButtonEvent::FocusChanged { focused: true });
                 cx.emit(ButtonEvent::HoverChanged { hovered: true });
             })
         });
         app.update(|cx| button.update(cx, |button, cx| button.set_enabled(false, cx)));
-        app.read(|cx| assert_eq!(owner.read(cx).log, ["all", "click", "focus:true", "hover:true", "enabled:false"]));
+        app.read(|cx| assert_eq!(owner.read(cx).log, ["all", "click", "focus:true", "hover:true"]));
     }
 }

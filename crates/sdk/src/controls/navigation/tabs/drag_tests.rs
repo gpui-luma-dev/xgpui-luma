@@ -95,7 +95,7 @@ fn native_reorder_preserves_active_and_reports_exact_order_without_activation() 
         assert_eq!(tabs.active_id.as_deref(), Some("b"));
         assert!(!page.events.iter().any(|e| matches!(
             e,
-            TabsEvent::Change { .. }
+            TabsEvent::SelectionChanged { .. }
                 | TabsEvent::Activate { .. }
                 | TabsEvent::Reactivate { .. }
                 | TabsEvent::DropdownRequested { .. }
@@ -106,7 +106,7 @@ fn native_reorder_preserves_active_and_reports_exact_order_without_activation() 
             .filter_map(|e| if let TabsEvent::DragDrop(e) = e { Some(e) } else { None })
             .collect::<Vec<_>>();
         assert_eq!(events.len(), 4);
-        assert!(matches!(events[0], E::DragStarted { keys, .. } if keys == &[gpui::SharedString::from("a")]));
+        assert!(matches!(events[0], E::DragStarted {item_keys: keys, .. } if keys == &[gpui::SharedString::from("a")]));
         assert!(matches!(events[1], E::ItemsReordered { before, .. } if before.as_deref()==Some("disabled")));
         assert!(matches!(events[2], E::Dropped { changed: true, .. }));
         assert!(matches!(events[3], E::DragEnded { reason: DragEndReason::Reordered, .. }));

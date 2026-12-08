@@ -157,7 +157,7 @@ mod control_tests {
         cx.run_until_parked();
         view.update(cx, |view, cx| {
             view.handle_top_tabs_event(
-                &TabsEvent::Activate { tab_id: "freeform".into(), label: "Freeform".into() },
+                &TabsEvent::Activate { item_id: "freeform".into(), label: "Freeform".into() },
                 cx,
             );
             view.point_transforms[0] = [70., 0.5];

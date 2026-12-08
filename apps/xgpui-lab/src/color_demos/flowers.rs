@@ -186,7 +186,7 @@ impl FlowersLab {
                 .look(&look)
                 .outline()
                 .label("Reset view")
-                .on_click(cx, |lab: &mut Self, cx| {
+                .on_activate(cx, |lab: &mut Self, cx| {
                     lab.reset_view();
                     cx.notify();
                 })

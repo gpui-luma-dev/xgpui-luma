@@ -72,7 +72,7 @@ impl ColorsPanel {
                 let field = panel.read(cx).token_fields.get(*token).expect("token field").clone();
                 let token_key = token.to_string();
                 field.clone().on_event(cx, move |app, event: &TextFieldEvent, cx| {
-                    if let TextFieldEvent::Change { value } = event {
+                    if let TextFieldEvent::ValueChanged { value } = event {
                         let Some(color) = parse_color_input(value) else {
                             return;
                         };

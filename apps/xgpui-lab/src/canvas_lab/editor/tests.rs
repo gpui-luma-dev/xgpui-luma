@@ -192,7 +192,7 @@ fn the_page_fits_the_scene_and_its_buttons_run_actions() {
     assert!(cards.contains(&overview.center()), "the overview is a card in that row");
     let hide = cx.update(|_, cx| lab.read(cx).buttons[4].clone());
     lab.update(cx, |lab, _| lab.editor.selected = BTreeSet::from([4]));
-    hide.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
+    hide.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Activate));
     cx.run_until_parked();
     cx.update(|_, cx| assert!(lab.read(cx).editor.scene.items()[4].data.hidden, "the Hide button hides the selection"));
 }

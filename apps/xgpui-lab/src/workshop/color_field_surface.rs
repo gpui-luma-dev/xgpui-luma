@@ -392,15 +392,11 @@ impl<K: FieldShape> SurfaceControl for ColorFieldSurface<K> {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.field, move |side: &mut ControlSide, _, event: &ColorFieldEvent, cx| {
-            // Enabling is the page's own doing (Design disables input), not something the person did.
-            if matches!(event, ColorFieldEvent::EnabledChanged { .. }) {
-                return;
-            }
             let state = match event {
                 ColorFieldEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 ColorFieldEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
-                ColorFieldEvent::DragStart { .. } => Some(("pressed", true)),
-                ColorFieldEvent::DragEnd { .. } => Some(("pressed", false)),
+                ColorFieldEvent::DragStarted { .. } => Some(("pressed", true)),
+                ColorFieldEvent::DragEnded => Some(("pressed", false)),
                 _ => None,
             };
             on_event(side, SurfaceEvent { line: format!("{event:?}"), state }, cx);
@@ -551,8 +547,8 @@ mod tests {
 
         let choose = |picker: &ControlGroup<ControlGroupItem>, id: &'static str, cx: &mut gpui::VisualTestContext| {
             picker.update(cx, |_, cx| {
-                cx.emit(ControlGroupEvent::Change {
-                    changed_id: id.into(),
+                cx.emit(ControlGroupEvent::SelectionChanged {
+                    item_id: id.into(),
                     selected: true,
                     selected_ids: vec![id.into()],
                 })
@@ -572,7 +568,7 @@ mod tests {
         });
 
         // The rotation turns the live field and the State matrix's cells; an angle past a turn wraps.
-        rotation.update(cx, |_, cx| cx.emit(SliderEvent::Change { thumb_id: ThumbId::next(), value: 90. }));
+        rotation.update(cx, |_, cx| cx.emit(SliderEvent::ValueChanged { thumb_id: ThumbId::next(), value: 90. }));
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(field.read(cx).field_rotation().degrees(), 90., "{id} is turned"));
 
@@ -580,7 +576,7 @@ mod tests {
         side.update(cx, |side, cx| side.choose_work_mode(WorkMode::Design, cx));
         cx.run_until_parked();
         let set = |slider: &xgpui_luma::controls::slider::Slider, value: f32, cx: &mut gpui::VisualTestContext| {
-            slider.update(cx, |_, cx| cx.emit(SliderEvent::Change { thumb_id: ThumbId::next(), value }));
+            slider.update(cx, |_, cx| cx.emit(SliderEvent::ValueChanged { thumb_id: ThumbId::next(), value }));
             cx.run_until_parked();
         };
         set(&lengths[0], 30., cx);

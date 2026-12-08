@@ -144,7 +144,7 @@ impl TypographyDemo {
                     .look(look.as_ref())
                     .outline()
                     .label(label)
-                    .on_click(cx, move |this: &mut Self, cx| this.request_presentation(mode, cx))
+                    .on_activate(cx, move |this: &mut Self, cx| this.request_presentation(mode, cx))
                     .spawn(cx)
             })
             .collect(),
@@ -158,7 +158,7 @@ impl TypographyDemo {
                         .look(look.as_ref())
                         .outline()
                         .label(format!("{mode:?}"))
-                        .on_click(cx, move |this: &mut Self, cx| this.action(Action::Motion(mode), cx))
+                        .on_activate(cx, move |this: &mut Self, cx| this.action(Action::Motion(mode), cx))
                         .spawn(cx);
                     (mode, button)
                 })
@@ -600,7 +600,7 @@ impl TypographyDemo {
                     .look(look.as_ref())
                     .outline()
                     .label("…")
-                    .on_click(cx, move |this: &mut Self, cx| this.action(action, cx))
+                    .on_activate(cx, move |this: &mut Self, cx| this.action(action, cx))
                     .spawn(cx);
                 (action, String::new(), button)
             })
@@ -869,13 +869,13 @@ mod tests {
             })
         };
         assert_eq!(requirement(cx), ColorRequirement::Sdr, "SDR by default");
-        buttons[1].update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        buttons[1].update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         assert_eq!(requirement(cx), ColorRequirement::WideGamut);
-        buttons[0].update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        buttons[0].update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         assert_eq!(requirement(cx), ColorRequirement::Sdr);
-        buttons[1].update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        buttons[1].update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         page.update(cx, |demo, cx| demo.reset(cx));
         assert_eq!(requirement(cx), ColorRequirement::Sdr, "Reset returns to the default");
     }
@@ -907,12 +907,12 @@ mod tests {
         let field = cx.update(|_, cx| page.read(cx).progress_field.clone());
         field.update(cx, |field, cx| {
             field.set_value("invalid", cx);
-            cx.emit(TextFieldEvent::Change { value: "invalid".into() });
+            cx.emit(TextFieldEvent::ValueChanged { value: "invalid".into() });
         });
         let reset = cx.update(|_, cx| {
             page.read(cx).buttons.iter().find(|(action, _, _)| *action == Action::Reset).unwrap().2.clone()
         });
-        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let demo = page.read(cx);
@@ -983,10 +983,10 @@ mod tests {
                     choice.clone().select(index, cx);
                 } else if let Action::Sample(index) = action {
                     let card = demo.sample_cards[index].clone();
-                    card.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+                    card.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
                 } else if let Some((_, _, button)) = demo.buttons.iter().find(|(key, _, _)| *key == action) {
                     let button = button.clone();
-                    button.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+                    button.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
                 } else {
                     // Drive motion and toggle actions directly in this selection/clipboard test.
                     page.update(cx, |demo, cx| demo.action(action, cx));
@@ -1066,7 +1066,7 @@ mod tests {
         for (text, expected) in [("80", 0.8), ("200", 0.8), ("x", 0.8)] {
             progress.update(cx, |field, cx| {
                 field.set_value(text, cx);
-                cx.emit(TextFieldEvent::Change { value: text.into() });
+                cx.emit(TextFieldEvent::ValueChanged { value: text.into() });
             });
             cx.run_until_parked();
             cx.update(|_, cx| {
@@ -1108,7 +1108,7 @@ mod tests {
                     demo.phase = 48.;
                     demo.playing = false;
                 });
-                button.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+                button.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
                 cx.update(|_, cx| {
                     let demo = page.read(cx);
                     assert_eq!(demo.motion, mode);
@@ -1126,7 +1126,7 @@ mod tests {
                 demo.progress = 0.6;
                 demo.playing = false;
             });
-            restart.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+            restart.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
             cx.update(|_, cx| {
                 let demo = page.read(cx);
                 assert!(demo.progress < 0.05 && demo.phase < 1.3, "restarted reveal may already advance a frame");

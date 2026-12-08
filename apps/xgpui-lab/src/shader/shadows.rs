@@ -166,7 +166,7 @@ impl ShadowPane {
                 .look(if id < 3 { light.as_ref() } else { look.as_ref() })
                 .outline()
                 .label(label)
-                .on_click(cx, move |this: &mut Self, cx| {
+                .on_activate(cx, move |this: &mut Self, cx| {
                     match id {
                         0..=2 => this.shadow.clicks += 1,
                         3 => {
@@ -368,23 +368,23 @@ mod tests {
         let blur = cx.update(|_, cx| page.read(cx).numbers[0].field.clone());
         blur.update(cx, |field, cx| {
             field.set_value("40", cx);
-            cx.emit(TextFieldEvent::Change { value: "40".into() });
+            cx.emit(TextFieldEvent::ValueChanged { value: "40".into() });
         });
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(page.read(cx).shadow.style().blur_radius, px(40.)));
         blur.update(cx, |field, cx| {
             field.set_value("1000", cx);
-            cx.emit(TextFieldEvent::Change { value: "1000".into() });
+            cx.emit(TextFieldEvent::ValueChanged { value: "1000".into() });
         });
         cx.update(|_, cx| assert_eq!(page.read(cx).shadow.blur, 40.));
         for index in [0, 1] {
             let button = cx.update(|_, cx| page.read(cx).buttons[index].clone());
-            button.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+            button.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         }
         let gradient = cx.update(|_, cx| page.read(cx).switches[1].clone());
         gradient.update(cx, |switch, cx| {
             switch.set_data(false, cx);
-            cx.emit(SwitchEvent::Change { on: false });
+            cx.emit(SwitchEvent::ValueChanged { on: false });
         });
         cx.run_until_parked();
         cx.update(|_, cx| {
@@ -398,7 +398,7 @@ mod tests {
             cx.notify();
         });
         let generate = cx.update(|_, cx| page.read(cx).buttons[2].clone());
-        generate.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        generate.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         assert!(cx.debug_bounds("shader-borders-hero").is_some());
         cx.update(|_, cx| {

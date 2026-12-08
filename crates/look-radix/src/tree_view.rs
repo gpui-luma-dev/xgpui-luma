@@ -119,8 +119,8 @@ impl<T: Clone + Send + Sync + 'static> TreeView<T> {
             if let xgpui_luma::controls::tree_view::TreeViewDragEvent::ItemsRemoved {
                 source,
                 target,
-                node_id,
-                node_ids,
+                item_id: node_id,
+                item_ids: node_ids,
             } = event
             {
                 callback(owner, *source, *target, node_id, node_ids, cx);
@@ -146,8 +146,8 @@ impl<T: Clone + Send + Sync + 'static> TreeView<T> {
             if let xgpui_luma::controls::tree_view::TreeViewDragEvent::ItemsAdded {
                 source,
                 target,
-                node_id,
-                node_ids,
+                item_id: node_id,
+                item_ids: node_ids,
                 location,
             } = event
             {
@@ -172,8 +172,8 @@ impl<T: Clone + Send + Sync + 'static> TreeView<T> {
         self.on_drag_drop(cx, move |owner, event, cx| {
             if let xgpui_luma::controls::tree_view::TreeViewDragEvent::ItemsReordered {
                 target,
-                node_id,
-                node_ids,
+                item_id: node_id,
+                item_ids: node_ids,
                 location,
             } = event
             {
@@ -190,7 +190,12 @@ impl<T: Clone + Send + Sync + 'static> TreeView<T> {
         + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::tree_view::TreeViewDragEvent::Started { source, node_id, node_ids } = event {
+            if let xgpui_luma::controls::tree_view::TreeViewDragEvent::DragStarted {
+                source,
+                item_id: node_id,
+                item_ids: node_ids,
+            } = event
+            {
                 callback(owner, *source, node_id, node_ids, cx);
             }
         })
@@ -215,8 +220,8 @@ impl<T: Clone + Send + Sync + 'static> TreeView<T> {
             if let xgpui_luma::controls::tree_view::TreeViewDragEvent::Dropped {
                 source,
                 target,
-                node_id,
-                node_ids,
+                item_id: node_id,
+                item_ids: node_ids,
                 location,
                 changed,
             } = event
@@ -241,11 +246,11 @@ impl<T: Clone + Send + Sync + 'static> TreeView<T> {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::tree_view::TreeViewDragEvent::Rejected {
+            if let xgpui_luma::controls::tree_view::TreeViewDragEvent::DropRejected {
                 source,
                 target,
-                node_id,
-                node_ids,
+                item_id: node_id,
+                item_ids: node_ids,
                 error,
             } = event
             {
@@ -268,8 +273,12 @@ impl<T: Clone + Send + Sync + 'static> TreeView<T> {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::tree_view::TreeViewDragEvent::Ended { source, node_id, node_ids, reason } =
-                event
+            if let xgpui_luma::controls::tree_view::TreeViewDragEvent::DragEnded {
+                source,
+                item_id: node_id,
+                item_ids: node_ids,
+                reason,
+            } = event
             {
                 callback(owner, *source, node_id, node_ids, *reason, cx);
             }
@@ -289,55 +298,28 @@ impl<T: Clone + Send + Sync + 'static> TreeView<T> {
         })
     }
 
-    /// Handle `TreeViewEvent::NodeActivated` through the existing event stream.
-    pub fn on_node_activated<M: 'static>(
+    /// Handle `TreeViewEvent::Activate` through the existing event stream.
+    pub fn on_activate<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &T, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::tree_view::TreeViewEvent::NodeActivated { node_id, data } = event {
+            if let xgpui_luma::controls::tree_view::TreeViewEvent::Activate { item_id: node_id, data } = event {
                 callback(owner, node_id, data, cx);
             }
         })
     }
 
-    /// Handle `TreeViewEvent::SelectionPolicyChanged` through the existing event stream.
-    pub fn on_selection_policy_changed<M: 'static>(
+    /// Handle `TreeViewEvent::ExpandedChanged` through the existing event stream.
+    pub fn on_expanded_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, &xgpui_luma::controls::tree_view::TreeViewSelectionPolicy, &mut gpui::Context<M>)
-        + 'static,
+        callback: impl Fn(&mut M, &gpui::SharedString, &T, bool, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::tree_view::TreeViewEvent::SelectionPolicyChanged { policy } = event {
-                callback(owner, policy, cx);
-            }
-        })
-    }
-
-    /// Handle `TreeViewEvent::NodeExpanded` through the existing event stream.
-    pub fn on_node_expanded<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, &gpui::SharedString, &T, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::tree_view::TreeViewEvent::NodeExpanded { node_id, data } = event {
-                callback(owner, node_id, data, cx);
-            }
-        })
-    }
-
-    /// Handle `TreeViewEvent::NodeCollapsed` through the existing event stream.
-    pub fn on_node_collapsed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, &gpui::SharedString, &T, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::tree_view::TreeViewEvent::NodeCollapsed { node_id, data } = event {
-                callback(owner, node_id, data, cx);
+            if let xgpui_luma::controls::tree_view::TreeViewEvent::ExpandedChanged { item_id, data, expanded } = event {
+                callback(owner, item_id, data, *expanded, cx);
             }
         })
     }
@@ -355,14 +337,14 @@ impl<T: Clone + Send + Sync + 'static> TreeView<T> {
         })
     }
 
-    /// Handle `TreeViewEvent::ActiveNodeChanged` through the existing event stream.
-    pub fn on_active_node_changed<M: 'static>(
+    /// Handle `TreeViewEvent::ActiveItemChanged` through the existing event stream.
+    pub fn on_active_item_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &Option<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::tree_view::TreeViewEvent::ActiveNodeChanged { node_id } = event {
+            if let xgpui_luma::controls::tree_view::TreeViewEvent::ActiveItemChanged { item_id: node_id } = event {
                 callback(owner, node_id, cx);
             }
         })
@@ -381,6 +363,21 @@ impl<T: Clone + Send + Sync + 'static> TreeView<T> {
         })
     }
 
+    /// Handle a right-click on an item: which one, and where in the window.
+    pub fn on_item_context_requested<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, &gpui::SharedString, gpui::Point<gpui::Pixels>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let xgpui_luma::controls::tree_view::TreeViewEvent::ItemContextRequested { item_id, position, .. } =
+                event
+            {
+                callback(owner, item_id, *position, cx);
+            }
+        })
+    }
+
     /// Handle `TreeViewEvent::FocusChanged` through the existing event stream.
     pub fn on_focus_changed<M: 'static>(
         self,
@@ -394,28 +391,20 @@ impl<T: Clone + Send + Sync + 'static> TreeView<T> {
         })
     }
 
-    /// Handle `TreeViewEvent::RowHoverChanged` through the existing event stream.
-    pub fn on_row_hover_changed<M: 'static>(
+    /// Handle `TreeViewEvent::ItemHoverChanged` through the existing event stream.
+    pub fn on_item_hover_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, usize, bool, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::tree_view::TreeViewEvent::RowHoverChanged { node_id, index, hovered } = event {
+            if let xgpui_luma::controls::tree_view::TreeViewEvent::ItemHoverChanged {
+                item_id: node_id,
+                index,
+                hovered,
+            } = event
+            {
                 callback(owner, node_id, *index, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `TreeViewEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::tree_view::TreeViewEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

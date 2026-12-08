@@ -39,7 +39,7 @@ impl<M: 'static, T: 'static, K: Clone + Eq + Hash + 'static> ListBoxControl<M, T
         callback: impl Fn(&mut M, gpui::EntityId, &Vec<K>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::DragStarted { source, keys } = event {
+            if let crate::infra::drag_drop::DragDropEvent::DragStarted { source, item_keys: keys } = event {
                 callback(owner, *source, keys, cx);
             }
         })
@@ -52,7 +52,7 @@ impl<M: 'static, T: 'static, K: Clone + Eq + Hash + 'static> ListBoxControl<M, T
         callback: impl Fn(&mut M, gpui::EntityId, gpui::EntityId, &Vec<K>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::ItemsRemoved { source, target, keys } = event {
+            if let crate::infra::drag_drop::DragDropEvent::ItemsRemoved { source, target, item_keys: keys } = event {
                 callback(owner, *source, *target, keys, cx);
             }
         })
@@ -65,7 +65,9 @@ impl<M: 'static, T: 'static, K: Clone + Eq + Hash + 'static> ListBoxControl<M, T
         callback: impl Fn(&mut M, gpui::EntityId, gpui::EntityId, &Vec<K>, &Option<K>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::ItemsAdded { source, target, keys, before } = event {
+            if let crate::infra::drag_drop::DragDropEvent::ItemsAdded { source, target, item_keys: keys, before } =
+                event
+            {
                 callback(owner, *source, *target, keys, before, cx);
             }
         })
@@ -78,7 +80,7 @@ impl<M: 'static, T: 'static, K: Clone + Eq + Hash + 'static> ListBoxControl<M, T
         callback: impl Fn(&mut M, gpui::EntityId, &Vec<K>, &Option<K>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::ItemsReordered { target, keys, before } = event {
+            if let crate::infra::drag_drop::DragDropEvent::ItemsReordered { target, item_keys: keys, before } = event {
                 callback(owner, *target, keys, before, cx);
             }
         })
@@ -92,7 +94,14 @@ impl<M: 'static, T: 'static, K: Clone + Eq + Hash + 'static> ListBoxControl<M, T
         + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::Dropped { source, target, keys, before, changed } = event {
+            if let crate::infra::drag_drop::DragDropEvent::Dropped {
+                source,
+                target,
+                item_keys: keys,
+                before,
+                changed,
+            } = event
+            {
                 callback(owner, *source, *target, keys, before, *changed, cx);
             }
         })
@@ -113,7 +122,13 @@ impl<M: 'static, T: 'static, K: Clone + Eq + Hash + 'static> ListBoxControl<M, T
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::DropRejected { source, target, keys, before, error } = event
+            if let crate::infra::drag_drop::DragDropEvent::DropRejected {
+                source,
+                target,
+                item_keys: keys,
+                before,
+                error,
+            } = event
             {
                 callback(owner, *source, *target, keys, before, error, cx);
             }
@@ -128,7 +143,7 @@ impl<M: 'static, T: 'static, K: Clone + Eq + Hash + 'static> ListBoxControl<M, T
         + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::DragEnded { source, keys, reason } = event {
+            if let crate::infra::drag_drop::DragDropEvent::DragEnded { source, item_keys: keys, reason } = event {
                 callback(owner, *source, keys, *reason, cx);
             }
         })
@@ -167,21 +182,43 @@ impl<M: 'static, T: 'static, K: Clone + Eq + Hash + 'static> ListBoxControl<M, T
         callback: impl Fn(&mut M, Option<&K>, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ListBoxEvent::ActiveItemChanged { active } = event {
+            if let ListBoxEvent::ActiveItemChanged { item_key: active } = event {
                 callback(owner, active.as_ref(), cx);
             }
         })
     }
 
-    /// Handle `ListBoxEvent::ItemActivated` after the transaction commits.
-    pub fn on_item_activated(
+    /// Handle `ListBoxEvent::Activate` after the transaction commits.
+    pub fn on_activate(self, cx: &mut Context<M>, callback: impl Fn(&mut M, &K, &mut Context<M>) + 'static) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let ListBoxEvent::Activate { item_key: key } = event {
+                callback(owner, key, cx);
+            }
+        })
+    }
+
+    /// Handle a right-click on an item: which one, and where in the window.
+    pub fn on_item_context_requested(
         self,
         cx: &mut Context<M>,
-        callback: impl Fn(&mut M, &K, &mut Context<M>) + 'static,
+        callback: impl Fn(&mut M, &K, gpui::Point<gpui::Pixels>, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ListBoxEvent::ItemActivated { key } = event {
-                callback(owner, key, cx);
+            if let ListBoxEvent::ItemContextRequested { item_key, position } = event {
+                callback(owner, item_key, *position, cx);
+            }
+        })
+    }
+
+    /// Handle the pointer moving onto or off an item.
+    pub fn on_item_hover_changed(
+        self,
+        cx: &mut Context<M>,
+        callback: impl Fn(&mut M, &K, bool, &mut Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let ListBoxEvent::ItemHoverChanged { item_key, hovered } = event {
+                callback(owner, item_key, *hovered, cx);
             }
         })
     }
@@ -206,7 +243,7 @@ impl<M: 'static, T: 'static, K: Clone + Eq + Hash + 'static> ListBoxControl<M, T
         callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ListBoxEvent::FocusChanged { is_focused } = event {
+            if let ListBoxEvent::FocusChanged { focused: is_focused } = event {
                 callback(owner, *is_focused, cx);
             }
         })

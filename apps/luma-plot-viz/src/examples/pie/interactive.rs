@@ -60,7 +60,7 @@ impl Stacked {
                 .template(look.button_template())
                 .label("Replay")
                 .spawn(cx)
-                .on_click(cx, |this, cx| {
+                .on_activate(cx, |this, cx| {
                     this.motion.snap_to(0.0);
                     this.motion.set_target(1.0);
                     cx.notify();
@@ -162,7 +162,7 @@ impl Interactive {
                 )))
                 .spawn(cx);
             selector.clone().on_event(cx, |this, event: &SelectorEvent, cx| {
-                if let SelectorEvent::Change { item_id, .. } = event
+                if let SelectorEvent::SelectionChanged { item_id, .. } = event
                     && let Ok(index) = item_id.parse::<usize>()
                     && index < MONTHS.len()
                 {

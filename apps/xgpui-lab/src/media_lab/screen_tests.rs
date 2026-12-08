@@ -64,7 +64,7 @@ fn linear_fields_switches_and_reset_keep_retained_tab_values_in_sync() {
     });
     exposure.update(cx, |field, cx| {
         field.set_value("1.25", cx);
-        cx.emit(TextFieldEvent::Change { value: "1.25".into() });
+        cx.emit(TextFieldEvent::ValueChanged { value: "1.25".into() });
     });
     cx.run_until_parked();
     page.update(cx, |page, cx| {
@@ -80,7 +80,7 @@ fn linear_fields_switches_and_reset_keep_retained_tab_values_in_sync() {
         assert!(*page.state_switches.iter().find(|(id, _)| *id == Action::Animate).unwrap().1.read(cx).data());
     });
     let reset = cx.update(|_, cx| page.read(cx).buttons.iter().find(|(id, _)| *id == Action::Reset).unwrap().1.clone());
-    reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+    reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.run_until_parked();
     cx.update(|_, cx| {
         let page = page.read(cx);
@@ -107,7 +107,7 @@ fn resource_controls_match_upstream_and_keep_twelve_status_chips() {
         });
         let burst =
             cx.update(|_, cx| page.read(cx).buttons.iter().find(|(id, _)| *id == Action::Burst).unwrap().1.clone());
-        burst.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        burst.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         assert!(cx.debug_bounds("media-resource-result-0").is_some());
         assert!(cx.debug_bounds("media-resource-result-11").is_some());

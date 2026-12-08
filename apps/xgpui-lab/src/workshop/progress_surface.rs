@@ -69,7 +69,7 @@ impl ProgressSurface {
         .spawn(cx);
         let (target, shared) = (progress.clone(), binding.clone());
         cx.subscribe(&shape_picker, move |_: &mut ControlSide, _, event: &ControlGroupEvent, cx| {
-            if let ControlGroupEvent::Change { selected_ids, .. } = event
+            if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event
                 && let Some((_, _, ring)) =
                     selected_ids.first().and_then(|id| SHAPES.iter().find(|(item, _, _)| *item == id.as_ref()))
             {
@@ -234,8 +234,8 @@ mod tests {
         cx.update(|_, cx| assert_eq!(progress.read(cx).value(), VALUE));
 
         picker.update(cx, |_, cx| {
-            cx.emit(ControlGroupEvent::Change {
-                changed_id: "ring".into(),
+            cx.emit(ControlGroupEvent::SelectionChanged {
+                item_id: "ring".into(),
                 selected: true,
                 selected_ids: vec!["ring".into()],
             })

@@ -61,7 +61,7 @@ impl SelectionControls {
         let subscriptions = {
             let retained_subscriptions = Vec::new();
             mode.clone().on_event(cx, |this, event, cx| {
-                if let SelectorEvent::Change { item_id, .. } = event
+                if let SelectorEvent::SelectionChanged { item_id, .. } = event
                     && let Some((_, _, mode)) = MODES.iter().find(|(id, _, _)| *id == item_id.as_ref())
                 {
                     this.policy.mode = *mode;
@@ -169,16 +169,15 @@ mod tests {
             view.read(app)
                 .toggle_off
                 .clone()
-                .update(app, |_, cx| cx.emit(CheckboxEvent::Change { checked: false }));
+                .update(app, |_, cx| cx.emit(CheckboxEvent::ValueChanged { checked: false }));
         });
         cx.run_until_parked();
         assert_eq!(policies.borrow().last(), Some(&SelectionPolicy { toggle_off: false, ..DEFAULT_POLICY }));
         for (id, label, mode) in MODES {
             cx.update(|_, app| {
-                view.read(app)
-                    .mode
-                    .clone()
-                    .update(app, |_, cx| cx.emit(SelectorEvent::Change { item_id: id.into(), label: label.into() }));
+                view.read(app).mode.clone().update(app, |_, cx| {
+                    cx.emit(SelectorEvent::SelectionChanged { item_id: id.into(), label: label.into() })
+                });
             });
             cx.run_until_parked();
             assert_eq!(policies.borrow().last().unwrap().mode, mode);
@@ -187,7 +186,7 @@ mod tests {
             view.read(app)
                 .toggle_off
                 .clone()
-                .update(app, |_, cx| cx.emit(CheckboxEvent::Change { checked: true }));
+                .update(app, |_, cx| cx.emit(CheckboxEvent::ValueChanged { checked: true }));
         });
         cx.run_until_parked();
         assert_eq!(policies.borrow().last(), Some(&DEFAULT_POLICY));

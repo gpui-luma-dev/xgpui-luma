@@ -85,7 +85,7 @@ declare_form! {
                 .with_data(true)
                 .content(|_, _| div().child("I agree to the terms and conditions").into_any_element())
                 => CheckboxEvent |this, event, cx| {
-                    if let CheckboxEvent::Change { checked } = event {
+                    if let CheckboxEvent::ValueChanged { checked } = event {
                         this.terms_accepted = *checked;
                         cx.notify();
                     }
@@ -94,7 +94,7 @@ declare_form! {
                 .with_data(false)
                 .content(|_, _| div().child("Allow us to send you emails").into_any_element())
                 => CheckboxEvent |this, event, cx| {
-                    if let CheckboxEvent::Change { checked } = event {
+                    if let CheckboxEvent::ValueChanged { checked } = event {
                         this.email_opt_in = *checked;
                         cx.notify();
                     }

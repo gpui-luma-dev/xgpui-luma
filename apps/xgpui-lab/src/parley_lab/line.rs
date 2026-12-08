@@ -41,7 +41,7 @@ impl LinePage {
                 .look(look.as_ref())
                 .outline()
                 .label("Reset layout")
-                .on_click(cx, |this: &mut Self, cx| {
+                .on_activate(cx, |this: &mut Self, cx| {
                     this.width = 320.;
                     this.size = 24.;
                     for (id, slider) in this.sliders.iter().enumerate() {
@@ -229,7 +229,7 @@ mod tests {
         });
         field.update(cx, |f, cx| {
             f.set_value("600", cx);
-            cx.emit(TextFieldEvent::Change { value: "600".into() });
+            cx.emit(TextFieldEvent::ValueChanged { value: "600".into() });
         });
         cx.run_until_parked();
         cx.update(|_, cx| {
@@ -240,7 +240,7 @@ mod tests {
             assert!(layout.size().height < initial_height);
         });
         let reset = cx.update(|_, cx| page.read(cx).buttons[0].clone());
-        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| {
             assert_eq!(field.read(cx).value(), "320.0");

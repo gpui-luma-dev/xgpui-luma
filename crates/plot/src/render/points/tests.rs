@@ -212,7 +212,13 @@ fn sdk_tooltip_is_presented_once_and_retained_across_redraws(cx: &mut TestAppCon
         }
         host.read_with(cx, |host, _| {
             assert_eq!(*host.created.borrow(), [Sample::new(1.0, 1.0)]);
-            assert!(host.events.lock().expect("events").iter().any(|event| matches!(event, TooltipEvent::Shown)));
+            assert!(
+                host.events
+                    .lock()
+                    .expect("events")
+                    .iter()
+                    .any(|event| matches!(event, TooltipEvent::OpenChanged { open: true }))
+            );
         });
         cx.update(|window, _| window.refresh());
         cx.run_until_parked();
@@ -224,7 +230,13 @@ fn sdk_tooltip_is_presented_once_and_retained_across_redraws(cx: &mut TestAppCon
         cx.executor().advance_clock(Duration::from_millis(1));
         cx.run_until_parked();
         host.read_with(cx, |host, _| {
-            assert!(host.events.lock().expect("events").iter().any(|event| matches!(event, TooltipEvent::Hidden)))
+            assert!(
+                host.events
+                    .lock()
+                    .expect("events")
+                    .iter()
+                    .any(|event| matches!(event, TooltipEvent::OpenChanged { open: false }))
+            )
         });
     }
 }
@@ -248,7 +260,13 @@ fn slice_sdk_tooltip_opens_far_from_the_curve_and_tracks_horizontal_motion(cx: &
             });
         }
         host.read_with(cx, |host, _| {
-            assert!(host.events.lock().expect("events").iter().any(|event| matches!(event, TooltipEvent::Shown)));
+            assert!(
+                host.events
+                    .lock()
+                    .expect("events")
+                    .iter()
+                    .any(|event| matches!(event, TooltipEvent::OpenChanged { open: true }))
+            );
             assert_eq!(&host.created.borrow()[..2], &[Sample::new(0.0, 0.0), Sample::new(0.0, 0.5)]);
         });
         cx.update(|window, cx| {

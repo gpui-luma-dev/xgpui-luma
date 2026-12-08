@@ -313,7 +313,7 @@ impl MediaPage {
                     .look(look.as_ref())
                     .outline()
                     .label(label)
-                    .on_click(cx, move |this: &mut Self, cx| this.action(action, cx))
+                    .on_activate(cx, move |this: &mut Self, cx| this.action(action, cx))
                     .spawn(cx),
             )
         })
@@ -811,11 +811,11 @@ mod tests {
             )
         });
         saturation.update(cx, |slider, cx| {
-            slider.set_thumb_position(slider.primary_thumb_id(), 0., cx);
+            crate::lab_controls::move_thumb(slider, 0., cx);
         });
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(page.read(cx).values[7], 0.));
-        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         page.update(cx, |page, _| {
             assert_eq!(page.values[7], 1.);
@@ -850,7 +850,7 @@ mod tests {
         for (text, expected) in [("1.5", 1.5), ("3", 1.5), ("nan", 1.5)] {
             contrast.update(cx, |field, cx| {
                 field.set_value(text, cx);
-                cx.emit(TextFieldEvent::Change { value: text.into() });
+                cx.emit(TextFieldEvent::ValueChanged { value: text.into() });
             });
             cx.run_until_parked();
             cx.update(|_, cx| assert_eq!(page.read(cx).values[Parameter::Contrast as usize], expected));
@@ -862,7 +862,7 @@ mod tests {
         });
         let hue =
             cx.update(|_, cx| page.read(cx).sliders.iter().find(|(id, _)| *id == Parameter::Hue).unwrap().1.clone());
-        hue.update(cx, |slider, cx| slider.set_thumb_position(slider.primary_thumb_id(), 0.25, cx));
+        hue.update(cx, |slider, cx| crate::lab_controls::move_thumb(slider, 0.25, cx));
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(field(page.read(cx), Parameter::Hue).read(cx).value(), "90.0"));
         page.update(cx, |page, cx| page.action(Action::Filters, cx));

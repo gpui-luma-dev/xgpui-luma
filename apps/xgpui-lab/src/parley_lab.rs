@@ -130,7 +130,7 @@ impl ParleyPage {
                 .look(look.as_ref())
                 .outline()
                 .label(label)
-                .on_click(cx, move |this: &mut Self, cx| {
+                .on_activate(cx, move |this: &mut Self, cx| {
                     if index == 0 {
                         this.measure(cx);
                     } else if index == 2 || index == 3 {
@@ -439,7 +439,7 @@ mod tests {
             }
         });
         let run = cx.update(|_, cx| page.read(cx).buttons[0].clone());
-        run.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        run.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let page = page.read(cx);

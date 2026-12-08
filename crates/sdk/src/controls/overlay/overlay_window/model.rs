@@ -34,8 +34,11 @@ pub enum OverlayWindowPosition {
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum OverlayWindowEvent {
-    Opened,
-    Dismissed,
+    OpenChanged {
+        open: bool,
+    },
+    /// The window was dismissed rather than left open or never shown.
+    Dismiss,
 }
 
 #[derive(Clone)]
@@ -110,27 +113,27 @@ impl OverlayWindowBuilder {
         self
     }
 
-    /// Handle `OverlayWindowEvent::Opened` through the existing event stream.
-    pub fn on_opened<M: 'static>(
+    /// Handle `OverlayWindowEvent::OpenChanged` through the existing event stream.
+    pub fn on_open_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::overlay_window::OverlayWindowEvent::Opened = event {
-                callback(owner, cx);
+            if let crate::controls::overlay_window::OverlayWindowEvent::OpenChanged { open } = event {
+                callback(owner, *open, cx);
             }
         })
     }
 
-    /// Handle `OverlayWindowEvent::Dismissed` through the existing event stream.
-    pub fn on_dismissed<M: 'static>(
+    /// Handle the user dismissing the window.
+    pub fn on_dismiss<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::overlay_window::OverlayWindowEvent::Dismissed = event {
+            if let crate::controls::overlay_window::OverlayWindowEvent::Dismiss = event {
                 callback(owner, cx);
             }
         })

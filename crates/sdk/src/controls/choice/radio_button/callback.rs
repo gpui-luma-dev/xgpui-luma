@@ -10,14 +10,14 @@ pub trait RadioButtonEventExt: Sized {
         callback: impl Fn(&mut M, &crate::controls::radio_button::RadioButtonEvent, &mut gpui::Context<M>) + 'static,
     ) -> Self;
 
-    /// Handle `RadioButtonEvent::Change` through the existing event stream.
+    /// Handle `RadioButtonEvent::ValueChanged` through the existing event stream.
     fn on_value_changed<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::radio_button::RadioButtonEvent::Change { selected } = event {
+            if let crate::controls::radio_button::RadioButtonEvent::ValueChanged { selected } = event {
                 callback(owner, *selected, cx);
             }
         })
@@ -36,19 +36,6 @@ pub trait RadioButtonEventExt: Sized {
         })
     }
 
-    /// Handle `RadioButtonEvent::EnabledChanged` through the existing event stream.
-    fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &mut gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::radio_button::RadioButtonEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
-            }
-        })
-    }
-
     /// Handle `RadioButtonEvent::HoverChanged` through the existing event stream.
     fn on_hover_changed<M: 'static>(
         self,
@@ -58,6 +45,18 @@ pub trait RadioButtonEventExt: Sized {
         self.on_event(cx, move |owner, event, cx| {
             if let crate::controls::radio_button::RadioButtonEvent::HoverChanged { hovered } = event {
                 callback(owner, *hovered, cx);
+            }
+        })
+    }
+    /// Handle presses: down or up, and the key (`None` for the mouse).
+    fn on_pressed_changed<M: 'static>(
+        self,
+        cx: &mut gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &Option<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::radio_button::RadioButtonEvent::PressedChanged { pressed, key } = event {
+                callback(owner, *pressed, key, cx);
             }
         })
     }

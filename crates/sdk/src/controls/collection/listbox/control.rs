@@ -212,7 +212,7 @@ impl<M: 'static, T: 'static, K: Clone + Eq + Hash + 'static> ListBoxControl<M, T
     /// Apply semantic input, queue rendering/reveal effects and named callbacks.
     /// Events are also returned for optional manual handling.
     pub fn apply(&mut self, input: ListBoxInput<K>, cx: &mut Context<M>) -> ListBoxUpdate<K> {
-        if !matches!(input, ListBoxInput::Focus(_)) {
+        if !matches!(input, ListBoxInput::Focus(_) | ListBoxInput::RequestContext { .. } | ListBoxInput::Hover { .. }) {
             self.drop_layout.cancel();
         }
         let update = self.state.apply(input);

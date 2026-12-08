@@ -124,7 +124,7 @@ impl<T: 'static> TableControl<T> {
             cx.emit(TableEvent::SelectedKeysChanged { selected_keys: keys });
         }
         if previous.active != self.model.active_index {
-            cx.emit(TableEvent::ActiveIndexChanged { active_index: self.model.active_index });
+            cx.emit(TableEvent::ActiveItemChanged { index: self.model.active_index });
         }
     }
 

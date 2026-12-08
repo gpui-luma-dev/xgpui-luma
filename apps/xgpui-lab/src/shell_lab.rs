@@ -131,7 +131,7 @@ impl ShellPage {
             .outline()
             .enabled(false)
             .content(|_, _| "Reset to desktop defaults")
-            .on_click(cx, |page: &mut Self, cx| {
+            .on_activate(cx, |page: &mut Self, cx| {
                 page.values = Self::defaults();
                 for (setting, choice) in &page.choices {
                     choice.sync(labels(setting.spec().1), page.values[*setting as usize], cx);
@@ -150,7 +150,7 @@ impl ShellPage {
                         .look(&look)
                         .content(move |_, _| label)
                         .with_template_modifier(move |root, _| root.debug_selector(move || id.into()))
-                        .on_click(cx, move |page: &mut Self, cx| {
+                        .on_activate(cx, move |page: &mut Self, cx| {
                             match crate::app::open_shell_test_window(cx, page.test_window(fixed)) {
                                 Ok(()) => page.record(format!(
                                     "Opened {} window with independent defaults",
@@ -183,7 +183,7 @@ impl ShellPage {
             .enabled(windows)
             .content(|_, _| "Compare caption heights")
             .with_template_modifier(|root, _| root.debug_selector(|| "shell-compare-captions".into()))
-            .on_click(cx, |page: &mut Self, cx| {
+            .on_activate(cx, |page: &mut Self, cx| {
                 match compare_caption_heights(cx) {
                     Ok(()) => page.record("Opened default and 48 px caption windows side by side"),
                     Err(error) => page.record(format!("Could not compare caption heights: {error:#}")),
@@ -605,7 +605,7 @@ mod tests {
         let original = cx.update(|window, _| window.window_bounds());
         for (index, fixed) in [(0, false), (1, true)] {
             let (before, button) = cx.update(|_, cx| (cx.windows(), page.read(cx).new_windows[index].clone()));
-            button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
+            button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Activate));
             cx.run_until_parked();
             cx.update(|host, cx| {
                 let windows = cx.windows();
@@ -745,7 +745,7 @@ mod tests {
         page.update(cx, |page, cx| page.activate("Shell Lab".into(), cx));
         cx.run_until_parked();
         let reset = cx.update(|_, cx| page.read(cx).reset.clone());
-        reset.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
+        reset.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let page = page.read(cx);

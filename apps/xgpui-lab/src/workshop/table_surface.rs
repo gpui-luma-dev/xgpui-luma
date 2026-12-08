@@ -216,12 +216,12 @@ impl SurfaceControl for TableSurface {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.table, move |side: &mut ControlSide, _, event: &TableEvent, cx| {
-            // Enabling is the page's own doing (Design disables input); scrolling reports are noise.
-            if matches!(event, TableEvent::EnabledChanged { .. } | TableEvent::ScrollChanged { .. }) {
+            // Scrolling reports are noise.
+            if matches!(event, TableEvent::ScrollChanged { .. }) {
                 return;
             }
             let state = match event {
-                TableEvent::RowHoverChanged { hovered, .. } => Some(("hover", *hovered)),
+                TableEvent::ItemHoverChanged { hovered, .. } => Some(("hover", *hovered)),
                 TableEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 TableEvent::SelectionChanged { selected_indices } => Some(("selected", !selected_indices.is_empty())),
                 _ => None,

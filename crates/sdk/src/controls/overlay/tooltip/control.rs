@@ -315,7 +315,7 @@ impl Controller {
         if self.presented {
             self.presented = false;
             if let Some(callback) = &self.config.on_event {
-                callback(TooltipEvent::Hidden);
+                callback(TooltipEvent::OpenChanged { open: false });
             }
         }
     }
@@ -458,7 +458,7 @@ impl Render for Controller {
                                 }));
                             }
                             if let Some(callback) = &tip.config.on_event {
-                                callback(TooltipEvent::Shown);
+                                callback(TooltipEvent::OpenChanged { open: true });
                             }
                         }
                     });

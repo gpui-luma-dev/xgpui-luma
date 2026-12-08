@@ -188,9 +188,6 @@ fn format_popup_menu_event(event: &PopupMenuEvent) -> String {
         PopupMenuEvent::HoverChanged { hovered } => {
             format!("PopupMenuEvent::HoverChanged {{ hovered: {hovered} }}")
         }
-        PopupMenuEvent::EnabledChanged { enabled } => {
-            format!("PopupMenuEvent::EnabledChanged {{ enabled: {enabled} }}")
-        }
-        _ => "PopupMenuEvent::(unknown)".to_string(),
+        other => format!("{other:?}"),
     }
 }

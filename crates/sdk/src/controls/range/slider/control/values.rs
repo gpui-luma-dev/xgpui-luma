@@ -76,7 +76,7 @@ impl SliderControl {
 
         if emit {
             let value = self.thumb_value(thumb_id).unwrap_or(self.model.range.start);
-            cx.emit(SliderEvent::Change { thumb_id, value });
+            cx.emit(SliderEvent::ValueChanged { thumb_id, value });
         }
 
         cx.notify();
@@ -145,7 +145,7 @@ impl SliderControl {
             // Immediate angular steps avoid interpolating the long way across the wrap seam.
             if self.set_thumb_position_internal(thumb_id, next, true, false, cx) {
                 let value = self.thumb_value(thumb_id).unwrap_or(self.model.range.start);
-                cx.emit(SliderEvent::Release { thumb_id, value });
+                cx.emit(SliderEvent::Commit { thumb_id, value });
             }
             return;
         }
@@ -171,7 +171,7 @@ impl SliderControl {
         };
 
         if self.set_thumb_value_internal(thumb_id, next, true, true, cx) {
-            cx.emit(SliderEvent::Release { thumb_id, value: next });
+            cx.emit(SliderEvent::Commit { thumb_id, value: next });
         }
     }
 
@@ -186,7 +186,7 @@ impl SliderControl {
 
         if self.set_thumb_value_internal(thumb_id, value, true, true, cx) {
             let value = self.thumb_value(thumb_id).unwrap_or(value);
-            cx.emit(SliderEvent::Release { thumb_id, value });
+            cx.emit(SliderEvent::Commit { thumb_id, value });
         }
     }
 }

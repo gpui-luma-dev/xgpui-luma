@@ -231,13 +231,13 @@ impl VariableHeightExample {
             this.smooth_enabled = checked;
         });
         target.clone().on_event(cx, |this, event, _| {
-            if let SelectorEvent::Change { item_id, .. } = event
+            if let SelectorEvent::SelectionChanged { item_id, .. } = event
                 && let Ok(key) = item_id.parse::<u32>()
             {
                 this.target_key = key;
             }
         });
-        make_visible.clone().on_click(cx, |this, cx| {
+        make_visible.clone().on_activate(cx, |this, cx| {
             for list in &this.lists {
                 list.update(cx, |list, cx| {
                     if this.smooth_enabled {
@@ -248,7 +248,7 @@ impl VariableHeightExample {
                 });
             }
         });
-        center_item.clone().on_click(cx, |this, cx| {
+        center_item.clone().on_activate(cx, |this, cx| {
             for list in &this.lists {
                 list.update(cx, |list, cx| {
                     if this.smooth_enabled {
@@ -381,14 +381,17 @@ mod tests {
             view.read(app)
                 .expanded
                 .clone()
-                .update(app, |_, cx| cx.emit(CheckboxEvent::Change { checked: true }))
+                .update(app, |_, cx| cx.emit(CheckboxEvent::ValueChanged { checked: true }))
         });
         settle(cx);
         let expanded = cx.debug_bounds("notes-measured-item-0").unwrap();
         assert!(expanded.size.height > measured.size.height);
         assert_eq!(cx.debug_bounds("notes-eager-item-0").unwrap().size, expanded.size);
         cx.update(|_, app| {
-            view.read(app).narrow.clone().update(app, |_, cx| cx.emit(CheckboxEvent::Change { checked: true }))
+            view.read(app)
+                .narrow
+                .clone()
+                .update(app, |_, cx| cx.emit(CheckboxEvent::ValueChanged { checked: true }))
         });
         settle(cx);
         let narrow = cx.debug_bounds("notes-measured-item-0").unwrap();
@@ -415,11 +418,11 @@ mod tests {
                 });
             }
             view.read(app).target.clone().update(app, |_, cx| {
-                cx.emit(SelectorEvent::Change { item_id: "500".into(), label: "Note 500".into() })
+                cx.emit(SelectorEvent::SelectionChanged { item_id: "500".into(), label: "Note 500".into() })
             });
         });
         cx.run_until_parked();
-        cx.update(|_, app| view.read(app).center_item.clone().update(app, |_, cx| cx.emit(ButtonEvent::Click)));
+        cx.update(|_, app| view.read(app).center_item.clone().update(app, |_, cx| cx.emit(ButtonEvent::Activate)));
         settle(cx);
         for (row_id, viewport_id) in [
             ("notes-eager-item-499", "notes-eager-viewport"),
@@ -430,13 +433,12 @@ mod tests {
             assert!(((row.top() + row.bottom() - viewport.top() - viewport.bottom()) / 2.0).abs() < px(0.1));
         }
         cx.update(|_, app| {
-            view.read(app)
-                .target
-                .clone()
-                .update(app, |_, cx| cx.emit(SelectorEvent::Change { item_id: "7".into(), label: "Note 7".into() }))
+            view.read(app).target.clone().update(app, |_, cx| {
+                cx.emit(SelectorEvent::SelectionChanged { item_id: "7".into(), label: "Note 7".into() })
+            })
         });
         cx.run_until_parked();
-        cx.update(|_, app| view.read(app).make_visible.clone().update(app, |_, cx| cx.emit(ButtonEvent::Click)));
+        cx.update(|_, app| view.read(app).make_visible.clone().update(app, |_, cx| cx.emit(ButtonEvent::Activate)));
         settle(cx);
         for (row_id, viewport_id) in
             [("notes-eager-item-6", "notes-eager-viewport"), ("notes-measured-item-6", "notes-measured-viewport")]
@@ -448,13 +450,16 @@ mod tests {
         // Exercise the same fixture with shared smooth scrolling enabled.
         cx.update(|window, app| {
             window.activate_window();
-            view.read(app).smooth.clone().update(app, |_, cx| cx.emit(CheckboxEvent::Change { checked: true }));
+            view.read(app)
+                .smooth
+                .clone()
+                .update(app, |_, cx| cx.emit(CheckboxEvent::ValueChanged { checked: true }));
             view.read(app).target.clone().update(app, |_, cx| {
-                cx.emit(SelectorEvent::Change { item_id: "500".into(), label: "Note 500".into() })
+                cx.emit(SelectorEvent::SelectionChanged { item_id: "500".into(), label: "Note 500".into() })
             });
         });
         cx.run_until_parked();
-        cx.update(|_, app| view.read(app).center_item.clone().update(app, |_, cx| cx.emit(ButtonEvent::Click)));
+        cx.update(|_, app| view.read(app).center_item.clone().update(app, |_, cx| cx.emit(ButtonEvent::Activate)));
         cx.run_until_parked();
         for _ in 0..32 {
             cx.executor().advance_clock(std::time::Duration::from_millis(16));

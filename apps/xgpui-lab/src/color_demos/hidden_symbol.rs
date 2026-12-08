@@ -28,7 +28,7 @@ impl HiddenSymbolLab {
             .look(&look)
             .outline()
             .label("WebKit reference ↗")
-            .on_click(cx, |_: &mut Self, cx| cx.open_url("https://webkit.org/blog-files/color-gamut/"))
+            .on_activate(cx, |_: &mut Self, cx| cx.open_url("https://webkit.org/blog-files/color-gamut/"))
             .spawn(cx);
         let thumbnails = VIEWS
             .iter()
@@ -56,7 +56,7 @@ impl HiddenSymbolLab {
                             .items_start()
                             .debug_selector(move || format!("hidden-symbol-sample-{index}"))
                     })
-                    .on_click(cx, move |this: &mut Self, cx| this.select(index, cx))
+                    .on_activate(cx, move |this: &mut Self, cx| this.select(index, cx))
                     .spawn(cx)
             })
             .collect();
@@ -174,7 +174,7 @@ mod tests {
         cx.run_until_parked();
         for selected in 0..3 {
             let button = cx.update(|_, cx| page.read(cx).thumbnails[selected].clone());
-            button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
+            button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Activate));
             cx.run_until_parked();
             cx.update(|_, cx| {
                 let page = page.read(cx);

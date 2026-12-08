@@ -75,14 +75,14 @@ impl SplitViewBuilder {
         self
     }
 
-    /// Handle `SplitViewEvent::ResizeStart` through the existing event stream.
-    pub fn on_resize_start<M: 'static>(
+    /// Handle `SplitViewEvent::ResizeStarted` through the existing event stream.
+    pub fn on_resize_started<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::split_view::SplitViewEvent::ResizeStart = event {
+            if let crate::controls::split_view::SplitViewEvent::ResizeStarted = event {
                 callback(owner, cx);
             }
         })
@@ -101,14 +101,14 @@ impl SplitViewBuilder {
         })
     }
 
-    /// Handle `SplitViewEvent::ResizeEnd` through the existing event stream.
-    pub fn on_resize_end<M: 'static>(
+    /// Handle `SplitViewEvent::ResizeEnded` through the existing event stream.
+    pub fn on_resize_ended<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, gpui::Pixels, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::split_view::SplitViewEvent::ResizeEnd { width } = event {
+            if let crate::controls::split_view::SplitViewEvent::ResizeEnded { width } = event {
                 callback(owner, *width, cx);
             }
         })
@@ -136,19 +136,6 @@ impl SplitViewBuilder {
         self.on_event(cx, move |owner, event, cx| {
             if let crate::controls::split_view::SplitViewEvent::SeparatorHoverChanged { hovered } = event {
                 callback(owner, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `SplitViewEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::split_view::SplitViewEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

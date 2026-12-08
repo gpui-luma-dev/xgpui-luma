@@ -177,10 +177,6 @@ impl SurfaceControl for AccordionSurface {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.accordion, move |side: &mut ControlSide, _, event: &AccordionEvent, cx| {
-            // Enabling is the page's own doing (Design disables input), not something the person did.
-            if matches!(event, AccordionEvent::EnabledChanged { .. }) {
-                return;
-            }
             let state = match event {
                 AccordionEvent::ItemHoverChanged { hovered, .. } => Some(("hover", *hovered)),
                 AccordionEvent::FocusChanged { focused } => Some(("focused", *focused)),

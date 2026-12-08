@@ -7,7 +7,7 @@ mod values;
 
 use std::sync::Arc;
 
-use gpui::{App, Bounds, Context, Empty, EventEmitter, Focusable, IntoElement, Pixels, Render, SharedString, Window};
+use gpui::{App, Bounds, Context, Empty, EventEmitter, Focusable, IntoElement, Pixels, Point, Render, SharedString, Window};
 
 use super::constraints::normalize_intervals;
 use super::domain::DomainTrackRenderer;
@@ -24,16 +24,43 @@ use self::motion::{sync_thumb_preview, sync_thumb_previews};
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum SliderEvent {
-    Change { thumb_id: ThumbId, value: f32 },
-    Release { thumb_id: ThumbId, value: f32 },
-    DragStart { thumb_id: ThumbId },
-    DragEnd { thumb_id: ThumbId, value: f32 },
-    ThumbAdded { thumb_id: ThumbId, value: f32 },
-    ThumbRemoved { thumb_id: ThumbId },
-    ThumbSelected { thumb_id: ThumbId },
-    FocusChanged { focused: bool },
-    HoverChanged { hovered: bool },
-    EnabledChanged { enabled: bool },
+    ValueChanged {
+        thumb_id: ThumbId,
+        value: f32,
+    },
+    Commit {
+        thumb_id: ThumbId,
+        value: f32,
+    },
+    DragStarted {
+        thumb_id: ThumbId,
+    },
+    DragEnded {
+        thumb_id: ThumbId,
+    },
+    ThumbAdded {
+        thumb_id: ThumbId,
+        value: f32,
+    },
+    ThumbRemoved {
+        thumb_id: ThumbId,
+    },
+    ThumbSelected {
+        thumb_id: ThumbId,
+    },
+    FocusChanged {
+        focused: bool,
+    },
+    HoverChanged {
+        hovered: bool,
+    },
+    /// The secondary button went down on the slider. `thumb_id` is the thumb under the pointer, if any; `value`
+    /// is that thumb's value, or else the value a click there would set. `position` is in window coordinates.
+    ContextRequested {
+        thumb_id: Option<ThumbId>,
+        value: f32,
+        position: Point<Pixels>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -59,6 +86,8 @@ pub struct SliderControl {
     attachments: AttachmentHost,
     track_bounds: Option<Bounds<Pixels>>,
     active_thumb_id: Option<ThumbId>,
+    /// Where a thumb last reported a context request, so the track does not report it again.
+    thumb_context_at: Option<Point<Pixels>>,
     angular_drag_angle_offset: Option<f32>,
     angular_drag_pointer_angle: Option<f32>,
     focus_subscriptions: crate::infra::focus_report::FocusSubscriptions,
@@ -102,6 +131,7 @@ impl SliderControl {
             interaction: ControlInteraction::new(enabled, cx),
             track_bounds: None,
             active_thumb_id,
+            thumb_context_at: None,
             angular_drag_angle_offset: None,
             angular_drag_pointer_angle: None,
             focus_subscriptions: Default::default(),
@@ -231,15 +261,13 @@ impl SliderControl {
         if !enabled {
             self.active_thumb_id = None;
             if was_pressed && let Some(thumb_id) = active_thumb_id {
-                let value = self.thumb_value(thumb_id).unwrap_or(self.model.range.start);
-                cx.emit(SliderEvent::DragEnd { thumb_id, value });
+                cx.emit(SliderEvent::DragEnded { thumb_id });
             }
             if was_hovered {
                 cx.emit(SliderEvent::HoverChanged { hovered: false });
             }
             self.emit_focus_changed(false, cx);
         }
-        cx.emit(SliderEvent::EnabledChanged { enabled });
         cx.notify();
     }
 
@@ -265,7 +293,7 @@ impl SliderControl {
     }
 
     pub fn set_thumb_position(&mut self, thumb_id: ThumbId, percentage: f32, cx: &mut Context<Self>) -> bool {
-        self.set_thumb_position_internal(thumb_id, percentage.clamp(0.0, 1.0), true, true, cx)
+        self.set_thumb_position_internal(thumb_id, percentage.clamp(0.0, 1.0), false, true, cx)
     }
 
     pub fn select_thumb_id(&mut self, thumb_id: ThumbId, cx: &mut Context<Self>) -> bool {
@@ -287,7 +315,7 @@ impl SliderControl {
         self.select_thumb(thumb_id, true, cx);
         let value = self.thumb_value(thumb_id).unwrap_or(self.model.range.start);
         cx.emit(SliderEvent::ThumbAdded { thumb_id, value });
-        cx.emit(SliderEvent::Change { thumb_id, value });
+        cx.emit(SliderEvent::ValueChanged { thumb_id, value });
         cx.notify();
         Some(thumb_id)
     }

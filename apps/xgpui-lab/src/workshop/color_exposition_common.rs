@@ -183,15 +183,12 @@ fn slider_labeled_row_with_width(
 
 pub(super) fn format_slider_event(source: &str, event: &SliderEvent) -> Option<String> {
     match event {
-        SliderEvent::Change { value, .. } => Some(format!("SliderEvent::Change - {source} ({value:.3})")),
-        SliderEvent::Release { value, .. } => Some(format!("SliderEvent::Release - {source} ({value:.3})")),
-        SliderEvent::DragStart { .. } => Some(format!("SliderEvent::DragStart - {source}")),
-        SliderEvent::DragEnd { value, .. } => Some(format!("SliderEvent::DragEnd - {source} ({value:.3})")),
+        SliderEvent::ValueChanged { value, .. } => Some(format!("SliderEvent::ValueChanged - {source} ({value:.3})")),
+        SliderEvent::Commit { value, .. } => Some(format!("SliderEvent::Commit - {source} ({value:.3})")),
+        SliderEvent::DragStarted { .. } => Some(format!("SliderEvent::DragStarted - {source}")),
+        SliderEvent::DragEnded { .. } => Some(format!("SliderEvent::DragEnded - {source}")),
         SliderEvent::FocusChanged { focused } => Some(format!("SliderEvent::FocusChanged {{ focused: {focused} }}")),
         SliderEvent::HoverChanged { hovered } => Some(format!("SliderEvent::HoverChanged {{ hovered: {hovered} }}")),
-        SliderEvent::EnabledChanged { enabled } => {
-            Some(format!("SliderEvent::EnabledChanged {{ enabled: {enabled} }}"))
-        }
         _ => None,
     }
 }
@@ -302,7 +299,7 @@ pub(super) fn refresh_color_slider(slider: &xgpui_luma::controls::slider::Slider
 /// The id a single-choice toggle group's change picks.
 pub(super) fn picked_id(event: &xgpui_luma::controls::control_group::ControlGroupEvent) -> Option<&str> {
     match event {
-        xgpui_luma::controls::control_group::ControlGroupEvent::Change { selected_ids, .. } => {
+        xgpui_luma::controls::control_group::ControlGroupEvent::SelectionChanged { selected_ids, .. } => {
             selected_ids.first().map(|id| id.as_ref())
         }
         _ => None,

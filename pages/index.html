@@ -58,7 +58,7 @@ impl Hello {
     fn new(cx: &amp;mut Context&lt;Self&gt;) -&gt; Self {
         let button = shadcn::Button::new(&quot;hello&quot;)
             .primary().label(&quot;Hello, Luma&quot;)
-            .on_click(cx, |app, cx| {
+            .on_activate(cx, |app, cx| {
                 app.saves += 1;
                 cx.notify();
             })

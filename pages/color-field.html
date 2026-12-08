@@ -43,7 +43,7 @@ impl Example {
             owner.preview = hsv;
             cx.notify();
         })
-        .on_release(cx, |owner, hsv, cx| {
+        .on_commit(cx, |owner, hsv, cx| {
             owner.committed = hsv;
             cx.notify();
         });
@@ -68,12 +68,11 @@ impl Render for Example {
 <table>
 <thead><tr><th scope="col">Event</th><th scope="col">Payload</th><th scope="col">Handling</th></tr></thead>
 <tbody>
-<tr><td><code>Change</code></td><td><code>Hsv</code></td><td><code>on_value_changed</code><br>Update the live preview.</td></tr>
-<tr><td><code>Release</code></td><td><code>Hsv</code></td><td><code>on_release</code><br>Commit the final interaction value.</td></tr>
-<tr><td><code>DragStart</code></td><td><code>hsv: Hsv</code></td><td><code>on_drag_start</code><br>Begin a pointer gesture.</td></tr>
-<tr><td><code>DragEnd</code></td><td><code>hsv: Hsv</code></td><td><code>on_drag_end</code><br>Finish a pointer gesture.</td></tr>
+<tr><td><code>ValueChanged</code></td><td><code>Hsv</code></td><td><code>on_value_changed</code><br>Update the live preview.</td></tr>
+<tr><td><code>Commit</code></td><td><code>Hsv</code></td><td><code>on_commit</code><br>Commit the final interaction value.</td></tr>
+<tr><td><code>DragStarted</code></td><td><code>hsv: Hsv</code></td><td><code>on_drag_started</code><br>Begin a pointer gesture.</td></tr>
+<tr><td><code>DragEnded</code></td><td>None</td><td><code>on_drag_ended</code><br>Finish a pointer gesture.</td></tr>
 <tr><td><code>HoverChanged</code></td><td><code>hovered: bool</code></td><td><code>on_hover_changed</code><br>React to pointer hover.</td></tr>
-<tr><td><code>EnabledChanged</code></td><td><code>enabled: bool</code></td><td><code>on_enabled_changed</code><br>React to enablement changes.</td></tr>
 </tbody>
 </table>
 </div><p>Use <code>set_hsv</code> or <code>set_hsv_components</code> to synchronize another color editor into the field. The field is an HSV editing view, not storage for an original Display P3 or Oklch source.</p></section>

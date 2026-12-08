@@ -17,12 +17,9 @@ use crate::key_handling::ActivateControl;
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum CommandEvent {
-    Click,
+    Activate,
     FocusChanged {
         focused: bool,
-    },
-    EnabledChanged {
-        enabled: bool,
     },
     HoverChanged {
         hovered: bool,
@@ -36,8 +33,8 @@ pub enum CommandEvent {
 }
 
 impl CommandEvent {
-    pub fn is_click(&self) -> bool {
-        matches!(self, Self::Click)
+    pub fn is_activate(&self) -> bool {
+        matches!(self, Self::Activate)
     }
 }
 
@@ -70,9 +67,6 @@ impl CommandCore {
         self.interaction.set_enabled(enabled);
 
         let mut changed = old_enabled != enabled;
-        if changed {
-            cx.emit(CommandEvent::EnabledChanged { enabled });
-        }
 
         if old_hovered != self.interaction.hovered() {
             changed = true;
@@ -111,7 +105,7 @@ impl CommandCore {
             return false;
         }
 
-        cx.emit(CommandEvent::Click);
+        cx.emit(CommandEvent::Activate);
         true
     }
 

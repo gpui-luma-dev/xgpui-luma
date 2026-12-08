@@ -147,7 +147,7 @@ impl OverlayPositioningControlExposition {
             status: "Closed".into(),
         });
 
-        center_trigger.clone().on_click(cx, {
+        center_trigger.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -157,7 +157,7 @@ impl OverlayPositioningControlExposition {
                 left_pane.update(cx, |pane, cx| pane.open_at(OverlayWindowPosition::Center, cx));
             }
         });
-        corner_trigger.clone().on_click(cx, {
+        corner_trigger.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -167,7 +167,7 @@ impl OverlayPositioningControlExposition {
                 left_pane.update(cx, |pane, cx| pane.open_at(OverlayWindowPosition::TopRight, cx));
             }
         });
-        absolute_trigger.clone().on_click(cx, {
+        absolute_trigger.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -179,7 +179,7 @@ impl OverlayPositioningControlExposition {
                 });
             }
         });
-        close.clone().on_click(cx, {
+        close.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {

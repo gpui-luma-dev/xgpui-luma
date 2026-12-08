@@ -256,10 +256,9 @@ fn bind_button_events(
 
 fn format_button_event(event: &ButtonEvent) -> String {
     match event {
-        ButtonEvent::Click => "ButtonEvent::Click".to_string(),
+        ButtonEvent::Activate => "ButtonEvent::Activate".to_string(),
         ButtonEvent::FocusChanged { focused } => format!("ButtonEvent::FocusChanged {{ focused: {focused} }}"),
-        ButtonEvent::EnabledChanged { enabled } => format!("ButtonEvent::EnabledChanged {{ enabled: {enabled} }}"),
         ButtonEvent::HoverChanged { hovered } => format!("ButtonEvent::HoverChanged {{ hovered: {hovered} }}"),
-        _ => "ButtonEvent::(unknown)".to_string(),
+        other => format!("{other:?}"),
     }
 }

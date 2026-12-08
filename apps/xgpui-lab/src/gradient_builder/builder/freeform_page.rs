@@ -159,7 +159,7 @@ impl FreeformPage {
         let renderers = FreeformEngine::ALL.map(|engine| (engine.label(), engine.available()));
         let engine_group = page_kit::renderer_switch(look, "freeform-renderer-switch", &renderers, cx);
         cx.subscribe(&engine_group, |this: &mut GradientBuilder, _, event: &ControlGroupEvent, cx| {
-            if let ControlGroupEvent::Change { selected_ids, .. } = event
+            if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event
                 && let Some(engine) = selected_ids
                     .first()
                     .and_then(|id| id.parse::<usize>().ok())
@@ -182,7 +182,7 @@ impl FreeformPage {
         let grain_slider =
             radix::Slider::new("freeform-grain").look(look).range(0.0..0.1).step(0.005).value(0.0).spawn(cx);
         cx.subscribe(&grain_slider, |this: &mut GradientBuilder, _, event: &SliderEvent, cx| {
-            if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                 this.freeform_page.grain = *value;
                 cx.notify();
             }
@@ -516,8 +516,10 @@ mod tests {
         app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
         let (view, cx) = app.add_window_view(|_, cx| GradientBuilder::new(look, cx));
         view.update(cx, |builder, cx| {
-            builder
-                .handle_top_tabs_event(&TabsEvent::Activate { tab_id: "freeform".into(), label: "freeform".into() }, cx)
+            builder.handle_top_tabs_event(
+                &TabsEvent::Activate { item_id: "freeform".into(), label: "freeform".into() },
+                cx,
+            )
         });
         cx.run_until_parked();
         (view, cx)

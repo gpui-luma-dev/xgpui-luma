@@ -74,19 +74,6 @@ pub trait ContextMenuEventExt: Sized {
             }
         })
     }
-
-    /// Handle `ContextMenuEvent::EnabledChanged` through the existing event stream.
-    fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &mut gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::context_menu::ContextMenuEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
-            }
-        })
-    }
 }
 
 impl ContextMenuEventExt for gpui::Entity<crate::controls::context_menu::ContextMenu> {

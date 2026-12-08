@@ -195,7 +195,7 @@ impl LssInspector {
                 TabsItem::new("palette").label("Palette"),
             ])
             .active("properties")
-            .on_value_changed(cx, |this: &mut Self, id, _, cx| {
+            .on_selection_changed(cx, |this: &mut Self, id, _, cx| {
                 this.view = match id.as_ref() {
                     "source" => View::Source,
                     "palette" => View::Palette,
@@ -216,7 +216,7 @@ impl LssInspector {
             .spawn(cx);
         let part_ids = parts.clone();
         cx.subscribe(&part_tabs, move |this: &mut Self, _, event: &ControlGroupEvent, cx| {
-            if let ControlGroupEvent::Change { selected_ids, .. } = event {
+            if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event {
                 // In part order, whatever order they were picked in.
                 this.picked = (0..part_ids.len()).filter(|&i| selected_ids.contains(&part_ids[i])).collect();
                 this.rebuild_parts(cx);
@@ -237,7 +237,7 @@ impl LssInspector {
             .selected_ids(["all"])
             .spawn(cx);
         cx.subscribe(&filter_tabs, |this: &mut Self, _, event: &ControlGroupEvent, cx| {
-            if let ControlGroupEvent::Change { selected_ids, .. } = event {
+            if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event {
                 this.filter = match selected_ids.first().map(|id| id.as_ref()) {
                     Some("has-states") => Filter::HasStates,
                     Some("by-state-now") => Filter::ByStateNow,
@@ -264,7 +264,7 @@ impl LssInspector {
             .selected_ids(["file"])
             .spawn(cx);
         cx.subscribe(&grouping_tabs, |this: &mut Self, _, event: &ControlGroupEvent, cx| {
-            if let ControlGroupEvent::Change { selected_ids, .. } = event {
+            if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event {
                 this.grouping = if selected_ids.first().is_some_and(|id| id.as_ref() == "kind") {
                     Grouping::Kind
                 } else {
@@ -977,8 +977,8 @@ impl LssInspector {
         let ids: Vec<SharedString> = names.iter().map(|name| SharedString::from(name.to_string())).collect();
         self.part_tabs.update(cx, |group, cx| {
             group.set_selected_ids(ids.clone(), cx);
-            cx.emit(ControlGroupEvent::Change {
-                changed_id: SharedString::default(),
+            cx.emit(ControlGroupEvent::SelectionChanged {
+                item_id: SharedString::default(),
                 selected: true,
                 selected_ids: ids,
             });
@@ -1016,7 +1016,11 @@ impl LssInspector {
         let id = gpui::SharedString::from(id.to_string());
         self.grouping_tabs.update(cx, |group, cx| {
             group.set_selected_ids([id.clone()], cx);
-            cx.emit(ControlGroupEvent::Change { changed_id: id.clone(), selected: true, selected_ids: vec![id] });
+            cx.emit(ControlGroupEvent::SelectionChanged {
+                item_id: id.clone(),
+                selected: true,
+                selected_ids: vec![id],
+            });
         });
     }
 
@@ -1180,7 +1184,10 @@ pub(super) fn choose_tab(tabs: &Entity<xgpui_luma::controls::tabs::Tabs>, id: &s
     let id = gpui::SharedString::from(id.to_string());
     tabs.update(cx, |tabs, cx| {
         tabs.set_active(id.clone(), cx);
-        cx.emit(xgpui_luma::controls::tabs::TabsEvent::Change { tab_id: id, label: gpui::SharedString::default() });
+        cx.emit(xgpui_luma::controls::tabs::TabsEvent::SelectionChanged {
+            item_id: id,
+            label: gpui::SharedString::default(),
+        });
     });
 }
 
@@ -1272,7 +1279,7 @@ fn list_button<E: IntoElement + 'static>(
         .compact()
         .content(move |_, _| content())
         .with_template_modifier(|root, _| root.w_full())
-        .on_click(cx, on_click)
+        .on_activate(cx, on_click)
         .spawn(cx);
     // As the Workshop sidebar does: modify the SDK's inner button surface so the content starts at the
     // left edge in the inspector's small type, with the hover paint on the whole row.

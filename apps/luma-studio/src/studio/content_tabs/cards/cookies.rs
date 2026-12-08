@@ -17,7 +17,7 @@ declare_form! {
                 .with_data(true)
                 .content(|_, _| div().into_any_element())
                 => SwitchEvent |this, event, cx| {
-                    if let SwitchEvent::Change { on } = event {
+                    if let SwitchEvent::ValueChanged { on } = event {
                         this.necessary_enabled = *on;
                         cx.notify();
                     }
@@ -26,7 +26,7 @@ declare_form! {
                 .with_data(false)
                 .content(|_, _| div().into_any_element())
                 => SwitchEvent |this, event, cx| {
-                    if let SwitchEvent::Change { on } = event {
+                    if let SwitchEvent::ValueChanged { on } = event {
                         this.functional_enabled = *on;
                         cx.notify();
                     }

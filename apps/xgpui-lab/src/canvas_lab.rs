@@ -615,7 +615,7 @@ mod luma_tests {
             assert!(!page.active);
             assert!(page.gesture.is_none());
         });
-        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         page.update(cx, |page, _| assert_eq!(page.camera.zoom(), 1.));
     }
 

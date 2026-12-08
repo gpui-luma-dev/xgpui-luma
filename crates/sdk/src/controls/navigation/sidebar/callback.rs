@@ -29,7 +29,7 @@ pub trait SidebarEventExt: Sized {
         callback: impl Fn(&mut M, gpui::EntityId, &Vec<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarDragEvent::DragStarted { source, keys } = event {
+            if let crate::controls::sidebar::SidebarDragEvent::DragStarted { source, item_ids: keys } = event {
                 callback(owner, *source, keys, cx);
             }
         })
@@ -42,7 +42,7 @@ pub trait SidebarEventExt: Sized {
         callback: impl Fn(&mut M, gpui::EntityId, gpui::EntityId, &Vec<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarDragEvent::ItemsRemoved { source, target, keys } = event {
+            if let crate::controls::sidebar::SidebarDragEvent::ItemsRemoved { source, target, item_ids: keys } = event {
                 callback(owner, *source, *target, keys, cx);
             }
         })
@@ -62,7 +62,9 @@ pub trait SidebarEventExt: Sized {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarDragEvent::ItemsAdded { source, target, keys, location } = event {
+            if let crate::controls::sidebar::SidebarDragEvent::ItemsAdded { source, target, item_ids: keys, location } =
+                event
+            {
                 callback(owner, *source, *target, keys, location, cx);
             }
         })
@@ -81,7 +83,9 @@ pub trait SidebarEventExt: Sized {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarDragEvent::ItemsReordered { target, keys, location } = event {
+            if let crate::controls::sidebar::SidebarDragEvent::ItemsReordered { target, item_ids: keys, location } =
+                event
+            {
                 callback(owner, *target, keys, location, cx);
             }
         })
@@ -102,8 +106,13 @@ pub trait SidebarEventExt: Sized {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarDragEvent::Dropped { source, target, keys, location, changed } =
-                event
+            if let crate::controls::sidebar::SidebarDragEvent::Dropped {
+                source,
+                target,
+                item_ids: keys,
+                location,
+                changed,
+            } = event
             {
                 callback(owner, *source, *target, keys, location, *changed, cx);
             }
@@ -125,8 +134,13 @@ pub trait SidebarEventExt: Sized {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarDragEvent::DropRejected { source, target, keys, location, error } =
-                event
+            if let crate::controls::sidebar::SidebarDragEvent::DropRejected {
+                source,
+                target,
+                item_ids: keys,
+                location,
+                error,
+            } = event
             {
                 callback(owner, *source, *target, keys, location, error, cx);
             }
@@ -146,47 +160,73 @@ pub trait SidebarEventExt: Sized {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarDragEvent::DragEnded { source, keys, reason } = event {
+            if let crate::controls::sidebar::SidebarDragEvent::DragEnded { source, item_ids: keys, reason } = event {
                 callback(owner, *source, keys, *reason, cx);
             }
         })
     }
 
-    /// Handle `SidebarEvent::PresentationChanged` through the existing event stream.
-    fn on_presentation_changed<M: 'static>(
-        self,
-        cx: &mut gpui::Context<M>,
-        callback: impl Fn(&mut M, &crate::controls::sidebar::SidebarPresentation, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarEvent::PresentationChanged { presentation } = event {
-                callback(owner, presentation, cx);
-            }
-        })
-    }
-
-    /// Handle `SidebarEvent::Select` through the existing event stream.
-    fn on_select<M: 'static>(
+    /// Handle `SidebarEvent::Activate` through the existing event stream.
+    fn on_activate<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarEvent::Select { id } = event {
+            if let crate::controls::sidebar::SidebarEvent::Activate { item_id: id } = event {
                 callback(owner, id, cx);
             }
         })
     }
 
-    /// Handle `SidebarEvent::ItemFocused` through the existing event stream.
-    fn on_item_focused<M: 'static>(
+    /// Handle `SidebarEvent::ActiveItemChanged` through the existing event stream.
+    fn on_active_item_changed<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarEvent::ItemFocused { id } = event {
+            if let crate::controls::sidebar::SidebarEvent::ActiveItemChanged { item_id: id } = event {
                 callback(owner, id, cx);
+            }
+        })
+    }
+
+    /// Handle item presses: which item, down or up, and the key (`None` for the mouse).
+    fn on_item_pressed_changed<M: 'static>(
+        self,
+        cx: &mut gpui::Context<M>,
+        callback: impl Fn(&mut M, &gpui::SharedString, bool, &Option<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::sidebar::SidebarEvent::ItemPressedChanged { item_id, pressed, key } = event {
+                callback(owner, item_id, *pressed, key, cx);
+            }
+        })
+    }
+
+    /// Handle a right-click on an item: which one, and where in the window.
+    fn on_item_context_requested<M: 'static>(
+        self,
+        cx: &mut gpui::Context<M>,
+        callback: impl Fn(&mut M, &gpui::SharedString, gpui::Point<gpui::Pixels>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::sidebar::SidebarEvent::ItemContextRequested { item_id, position } = event {
+                callback(owner, item_id, *position, cx);
+            }
+        })
+    }
+
+    /// Handle keyboard focus entering or leaving the sidebar.
+    fn on_focus_changed<M: 'static>(
+        self,
+        cx: &mut gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::sidebar::SidebarEvent::FocusChanged { focused } = event {
+                callback(owner, *focused, cx);
             }
         })
     }
@@ -198,34 +238,21 @@ pub trait SidebarEventExt: Sized {
         callback: impl Fn(&mut M, &Option<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarEvent::HoverChanged { id } = event {
+            if let crate::controls::sidebar::SidebarEvent::HoverChanged { item_id: id } = event {
                 callback(owner, id, cx);
             }
         })
     }
 
-    /// Handle `SidebarEvent::SubMenuToggle` through the existing event stream.
-    fn on_sub_menu_toggle<M: 'static>(
+    /// Handle `SidebarEvent::ExpandedChanged` through the existing event stream.
+    fn on_expanded_changed<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, bool, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarEvent::SubMenuToggle { id, open } = event {
+            if let crate::controls::sidebar::SidebarEvent::ExpandedChanged { item_id: id, expanded: open } = event {
                 callback(owner, id, *open, cx);
-            }
-        })
-    }
-
-    /// Handle `SidebarEvent::EnabledChanged` through the existing event stream.
-    fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &mut gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::sidebar::SidebarEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

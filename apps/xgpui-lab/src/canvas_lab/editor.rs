@@ -448,7 +448,7 @@ impl ShapeEditor {
                     .look(&look)
                     .outline()
                     .label(label)
-                    .on_click(cx, move |this: &mut Self, cx| {
+                    .on_activate(cx, move |this: &mut Self, cx| {
                         this.editor.run(action);
                         cx.notify();
                     })

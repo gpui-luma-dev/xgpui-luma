@@ -45,8 +45,8 @@ impl GradientBuilder {
                 self.sync_stop_list(cx);
                 cx.notify();
             }
-            SliderEvent::DragStart { thumb_id } => self.open_stop_editor(*thumb_id, cx),
-            SliderEvent::Change { .. } | SliderEvent::Release { .. } => {
+            SliderEvent::DragStarted { thumb_id } => self.open_stop_editor(*thumb_id, cx),
+            SliderEvent::ValueChanged { .. } | SliderEvent::Commit { .. } => {
                 self.rebuild_stops(cx);
             }
             _ => {}
@@ -66,7 +66,7 @@ impl GradientBuilder {
     }
 
     pub(super) fn handle_rotation_event(&mut self, event: &SliderEvent, cx: &mut Context<Self>) {
-        if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+        if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
             self.rotation_deg = *value;
             let _ = self.ensure_preview_image_cache(self.preview_size, cx);
             cx.notify();
@@ -74,7 +74,7 @@ impl GradientBuilder {
     }
 
     pub(super) fn handle_top_tabs_event(&mut self, event: &TabsEvent, cx: &mut Context<Self>) {
-        let TabsEvent::Activate { tab_id, .. } = event else {
+        let TabsEvent::Activate { item_id: tab_id, .. } = event else {
             return;
         };
         let next = match tab_id.as_ref() {
@@ -109,7 +109,7 @@ impl GradientBuilder {
     }
 
     pub(super) fn handle_type_event(&mut self, event: &SelectorEvent, cx: &mut Context<Self>) {
-        let SelectorEvent::Change { item_id, .. } = event else {
+        let SelectorEvent::SelectionChanged { item_id, .. } = event else {
             return;
         };
         let next = match item_id.as_ref() {
@@ -125,7 +125,7 @@ impl GradientBuilder {
     }
 
     pub(super) fn handle_renderer_event(&mut self, event: &SelectorEvent, cx: &mut Context<Self>) {
-        let SelectorEvent::Change { item_id, .. } = event else {
+        let SelectorEvent::SelectionChanged { item_id, .. } = event else {
             return;
         };
         let next = match item_id.as_ref() {
@@ -144,7 +144,7 @@ impl GradientBuilder {
     }
 
     pub(super) fn handle_mesh_grid_event(&mut self, event: &SelectorEvent, cx: &mut Context<Self>) {
-        let SelectorEvent::Change { item_id, .. } = event else {
+        let SelectorEvent::SelectionChanged { item_id, .. } = event else {
             return;
         };
         let next = MeshGridPreset::from_item_id(item_id.as_ref());
@@ -155,7 +155,7 @@ impl GradientBuilder {
     }
 
     pub(super) fn handle_mesh_aspect_ratio_event(&mut self, event: &SelectorEvent, cx: &mut Context<Self>) {
-        let SelectorEvent::Change { item_id, .. } = event else {
+        let SelectorEvent::SelectionChanged { item_id, .. } = event else {
             return;
         };
         let next = MeshAspectRatioPreset::from_item_id(item_id.as_ref());

@@ -10,14 +10,14 @@ pub trait ResizablePanelsEventExt: Sized {
         callback: impl Fn(&mut M, &crate::controls::resizable_panels::ResizablePanelsEvent, &mut gpui::Context<M>) + 'static,
     ) -> Self;
 
-    /// Handle `ResizablePanelsEvent::ResizeStart` through the existing event stream.
-    fn on_resize_start<M: 'static>(
+    /// Handle `ResizablePanelsEvent::ResizeStarted` through the existing event stream.
+    fn on_resize_started<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::resizable_panels::ResizablePanelsEvent::ResizeStart = event {
+            if let crate::controls::resizable_panels::ResizablePanelsEvent::ResizeStarted = event {
                 callback(owner, cx);
             }
         })
@@ -36,14 +36,14 @@ pub trait ResizablePanelsEventExt: Sized {
         })
     }
 
-    /// Handle `ResizablePanelsEvent::ResizeEnd` through the existing event stream.
-    fn on_resize_end<M: 'static>(
+    /// Handle `ResizablePanelsEvent::ResizeEnded` through the existing event stream.
+    fn on_resize_ended<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &Vec<f32>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::resizable_panels::ResizablePanelsEvent::ResizeEnd { sizes_px } = event {
+            if let crate::controls::resizable_panels::ResizablePanelsEvent::ResizeEnded { sizes_px } = event {
                 callback(owner, sizes_px, cx);
             }
         })
@@ -112,19 +112,6 @@ pub trait ResizablePanelsEventExt: Sized {
             } = event
             {
                 callback(owner, *handle_index, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `ResizablePanelsEvent::EnabledChanged` through the existing event stream.
-    fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &mut gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::resizable_panels::ResizablePanelsEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

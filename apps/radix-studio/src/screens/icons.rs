@@ -117,7 +117,7 @@ impl IconDetails {
             .with_template_modifier(|root, _| root.debug_selector(|| "icon-details-copy".into()))
             .spawn(cx);
 
-        copy.clone().on_click(cx, |this, cx| {
+        copy.clone().on_activate(cx, |this, cx| {
             if let Some((_, _, icon)) = this.selected {
                 match std::str::from_utf8(icon.svg_bytes()) {
                     Ok(svg) => {

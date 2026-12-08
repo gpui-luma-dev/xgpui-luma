@@ -173,7 +173,7 @@ fn typing_and_ime_composition_use_utf16_offsets() {
         assert_eq!(handler.marked_text_range(window, cx), None);
     });
     assert_eq!(f.value(), "ab€");
-    assert!(matches!(f.events.borrow().last(), Some(ParleyTextFieldEvent::Change { value }) if value == "ab€"));
+    assert!(matches!(f.events.borrow().last(), Some(ParleyTextFieldEvent::ValueChanged { value }) if value == "ab€"));
 }
 
 #[test]
@@ -430,7 +430,6 @@ fn builder_callbacks_receive_sdk_named_events() {
             .on_value_changed(cx, |owner: &mut Owner, value, _| owner.log.push(format!("change {value}")))
             .on_submit(cx, |owner: &mut Owner, value, _| owner.log.push(format!("submit {value}")))
             .on_focus_changed(cx, |owner: &mut Owner, focused, _| owner.log.push(format!("focus {focused}")))
-            .on_enabled_changed(cx, |owner: &mut Owner, enabled, _| owner.log.push(format!("enabled {enabled}")))
             .spawn(cx)
     });
     field.update(&mut cx, |field, cx| {
@@ -438,12 +437,10 @@ fn builder_callbacks_receive_sdk_named_events() {
         field.select_all(cx);
         field.replace(field.selected_range(), "yo", None, false, cx);
         cx.emit(ParleyTextFieldEvent::Submit { value: field.value() });
-        field.set_enabled(false, cx);
-        field.set_enabled(false, cx); // No change, no event.
     });
     cx.run_until_parked();
     let log = owner.read_with(&cx, |owner, _| owner.log.clone());
-    assert_eq!(log, ["change yo", "submit yo", "enabled false"]);
+    assert_eq!(log, ["change yo", "submit yo"]);
 }
 
 #[test]
@@ -454,7 +451,7 @@ fn set_value_replaces_the_text_without_a_change_event() {
     f.draw();
     assert_eq!(f.value(), "one\ntwo");
     assert_eq!(f.selection().1, f.read(|field| field.value.len()), "caret at the end");
-    assert!(f.events.borrow().iter().all(|event| !matches!(event, ParleyTextFieldEvent::Change { .. })));
+    assert!(f.events.borrow().iter().all(|event| !matches!(event, ParleyTextFieldEvent::ValueChanged { .. })));
 }
 
 #[test]
@@ -466,7 +463,6 @@ fn disabled_control_ignores_input_and_gives_up_focus() {
     f.draw();
     f.draw();
     assert!(!f.read(|field| field.is_focused()), "disabling blurs");
-    assert!(f.events.borrow().contains(&ParleyTextFieldEvent::EnabledChanged { enabled: false }));
     assert!(f.events.borrow().contains(&ParleyTextFieldEvent::FocusChanged { focused: false }));
     let target = f.point_at(2);
     f.visual.simulate_click(target, Modifiers::default());
@@ -672,7 +668,7 @@ fn escape_clears_only_with_clean_on_escape() {
     let mut f = Fixture::with("clear me", |builder| builder.clean_on_escape(true));
     f.keys("escape");
     assert_eq!(f.value(), "");
-    assert!(matches!(f.events.borrow().last(), Some(ParleyTextFieldEvent::Change { value }) if value.is_empty()));
+    assert!(matches!(f.events.borrow().last(), Some(ParleyTextFieldEvent::ValueChanged { value }) if value.is_empty()));
 }
 
 #[test]
@@ -1262,7 +1258,7 @@ fn undo_reports_the_change_and_revalidates() {
     f.undo();
     assert_eq!(f.value(), "12", "Enter and the typing after it are one run");
     assert!(!f.read(|field| field.is_invalid()), "valid again");
-    assert!(matches!(f.events.borrow().last(), Some(ParleyTextFieldEvent::Change { value }) if value == "12"));
+    assert!(matches!(f.events.borrow().last(), Some(ParleyTextFieldEvent::ValueChanged { value }) if value == "12"));
 }
 
 #[test]
