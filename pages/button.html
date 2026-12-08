@@ -83,9 +83,17 @@ fn bind_factory_button(control: Entity&lt;Button&gt;, cx: &amp;mut Context&lt;Ex
 <section id="behavior"><h2>Interaction notes</h2><ul class="notes"><li>The button participates in focus navigation by default.</li><li>Keyboard activation uses the SDK’s command key profile. Keep Luma’s initialization and key bindings in place.</li><li>Use a unique, stable control ID within the containing view.</li><li>These are focused integration snippets, not a complete runnable application.</li></ul>
 <p class="small">Explore the implementation: <a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/button/control.rs">SDK button</a> · <a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-shadcn/src/controls/button_builder.rs">Shadcn builder</a> · <a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-radix/src/button_builder.rs">Radix builder</a></p>
 </section>
+<section id="style-files"><h2>Style files</h2>
+<p>Appearance comes from these <a href="style-language.html"><code>.lss</code></a> controls. A Look’s file changes only what differs from the SDK’s.</p>
+<div class="event-table"><table>
+<thead><tr><th>Style</th><th>Parts</th><th>Files</th></tr></thead>
+<tbody>
+<tr><td><code>button</code></td><td><code>root</code></td><td><a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/button/button.lss">SDK</a> · <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-shadcn/src/style/button.lss">Shadcn</a> · <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-radix/src/style/button.lss">Radix</a></td></tr>
+</tbody></table></div>
+</section>
 <footer data-site-footer></footer>
 </main>
-<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#preview">Try it</a><a href="#create">Create a button</a><a href="#factory">Factory Buttons</a><a href="#events">Events</a><a href="#disabled">Disable an action</a><a href="#behavior">Interaction notes</a></nav>
+<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#preview">Try it</a><a href="#create">Create a button</a><a href="#factory">Factory Buttons</a><a href="#events">Events</a><a href="#disabled">Disable an action</a><a href="#behavior">Interaction notes</a><a href="#style-files">Style files</a></nav>
 </div>
 </body>
 </html>

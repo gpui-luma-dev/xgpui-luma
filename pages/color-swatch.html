@@ -68,9 +68,18 @@ impl Render for Example {
 </tbody>
 </table>
 </div><p>Update the typed payload with <code>button.update(cx, |button, cx| button.set_data(data, cx))</code> when the selected source color changes. Keep the source color in the owner model too, so previews and picker content share the same value. See <a href="colors.html#compose">picker composition</a> and <a href="button.html#events">Button events</a>.</p></section>
+<section id="style-files"><h2>Style files</h2>
+<p>Appearance comes from these <a href="style-language.html"><code>.lss</code></a> controls. A Look’s file changes only what differs from the SDK’s.</p>
+<div class="event-table"><table>
+<thead><tr><th>Style</th><th>Parts</th><th>Files</th></tr></thead>
+<tbody>
+<tr><td><code>color_chrome</code></td><td><code>root</code></td><td><a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/display/color_chrome.lss">SDK</a> · <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-shadcn/src/style/color_chrome.lss">Shadcn</a></td></tr>
+</tbody></table></div>
+<p>A swatch has no style of its own. Its border comes from the color controls’ theme, which Look-shadcn fills from <code>color_chrome</code>.</p>
+</section>
 <section id="source"><h2>Source</h2><p><a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/luma-color/src/swatch.rs">Implementation</a></p></section>
 <footer data-site-footer></footer></main>
-<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#preview">Try it</a><a href="#use">Preview and clickable swatch</a><a href="#appearance">Appearance and source colors</a><a href="#events">Button events and updates</a><a href="#source">Source</a></nav>
+<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#preview">Try it</a><a href="#use">Preview and clickable swatch</a><a href="#appearance">Appearance and source colors</a><a href="#events">Button events and updates</a><a href="#style-files">Style files</a><a href="#source">Source</a></nav>
 </div>
 </body>
 </html>

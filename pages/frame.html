@@ -26,8 +26,17 @@ use xgpui_luma::controls::frame::FrameBuilder;
 let control = FrameBuilder::new(&quot;inspector&quot;)
     .flex().flex_col().gap(px(8.0))
     .child_render(|| div().child(&quot;Inspector&quot;))
-    .spawn(cx);</code></pre></div><p class="small">Integration snippet, checked against the current SDK and Radix crates. <code>cx</code> is the initialized owner context. Keep spawned entities and subscriptions in the owning view.</p></section><section id="sdk"><h2>SDK behavior & customization</h2><p>Frame has no focus, selection, scrolling, or pane visibility state. Explicit GPUI styling overrides look defaults.</p></section><section id="interaction"><h2>Application interaction</h2><p>Frame exposes no FrameEvent. Subscribe to its child controls for user actions; the frame supplies decoration and layout.</p></section><section id="source"><h2>Source</h2><p><a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/layout/frame.rs">SDK module</a></p></section><footer data-site-footer></footer></main>
-<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#use">Basic use</a><a href="#sdk">SDK behavior</a><a href="#source">Source</a></nav>
+    .spawn(cx);</code></pre></div><p class="small">Integration snippet, checked against the current SDK and Radix crates. <code>cx</code> is the initialized owner context. Keep spawned entities and subscriptions in the owning view.</p></section><section id="sdk"><h2>SDK behavior & customization</h2><p>Frame has no focus, selection, scrolling, or pane visibility state. Explicit GPUI styling overrides look defaults.</p></section><section id="interaction"><h2>Application interaction</h2><p>Frame exposes no FrameEvent. Subscribe to its child controls for user actions; the frame supplies decoration and layout.</p></section><section id="style-files"><h2>Style files</h2>
+<p>Appearance comes from these <a href="style-language.html"><code>.lss</code></a> controls. A Look’s file changes only what differs from the SDK’s.</p>
+<div class="event-table"><table>
+<thead><tr><th>Style</th><th>Parts</th><th>Files</th></tr></thead>
+<tbody>
+<tr><td><code>frame</code></td><td><code>root</code></td><td><a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/layout/frame.lss">SDK</a> · <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-shadcn/src/style/frame.lss">Shadcn</a></td></tr>
+</tbody></table></div>
+<p>The SDK frame is unpainted; Looks and applications give it a fill and edge.</p>
+</section>
+<section id="source"><h2>Source</h2><p><a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/layout/frame.rs">SDK module</a></p></section><footer data-site-footer></footer></main>
+<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#use">Basic use</a><a href="#sdk">SDK behavior</a><a href="#style-files">Style files</a><a href="#source">Source</a></nav>
 </div>
 </body>
 </html>
