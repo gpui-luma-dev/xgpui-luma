@@ -25,7 +25,6 @@
 <section id="use"><h2>Basic use</h2><div class="codebox"><div class="codebar"><span>Hue ring with preview and commit</span><button class="copy" aria-label="Copy Hue ring with preview and commit">Copy</button></div><pre><code class="language-rust" data-live-example="color-ring-basic">use gpui::{Context, Entity, Render, Window, div, prelude::*, px};
 use xgpui_luma::controls::slider::{SliderControl, SliderEventExt};
 use xgpui_luma_color::color_ring::ColorRingBuilder;
-use xgpui_luma_color::style::Size;
 
 struct Example {
     control: Entity&lt;SliderControl&gt;,
@@ -35,7 +34,7 @@ struct Example {
 impl Example {
     fn new(cx: &amp;mut Context&lt;Self&gt;) -&gt; Self {
         let control = ColorRingBuilder::hue(&quot;hue-ring&quot;, 210.0, 0.8, 0.5)
-            .size(Size::Medium).allow_inner_target(true)
+            .allow_inner_target(true)
             .keyboard_step_degrees(1.0)
             .spawn(cx)
             .on_value_changed(cx, |owner: &amp;mut Self, _, value, cx| {
@@ -54,7 +53,7 @@ impl Render for Example {
         div().w(px(240.0)).child(self.control.clone())
     }
 }</code></pre></div></section>
-<section id="options"><h2>Channels and appearance</h2><p><code>hue(id, hue, saturation, lightness)</code> builds a hue ring. <code>saturation(id, saturation, hue, hsv_value)</code> and <code>lightness(id, lightness, hue, saturation)</code> build the other channel tracks; their scalar values use <code>0..1</code>.</p><p>Use <code>size(Size)</code>, <code>ring_thickness</code>, <code>thumb_size</code>, <code>rotation_degrees</code>, and inner/outer border options. <code>allow_inner_target(true)</code> also accepts interaction inside the ring; leave it false when another control occupies the center. Raster rendering is the default; <code>hue_with_renderer</code> and the equivalent channel constructors accept <code>ColorRingRenderer</code>.</p></section>
+<section id="options"><h2>Channels and appearance</h2><p><code>hue(id, hue, saturation, lightness)</code> builds a hue ring. <code>saturation(id, saturation, hue, hsv_value)</code> and <code>lightness(id, lightness, hue, saturation)</code> build the other channel tracks; their scalar values use <code>0..1</code>.</p><p>Use <code>dial_size</code>, <code>ring_thickness</code>, <code>thumb_size</code>, <code>rotation_degrees</code>, and inner/outer border options. <code>allow_inner_target(true)</code> also accepts interaction inside the ring; leave it false when another control occupies the center. Raster rendering is the default; <code>hue_with_renderer</code> and the equivalent channel constructors accept <code>ColorRingRenderer</code>.</p></section>
 <section id="events"><h2>Events</h2><div class="event-table event-reference">
 <table>
 <thead><tr><th scope="col">Event</th><th scope="col">Payload</th><th scope="col">Callback</th></tr></thead>

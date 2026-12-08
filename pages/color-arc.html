@@ -25,7 +25,6 @@
 <section id="use"><h2>Basic use</h2><div class="codebox"><div class="codebar"><span>Hue arc with preview and commit</span><button class="copy" aria-label="Copy Hue arc with preview and commit">Copy</button></div><pre><code class="language-rust" data-live-example="color-arc-basic">use gpui::{Context, Entity, Render, Window, div, prelude::*, px};
 use xgpui_luma::controls::slider::{SliderControl, SliderEventExt};
 use xgpui_luma_color::color_arc::ColorArcBuilder;
-use xgpui_luma_color::style::Size;
 
 struct Example {
     control: Entity&lt;SliderControl&gt;,
@@ -35,7 +34,7 @@ struct Example {
 impl Example {
     fn new(cx: &amp;mut Context&lt;Self&gt;) -&gt; Self {
         let control = ColorArcBuilder::hue(&quot;hue-arc&quot;, 210.0, 0.8, 0.5)
-            .size(Size::Medium).start_degrees(-45.0).sweep_degrees(270.0)
+            .start_degrees(-45.0).sweep_degrees(270.0)
             .spawn(cx)
             .on_value_changed(cx, |owner: &amp;mut Self, _, value, cx| {
                 owner.preview = value;
@@ -53,7 +52,7 @@ impl Render for Example {
         div().w(px(240.0)).child(self.control.clone())
     }
 }</code></pre></div></section>
-<section id="options"><h2>Channels and appearance</h2><p><code>hue(id, hue, saturation, lightness)</code>, <code>saturation(id, saturation, hue, hsv_value)</code>, and <code>lightness(id, lightness, hue, saturation)</code> choose the channel. Hue uses degrees; saturation/lightness use <code>0..1</code>.</p><p>Use <code>start_degrees</code> and <code>sweep_degrees</code> for geometry, <code>reversed</code> for value direction, and <code>size(Size)</code>, <code>arc_thickness</code>, and <code>thumb_size</code> for appearance. Raster rendering is the default; the <code>*_with_renderer</code> constructors accept <code>ColorArcRenderer</code>.</p></section>
+<section id="options"><h2>Channels and appearance</h2><p><code>hue(id, hue, saturation, lightness)</code>, <code>saturation(id, saturation, hue, hsv_value)</code>, and <code>lightness(id, lightness, hue, saturation)</code> choose the channel. Hue uses degrees; saturation/lightness use <code>0..1</code>.</p><p>Use <code>start_degrees</code> and <code>sweep_degrees</code> for geometry, <code>reversed</code> for value direction, and <code>dial_size</code>, <code>arc_thickness</code>, and <code>thumb_size</code> for appearance. Raster rendering is the default; the <code>*_with_renderer</code> constructors accept <code>ColorArcRenderer</code>.</p></section>
 <section id="events"><h2>Events</h2><div class="event-table event-reference">
 <table>
 <thead><tr><th scope="col">Event</th><th scope="col">Payload</th><th scope="col">Callback</th></tr></thead>
