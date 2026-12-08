@@ -34,7 +34,7 @@ EXAMPLES = {
     "look-shadcn.html": 0,
     "architecture.html": 0,
     "looks.html": 0,
-    "create-look.html": [0, 1],
+    "create-look.html": [0, 1, 2],
     "accordion.html": [0, 1],
     "autocomplete.html": 0,
     "context-menu.html": 0,
@@ -78,6 +78,10 @@ EXAMPLES = {
 }
 
 
+# Pages whose examples are separate programs rather than parts of one.
+STANDALONE = {"create-look.html"}
+
+
 class CodeBlocks(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -106,7 +110,11 @@ def example_source():
         parser.feed((ROOT / "pages" / page).read_text())
         if any(index >= len(parser.blocks) for index in indices):
             raise ValueError(f"Missing code examples {indices} in {page}")
-        code = "\n".join(parser.blocks[index] for index in indices)
+        blocks = [parser.blocks[index] for index in indices]
+        if page in STANDALONE:
+            # Each example is a program of its own, with its own imports.
+            blocks = [f"mod example_{index} {{\n{block}\n}}" for index, block in zip(indices, blocks)]
+        code = "\n".join(blocks)
         if page in {"architecture.html", "looks.html"}:
             code = (
                 "struct Example { save_requests: usize }\n"
