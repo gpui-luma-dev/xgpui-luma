@@ -280,8 +280,71 @@ pub fn horizontal_arrow_policy() -> ControlGroupArrowPolicy {
 
 #[cfg(test)]
 mod tests {
-    use crate::controls::toolbar::{ToolbarBuilder, ToolbarItem};
-    use gpui::AppContext;
+    use crate::controls::toolbar::{ToolbarBuilder, ToolbarControl, ToolbarItem};
+    use crate::focus::LumaFocusScopeExt;
+    use gpui::{AppContext, Context, Entity, FocusHandle, Focusable, Render, Window, div, prelude::*, px};
+
+    struct Host {
+        bar: Entity<ToolbarControl>,
+        /// What focus can be on, by name: before the bar, its two buttons, after it.
+        stops: [(&'static str, FocusHandle); 4],
+        scope: FocusHandle,
+    }
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .luma_focus_scope(&self.scope)
+                .child(div().track_focus(&self.stops[0].1).size(px(10.)))
+                .child(self.bar.clone())
+                .child(div().track_focus(&self.stops[3].1).size(px(10.)))
+        }
+    }
+
+    /// A toolbar's default focus walks its items with Tab and Shift-Tab and leaves at either end (#409).
+    #[test]
+    fn tab_walks_a_toolbar_and_leaves_at_either_end() {
+        let mut app = gpui::TestAppContext::single();
+        app.update(|cx| {
+            crate::focus::bind_default_focus_keys(cx);
+            crate::key_handling::bind_default_control_keys(cx);
+        });
+        let (host, cx) = app.add_window_view(|window, cx| {
+            window.activate_window();
+            let one = crate::controls::button::Button::new("one").spawn(cx);
+            let two = crate::controls::button::Button::new("two").spawn(cx);
+            let before = cx.focus_handle().tab_stop(true);
+            let stops = [
+                ("before", before.clone()),
+                ("one", one.read(cx).focus_handle(cx)),
+                ("two", two.read(cx).focus_handle(cx)),
+                ("after", cx.focus_handle().tab_stop(true)),
+            ];
+            let bar = ToolbarBuilder::new("bar")
+                .item(ToolbarItem::command_button("one", one, cx))
+                .item(ToolbarItem::command_button("two", two, cx))
+                .spawn(cx);
+            before.focus(window, cx);
+            Host { bar, stops, scope: cx.focus_handle() }
+        });
+        cx.run_until_parked();
+        for (key, expected) in [
+            ("tab", "one"),
+            ("tab", "two"),
+            ("tab", "after"),
+            ("shift-tab", "two"),
+            ("shift-tab", "one"),
+            ("shift-tab", "before"),
+        ] {
+            cx.simulate_keystrokes(key);
+            cx.run_until_parked();
+            cx.update(|window, cx| {
+                let at =
+                    host.read(cx).stops.iter().find(|(_, handle)| handle.is_focused(window)).map(|(name, _)| *name);
+                assert_eq!(at, Some(expected), "{key}");
+            });
+        }
+    }
 
     /// A disabled toolbar disables the controls it hosts; one already disabled stays so afterwards (#409).
     #[test]

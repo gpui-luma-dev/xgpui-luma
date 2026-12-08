@@ -366,12 +366,14 @@ impl ToolbarBuilder {
         self
     }
 
-    /// Arrow keys move between items; Tab exits the toolbar (web-style roving focus).
+    /// Tab and Shift-Tab step through the items, as arrow keys do, and leave at either end (the default). See
+    /// [`ControlGroupFocusStrategy::RovingItemFocus`].
     pub fn roving_item_focus(self) -> Self {
         self.focus_strategy(ControlGroupFocusStrategy::RovingItemFocus)
     }
 
-    /// Group owns Tab; active item is the focused descendant (desktop sequential style).
+    /// The bar owns focus and draws the active item as focused; arrow keys move it. Hosted controls keep their own
+    /// tab stops. See [`ControlGroupFocusStrategy::ActiveDescendant`].
     pub fn sequential_focus(self) -> Self {
         self.focus_strategy(ControlGroupFocusStrategy::ActiveDescendant)
     }
