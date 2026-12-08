@@ -75,8 +75,16 @@ impl Categories {
 <p>The default root owns its scroll handle when constrained to a viewport. For an enclosing scroller, call <code>set_drag_scroll_handle(Some(handle), cx)</code> and track that same handle on the enclosing element; <code>None</code> restores the internal viewport. Edge scrolling uses that viewport and stops on cancellation or release.</p>
 <p>Custom templates receive <code>AccordionTemplateHandlers.drag</code>. Preserve its root input bindings, put each supplied handle inside the corresponding header, measure whole items with <code>AccordionDragBindings::measure_item</code>, append its canonical targets, and wrap real keyed items with its motion handle inside <code>motion.scope</code>. Forward <code>resolve_drag</code> and <code>drop_layout_motion</code> when delegating templates. Default and Shadcn templates already do this.</p>
 <p>Luma Studio’s left sidebar → Colors is the application test surface. Drag a category’s handle to reorder the whole category. Ordering, expansion, fields and pickers survive theme changes during the session; Expand All/Collapse All follow the reordered items. Token grouping is unchanged. Row reordering, cross-Accordion transfers and order persistence across restarts are outside this feature. Radix currently has no Accordion adapter.</p>
-</section><section id="source"><h2>Source</h2><p><a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/navigation/accordion/mod.rs">SDK module</a> · <a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-radix/src/accordion.rs">Radix adapter</a></p></section><footer data-site-footer></footer></main>
-<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#events">Events</a><a href="#preview">Try it</a><a href="#use">Basic use</a><a href="#radix">Radix styling</a><a href="#sdk">SDK behavior</a><a href="#drag-drop">Drag and drop</a><a href="#source">Source</a></nav>
+</section><section id="style-files"><h2>Style files</h2>
+<p>Appearance comes from these <a href="style-language.html"><code>.lss</code></a> controls. A Look’s file changes only what differs from the SDK’s.</p>
+<div class="event-table"><table>
+<thead><tr><th>Style</th><th>Parts</th><th>Files</th></tr></thead>
+<tbody>
+<tr><td><code>accordion</code></td><td><code>root</code></td><td><a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/navigation/accordion/accordion.lss">SDK</a> · <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-shadcn/src/style/accordion.lss">Shadcn</a> · <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-radix/src/style/accordion.lss">Radix</a></td></tr>
+</tbody></table></div>
+</section>
+<section id="source"><h2>Source</h2><p><a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/navigation/accordion/mod.rs">SDK module</a> · <a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-radix/src/accordion.rs">Radix adapter</a></p></section><footer data-site-footer></footer></main>
+<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#events">Events</a><a href="#preview">Try it</a><a href="#use">Basic use</a><a href="#radix">Radix styling</a><a href="#sdk">SDK behavior</a><a href="#drag-drop">Drag and drop</a><a href="#style-files">Style files</a><a href="#source">Source</a></nav>
 </div>
 </body>
 </html>
