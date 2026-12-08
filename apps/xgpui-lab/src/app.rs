@@ -166,7 +166,7 @@ pub struct XgpuiLabApp {
     nav_look: Arc<Look>,
     navigation: Vec<NavigationEntry>,
     /// Each section's lazily built buttons, so tests and the shell can force them.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg_attr(not(all(test, feature = "test-support")), allow(dead_code))]
     sections: Vec<(Workspace, Entity<NavSection>)>,
     panels: Entity<ResizablePanels>,
     rail: Entity<xgpui_luma::controls::frame::FrameControl>,
