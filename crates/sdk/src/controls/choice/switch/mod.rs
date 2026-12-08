@@ -217,6 +217,8 @@ impl SwitchControl {
             ButtonEvent::FocusChanged { focused } => cx.emit(SwitchEvent::FocusChanged { focused: *focused }),
             ButtonEvent::EnabledChanged { enabled } => cx.emit(SwitchEvent::EnabledChanged { enabled: *enabled }),
             ButtonEvent::HoverChanged { hovered } => cx.emit(SwitchEvent::HoverChanged { hovered: *hovered }),
+            // SwitchEvent has no press event.
+            ButtonEvent::PressedChanged { .. } => {}
         }
     }
 }

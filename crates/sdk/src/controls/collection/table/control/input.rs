@@ -80,7 +80,7 @@ where
                 "down" => self.move_active(TableDirection::Next, cx),
                 "home" => self.move_active_to_boundary(true, cx),
                 "end" => self.move_active_to_boundary(false, cx),
-                "space" | "enter" => self.handle_activate_control(&ActivateControl, window, cx),
+                "space" | "enter" => self.handle_activate_control(&ActivateControl::key(key.to_string()), window, cx),
                 "pageup" => self.handle_decrease_value_large(&DecreaseValueLarge, window, cx),
                 "pagedown" => self.handle_increase_value_large(&IncreaseValueLarge, window, cx),
                 _ => return,

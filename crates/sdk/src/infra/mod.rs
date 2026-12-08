@@ -12,6 +12,8 @@ pub mod icon;
 pub mod lock;
 pub(crate) mod focus_report;
 pub(crate) mod item_tracker;
+#[cfg(test)]
+mod key_press_tests;
 pub(crate) mod interaction;
 pub mod menu_item;
 pub(crate) mod menu_navigation;

@@ -181,6 +181,7 @@ where
                 .on_action(cx.listener(Self::handle_select_first_item))
                 .on_action(cx.listener(Self::handle_select_last_item))
                 .on_action(cx.listener(Self::handle_activate_control))
+                .on_key_up(cx.listener(Self::handle_key_up))
                 .on_action(cx.listener(Self::handle_group_next_focus))
                 .on_action(cx.listener(Self::handle_group_prev_focus)),
         );

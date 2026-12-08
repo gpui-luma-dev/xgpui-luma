@@ -175,7 +175,9 @@ fn pointer_and_keyboard_activation_dispatch_once_each_and_respect_disabled() {
     app.update(|cx| {
         button.update(cx, |button, cx| {
             button.command.handle_click(true, &gpui::ClickEvent::Mouse(Default::default()), cx);
-            button.command.handle_activate_control(true, &crate::key_handling::ActivateControl, cx);
+            button
+                .command
+                .handle_activate_control(true, &crate::key_handling::ActivateControl::key("enter"), cx);
             // GPUI's synthetic keyboard click must not activate a second time.
             button.command.handle_click(true, &gpui::ClickEvent::Keyboard(Default::default()), cx);
         })
@@ -184,7 +186,9 @@ fn pointer_and_keyboard_activation_dispatch_once_each_and_respect_disabled() {
         button.update(cx, |button, cx| {
             button.set_enabled(false, cx);
             button.command.handle_click(false, &gpui::ClickEvent::Mouse(Default::default()), cx);
-            button.command.handle_activate_control(false, &crate::key_handling::ActivateControl, cx);
+            button
+                .command
+                .handle_activate_control(false, &crate::key_handling::ActivateControl::key("enter"), cx);
         })
     });
     app.read(|cx| assert_eq!(owner.read(cx).log, ["click", "click"]));

@@ -41,10 +41,11 @@ pub enum RadioGroupEvent {
         item_id: SharedString,
         hovered: bool,
     },
-    /// The primary button went down (`pressed`) or up on a radio.
+    /// A radio went down (`pressed`) or up; `key` as in `ControlGroupEvent::ItemPressedChanged`.
     ItemPressedChanged {
         item_id: SharedString,
         pressed: bool,
+        key: Option<SharedString>,
     },
 }
 

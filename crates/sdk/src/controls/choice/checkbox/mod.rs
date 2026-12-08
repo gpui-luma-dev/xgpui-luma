@@ -195,6 +195,8 @@ impl CheckboxControl {
             ButtonEvent::FocusChanged { focused } => cx.emit(CheckboxEvent::FocusChanged { focused: *focused }),
             ButtonEvent::EnabledChanged { enabled } => cx.emit(CheckboxEvent::EnabledChanged { enabled: *enabled }),
             ButtonEvent::HoverChanged { hovered } => cx.emit(CheckboxEvent::HoverChanged { hovered: *hovered }),
+            // CheckboxEvent has no press event.
+            ButtonEvent::PressedChanged { .. } => {}
         }
     }
 }

@@ -183,6 +183,8 @@ impl RadioButtonControl {
             ButtonEvent::FocusChanged { focused } => cx.emit(RadioButtonEvent::FocusChanged { focused: *focused }),
             ButtonEvent::EnabledChanged { enabled } => cx.emit(RadioButtonEvent::EnabledChanged { enabled: *enabled }),
             ButtonEvent::HoverChanged { hovered } => cx.emit(RadioButtonEvent::HoverChanged { hovered: *hovered }),
+            // RadioButtonEvent has no press event.
+            ButtonEvent::PressedChanged { .. } => {}
         }
     }
 }

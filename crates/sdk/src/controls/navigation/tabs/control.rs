@@ -50,10 +50,11 @@ pub enum TabsEvent {
         tab_id: SharedString,
         hovered: bool,
     },
-    /// The primary button went down (`pressed`) or up on a tab.
+    /// A tab went down (`pressed`) or up; `key` as in `ControlGroupEvent::ItemPressedChanged`.
     ItemPressedChanged {
         tab_id: SharedString,
         pressed: bool,
+        key: Option<SharedString>,
     },
 }
 
@@ -606,8 +607,8 @@ fn translate_group_event(
             Some((tab_id, _)) => vec![TabsEvent::ItemHoverChanged { tab_id, hovered: *hovered }],
             None => Vec::new(),
         },
-        ControlGroupEvent::ItemPressedChanged { item_id, pressed } => match item_event_payload(items, item_id) {
-            Some((tab_id, _)) => vec![TabsEvent::ItemPressedChanged { tab_id, pressed: *pressed }],
+        ControlGroupEvent::ItemPressedChanged { item_id, pressed, key } => match item_event_payload(items, item_id) {
+            Some((tab_id, _)) => vec![TabsEvent::ItemPressedChanged { tab_id, pressed: *pressed, key: key.clone() }],
             None => Vec::new(),
         },
     }
