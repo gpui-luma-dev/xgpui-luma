@@ -48,8 +48,80 @@ fn custom_sheet() -&gt; Result&lt;CommonStylesheet, Box&lt;dyn std::error::Error
     Ok(sheet)
 }</code></pre></div>
 <p>Missing values inherit, while zero remains an explicit override. <code>[common.&lt;control&gt;]</code> geometry no longer changes Shadcn or Radix controls; restyle those in <code>.lss</code>. See the <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/docs/shared-stylesheet.md">stylesheet contract</a> for the sections still read.</p>
-</section><section id="grow"><h2>Grow it when needed</h2><p>For a worked example of creating a template and adding behavior functions where needed, see <a href="control-specialization.html">How to create a control specialization</a>.</p><p>For live light/dark switching, keep mode state in the application and bind themes that resolve the selected SDK snapshot. Changing a mode variable does not update an existing <code>Default*Theme</code> snapshot. Request an owner redraw and preserve control entities so selection, focus, and scroll state survive. Plot Viz demonstrates this with <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/apps/luma-plot-viz/src/theme/live.rs">application-local SDK theme adapters</a>; chart series colors live in independent named HSLA palettes.</p><p>Add shared palette and metric configuration. Supply theme resolution or your own templates, then expose convenient builders. Keep focus, activation, and events in the SDK.</p><p><a class="source-link" href="architecture.html#template">Template replacement example</a> · <a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-shadcn/src/controls/button_builder.rs">A complete Look adapter</a></p></section><footer data-site-footer></footer></main>
-<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#start">Start small</a><a href="#baseline">Inherit the SDK baseline</a><a href="#grow">Grow it when needed</a></nav>
+</section><section id="layer"><h2>Add a style layer and a token source</h2>
+<p>A Look’s styling is two things: <code>.lss</code> files compiled over the SDK’s, and a <code>TokenSource</code> for the values that come from Rust, such as a loaded theme. This one restyles the button and takes its accent color from Rust.</p>
+<div class="codebox"><div class="codebar"><span>Rust · a one-control Look</span><button class="copy" aria-label="Copy one-control Look">Copy</button></div><pre><code class="language-rust">use std::sync::Arc;
+use gpui::{Context, Entity};
+use xgpui_luma::controls::button::{Button, StyledButtonTemplate};
+use xgpui_luma::infra::presenter::HasPresenter;
+use xgpui_luma::style::lss::{
+    Color, Diagnostics, Source, Stylesheet, Theme, TokenCx, TokenSource, Value,
+};
+
+// The look layer. A real crate keeps this in button.lss and uses include_str!.
+const BUTTON: &amp;str = r#&quot;
+tokens {
+  acme {
+    face = brand.accent
+    corner = 10
+  }
+}
+
+button {
+  radius = exact(acme.corner)
+  part root {
+    background := acme.face
+    foreground := white
+    :hover { background = mix(acme.face, white, 0.12) }
+    :pressed { background = mix(acme.face, black, 0.12) }
+    :disabled { opacity = metrics.disabled_opacity }
+  }
+}
+&quot;#;
+
+/// The token source: values that come from Rust, under the `brand` root.
+struct Brand;
+
+impl TokenSource for Brand {
+    fn roots(&amp;self) -&gt; &amp;[&amp;str] {
+        &amp;[&quot;brand&quot;]
+    }
+
+    fn token(&amp;self, path: &amp;str, cx: &amp;TokenCx&lt;&#x27;_&gt;) -&gt; Option&lt;Value&gt; {
+        let accent = if cx.scheme() == &quot;dark&quot; {
+            Color::srgb(0.55, 0.45, 0.95, 1.0)
+        } else {
+            Color::srgb(0.36, 0.25, 0.80, 1.0)
+        };
+        (path == &quot;brand.accent&quot;).then_some(Value::Color(accent))
+    }
+}
+
+fn acme_theme(mode: &amp;str) -&gt; Result&lt;Theme, Diagnostics&gt; {
+    let sheet = Stylesheet::builder(xgpui_luma::style::config())
+        .layer(&quot;sdk&quot;, xgpui_luma::style::sources())
+        .layer(&quot;look&quot;, vec![Source::new(&quot;acme/button.lss&quot;, BUTTON)])
+        .compile()?;
+    Theme::bind(&amp;sheet, Arc::new(Brand), mode)
+}
+
+fn save_button&lt;M: &#x27;static&gt;(cx: &amp;mut Context&lt;M&gt;) -&gt; Result&lt;Entity&lt;Button&gt;, Diagnostics&gt; {
+    let template = StyledButtonTemplate::&lt;()&gt;::new(acme_theme(&quot;light&quot;)?);
+    Ok(Button::new(&quot;save&quot;)
+        .label(&quot;Save&quot;)
+        .template(Arc::new(template))
+        .spawn(cx))
+}</code></pre></div>
+<ul>
+<li>Set only what differs. The button keeps the SDK’s height, padding, font and focus ring.</li>
+<li><code>:=</code> replaces a property, including the SDK’s state rules for it, so restate the states you want. <code>=</code> would leave them in place.</li>
+<li>A Look with all its tokens in files needs no source of its own: pass <code>NoNativeTokens</code>.</li>
+<li>Compile errors come back as <code>Diagnostics</code> with the file and line. Compile once and reuse the stylesheet in real code.</li>
+<li>For your own attributes or states, extend the configuration with <code>xgpui_luma::style::config().extend()</code>.</li>
+</ul>
+<p>Other controls take the same theme through a <code>StyleBinding</code> and a <code>Styled*</code> reader; see <a href="style-language.html">how Rust reads the files</a>.</p>
+</section><section id="grow"><h2>Grow it when needed</h2><p>For a worked example of creating a template and adding behavior functions where needed, see <a href="control-specialization.html">How to create a control specialization</a>.</p><p>For live light/dark switching, keep mode state in the application and give templates a provider instead of a fixed theme: <code>StyledButtonTemplate::live</code>, or <code>ThemeSource::Live</code> in a <code>StyleBinding</code>. <code>Theme::with_mode</code> returns the same stylesheet bound to another mode. Request an owner redraw and preserve control entities so selection, focus, and scroll state survive. Plot Viz demonstrates live switching with <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/apps/luma-plot-viz/src/theme/live.rs">application-local SDK theme adapters</a>; chart series colors live in independent named HSLA palettes.</p><p>As the Look grows, add a <code>.lss</code> file per control you restyle, then expose convenient builders. Replace a template only when the structure needs to change. Keep focus, activation, and events in the SDK.</p><p><a class="source-link" href="architecture.html#template">Template replacement example</a> · <a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-shadcn/src/controls/button_builder.rs">A complete Look adapter</a></p></section><footer data-site-footer></footer></main>
+<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#start">Start small</a><a href="#baseline">Inherit the SDK baseline</a><a href="#layer">Add a style layer</a><a href="#grow">Grow it when needed</a></nav>
 </div>
 </body>
 </html>
