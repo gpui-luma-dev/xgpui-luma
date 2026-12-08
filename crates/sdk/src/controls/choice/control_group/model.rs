@@ -107,12 +107,17 @@ pub enum ControlGroupStateMode {
     Managed,
 }
 
+/// How the keyboard moves through a group. Arrow keys move between items either way; the strategies differ in what
+/// Tab does.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum ControlGroupFocusStrategy {
-    /// The group root owns GPUI focus and the active item is rendered as the focused descendant.
+    /// The group is one tab stop: Tab and Shift-Tab leave it. The root owns GPUI focus and the active item is drawn
+    /// as the focused descendant. For choosing among options (radio, checkbox, toggle and segmented groups).
     #[default]
     ActiveDescendant,
-    /// The group owns item order while focus may move to an item's supplied GPUI focus target.
+    /// Every item is a tab stop: Tab and Shift-Tab step through them and leave after the last or before the first,
+    /// entering at the active item. Focus moves to an item's own GPUI focus target when the group is given one. For
+    /// items that are controls in their own right (a toolbar's default).
     RovingItemFocus,
 }
 

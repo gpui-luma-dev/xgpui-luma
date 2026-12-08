@@ -476,7 +476,10 @@ where
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // GPUI stops an action here unless told otherwise; Tab the group does not use has to reach the focus
+        // scope above, or focus can never leave the group.
         if self.model.focus_strategy != ControlGroupFocusStrategy::RovingItemFocus {
+            cx.propagate();
             return;
         }
 
@@ -488,6 +491,8 @@ where
                 self.commit_toggle_index(next_index, cx);
             }
             cx.stop_propagation();
+        } else {
+            cx.propagate();
         }
     }
 
@@ -497,7 +502,10 @@ where
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // GPUI stops an action here unless told otherwise; Tab the group does not use has to reach the focus
+        // scope above, or focus can never leave the group.
         if self.model.focus_strategy != ControlGroupFocusStrategy::RovingItemFocus {
+            cx.propagate();
             return;
         }
 
@@ -509,6 +517,11 @@ where
                 self.commit_toggle_index(prev_index, cx);
             }
             cx.stop_propagation();
+        } else {
+            // The previous tab stop in order is this group's own root, which hands focus straight back to the
+            // item: step off the root first.
+            self.focus_handle.focus(window, cx);
+            window.focus_prev(cx);
         }
     }
 }
@@ -556,5 +569,84 @@ mod visual_event_tests {
             *events.borrow(),
             ["hover a true", "hover a false", "hover b true", "press b true", "press b false", "hover b false"]
         );
+    }
+}
+
+#[cfg(test)]
+mod focus_strategy_tests {
+    use gpui::{Context, FocusHandle, Focusable, Render, TestAppContext, Window, div, prelude::*, px};
+
+    use crate::controls::control_group::{self, ControlGroup, ControlGroupFocusStrategy, ControlGroupItem};
+    use crate::focus::LumaFocusScopeExt;
+
+    /// A group, then something else to Tab to.
+    struct Host {
+        group: ControlGroup<ControlGroupItem>,
+        scope: FocusHandle,
+        after: FocusHandle,
+    }
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+                .luma_focus_scope(&self.scope)
+                .child(self.group.clone())
+                .child(div().track_focus(&self.after).size(px(10.)))
+        }
+    }
+
+    /// Keys, each with where focus is after it: the group's active item, or `None` past the group.
+    type Steps = &'static [(&'static str, Option<&'static str>)];
+
+    /// Where focus is after each key: on the group's active item, or past the group (#409).
+    #[test]
+    fn tab_leaves_an_active_descendant_group_and_walks_a_roving_one() {
+        let cases: [(ControlGroupFocusStrategy, Steps); 2] = [
+            (
+                ControlGroupFocusStrategy::ActiveDescendant,
+                &[("right", Some("b")), ("tab", None), ("shift-tab", Some("b"))],
+            ),
+            (
+                ControlGroupFocusStrategy::RovingItemFocus,
+                &[
+                    ("tab", Some("b")),
+                    ("tab", Some("c")),
+                    ("tab", None),
+                    ("shift-tab", Some("c")),
+                    ("shift-tab", Some("b")),
+                ],
+            ),
+        ];
+        for (strategy, steps) in cases {
+            let mut app = TestAppContext::single();
+            app.update(|cx| {
+                crate::focus::bind_default_focus_keys(cx);
+                crate::key_handling::bind_default_control_keys(cx);
+            });
+            let (host, cx) = app.add_window_view(|window, cx| {
+                window.activate_window();
+                let group = control_group::new("focus")
+                    .items(["a", "b", "c"].map(ControlGroupItem::new))
+                    .focus_strategy(strategy)
+                    .spawn(cx);
+                group.read(cx).focus_handle(cx).focus(window, cx);
+                Host { group, scope: cx.focus_handle(), after: cx.focus_handle().tab_stop(true) }
+            });
+            cx.run_until_parked();
+            for (key, expected) in steps {
+                cx.simulate_keystrokes(key);
+                cx.run_until_parked();
+                cx.update(|window, cx| {
+                    let host = host.read(cx);
+                    let at = if host.after.is_focused(window) {
+                        None
+                    } else {
+                        assert!(host.group.read(cx).focus_handle(cx).is_focused(window), "{strategy:?} {key}");
+                        host.group.read(cx).active_id().map(|id| id.to_string())
+                    };
+                    assert_eq!(at.as_deref(), *expected, "{strategy:?} {key}");
+                });
+            }
+        }
     }
 }
