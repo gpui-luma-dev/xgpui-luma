@@ -419,7 +419,9 @@ impl AccordionControl {
             AccordionKeyAction::Next => self.move_focus(AccordionDirection::Next, cx),
             AccordionKeyAction::First => self.handle_first(&crate::key_handling::SelectFirstItem, window, cx),
             AccordionKeyAction::Last => self.handle_last(&crate::key_handling::SelectLastItem, window, cx),
-            AccordionKeyAction::Activate => self.handle_activate(&ActivateControl, window, cx),
+            AccordionKeyAction::Activate => {
+                self.handle_activate(&ActivateControl::key(event.keystroke.key.clone()), window, cx)
+            }
         }
         window.prevent_default();
         cx.stop_propagation();

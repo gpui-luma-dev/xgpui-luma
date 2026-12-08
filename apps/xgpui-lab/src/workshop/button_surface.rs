@@ -88,6 +88,7 @@ impl SurfaceControl for ButtonSurface {
             }
             let state = match event {
                 ButtonEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
+                ButtonEvent::PressedChanged { pressed, .. } => Some(("pressed", *pressed)),
                 ButtonEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 _ => None,
             };

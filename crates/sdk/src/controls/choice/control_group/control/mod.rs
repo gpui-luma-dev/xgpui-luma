@@ -42,10 +42,12 @@ pub enum ControlGroupEvent {
         item_id: SharedString,
         hovered: bool,
     },
-    /// The primary button went down (`pressed`) or up on an item.
+    /// An item went down (`pressed`) or up, by the primary mouse button (`key` is `None`) or by the key that
+    /// activates it. A release names what the press did.
     ItemPressedChanged {
         item_id: SharedString,
         pressed: bool,
+        key: Option<SharedString>,
     },
 }
 
@@ -61,6 +63,8 @@ where
     focus_report: crate::infra::focus_report::FocusReport,
     /// The hovered and pressed items, by id.
     items_pointer: crate::infra::item_tracker::ItemTracker<SharedString>,
+    /// The key the press in `items_pointer` came from, so a key coming up ends it.
+    key_held: Option<SharedString>,
     item_bounds: Vec<Option<Bounds<Pixels>>>,
     selection_transitions: HashMap<SharedString, VisualTransition>,
     scroll_handle: Option<ScrollHandle>,
@@ -110,6 +114,7 @@ where
             item_focus_subscription_keys: Vec::new(),
             focus_report: Default::default(),
             items_pointer: Default::default(),
+            key_held: None,
             item_bounds: Vec::new(),
             selection_transitions,
             scroll_handle: scrollable.then(ScrollHandle::new),
@@ -250,6 +255,7 @@ where
         if !enabled {
             let changes = self.items_pointer.clear();
             self.emit_item_changes(changes, cx);
+            self.key_held = None;
             self.emit_focus_changed(false, cx);
         }
 

@@ -1,8 +1,8 @@
 use crate::infra::item_tracker::ItemChange;
 use crate::infra::focus_report::ReportsFocus as _;
 use gpui::{
-    App, Bounds, ClickEvent, Context, FocusOutEvent, Modifiers, MouseDownEvent, MouseUpEvent, Pixels, SharedString,
-    Window,
+    App, Bounds, ClickEvent, Context, FocusOutEvent, KeyUpEvent, Modifiers, MouseDownEvent, MouseUpEvent, Pixels,
+    SharedString, Window,
 };
 
 use super::super::model::{
@@ -318,6 +318,8 @@ where
         cx: &mut Context<Self>,
     ) {
         if self.can_use_item(index) {
+            // The mouse takes over from a held key.
+            self.release_key(cx);
             let changes = self.items_pointer.press(self.model.items[index].id().clone());
             self.emit_item_changes(changes, cx);
             let changed = self.set_active_index(index, Some(window), cx);
@@ -341,7 +343,9 @@ where
         for change in changes {
             cx.emit(match change {
                 ItemChange::Hovered { key, hovered } => ControlGroupEvent::ItemHoverChanged { item_id: key, hovered },
-                ItemChange::Pressed { key, pressed } => ControlGroupEvent::ItemPressedChanged { item_id: key, pressed },
+                ItemChange::Pressed { key, pressed } => {
+                    ControlGroupEvent::ItemPressedChanged { item_id: key, pressed, key: self.key_held.clone() }
+                }
             });
         }
         cx.notify();
@@ -445,7 +449,7 @@ where
 
     pub(super) fn handle_activate_control(
         &mut self,
-        _: &ActivateControl,
+        activate: &ActivateControl,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -454,7 +458,29 @@ where
         }
 
         if let Some(index) = self.active_index() {
+            if self.can_use_item(index) {
+                let changes = self.items_pointer.press(self.model.items[index].id().clone());
+                // Nothing changes while the key repeats, or while the mouse already holds the item.
+                if !changes.is_empty() {
+                    self.key_held = Some(activate.key.clone());
+                    self.emit_item_changes(changes, cx);
+                }
+            }
             self.commit_toggle_index(index, cx);
+        }
+    }
+
+    /// Any key: the activating one is not known here, and bindings can be changed.
+    pub(super) fn handle_key_up(&mut self, _: &KeyUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        self.release_key(cx);
+    }
+
+    fn release_key(&mut self, cx: &mut Context<Self>) {
+        if self.key_held.is_some() {
+            // The release is reported with the key still held, then forgotten.
+            let changes = self.items_pointer.release();
+            self.emit_item_changes(changes, cx);
+            self.key_held = None;
         }
     }
 
@@ -465,6 +491,8 @@ where
     }
 
     pub(super) fn handle_group_focus_out(&mut self, _: FocusOutEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // The key's release goes wherever focus went.
+        self.release_key(cx);
         if !self.any_item_focus_target_focused(window) && self.emit_focus_changed(false, cx) {
             cx.notify();
         }
@@ -551,7 +579,7 @@ mod visual_event_tests {
                 ControlGroupEvent::ItemHoverChanged { item_id, hovered } => {
                     log.borrow_mut().push(format!("hover {item_id} {hovered}"))
                 }
-                ControlGroupEvent::ItemPressedChanged { item_id, pressed } => {
+                ControlGroupEvent::ItemPressedChanged { item_id, pressed, .. } => {
                     log.borrow_mut().push(format!("press {item_id} {pressed}"))
                 }
                 _ => {}

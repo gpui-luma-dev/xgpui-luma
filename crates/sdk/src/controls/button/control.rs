@@ -2,7 +2,7 @@ use crate::infra::attachments::{AttachmentHost, AttachmentTarget};
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, ClickEvent, Context, EventEmitter, FocusOutEvent, Focusable, IntoElement, MouseButton,
+    AnyElement, App, ClickEvent, Context, EventEmitter, FocusOutEvent, KeyUpEvent, Focusable, IntoElement, MouseButton,
     MouseDownEvent, MouseUpEvent, Render, SharedString, Subscription, Window, div, prelude::*,
 };
 
@@ -18,6 +18,9 @@ use crate::theme::observe_theme_revision;
 pub struct Button<D = ()> {
     pub(crate) model: super::model::ButtonModel<D>,
     command: CommandCore,
+    /// The key holding it pressed, from the activating key going down until a key comes up. Apart from the mouse
+    /// press, so neither ends the other.
+    key_held: Option<SharedString>,
     attachments: AttachmentHost,
     pub(super) callback_subscriptions: Vec<Subscription>,
     focus_subscriptions: crate::infra::focus_report::FocusSubscriptions,
@@ -48,6 +51,7 @@ impl<D: Clone + 'static> Button<D> {
             model: builder.model,
             attachments: AttachmentHost::with_accessible_role(gpui::Role::Button),
             command: CommandCore::new_with_tab_stop(enabled, tab_stop, cx),
+            key_held: None,
             callback_subscriptions: Vec::new(),
             focus_subscriptions: Default::default(),
         }
@@ -84,6 +88,12 @@ impl<D: Clone + 'static> Button<D> {
 
     pub fn set_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
         self.model.enabled = enabled;
+        if !enabled {
+            self.release_key(cx);
+            if self.command.is_pressed() {
+                cx.emit(ButtonEvent::PressedChanged { pressed: false, key: None });
+            }
+        }
         if self.command.set_enabled(enabled, cx) {
             cx.notify();
         }
@@ -94,13 +104,15 @@ impl<D: Clone + 'static> Button<D> {
     }
 
     pub fn render_model(&self, window: &Window) -> ButtonRenderModel<D> {
+        let mut state = self.command.render_state(self.model.enabled, window);
+        state.pressed |= self.key_held.is_some();
         ButtonRenderModel {
             id: self.model.id.clone(),
             data: self.model.data.clone(),
             content: self.model.content.clone(),
             icon: self.model.icon.clone(),
             role: self.model.role,
-            state: self.command.render_state(self.model.enabled, window),
+            state,
             round: self.model.round,
             radius_override: std::cell::Cell::new(None),
             elevation: self.model.elevation,
@@ -117,8 +129,12 @@ impl<D: Clone + 'static> Button<D> {
     }
 
     fn handle_click(&mut self, event: &ClickEvent, _window: &mut Window, cx: &mut Context<Self>) {
-        if self.model.enabled && !event.is_keyboard() {
-            self.attachments.dismiss(cx);
+        if !event.is_keyboard() {
+            // A click stops the mouse up before this element's own mouse-up handler: release here.
+            self.release_mouse(cx);
+            if self.model.enabled {
+                self.attachments.dismiss(cx);
+            }
         }
         self.command.handle_click(self.model.enabled, event, cx);
     }
@@ -126,6 +142,12 @@ impl<D: Clone + 'static> Button<D> {
     fn handle_activate_control(&mut self, event: &ActivateControl, _window: &mut Window, cx: &mut Context<Self>) {
         if self.model.enabled {
             self.attachments.dismiss(cx);
+            // A key that repeats while held is still the one press.
+            if self.key_held.is_none() {
+                self.key_held = Some(event.key.clone());
+                cx.emit(ButtonEvent::PressedChanged { pressed: true, key: self.key_held.clone() });
+                cx.notify();
+            }
         }
         self.command.handle_activate_control(self.model.enabled, event, cx);
     }
@@ -142,20 +164,43 @@ impl<D: Clone + 'static> Button<D> {
         }
     }
 
+    /// Any key: the activating one is not known here, and bindings can be changed.
+    fn handle_key_up(&mut self, _: &KeyUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        self.release_key(cx);
+    }
+
+    fn release_key(&mut self, cx: &mut Context<Self>) {
+        if let Some(key) = self.key_held.take() {
+            cx.emit(ButtonEvent::PressedChanged { pressed: false, key: Some(key) });
+            cx.notify();
+        }
+    }
+
     fn handle_focus_out(&mut self, _: FocusOutEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        // The key's release goes wherever focus went.
+        self.release_key(cx);
         if self.command.handle_focus_changed(self.model.enabled, false, cx) {
             cx.notify();
         }
     }
 
     fn handle_mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let was_pressed = self.command.is_pressed();
         if self.command.handle_mouse_down(self.model.enabled, event, window, cx) {
+            if !was_pressed {
+                cx.emit(ButtonEvent::PressedChanged { pressed: true, key: None });
+            }
             cx.notify();
         }
     }
 
-    fn handle_mouse_up(&mut self, event: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
-        if self.command.handle_mouse_up(event) {
+    fn handle_mouse_up(&mut self, _: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
+        self.release_mouse(cx);
+    }
+
+    fn release_mouse(&mut self, cx: &mut Context<Self>) {
+        if self.command.release() {
+            cx.emit(ButtonEvent::PressedChanged { pressed: false, key: None });
             cx.notify();
         }
     }
@@ -186,6 +231,7 @@ impl<D: Clone + 'static> Render for Button<D> {
                     .track_focus(self.command.focus_handle())
                     .key_context(ControlKeyProfile::Command.context())
                     .on_action(cx.listener(Self::handle_activate_control))
+                    .on_key_up(cx.listener(Self::handle_key_up))
                     .on_hover(cx.listener(Self::handle_hover))
                     .on_mouse_down(MouseButton::Left, cx.listener(Self::handle_mouse_down))
                     .on_mouse_up(MouseButton::Left, cx.listener(Self::handle_mouse_up))

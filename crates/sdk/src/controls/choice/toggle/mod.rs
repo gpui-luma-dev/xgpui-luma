@@ -199,6 +199,8 @@ impl ToggleControl {
             ButtonEvent::FocusChanged { focused } => cx.emit(ToggleEvent::FocusChanged { focused: *focused }),
             ButtonEvent::EnabledChanged { enabled } => cx.emit(ToggleEvent::EnabledChanged { enabled: *enabled }),
             ButtonEvent::HoverChanged { hovered } => cx.emit(ToggleEvent::HoverChanged { hovered: *hovered }),
+            // ToggleEvent has no press event.
+            ButtonEvent::PressedChanged { .. } => {}
         }
     }
 }

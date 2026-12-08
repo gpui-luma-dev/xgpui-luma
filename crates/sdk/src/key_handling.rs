@@ -1,9 +1,22 @@
-use gpui::{App, KeyBinding, actions};
+use gpui::{Action, App, KeyBinding, SharedString, actions};
+
+/// Activate the focused control. `key` is the key the binding is for; it travels to the control's press events, so
+/// a binding of your own should name it.
+#[derive(Clone, Debug, Default, PartialEq, Action)]
+#[action(namespace = luma_controls, no_json)]
+pub struct ActivateControl {
+    pub key: SharedString,
+}
+
+impl ActivateControl {
+    pub fn key(key: impl Into<SharedString>) -> Self {
+        Self { key: key.into() }
+    }
+}
 
 actions!(
     luma_controls,
     [
-        ActivateControl,
         OpenControl,
         CommitSelection,
         SelectNextItem,
@@ -72,10 +85,10 @@ impl ControlKeyProfile {
 
         match self {
             Self::Command => vec![
-                KeyBinding::new("enter", ActivateControl, Some(context)),
-                KeyBinding::new("space", ActivateControl, Some(context)),
+                KeyBinding::new("enter", ActivateControl::key("enter"), Some(context)),
+                KeyBinding::new("space", ActivateControl::key("space"), Some(context)),
             ],
-            Self::Choice => vec![KeyBinding::new("space", ActivateControl, Some(context))],
+            Self::Choice => vec![KeyBinding::new("space", ActivateControl::key("space"), Some(context))],
             Self::RangeValue => vec![
                 KeyBinding::new("left", DecreaseValue, Some(context)),
                 KeyBinding::new("down", DecreaseValue, Some(context)),
@@ -109,8 +122,8 @@ impl ControlKeyProfile {
                 KeyBinding::new("ctrl-e", SelectLastItem, Some(context)),
                 KeyBinding::new("right", OpenSubmenu, Some(context)),
                 KeyBinding::new("left", CloseSubmenu, Some(context)),
-                KeyBinding::new("enter", ActivateControl, Some(context)),
-                KeyBinding::new("space", ActivateControl, Some(context)),
+                KeyBinding::new("enter", ActivateControl::key("enter"), Some(context)),
+                KeyBinding::new("space", ActivateControl::key("space"), Some(context)),
             ],
             Self::Selector => vec![
                 KeyBinding::new("escape", crate::focus::EscapeFocus, Some(context)),
@@ -124,8 +137,8 @@ impl ControlKeyProfile {
                 KeyBinding::new("cmd-down", SelectLastItem, Some(context)),
                 KeyBinding::new("ctrl-a", SelectFirstItem, Some(context)),
                 KeyBinding::new("ctrl-e", SelectLastItem, Some(context)),
-                KeyBinding::new("enter", ActivateControl, Some(context)),
-                KeyBinding::new("space", ActivateControl, Some(context)),
+                KeyBinding::new("enter", ActivateControl::key("enter"), Some(context)),
+                KeyBinding::new("space", ActivateControl::key("space"), Some(context)),
             ],
             Self::TreeView => vec![
                 KeyBinding::new("escape", crate::focus::EscapeFocus, Some(context)),
@@ -141,8 +154,8 @@ impl ControlKeyProfile {
                 KeyBinding::new("ctrl-e", SelectLastItem, Some(context)),
                 KeyBinding::new("right", crate::controls::tree_view::ExpandNode, Some(context)),
                 KeyBinding::new("left", crate::controls::tree_view::CollapseNode, Some(context)),
-                KeyBinding::new("enter", ActivateControl, Some(context)),
-                KeyBinding::new("space", ActivateControl, Some(context)),
+                KeyBinding::new("enter", ActivateControl::key("enter"), Some(context)),
+                KeyBinding::new("space", ActivateControl::key("space"), Some(context)),
             ],
             Self::TreeViewExtended => vec![
                 KeyBinding::new("escape", crate::focus::EscapeFocus, Some(context)),
@@ -164,8 +177,8 @@ impl ControlKeyProfile {
                 KeyBinding::new("ctrl-e", SelectLastItem, Some(context)),
                 KeyBinding::new("right", OpenSubmenu, Some(context)),
                 KeyBinding::new("left", CloseSubmenu, Some(context)),
-                KeyBinding::new("enter", ActivateControl, Some(context)),
-                KeyBinding::new("space", ActivateControl, Some(context)),
+                KeyBinding::new("enter", ActivateControl::key("enter"), Some(context)),
+                KeyBinding::new("space", ActivateControl::key("space"), Some(context)),
             ],
             Self::Navigation => vec![
                 KeyBinding::new("escape", crate::focus::EscapeFocus, Some(context)),
@@ -179,8 +192,8 @@ impl ControlKeyProfile {
                 KeyBinding::new("ctrl-e", SelectLastItem, Some(context)),
                 KeyBinding::new("right", OpenSubmenu, Some(context)),
                 KeyBinding::new("left", CloseSubmenu, Some(context)),
-                KeyBinding::new("enter", ActivateControl, Some(context)),
-                KeyBinding::new("space", ActivateControl, Some(context)),
+                KeyBinding::new("enter", ActivateControl::key("enter"), Some(context)),
+                KeyBinding::new("space", ActivateControl::key("space"), Some(context)),
             ],
             Self::TabList => vec![
                 KeyBinding::new("escape", crate::focus::EscapeFocus, Some(context)),
@@ -194,8 +207,8 @@ impl ControlKeyProfile {
                 KeyBinding::new("cmd-right", SelectLastItem, Some(context)),
                 KeyBinding::new("ctrl-a", SelectFirstItem, Some(context)),
                 KeyBinding::new("ctrl-e", SelectLastItem, Some(context)),
-                KeyBinding::new("enter", ActivateControl, Some(context)),
-                KeyBinding::new("space", ActivateControl, Some(context)),
+                KeyBinding::new("enter", ActivateControl::key("enter"), Some(context)),
+                KeyBinding::new("space", ActivateControl::key("space"), Some(context)),
             ],
         }
     }

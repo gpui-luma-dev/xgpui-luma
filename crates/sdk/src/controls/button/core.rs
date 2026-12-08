@@ -4,7 +4,7 @@
 //! (re-exported as [`super::ButtonEvent`] from the button control). It does not
 //! render UI — presentations live in [`super::template`].
 
-use gpui::{ClickEvent, Context, EventEmitter, MouseDownEvent, MouseUpEvent, Window};
+use gpui::{SharedString, ClickEvent, Context, EventEmitter, MouseDownEvent, MouseUpEvent, Window};
 
 use crate::controls::button_family::ButtonInteractionState;
 use crate::infra::interaction::ControlInteraction;
@@ -18,9 +18,21 @@ use crate::key_handling::ActivateControl;
 #[non_exhaustive]
 pub enum CommandEvent {
     Click,
-    FocusChanged { focused: bool },
-    EnabledChanged { enabled: bool },
-    HoverChanged { hovered: bool },
+    FocusChanged {
+        focused: bool,
+    },
+    EnabledChanged {
+        enabled: bool,
+    },
+    HoverChanged {
+        hovered: bool,
+    },
+    /// The button went down (`pressed`) or up, by the primary mouse button (`key` is `None`) or by the key that
+    /// activates it. A release names what the press did. A [`Button`](super::Button) reports this.
+    PressedChanged {
+        pressed: bool,
+        key: Option<SharedString>,
+    },
 }
 
 impl CommandEvent {
@@ -170,6 +182,16 @@ impl CommandCore {
 
         cx.stop_propagation();
         self.interaction.handle_mouse_down(enabled, window, cx)
+    }
+
+    /// Whether the mouse holds it down.
+    pub(crate) fn is_pressed(&self) -> bool {
+        self.interaction.is_pressed()
+    }
+
+    /// End a mouse press. Returns `true` when there was one.
+    pub(crate) fn release(&mut self) -> bool {
+        self.interaction.handle_mouse_up()
     }
 
     /// Update pressed state on mouse up. Returns `true` when caller should notify.

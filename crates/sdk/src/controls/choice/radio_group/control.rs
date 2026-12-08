@@ -129,8 +129,12 @@ where
             ControlGroupEvent::ItemHoverChanged { item_id, hovered } => {
                 cx.emit(RadioGroupEvent::ItemHoverChanged { item_id: item_id.clone(), hovered: *hovered });
             }
-            ControlGroupEvent::ItemPressedChanged { item_id, pressed } => {
-                cx.emit(RadioGroupEvent::ItemPressedChanged { item_id: item_id.clone(), pressed: *pressed });
+            ControlGroupEvent::ItemPressedChanged { item_id, pressed, key } => {
+                cx.emit(RadioGroupEvent::ItemPressedChanged {
+                    item_id: item_id.clone(),
+                    pressed: *pressed,
+                    key: key.clone(),
+                });
             }
             ControlGroupEvent::ItemBoundsChanged { .. } => {}
         }
