@@ -26,8 +26,19 @@
 <p class="intro">Lookless controls own interaction. Templates render them. Look crates provide a visual system.</p>
 <div class="callout"><p><strong>You can customize SDK controls with easy-to-use templating or template overrides.</strong> Keep the behavior; change the presentation.</p></div>
 <section id="layers"><h2>Architecture</h2>
-<p>SDK controls handle state, focus, input, and events. Templates render them. Look crates configure templates and styling, so different designs share the same control behavior. A Look is optional: the SDK’s native Rust baseline supplies complete vanilla styling, and Look stylesheets inherit it. See <a href="create-look.html#baseline">the shared baseline</a>.</p>
+<p>SDK controls handle state, focus, input, and events. Templates render them. Look crates configure templates and styling, so different designs share the same control behavior. A Look is optional: the SDK’s own style files give every control complete vanilla styling, and Looks build on them.</p>
 <p class="small">The following are integration snippets for an initialized application. <code>cx</code> is the owning view’s context. The first snippet assumes an owner with a <code>save_requests: usize</code> field.</p></section>
+<section id="styling"><h2>Styling layers</h2>
+<p>Appearance is data. Every control has a <code>.lss</code> file in the SDK that declares its parts and properties and gives them defaults. The language and its resolver are part of the SDK, in <code>xgpui_luma::style::lss</code>. Files are compiled in three layers, and a later layer wins property by property:</p>
+<div class="event-table"><table>
+<thead><tr><th>Layer</th><th>Written by</th><th>Holds</th></tr></thead>
+<tbody>
+<tr><td><code>sdk</code></td><td><code>xgpui-luma</code></td><td>Each control’s declaration and defaults, shared tokens and the light and dark palette.</td></tr>
+<tr><td><code>look</code></td><td>Shadcn, Radix or your own crate</td><td>Only what differs: colors, geometry, variants, sizes and the Look’s own tokens.</td></tr>
+<tr><td><code>app</code></td><td>Your application</td><td>Local changes over a Look.</td></tr>
+</tbody>
+</table></div>
+<p>A control reads its values through a style binding, and its template draws them. Behavior never moves into the files. See the <a href="style-language.html">style language</a> and <a href="create-look.html#layer">how to add a layer</a>.</p></section>
 <section id="look"><h2><span class="number">01</span>Start with a look</h2><p>A styled builder still creates an SDK button. Your application subscribes to the same SDK events.</p><div class="codebox"><div class="codebar"><span>Rust · Look → SDK entity</span><button class="copy" aria-label="Copy Look → SDK entity example">Copy</button></div><pre><code class="language-rust">use gpui::Entity;
 use xgpui_luma::controls::button::Button;
 use xgpui_luma::infra::presenter::HasPresenter;
@@ -94,7 +105,7 @@ let save = Button::new(&quot;save&quot;)
 <section id="source"><h2>Where to look next</h2><p class="small"><a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/button/template.rs">Template contract</a> · <a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/button/model.rs">SDK builder</a> · <a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-shadcn/src/controls/button_builder.rs">Look adapter</a> · <a class="source-link" href="button.html">Button guide</a></p></section>
 <footer data-site-footer></footer>
 </main>
-<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#layers">The design</a><a href="#look">Use a look</a><a href="#content">Custom content</a><a href="#modifier">Template modifier</a><a href="#template">Template override</a><a href="#source">Source</a></nav>
+<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#layers">The design</a><a href="#styling">Styling layers</a><a href="#look">Use a look</a><a href="#content">Custom content</a><a href="#modifier">Template modifier</a><a href="#template">Template override</a><a href="#source">Source</a></nav>
 </div>
 </body>
 </html>

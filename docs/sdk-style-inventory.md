@@ -1,5 +1,10 @@
 # SDK styling inventory (#146)
 
+> **Historical.** This records the audit for #146, before the `.lss` style language (#285).
+> It no longer describes the code: control appearance is now written in `.lss` files, not Rust
+> constructors or semantic recipes. See the [style language](style-language-design.md) and its
+> [API](style-crate-api.md).
+
 The SDK Rust constructors own configurable vanilla appearance. All SDK control families and
 shared styling helpers are accounted for below. The typed public schema and
 factories supply the same baseline to SDK-only apps and custom looks.

@@ -100,6 +100,18 @@ python3 apps/xgpui-lab/scripts/lab_snapshots.py compare target/lab-snapshots/bef
 <div class="callout"><p><strong>Compare like with like.</strong> Use the same size, theme and <code>--hide-nav</code> setting for both runs. Animated pages (waves, video, sweeps) differ from run to run; leave them out. Each capture opens a real window.</p></div>
 </section>
 
+<section id="workshop"><h2>Control Workshop</h2>
+<p>The Workshop shows Luma’s own controls rather than the extension crates. Open it from <strong>Control Workshop</strong> in the icon rail at the left edge. Its sidebar lists controls, and a control’s work pane puts the live control beside a style inspector for its <a href="style-language.html"><code>.lss</code> file</a>.</p>
+<div class="event-table"><table>
+<thead><tr><th>Inspector tab</th><th>What it shows</th></tr></thead>
+<tbody>
+<tr><td>Properties</td><td>Each part’s properties with the resolved value, the rule that set it and the expression as written. A property opens to every rule for it (winning, beaten or inactive) and what the winning value read. Filter by <em>All</em>, <em>Has states</em> or <em>By state now</em>.</td></tr>
+<tr><td>Source</td><td>The style file, with each rule line marked for the current variant, size and states.</td></tr>
+<tr><td>Palette</td><td>The palette file, marking the colors the current key uses, those the control reads in any state and those it doesn’t read.</td></tr>
+</tbody>
+</table></div>
+<p>The inspector is read-only and has no per-control code: it is built from what the style resolver reports.</p>
+</section>
 <section id="other"><h2>Other modes</h2>
 <div class="event-table"><table>
 <thead><tr><th>Option</th><th>Effect</th></tr></thead>
@@ -116,6 +128,7 @@ python3 apps/xgpui-lab/scripts/lab_snapshots.py compare target/lab-snapshots/bef
 <tbody>
 <tr><td><code>src/app.rs</code></td><td>The explorer: sections, pages and routes.</td></tr>
 <tr><td><code>src/launch.rs</code></td><td>Launch options and <code>--capture</code>.</td></tr>
+<tr><td><code>src/workshop/</code></td><td>The Control Workshop; <code>lss_inspector.rs</code> is the style inspector.</td></tr>
 <tr><td><code>src/screen/</code></td><td><code>LabScreen</code> and its parts: hero, cards, panels, text roles, metrics.</td></tr>
 <tr><td><code>src/theme.rs</code></td><td>The Lab's look-radix <code>Look</code> and the bundled IBM Plex Mono.</td></tr>
 <tr><td><code>scripts/lab_snapshots.py</code></td><td>Snapshot capture and compare.</td></tr>
@@ -123,7 +136,7 @@ python3 apps/xgpui-lab/scripts/lab_snapshots.py compare target/lab-snapshots/bef
 </tbody></table></div>
 </section>
 <footer data-site-footer></footer></main>
-<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#what">What it does</a><a href="#run">Run it</a><a href="#open">Start on a page</a><a href="#capture">Capture a page</a><a href="#snapshots">Regression snapshots</a><a href="#other">Other modes</a><a href="#source">Where things live</a></nav>
+<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#what">What it does</a><a href="#run">Run it</a><a href="#open">Start on a page</a><a href="#capture">Capture a page</a><a href="#snapshots">Regression snapshots</a><a href="#workshop">Control Workshop</a><a href="#other">Other modes</a><a href="#source">Where things live</a></nav>
 </div>
 </body>
 </html>
