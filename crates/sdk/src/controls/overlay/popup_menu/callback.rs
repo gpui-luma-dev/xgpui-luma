@@ -10,14 +10,14 @@ pub trait PopupMenuEventExt: Sized {
         callback: impl Fn(&mut M, &crate::controls::popup_menu::PopupMenuEvent, &mut gpui::Context<M>) + 'static,
     ) -> Self;
 
-    /// Handle `PopupMenuEvent::ActionClick` through the existing event stream.
-    fn on_action_click<M: 'static>(
+    /// Handle `PopupMenuEvent::Activate` through the existing event stream.
+    fn on_activate<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::popup_menu::PopupMenuEvent::ActionClick = event {
+            if let crate::controls::popup_menu::PopupMenuEvent::Activate = event {
                 callback(owner, cx);
             }
         })

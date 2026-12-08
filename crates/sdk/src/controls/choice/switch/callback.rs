@@ -36,7 +36,7 @@ impl SwitchCallbacks {
         callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let SwitchEvent::Change { on } = event {
+            if let SwitchEvent::ValueChanged { on } = event {
                 callback(owner, *on, cx);
             }
         })
@@ -121,7 +121,7 @@ pub trait SwitchEventExt: Sized {
         callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let SwitchEvent::Change { on } = event {
+            if let SwitchEvent::ValueChanged { on } = event {
                 callback(owner, *on, cx);
             }
         })

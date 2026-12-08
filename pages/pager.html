@@ -61,7 +61,7 @@ impl Example {
                 SelectorItem::new("50").label("50 per page"),
             ])
             .selected_id("10")
-            .on_value_changed(cx, |app: &amp;mut Self, id, _, cx| {
+            .on_selection_changed(cx, |app: &amp;mut Self, id, _, cx| {
                 app.page_size = match id.as_ref() { "25" =&gt; 25, "50" =&gt; 50, _ =&gt; 10 };
                 app.page = app.page.min(app.page_count() - 1);
                 app.sync(cx);

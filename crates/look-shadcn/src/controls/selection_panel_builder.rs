@@ -44,27 +44,29 @@ where
         self
     }
 
-    /// Handle `SelectionPanelEvent::HoverChanged` through the existing event stream.
-    pub fn on_hover_changed<M: 'static>(
+    /// Handle `SelectionPanelEvent::HoveredItemChanged` through the existing event stream.
+    pub fn on_hovered_item_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &Option<usize>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::selection_panel::SelectionPanelEvent::HoverChanged { visible_index } = event {
+            if let xgpui_luma::controls::selection_panel::SelectionPanelEvent::HoveredItemChanged { visible_index } =
+                event
+            {
                 callback(owner, visible_index, cx);
             }
         })
     }
 
-    /// Handle `SelectionPanelEvent::ActivateRow` through the existing event stream.
-    pub fn on_activate_row<M: 'static>(
+    /// Handle `SelectionPanelEvent::Activate` through the existing event stream.
+    pub fn on_activate<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, usize, usize, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::selection_panel::SelectionPanelEvent::ActivateRow {
+            if let xgpui_luma::controls::selection_panel::SelectionPanelEvent::Activate {
                 source_index,
                 visible_index,
                 item_id,
@@ -75,14 +77,14 @@ where
         })
     }
 
-    /// Handle `SelectionPanelEvent::ActiveIndexChanged` through the existing event stream.
-    pub fn on_active_index_changed<M: 'static>(
+    /// Handle `SelectionPanelEvent::ActiveItemChanged` through the existing event stream.
+    pub fn on_active_item_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &Option<usize>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::selection_panel::SelectionPanelEvent::ActiveIndexChanged { visible_index } =
+            if let xgpui_luma::controls::selection_panel::SelectionPanelEvent::ActiveItemChanged { visible_index } =
                 event
             {
                 callback(owner, visible_index, cx);

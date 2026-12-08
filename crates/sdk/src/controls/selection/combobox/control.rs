@@ -31,7 +31,7 @@ use super::text_selection::{self, TextSelectionEvent};
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum ComboBoxEvent {
-    Change { query: SharedString },
+    QueryChanged { query: SharedString },
     Select { item_id: SharedString, label: SharedString },
     Complete { item_id: SharedString, label: SharedString },
     Clear,
@@ -100,7 +100,7 @@ impl ComboBoxControl {
                 }
             }),
             cx.subscribe(&popup_surface.scrollbar(), |this, _, event: &ScrollbarEvent, cx| {
-                if let ScrollbarEvent::Change { value } = event {
+                if let ScrollbarEvent::ValueChanged { value } = event {
                     this.popup_surface.set_vertical_offset(*value, cx);
                     cx.notify();
                 }
@@ -135,7 +135,7 @@ impl ComboBoxControl {
                 self.behavior.set_query(value.clone(), &self.model.items);
                 self.last_event = SharedString::from("change");
                 self.emit_open_changed_if_needed(was_open, false, cx);
-                cx.emit(ComboBoxEvent::Change { query: value.into() });
+                cx.emit(ComboBoxEvent::QueryChanged { query: value.into() });
                 cx.notify();
             }
             TextSelectionEvent::Submit { value } => {

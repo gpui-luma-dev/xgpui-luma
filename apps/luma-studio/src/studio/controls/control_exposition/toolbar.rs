@@ -178,7 +178,12 @@ impl ToolbarControlExposition {
                 cx,
             ))
             .separator("code-separator")
-            .item(look.toolbar_textfield("search").placeholder("Search...").spawn(cx).on_change(|_value, _cx| {}))
+            .item(
+                look.toolbar_textfield("search")
+                    .placeholder("Search...")
+                    .spawn(cx)
+                    .on_value_changed(|_value, _cx| {}),
+            )
             .item(look.toolbar_button("code", LucideIcon::Code, cx))
             .spawn(cx);
 
@@ -212,7 +217,7 @@ impl ToolbarControlExposition {
                 }
             }
         });
-        roving_focus_button.clone().on_click(cx, {
+        roving_focus_button.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -228,7 +233,7 @@ impl ToolbarControlExposition {
                 });
             }
         });
-        sequential_focus_button.clone().on_click(cx, {
+        sequential_focus_button.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -278,13 +283,13 @@ impl Render for ToolbarControlExposition {
 
 fn format_toolbar_event(event: &ToolbarEvent) -> Option<String> {
     match event {
-        ToolbarEvent::Click { id } => Some(format!("ToolbarEvent::Click {{ id: \"{id}\" }}")),
-        ToolbarEvent::Change { id, value } => {
+        ToolbarEvent::Activate { item_id: id } => Some(format!("ToolbarEvent::Activate {{ item_id: \"{id}\" }}")),
+        ToolbarEvent::ItemValueChanged { item_id: id, value } => {
             let payload = match value {
                 ToolbarValue::Bool(on) => format!("bool({on})"),
                 ToolbarValue::String(value) => format!("string(\"{value}\")"),
             };
-            Some(format!("ToolbarEvent::Change {{ id: \"{id}\", value: {payload} }}"))
+            Some(format!("ToolbarEvent::ItemValueChanged {{ item_id: \"{id}\", value: {payload} }}"))
         }
         _ => None,
     }

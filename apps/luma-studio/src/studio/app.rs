@@ -123,10 +123,10 @@ impl LumaStudioApp {
         workbench.panels().clone().on_event(cx, |this, event: &ResizablePanelsEvent, cx| {
             this.handle_workbench_event(event, cx);
         });
-        sidebar_toggle.clone().on_click(cx, |this, cx| {
+        sidebar_toggle.clone().on_activate(cx, |this, cx| {
             this.toggle_sidebar(cx);
         });
-        reset_theme_button.clone().on_click(cx, |this, cx| {
+        reset_theme_button.clone().on_activate(cx, |this, cx| {
             this.reload_active_theme(cx);
         });
         mode_toggle.clone().on_value_changed(cx, |this, on, cx| {
@@ -511,7 +511,7 @@ impl LumaStudioApp {
         }
 
         // Re-render only on settled events; SizesChanged also fires during live drag.
-        if matches!(event, ResizablePanelsEvent::PanelHiddenChanged { .. } | ResizablePanelsEvent::ResizeEnd { .. }) {
+        if matches!(event, ResizablePanelsEvent::PanelHiddenChanged { .. } | ResizablePanelsEvent::ResizeEnded { .. }) {
             dirty = true;
         }
 

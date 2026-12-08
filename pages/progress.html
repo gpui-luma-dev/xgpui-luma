@@ -51,13 +51,13 @@ impl Example {
             .indeterminate(true).spawn(cx);
         let advance = radix::Button::new("advance")
             .label("Advance +10%")
-            .on_click(cx, |owner: &amp;mut Self, cx| {
+            .on_activate(cx, |owner: &amp;mut Self, cx| {
                 owner.set_progress((owner.completed + 10.0).min(100.0), cx);
             })
             .spawn(cx);
         let reset = radix::Button::new("reset")
             .label("Reset")
-            .on_click(cx, |owner: &amp;mut Self, cx| owner.set_progress(0.0, cx))
+            .on_activate(cx, |owner: &amp;mut Self, cx| owner.set_progress(0.0, cx))
             .spawn(cx);
         Self { progress, circular, loading_bar, loading_ring, advance, reset, completed: 0.0 }
     }
@@ -85,7 +85,7 @@ impl Render for Example {
             .child(self.loading_bar.clone())
             .child(self.loading_ring.clone())
     }
-}</code></pre></div><p class="small">Click <strong>Advance +10%</strong> to animate the progress and update the percentage. At 100%, Advance is disabled; <strong>Reset</strong> returns to zero and enables it again. Render this view inside an initialized Luma application.</p></section><section id="sdk"><h2>SDK behavior & customization</h2><p>A read-only indicator. Update its value from application state; it is not a value picker.</p><p class="small">Relevant contracts: <code>ProgressRenderModel</code>.</p><p>Use the module’s template contract for structural changes. Builder modifiers and item templates vary by control.</p></section><section id="interaction"><h2>Application interaction</h2><p>Progress is read-only and exposes no <code>ProgressEvent</code>. In this example, Button’s named <code>on_click</code> callbacks update application state and call <code>set_value</code>. For real work, call the same update method as tasks complete. <code>motion_enabled(true)</code> animates transitions between values; it does not advance progress automatically.</p></section><section id="source"><h2>Source</h2><p><a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/range/progress/mod.rs">SDK module</a> · <a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-radix/src/progress_builder.rs">Radix adapter</a></p></section><footer data-site-footer></footer></main>
+}</code></pre></div><p class="small">Click <strong>Advance +10%</strong> to animate the progress and update the percentage. At 100%, Advance is disabled; <strong>Reset</strong> returns to zero and enables it again. Render this view inside an initialized Luma application.</p></section><section id="sdk"><h2>SDK behavior & customization</h2><p>A read-only indicator. Update its value from application state; it is not a value picker.</p><p class="small">Relevant contracts: <code>ProgressRenderModel</code>.</p><p>Use the module’s template contract for structural changes. Builder modifiers and item templates vary by control.</p></section><section id="interaction"><h2>Application interaction</h2><p>Progress is read-only and exposes no <code>ProgressEvent</code>. In this example, Button’s named <code>on_activate</code> callbacks update application state and call <code>set_value</code>. For real work, call the same update method as tasks complete. <code>motion_enabled(true)</code> animates transitions between values; it does not advance progress automatically.</p></section><section id="source"><h2>Source</h2><p><a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/range/progress/mod.rs">SDK module</a> · <a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-radix/src/progress_builder.rs">Radix adapter</a></p></section><footer data-site-footer></footer></main>
 <nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#preview">Try it</a><a href="#use">Basic use</a><a href="#sdk">SDK behavior</a><a href="#interaction">Application interaction</a><a href="#source">Source</a></nav>
 </div>
 </body>

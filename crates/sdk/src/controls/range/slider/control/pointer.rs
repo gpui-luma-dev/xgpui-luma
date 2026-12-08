@@ -63,7 +63,7 @@ impl SliderControl {
             let value = self.thumb_value(thumb_id).unwrap_or(self.model.range.start);
             if emit {
                 cx.emit(SliderEvent::ThumbAdded { thumb_id, value });
-                cx.emit(SliderEvent::Change { thumb_id, value });
+                cx.emit(SliderEvent::ValueChanged { thumb_id, value });
             }
             cx.notify();
         } else if let Some((thumb, _)) = nearest_thumb(&self.model.thumbs, percentage, f32::MAX) {
@@ -207,8 +207,8 @@ impl SliderControl {
         if self.interaction.handle_mouse_up() {
             if let Some(thumb_id) = self.active_thumb_id {
                 let value = self.thumb_value(thumb_id).unwrap_or(self.model.range.start);
-                cx.emit(SliderEvent::Release { thumb_id, value });
-                cx.emit(SliderEvent::DragEnd { thumb_id, value });
+                cx.emit(SliderEvent::Commit { thumb_id, value });
+                cx.emit(SliderEvent::DragEnded { thumb_id, value });
             }
             cx.notify();
         }
@@ -360,7 +360,7 @@ impl SliderControl {
         }
 
         if let Some(thumb_id) = thumb_id {
-            cx.emit(SliderEvent::DragStart { thumb_id });
+            cx.emit(SliderEvent::DragStarted { thumb_id });
         }
     }
 }

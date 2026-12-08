@@ -127,7 +127,7 @@ impl ModelessOverlayControlExposition {
             status: "Closed".into(),
         });
 
-        trigger.clone().on_click(cx, {
+        trigger.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -140,7 +140,7 @@ impl ModelessOverlayControlExposition {
                 });
             }
         });
-        background_counter.clone().on_click(cx, {
+        background_counter.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -157,7 +157,7 @@ impl ModelessOverlayControlExposition {
                 });
             }
         });
-        close.clone().on_click(cx, {
+        close.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {

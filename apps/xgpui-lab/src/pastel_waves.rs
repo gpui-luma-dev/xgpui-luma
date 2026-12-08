@@ -105,7 +105,7 @@ impl PastelWaves {
                 radix::Button::new(format!("waves-{i}"))
                     .look(&look)
                     .label(label)
-                    .on_click(cx, move |this: &mut Self, cx| {
+                    .on_activate(cx, move |this: &mut Self, cx| {
                         match i {
                             0 => {
                                 this.playing = !this.playing;
@@ -805,7 +805,7 @@ mod tests {
         page.update(cx, |page, cx| page.activate(cx));
         cx.run_until_parked();
         let buttons = cx.update(|_, cx| page.read(cx).buttons.clone());
-        buttons[0].update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        buttons[0].update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         page.update(cx, |page, _| {
             assert!(page.playing);
             page.suspend();
@@ -825,12 +825,12 @@ mod tests {
             assert_eq!(page.renderer, selected_renderer);
             assert!(!page.playing);
         });
-        buttons[1].update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        buttons[1].update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         page.update(cx, |page, _| assert_eq!(page.direction, -1.));
         let grain_choice = cx.update(|_, cx| page.read(cx).grain_choice.clone());
         cx.update(|_, cx| grain_choice.select(0, cx));
         page.update(cx, |page, _| assert!(!page.grain));
-        buttons[2].update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        buttons[2].update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         page.update(cx, |page, _| assert!(page.grain && page.phase == 0. && !page.playing && page.direction == 1.));
         page.update(cx, |page, cx| {
             assert_eq!(page.renderer, selected_renderer);
@@ -872,12 +872,12 @@ mod tests {
             let end = std::f32::consts::PI.to_string();
             field.update(cx, |field, cx| {
                 field.set_value(end.clone(), cx);
-                cx.emit(TextFieldEvent::Change { value: end.clone() });
+                cx.emit(TextFieldEvent::ValueChanged { value: end.clone() });
             });
             field.update(cx, |_, cx| cx.emit(TextFieldEvent::Submit { value: end.clone() }));
             grain.update(cx, |switch, cx| {
                 switch.set_data(false, cx);
-                cx.emit(SwitchEvent::Change { on: false });
+                cx.emit(SwitchEvent::ValueChanged { on: false });
             });
             cx.run_until_parked();
             cx.update(|_, cx| {
@@ -886,7 +886,7 @@ mod tests {
                 assert!(!page.playing && !page.grain);
                 assert!(field.read(cx).value().parse::<f32>().unwrap() <= std::f32::consts::PI);
             });
-            reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+            reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
             cx.run_until_parked();
             cx.update(|_, cx| {
                 let page = page.read(cx);

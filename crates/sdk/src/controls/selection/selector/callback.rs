@@ -13,14 +13,14 @@ where
         callback: impl Fn(&mut M, &crate::controls::selector::SelectorEvent, &mut gpui::Context<M>) + 'static,
     ) -> Self;
 
-    /// Handle `SelectorEvent::Change` through the existing event stream.
-    fn on_value_changed<M: 'static>(
+    /// Handle `SelectorEvent::SelectionChanged` through the existing event stream.
+    fn on_selection_changed<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::selector::SelectorEvent::Change { item_id, label } = event {
+            if let crate::controls::selector::SelectorEvent::SelectionChanged { item_id, label } = event {
                 callback(owner, item_id, label, cx);
             }
         })

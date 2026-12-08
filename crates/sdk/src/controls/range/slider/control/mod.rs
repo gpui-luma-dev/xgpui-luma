@@ -24,10 +24,10 @@ use self::motion::{sync_thumb_preview, sync_thumb_previews};
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum SliderEvent {
-    Change { thumb_id: ThumbId, value: f32 },
-    Release { thumb_id: ThumbId, value: f32 },
-    DragStart { thumb_id: ThumbId },
-    DragEnd { thumb_id: ThumbId, value: f32 },
+    ValueChanged { thumb_id: ThumbId, value: f32 },
+    Commit { thumb_id: ThumbId, value: f32 },
+    DragStarted { thumb_id: ThumbId },
+    DragEnded { thumb_id: ThumbId, value: f32 },
     ThumbAdded { thumb_id: ThumbId, value: f32 },
     ThumbRemoved { thumb_id: ThumbId },
     ThumbSelected { thumb_id: ThumbId },
@@ -232,7 +232,7 @@ impl SliderControl {
             self.active_thumb_id = None;
             if was_pressed && let Some(thumb_id) = active_thumb_id {
                 let value = self.thumb_value(thumb_id).unwrap_or(self.model.range.start);
-                cx.emit(SliderEvent::DragEnd { thumb_id, value });
+                cx.emit(SliderEvent::DragEnded { thumb_id, value });
             }
             if was_hovered {
                 cx.emit(SliderEvent::HoverChanged { hovered: false });
@@ -287,7 +287,7 @@ impl SliderControl {
         self.select_thumb(thumb_id, true, cx);
         let value = self.thumb_value(thumb_id).unwrap_or(self.model.range.start);
         cx.emit(SliderEvent::ThumbAdded { thumb_id, value });
-        cx.emit(SliderEvent::Change { thumb_id, value });
+        cx.emit(SliderEvent::ValueChanged { thumb_id, value });
         cx.notify();
         Some(thumb_id)
     }

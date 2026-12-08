@@ -125,7 +125,7 @@ impl SliderSurface {
         .spawn(cx);
         let (target, shared) = (slider.clone(), binding.clone());
         cx.subscribe(&shape_picker, move |_: &mut ControlSide, _, event: &ControlGroupEvent, cx| {
-            if let ControlGroupEvent::Change { selected_ids, .. } = event
+            if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event
                 && let Some(shape) =
                     selected_ids.first().and_then(|id| Shape::ALL.into_iter().find(|shape| shape.id() == id.as_ref()))
             {
@@ -255,8 +255,8 @@ impl SurfaceControl for SliderSurface {
             }
             let state = match event {
                 SliderEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
-                SliderEvent::DragStart { .. } => Some(("pressed", true)),
-                SliderEvent::DragEnd { .. } | SliderEvent::Release { .. } => Some(("pressed", false)),
+                SliderEvent::DragStarted { .. } => Some(("pressed", true)),
+                SliderEvent::DragEnded { .. } | SliderEvent::Commit { .. } => Some(("pressed", false)),
                 _ => None,
             };
             on_event(side, SurfaceEvent { line: format!("{event:?}"), state }, cx);
@@ -333,8 +333,8 @@ mod tests {
         assert!(cx.debug_bounds("workshop-surface-options").is_some(), "the shape option is shown");
         let choose = |shape: Shape, cx: &mut gpui::VisualTestContext| {
             picker.update(cx, |_, cx| {
-                cx.emit(ControlGroupEvent::Change {
-                    changed_id: shape.id().into(),
+                cx.emit(ControlGroupEvent::SelectionChanged {
+                    item_id: shape.id().into(),
                     selected: true,
                     selected_ids: vec![shape.id().into()],
                 })

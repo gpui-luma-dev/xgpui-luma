@@ -313,7 +313,7 @@ impl MediaPage {
                     .look(look.as_ref())
                     .outline()
                     .label(label)
-                    .on_click(cx, move |this: &mut Self, cx| this.action(action, cx))
+                    .on_activate(cx, move |this: &mut Self, cx| this.action(action, cx))
                     .spawn(cx),
             )
         })
@@ -815,7 +815,7 @@ mod tests {
         });
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(page.read(cx).values[7], 0.));
-        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         page.update(cx, |page, _| {
             assert_eq!(page.values[7], 1.);
@@ -850,7 +850,7 @@ mod tests {
         for (text, expected) in [("1.5", 1.5), ("3", 1.5), ("nan", 1.5)] {
             contrast.update(cx, |field, cx| {
                 field.set_value(text, cx);
-                cx.emit(TextFieldEvent::Change { value: text.into() });
+                cx.emit(TextFieldEvent::ValueChanged { value: text.into() });
             });
             cx.run_until_parked();
             cx.update(|_, cx| assert_eq!(page.read(cx).values[Parameter::Contrast as usize], expected));

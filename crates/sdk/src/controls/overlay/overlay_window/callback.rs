@@ -10,29 +10,15 @@ pub trait OverlayWindowEventExt: Sized {
         callback: impl Fn(&mut M, &crate::controls::overlay_window::OverlayWindowEvent, &mut gpui::Context<M>) + 'static,
     ) -> Self;
 
-    /// Handle `OverlayWindowEvent::Opened` through the existing event stream.
-    fn on_opened<M: 'static>(
+    /// Handle `OverlayWindowEvent::OpenChanged` through the existing event stream.
+    fn on_open_changed<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
-        callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::overlay_window::OverlayWindowEvent::Opened = event {
-                callback(owner, cx);
-            }
-        })
-    }
-
-    /// Handle `OverlayWindowEvent::Dismissed` through the existing event stream.
-    fn on_dismissed<M: 'static>(
-        self,
-        cx: &mut gpui::Context<M>,
-        callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::overlay_window::OverlayWindowEvent::Dismissed = event {
-                callback(owner, cx);
-            }
+            let crate::controls::overlay_window::OverlayWindowEvent::OpenChanged { open } = event;
+            callback(owner, *open, cx);
         })
     }
 }

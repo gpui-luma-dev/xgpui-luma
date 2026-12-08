@@ -179,7 +179,7 @@ impl InteractiveSpaces {
             }
         });
         let subscription = cx.subscribe(&field, |this: &mut Self, _, event, cx| {
-            if let ColorFieldEvent::Change(hsv) | ColorFieldEvent::Release(hsv) = event {
+            if let ColorFieldEvent::ValueChanged(hsv) | ColorFieldEvent::Commit(hsv) = event {
                 this.accept_hsv(*hsv, cx);
             }
         });
@@ -250,7 +250,7 @@ impl InteractiveSpaces {
             .look(&look)
             .outline()
             .label("Reset")
-            .on_click(cx, |this: &mut Self, cx| {
+            .on_activate(cx, |this: &mut Self, cx| {
                 if let Ok(rgb) =
                     source_field::convert_rgb(INITIAL, source_field::SPACES[0], this.field_settings.source_space())
                 {
@@ -634,7 +634,7 @@ mod tests {
         for (text, expected) in [("0.125", 0.125), ("NaN", 0.125), ("1.2", 0.125), ("", 0.125)] {
             input.update(cx, |input, cx| {
                 input.set_value(text, cx);
-                cx.emit(TextFieldEvent::Change { value: text.into() });
+                cx.emit(TextFieldEvent::ValueChanged { value: text.into() });
             });
             cx.run_until_parked();
             cx.update(|_, cx| assert_eq!(page.read(cx).rgb[0], expected));

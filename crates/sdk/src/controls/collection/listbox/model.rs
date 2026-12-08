@@ -206,16 +206,16 @@ pub enum ListBoxEvent<K> {
         active: Option<K>,
     },
     ActiveItemChanged {
-        active: Option<K>,
+        item_key: Option<K>,
     },
-    ItemActivated {
-        key: K,
+    Activate {
+        item_key: K,
     },
     ProjectionChanged {
         visible_count: usize,
     },
     FocusChanged {
-        is_focused: bool,
+        focused: bool,
     },
 }
 
@@ -525,7 +525,7 @@ impl<T, K: Clone + Eq + Hash> ListBoxState<T, K> {
         let mut update = self.finish(previous);
         update.reveal = reveal;
         if let Some(key) = activated {
-            update.events.push(ListBoxEvent::ItemActivated { key });
+            update.events.push(ListBoxEvent::Activate { item_key: key });
         }
         update
     }
@@ -632,10 +632,10 @@ impl<T, K: Clone + Eq + Hash> ListBoxState<T, K> {
             });
         }
         if previous.active != self.active {
-            events.push(ListBoxEvent::ActiveItemChanged { active: self.active.clone() });
+            events.push(ListBoxEvent::ActiveItemChanged { item_key: self.active.clone() });
         }
         if previous.focused != self.focused {
-            events.push(ListBoxEvent::FocusChanged { is_focused: self.focused });
+            events.push(ListBoxEvent::FocusChanged { focused: self.focused });
         }
         ListBoxUpdate { changed: !events.is_empty() || previous.anchor != self.anchor, events, reveal: None }
     }
@@ -676,7 +676,7 @@ mod tests {
             update.events,
             vec![
                 ListBoxEvent::SelectionChanged { selected: vec![1, 4], active: Some(1) },
-                ListBoxEvent::ActiveItemChanged { active: Some(1) },
+                ListBoxEvent::ActiveItemChanged { item_key: Some(1) },
             ]
         );
         list.apply(ListBoxInput::Select(1));
@@ -700,7 +700,7 @@ mod tests {
         list.apply(ListBoxInput::SelectActive);
         assert_eq!(selected(&list), vec![1]);
         let update = list.apply(ListBoxInput::ActivateActive);
-        assert_eq!(update.events, vec![ListBoxEvent::ItemActivated { key: 3 }]);
+        assert_eq!(update.events, vec![ListBoxEvent::Activate { item_key: 3 }]);
         assert_eq!(selected(&list), vec![1]);
     }
 
@@ -735,7 +735,7 @@ mod tests {
             vec![
                 ListBoxEvent::ProjectionChanged { visible_count: 2 },
                 ListBoxEvent::SelectionChanged { selected: vec![4], active: Some(4) },
-                ListBoxEvent::ActiveItemChanged { active: Some(4) },
+                ListBoxEvent::ActiveItemChanged { item_key: Some(4) },
             ]
         );
     }
@@ -769,7 +769,7 @@ mod tests {
             vec![
                 ListBoxEvent::ProjectionChanged { visible_count: 3 },
                 ListBoxEvent::SelectionChanged { selected: vec![7, 9], active: Some(9) },
-                ListBoxEvent::ActiveItemChanged { active: Some(9) },
+                ListBoxEvent::ActiveItemChanged { item_key: Some(9) },
             ]
         );
         assert!(update.changed);
@@ -882,13 +882,13 @@ mod tests {
             update.events,
             vec![
                 ListBoxEvent::SelectionChanged { selected: vec![2], active: Some(2) },
-                ListBoxEvent::ActiveItemChanged { active: Some(2) },
+                ListBoxEvent::ActiveItemChanged { item_key: Some(2) },
             ]
         );
         assert!(!list.apply(ListBoxInput::Select(2)).changed);
         let update = list.apply(ListBoxInput::ActivateActive);
         assert!(!update.changed);
-        assert_eq!(update.events, vec![ListBoxEvent::ItemActivated { key: 2 }]);
+        assert_eq!(update.events, vec![ListBoxEvent::Activate { item_key: 2 }]);
     }
 
     #[test]

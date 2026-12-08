@@ -112,7 +112,7 @@ impl GradientBuilder {
         }
         let randomize = self.point_extras.read(cx).randomize_button.clone();
         self._subscriptions.push(cx.subscribe(&randomize, |this, _, event: &ButtonEvent, cx| {
-            if event.is_click() {
+            if event.is_activate() {
                 this.edit_freeform(3, cx);
             }
         }));

@@ -257,11 +257,11 @@ mod tests {
                 if mode != SelectionMode::None {
                     expected.push(ListBoxEvent::SelectionChanged { selected: selected.clone(), active: Some(3) });
                 }
-                expected.push(ListBoxEvent::ItemActivated { key: 3 });
+                expected.push(ListBoxEvent::Activate { item_key: 3 });
                 assert_eq!(update.events, expected);
                 let repeated = state.apply(key_input(mode, axis, "enter", Modifiers::default()).unwrap());
                 assert!(!repeated.changed);
-                assert_eq!(repeated.events, vec![ListBoxEvent::ItemActivated { key: 3 }]);
+                assert_eq!(repeated.events, vec![ListBoxEvent::Activate { item_key: 3 }]);
                 assert_eq!(state.selected_keys().copied().collect::<Vec<_>>(), selected);
                 if mode.allows_multiple() {
                     state.apply(ListBoxInput::SelectAll);

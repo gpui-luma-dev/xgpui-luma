@@ -120,16 +120,16 @@ impl ColorTextField {
                 this.focused = *focused;
                 cx.notify();
             }
-            TextFieldEvent::Change { value } => this.apply_hex(value, cx),
+            TextFieldEvent::ValueChanged { value } => this.apply_hex(value, cx),
             _ => {}
         });
         picker_hex.clone().on_event(cx, |this, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 this.apply_hex(value, cx);
             }
         });
         subscriptions.push(cx.subscribe(&picker_field, |this, _, event: &ColorFieldEvent, cx| {
-            let (ColorFieldEvent::Change(hsv) | ColorFieldEvent::Release(hsv)) = event else {
+            let (ColorFieldEvent::ValueChanged(hsv) | ColorFieldEvent::Commit(hsv)) = event else {
                 return;
             };
             this.hsv.s = hsv.s;
@@ -144,13 +144,13 @@ impl ColorTextField {
             this.apply_hsv(cx);
         });
         let popover_for_swatch = popover.downgrade();
-        swatch.clone().on_click(cx, move |this, cx| {
+        swatch.clone().on_activate(cx, move |this, cx| {
             let Some(popover_for_swatch) = popover_for_swatch.upgrade() else {
                 return;
             };
 
             popover_for_swatch.update(cx, |popover, cx| popover.toggle_guarded(cx));
-            cx.emit(ButtonEvent::Click);
+            cx.emit(ButtonEvent::Activate);
             this.focused = false;
             cx.notify();
         });
@@ -188,7 +188,7 @@ impl ColorTextField {
             .help("Link accent edits across light and dark palettes", cx);
         {
             let callback_button = (&button).downgrade();
-            button.clone().on_click(cx, move |_, cx| {
+            button.clone().on_activate(cx, move |_, cx| {
                 let Some(button) = callback_button.upgrade() else {
                     return;
                 };

@@ -43,7 +43,7 @@ impl Default for SwitchData {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum SwitchEvent {
-    Change { on: bool },
+    ValueChanged { on: bool },
     FocusChanged { focused: bool },
     EnabledChanged { enabled: bool },
     HoverChanged { hovered: bool },
@@ -206,12 +206,12 @@ impl SwitchControl {
 
     fn handle_button_event(&mut self, _: Entity<Button<SwitchData>>, event: &ButtonEvent, cx: &mut Context<Self>) {
         match event {
-            ButtonEvent::Click => {
+            ButtonEvent::Activate => {
                 let on = !self.on;
                 self.on = on;
                 self.transition.set_target(if on { 1.0 } else { 0.0 });
                 self.push_button_data(cx);
-                cx.emit(SwitchEvent::Change { on });
+                cx.emit(SwitchEvent::ValueChanged { on });
                 cx.notify();
             }
             ButtonEvent::FocusChanged { focused } => cx.emit(SwitchEvent::FocusChanged { focused: *focused }),

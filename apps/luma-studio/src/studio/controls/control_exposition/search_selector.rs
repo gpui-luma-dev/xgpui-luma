@@ -207,7 +207,9 @@ fn search_selector_demo_items() -> Vec<SelectionItem> {
 
 fn format_search_selector_event(event: &SearchSelectorEvent) -> String {
     match event {
-        SearchSelectorEvent::Change { query } => format!("SearchSelectorEvent::Change {{ query: \"{query}\" }}"),
+        SearchSelectorEvent::QueryChanged { query } => {
+            format!("SearchSelectorEvent::QueryChanged {{ query: \"{query}\" }}")
+        }
         SearchSelectorEvent::Select { item_id, label } => {
             format!("SearchSelectorEvent::Select {{ item_id: \"{item_id}\", label: \"{label}\" }}")
         }

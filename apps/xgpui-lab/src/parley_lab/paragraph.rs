@@ -220,7 +220,7 @@ impl ParagraphLab {
                 .look(look.as_ref())
                 .outline()
                 .label("Narrow / Wide")
-                .on_click(cx, |this: &mut Self, cx| {
+                .on_activate(cx, |this: &mut Self, cx| {
                     this.wide = !this.wide;
                     this.geometry = None;
                     this.dragging = false;
@@ -634,7 +634,7 @@ mod tests {
         });
         visual.update(|_, cx| {
             let button = lab.read(cx).buttons[0].clone();
-            button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
+            button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Activate));
         });
         visual.run_until_parked();
         draw(&mut visual);

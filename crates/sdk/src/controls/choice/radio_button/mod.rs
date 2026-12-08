@@ -41,7 +41,7 @@ impl Default for RadioButtonData {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum RadioButtonEvent {
-    Change { selected: bool },
+    ValueChanged { selected: bool },
     FocusChanged { focused: bool },
     EnabledChanged { enabled: bool },
     HoverChanged { hovered: bool },
@@ -172,12 +172,12 @@ impl RadioButtonControl {
 
     fn handle_button_event(&mut self, _: Entity<Button<RadioButtonData>>, event: &ButtonEvent, cx: &mut Context<Self>) {
         match event {
-            ButtonEvent::Click => {
+            ButtonEvent::Activate => {
                 let selected = !self.selected;
                 self.selected = selected;
                 self.transition.set_target(if selected { 1.0 } else { 0.0 });
                 self.push_button_data(cx);
-                cx.emit(RadioButtonEvent::Change { selected });
+                cx.emit(RadioButtonEvent::ValueChanged { selected });
                 cx.notify();
             }
             ButtonEvent::FocusChanged { focused } => cx.emit(RadioButtonEvent::FocusChanged { focused: *focused }),
@@ -243,14 +243,14 @@ impl RadioButtonBuilder {
         self
     }
 
-    /// Handle `RadioButtonEvent::Change` through the existing event stream.
+    /// Handle `RadioButtonEvent::ValueChanged` through the existing event stream.
     pub fn on_value_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::radio_button::RadioButtonEvent::Change { selected } = event {
+            if let crate::controls::radio_button::RadioButtonEvent::ValueChanged { selected } = event {
                 callback(owner, *selected, cx);
             }
         })

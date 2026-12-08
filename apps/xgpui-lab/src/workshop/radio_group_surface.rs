@@ -99,7 +99,7 @@ impl SurfaceControl for RadioGroupSurface {
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.group, move |side: &mut ControlSide, _, event: &RadioGroupEvent, cx| {
             let state = match event {
-                RadioGroupEvent::Change { value } => Some(("selected", value.is_some())),
+                RadioGroupEvent::SelectionChanged { item_id: value } => Some(("selected", value.is_some())),
                 RadioGroupEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 RadioGroupEvent::ItemHoverChanged { hovered, .. } => Some(("hover", *hovered)),
                 RadioGroupEvent::ItemPressedChanged { pressed, .. } => Some(("pressed", *pressed)),

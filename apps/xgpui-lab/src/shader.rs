@@ -319,7 +319,7 @@ impl ShaderPage {
                 .look(look.as_ref())
                 .outline()
                 .label(label)
-                .on_click(cx, move |this: &mut Self, cx| this.action(action, cx))
+                .on_activate(cx, move |this: &mut Self, cx| this.action(action, cx))
                 .spawn(cx);
             (action, button)
         })
@@ -373,7 +373,7 @@ impl ShaderPage {
                 .look(look.as_ref())
                 .outline()
                 .label(label)
-                .on_click(cx, move |this: &mut Self, cx| {
+                .on_activate(cx, move |this: &mut Self, cx| {
                     match id {
                         "backdrop-source" => this.backdrop_changed = !this.backdrop_changed,
                         "backdrop-foreground" => this.backdrop_moved = !this.backdrop_moved,
@@ -780,7 +780,7 @@ mod tests {
         page.update(cx, |page, cx| page.activate("Gradients".into(), cx));
         let add = cx
             .update(|_, cx| page.read(cx).buttons.iter().find(|(action, _)| *action == Action::Add).unwrap().1.clone());
-        add.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        add.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let page = page.read(cx);

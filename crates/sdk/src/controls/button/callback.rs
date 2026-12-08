@@ -30,9 +30,13 @@ impl ButtonCallbacks {
     }
 
     /// Append an activation callback (pointer and keyboard share Click).
-    pub fn on_click<M: 'static>(self, cx: &Context<M>, callback: impl Fn(&mut M, &mut Context<M>) + 'static) -> Self {
+    pub fn on_activate<M: 'static>(
+        self,
+        cx: &Context<M>,
+        callback: impl Fn(&mut M, &mut Context<M>) + 'static,
+    ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ButtonEvent::Click = event {
+            if let ButtonEvent::Activate = event {
                 callback(owner, cx);
             }
         })
@@ -115,9 +119,13 @@ pub trait ButtonEventExt: Sized {
     ) -> Self;
 
     /// Attach an activation callback to an existing Button.
-    fn on_click<M: 'static>(self, cx: &mut Context<M>, callback: impl Fn(&mut M, &mut Context<M>) + 'static) -> Self {
+    fn on_activate<M: 'static>(
+        self,
+        cx: &mut Context<M>,
+        callback: impl Fn(&mut M, &mut Context<M>) + 'static,
+    ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ButtonEvent::Click = event {
+            if let ButtonEvent::Activate = event {
                 callback(owner, cx);
             }
         })

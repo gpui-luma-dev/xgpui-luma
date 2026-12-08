@@ -291,7 +291,7 @@ mod callback_tests {
         app.read(|cx| assert!(*control.read(cx).data()));
         app.update(|cx| {
             control.update(cx, |_, cx| {
-                cx.emit(CheckboxEvent::Change { checked: true });
+                cx.emit(CheckboxEvent::ValueChanged { checked: true });
                 cx.emit(CheckboxEvent::FocusChanged { focused: true });
                 cx.emit(CheckboxEvent::HoverChanged { hovered: true });
                 cx.emit(CheckboxEvent::EnabledChanged { enabled: true });

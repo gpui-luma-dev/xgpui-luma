@@ -261,10 +261,16 @@ macro_rules! delegate_tooltips {
                     ..Default::default()
                 });
                 cx.run_until_parked();
-                assert_eq!(events.lock().unwrap().as_slice(), &[crate::controls::tooltip::TooltipEvent::Shown]);
+                assert_eq!(
+                    events.lock().unwrap().as_slice(),
+                    &[crate::controls::tooltip::TooltipEvent::OpenChanged { open: true }]
+                );
                 cx.simulate_click(gpui::point(gpui::px(10.0), gpui::px(10.0)), Default::default());
                 cx.run_until_parked();
-                assert_eq!(events.lock().unwrap().last(), Some(&crate::controls::tooltip::TooltipEvent::Hidden));
+                assert_eq!(
+                    events.lock().unwrap().last(),
+                    Some(&crate::controls::tooltip::TooltipEvent::OpenChanged { open: false })
+                );
                 cx.update(|_, app| {
                     assert!(*control.read(app).data());
                     control.clone().clear_tooltip(app);
@@ -333,15 +339,18 @@ mod tests {
             ..Default::default()
         });
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::Shown]);
+        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::OpenChanged { open: true }]);
         let (_, other) = app.add_window_view(|_, cx| Button::from_builder(Button::new("window-b"), cx));
         other.simulate_keystrokes("escape enter space");
         other.run_until_parked();
-        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::Shown]);
+        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::OpenChanged { open: true }]);
         let mut original = gpui::VisualTestContext::from_window(window_a, &app);
         original.simulate_keystrokes("escape");
         original.run_until_parked();
-        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::Shown, TooltipEvent::Hidden]);
+        assert_eq!(
+            events.lock().unwrap().as_slice(),
+            &[TooltipEvent::OpenChanged { open: true }, TooltipEvent::OpenChanged { open: false }]
+        );
     }
 
     #[test]
@@ -401,26 +410,29 @@ mod tests {
         hover(cx);
         cx.executor().advance_clock(Duration::from_millis(100));
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::Shown]);
+        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::OpenChanged { open: true }]);
         show(cx, false);
-        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::Shown, TooltipEvent::Hidden]);
+        assert_eq!(
+            events.lock().unwrap().as_slice(),
+            &[TooltipEvent::OpenChanged { open: true }, TooltipEvent::OpenChanged { open: false }]
+        );
         show(cx, true);
         hover(cx);
         assert_eq!(events.lock().unwrap().len(), 2);
         cx.executor().advance_clock(Duration::from_millis(100));
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::Shown));
+        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::OpenChanged { open: true }));
         cx.deactivate_window();
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::Hidden));
+        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::OpenChanged { open: false }));
         cx.update(|window, _| window.activate_window());
         hover(cx);
         cx.executor().advance_clock(Duration::from_millis(100));
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::Shown));
+        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::OpenChanged { open: true }));
         cx.simulate_visibility_change(gpui::WindowVisibility::Hidden);
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::Hidden));
+        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::OpenChanged { open: false }));
         let count = events.lock().unwrap().len();
         cx.executor().advance_clock(Duration::from_secs(1));
         cx.run_until_parked();
@@ -518,10 +530,10 @@ mod tests {
         });
         cx.executor().advance_clock(Duration::from_millis(50));
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::Shown]);
+        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::OpenChanged { open: true }]);
         cx.update(|_, app| page.update(app, |_, cx| cx.notify()));
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::Shown]);
+        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::OpenChanged { open: true }]);
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();
         cx.simulate_event(gpui::MouseMoveEvent {
@@ -534,7 +546,10 @@ mod tests {
         });
         cx.executor().advance_clock(Duration::from_millis(50));
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::Shown, TooltipEvent::Hidden]);
+        assert_eq!(
+            events.lock().unwrap().as_slice(),
+            &[TooltipEvent::OpenChanged { open: true }, TooltipEvent::OpenChanged { open: false }]
+        );
     }
 
     #[test]
@@ -575,7 +590,10 @@ mod tests {
             ..Default::default()
         });
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().as_slice(), &[crate::controls::tooltip::TooltipEvent::Shown]);
+        assert_eq!(
+            events.lock().unwrap().as_slice(),
+            &[crate::controls::tooltip::TooltipEvent::OpenChanged { open: true }]
+        );
         cx.simulate_click(gpui::point(gpui::px(10.0), gpui::px(10.0)), Default::default());
         cx.simulate_input("Ada");
         cx.run_until_parked();
@@ -669,22 +687,25 @@ mod tests {
         };
         attach(cx, TooltipDismissal::UntilLeave, None);
         enter(cx);
-        assert_eq!(*events.lock().unwrap(), [TooltipEvent::Shown]);
+        assert_eq!(*events.lock().unwrap(), [TooltipEvent::OpenChanged { open: true }]);
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();
-        assert_eq!(*events.lock().unwrap(), [TooltipEvent::Shown, TooltipEvent::Hidden]);
+        assert_eq!(
+            *events.lock().unwrap(),
+            [TooltipEvent::OpenChanged { open: true }, TooltipEvent::OpenChanged { open: false }]
+        );
         enter(cx); // staying over the same target cannot reactivate it
         assert_eq!(events.lock().unwrap().len(), 2);
         leave(cx);
         enter(cx);
-        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::Shown));
+        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::OpenChanged { open: true }));
         leave(cx);
         cx.executor().advance_clock(Duration::from_millis(39));
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::Shown));
+        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::OpenChanged { open: true }));
         cx.executor().advance_clock(Duration::from_millis(1));
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::Hidden));
+        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::OpenChanged { open: false }));
         attach(cx, TooltipDismissal::Permanently, None);
         enter(cx);
         cx.simulate_keystrokes("escape");
@@ -695,21 +716,21 @@ mod tests {
         assert_eq!(events.lock().unwrap().len(), count);
         attach(cx, TooltipDismissal::UntilLeave, Some(Duration::from_millis(80)));
         enter(cx);
-        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::Shown));
+        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::OpenChanged { open: true }));
         cx.executor().advance_clock(Duration::from_millis(80));
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::Hidden));
+        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::OpenChanged { open: false }));
         let count = events.lock().unwrap().len();
         enter(cx);
         assert_eq!(events.lock().unwrap().len(), count);
         leave(cx);
         enter(cx);
-        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::Shown));
+        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::OpenChanged { open: true }));
         cx.update(|_, app| {
             button.clone().clear_tooltip(app);
         });
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::Hidden));
+        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::OpenChanged { open: false }));
     }
 
     #[test]
@@ -746,10 +767,10 @@ mod tests {
         enter(cx);
         cx.executor().advance_clock(Duration::from_millis(100));
         cx.run_until_parked();
-        assert_eq!(*events.lock().unwrap(), [("replacement", TooltipEvent::Shown)]);
+        assert_eq!(*events.lock().unwrap(), [("replacement", TooltipEvent::OpenChanged { open: true })]);
         cx.simulate_event(ScrollEvent { position: point(px(10.0), px(10.0)), ..Default::default() });
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().last(), Some(&("replacement", TooltipEvent::Hidden)));
+        assert_eq!(events.lock().unwrap().last(), Some(&("replacement", TooltipEvent::OpenChanged { open: false })));
         let count = events.lock().unwrap().len();
         enter(cx);
         cx.executor().advance_clock(Duration::from_millis(500));
@@ -759,10 +780,10 @@ mod tests {
         enter(cx);
         cx.executor().advance_clock(Duration::from_millis(100));
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().last(), Some(&("click", TooltipEvent::Shown)));
+        assert_eq!(events.lock().unwrap().last(), Some(&("click", TooltipEvent::OpenChanged { open: true })));
         cx.simulate_event(MouseDownEvent { position: point(px(10.0), px(10.0)), ..Default::default() });
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().last(), Some(&("click", TooltipEvent::Hidden)));
+        assert_eq!(events.lock().unwrap().last(), Some(&("click", TooltipEvent::OpenChanged { open: false })));
         attach(cx, "pending", true, 500);
         enter(cx);
         cx.update(|_, app| {

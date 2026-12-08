@@ -294,7 +294,7 @@ impl Controls {
             .look(look)
             .outline()
             .label("Reset view")
-            .on_click(cx, |lab: &mut SpineLab, cx| {
+            .on_activate(cx, |lab: &mut SpineLab, cx| {
                 lab.editor.view.reset();
                 cx.notify();
             })

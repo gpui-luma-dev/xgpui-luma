@@ -18,7 +18,7 @@ pub fn new(id: impl Into<SharedString>) -> TextFieldBuilder {
 
 pub fn map_event(event: &TextFieldEvent) -> Option<TextSelectionEvent> {
     match event {
-        TextFieldEvent::Change { value } => Some(TextSelectionEvent::Change { value: value.clone() }),
+        TextFieldEvent::ValueChanged { value } => Some(TextSelectionEvent::Change { value: value.clone() }),
         TextFieldEvent::Submit { value } => Some(TextSelectionEvent::Submit { value: value.clone() }),
         TextFieldEvent::FocusChanged { focused: true } => Some(TextSelectionEvent::FocusEnter),
         TextFieldEvent::FocusChanged { focused: false } => Some(TextSelectionEvent::FocusLeave),

@@ -37,14 +37,14 @@ impl ComboBox {
         self
     }
 
-    /// Handle `ComboBoxEvent::Change` through the existing event stream.
-    pub fn on_value_changed<M: 'static>(
+    /// Handle `ComboBoxEvent::QueryChanged` through the existing event stream.
+    pub fn on_query_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::combobox::ComboBoxEvent::Change { query } = event {
+            if let xgpui_luma::controls::combobox::ComboBoxEvent::QueryChanged { query } = event {
                 callback(owner, query, cx);
             }
         })

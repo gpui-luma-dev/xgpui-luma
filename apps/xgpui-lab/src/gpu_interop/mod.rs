@@ -138,7 +138,7 @@ impl Page {
                 .look(&look)
                 .outline()
                 .label(label)
-                .on_click(cx, move |this: &mut Self, cx| {
+                .on_activate(cx, move |this: &mut Self, cx| {
                     match index {
                         0 => this.start(cx),
                         1 => {
@@ -302,7 +302,7 @@ impl Page {
                                 .aria_label(name)
                                 .debug_selector(move || format!("workbench-swatch-{index}"))
                         })
-                        .on_click(cx, move |this: &mut Self, cx| {
+                        .on_activate(cx, move |this: &mut Self, cx| {
                             this.color = index;
                             this.last_point = None;
                             for button in &this.swatches {
@@ -953,7 +953,7 @@ mod tests {
         });
         cx.update(|_, cx| assert_eq!(boids.read(cx).settings.speed, 4.));
         let reset_speed = cx.update(|_, cx| boids.read(cx).buttons[6].clone());
-        reset_speed.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        reset_speed.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.update(|_, cx| assert_eq!(boids.read(cx).settings.speed, 1.));
         boids.update(cx, |page, _| page.suspend());
 
@@ -978,7 +978,7 @@ mod tests {
         };
         assert_eq!(settings.opacity, 0.05);
         let blue = cx.update(|_, cx| view.read(cx).swatches[2].clone());
-        blue.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        blue.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.update(|_, cx| {
             let page = view.read(cx);
             assert_eq!(page.color, 2);
@@ -1006,7 +1006,7 @@ mod tests {
         };
         assert_eq!((x, y), (WIDTH / 2, HEIGHT / 2));
         let reset = cx.update(|_, cx| view.read(cx).buttons[1].clone());
-        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         assert!(matches!(received.try_recv(), Ok(Command::Reset)));
         assert!(matches!(received.try_recv(), Ok(Command::Settings(_))));
         view.update(cx, |page, _| page.suspend());
@@ -1041,10 +1041,10 @@ mod tests {
             );
         });
         let fit = cx.update(|_, cx| view.read(cx).buttons[5].clone());
-        fit.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        fit.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.update(|_, cx| assert_eq!((view.read(cx).zoom, view.read(cx).pan), (1., point(0., 0.))));
         let compare = cx.update(|_, cx| view.read(cx).compare_control.clone());
-        compare.update(cx, |_, cx| cx.emit(SwitchEvent::Change { on: true }));
+        compare.update(cx, |_, cx| cx.emit(SwitchEvent::ValueChanged { on: true }));
         cx.update(|_, cx| assert!(view.read(cx).compare));
         view.update(cx, |page, _| {
             // Test both mirrored halves against the same source coordinates.

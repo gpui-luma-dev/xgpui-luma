@@ -284,7 +284,7 @@ impl OtherPanel {
     ) {
         let palette_hue_field = panel.read(cx).palette_hue_field.clone();
         palette_hue_field.clone().on_event(cx, |app, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 let Some(hue_deg) = parse_palette_hsl_number(value, PALETTE_HUE_DEG_MIN, PALETTE_HUE_DEG_MAX)
                     .map(clamp_palette_hue_deg)
                 else {
@@ -296,7 +296,7 @@ impl OtherPanel {
 
         let palette_saturation_field = panel.read(cx).palette_saturation_field.clone();
         palette_saturation_field.clone().on_event(cx, |app, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 let Some(multiplier) = parse_palette_hsl_number(
                     value,
                     PALETTE_SATURATION_MULTIPLIER_MIN,
@@ -311,7 +311,7 @@ impl OtherPanel {
 
         let palette_lightness_field = panel.read(cx).palette_lightness_field.clone();
         palette_lightness_field.clone().on_event(cx, |app, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 let Some(multiplier) =
                     parse_palette_hsl_number(value, PALETTE_LIGHTNESS_MULTIPLIER_MIN, PALETTE_LIGHTNESS_MULTIPLIER_MAX)
                         .map(clamp_palette_lightness_multiplier)
@@ -325,7 +325,7 @@ impl OtherPanel {
         let palette_hue_slider = panel.read(cx).palette_hue_slider.clone();
         palette_hue_slider.clone().on_event(cx, |app, event: &SliderEvent, cx| {
             let value = match event {
-                SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+                SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
                 _ => return,
             };
             app.set_palette_hue_deg(value, cx);
@@ -334,7 +334,7 @@ impl OtherPanel {
         let palette_saturation_slider = panel.read(cx).palette_saturation_slider.clone();
         palette_saturation_slider.clone().on_event(cx, |app, event: &SliderEvent, cx| {
             let value = match event {
-                SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+                SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
                 _ => return,
             };
             app.set_palette_saturation_multiplier(value, cx);
@@ -343,7 +343,7 @@ impl OtherPanel {
         let palette_lightness_slider = panel.read(cx).palette_lightness_slider.clone();
         palette_lightness_slider.clone().on_event(cx, |app, event: &SliderEvent, cx| {
             let value = match event {
-                SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+                SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
                 _ => return,
             };
             app.set_palette_lightness_multiplier(value, cx);
@@ -352,7 +352,7 @@ impl OtherPanel {
         let palette_vividness_slider = panel.read(cx).palette_vividness_slider.clone();
         palette_vividness_slider.clone().on_event(cx, |app, event: &SliderEvent, cx| {
             let value = match event {
-                SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+                SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
                 _ => return,
             };
             app.set_palette_vividness_amount(clamp_palette_vividness_amount(value), cx);
@@ -361,7 +361,7 @@ impl OtherPanel {
         let palette_temperature_slider = panel.read(cx).palette_temperature_slider.clone();
         palette_temperature_slider.clone().on_event(cx, |app, event: &SliderEvent, cx| {
             let value = match event {
-                SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+                SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
                 _ => return,
             };
             app.set_palette_temperature_amount(clamp_palette_temperature_amount(value), cx);
@@ -369,7 +369,7 @@ impl OtherPanel {
 
         let radius_field = panel.read(cx).radius_field.clone();
         radius_field.clone().on_event(cx, |app, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 let Some(rem) = parse_metric_rem(value, RADIUS_REM_MIN, RADIUS_REM_MAX).map(clamp_radius_rem) else {
                     return;
                 };
@@ -379,7 +379,7 @@ impl OtherPanel {
 
         let spacing_field = panel.read(cx).spacing_field.clone();
         spacing_field.clone().on_event(cx, |app, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 let Some(rem) = parse_metric_rem(value, SPACING_REM_MIN, SPACING_REM_MAX).map(clamp_spacing_rem) else {
                     return;
                 };
@@ -390,7 +390,7 @@ impl OtherPanel {
         let radius_slider = panel.read(cx).radius_slider.clone();
         radius_slider.clone().on_event(cx, |app, event: &SliderEvent, cx| {
             let value = match event {
-                SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+                SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
                 _ => return,
             };
             app.set_radius_rem(value, cx);
@@ -399,7 +399,7 @@ impl OtherPanel {
         let spacing_slider = panel.read(cx).spacing_slider.clone();
         spacing_slider.clone().on_event(cx, |app, event: &SliderEvent, cx| {
             let value = match event {
-                SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+                SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
                 _ => return,
             };
             app.set_spacing_rem(value, cx);
@@ -407,7 +407,7 @@ impl OtherPanel {
 
         let shadow_color_field = panel.read(cx).shadow_color_field.clone();
         shadow_color_field.clone().on_event(cx, |app, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 let Some(color) = parse_shadow_color_input(value) else {
                     return;
                 };
@@ -423,7 +423,7 @@ impl OtherPanel {
 
         let shadow_opacity_field = panel.read(cx).shadow_opacity_field.clone();
         shadow_opacity_field.clone().on_event(cx, |app, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 let Some(opacity) =
                     parse_metric_rem(value, SHADOW_OPACITY_MIN, SHADOW_OPACITY_MAX).map(clamp_shadow_opacity)
                 else {
@@ -435,7 +435,7 @@ impl OtherPanel {
 
         let shadow_blur_field = panel.read(cx).shadow_blur_field.clone();
         shadow_blur_field.clone().on_event(cx, |app, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 let Some(blur) = parse_metric_rem(value, SHADOW_BLUR_MIN, SHADOW_BLUR_MAX).map(clamp_shadow_blur)
                 else {
                     return;
@@ -446,7 +446,7 @@ impl OtherPanel {
 
         let shadow_spread_field = panel.read(cx).shadow_spread_field.clone();
         shadow_spread_field.clone().on_event(cx, |app, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 let Some(spread) =
                     parse_metric_rem(value, SHADOW_SPREAD_MIN, SHADOW_SPREAD_MAX).map(clamp_shadow_spread)
                 else {
@@ -458,7 +458,7 @@ impl OtherPanel {
 
         let shadow_offset_x_field = panel.read(cx).shadow_offset_x_field.clone();
         shadow_offset_x_field.clone().on_event(cx, |app, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 let Some(offset_x) =
                     parse_metric_rem(value, SHADOW_OFFSET_X_MIN, SHADOW_OFFSET_X_MAX).map(clamp_shadow_offset_x)
                 else {
@@ -470,7 +470,7 @@ impl OtherPanel {
 
         let shadow_offset_y_field = panel.read(cx).shadow_offset_y_field.clone();
         shadow_offset_y_field.clone().on_event(cx, |app, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 let Some(offset_y) =
                     parse_metric_rem(value, SHADOW_OFFSET_Y_MIN, SHADOW_OFFSET_Y_MAX).map(clamp_shadow_offset_y)
                 else {
@@ -483,7 +483,7 @@ impl OtherPanel {
         let shadow_opacity_slider = panel.read(cx).shadow_opacity_slider.clone();
         shadow_opacity_slider.clone().on_event(cx, |app, event: &SliderEvent, cx| {
             let value = match event {
-                SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+                SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
                 _ => return,
             };
             app.set_shadow_opacity(value, cx);
@@ -492,7 +492,7 @@ impl OtherPanel {
         let shadow_blur_slider = panel.read(cx).shadow_blur_slider.clone();
         shadow_blur_slider.clone().on_event(cx, |app, event: &SliderEvent, cx| {
             let value = match event {
-                SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+                SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
                 _ => return,
             };
             app.set_shadow_blur(value, cx);
@@ -501,7 +501,7 @@ impl OtherPanel {
         let shadow_spread_slider = panel.read(cx).shadow_spread_slider.clone();
         shadow_spread_slider.clone().on_event(cx, |app, event: &SliderEvent, cx| {
             let value = match event {
-                SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+                SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
                 _ => return,
             };
             app.set_shadow_spread(value, cx);
@@ -510,7 +510,7 @@ impl OtherPanel {
         let shadow_offset_x_slider = panel.read(cx).shadow_offset_x_slider.clone();
         shadow_offset_x_slider.clone().on_event(cx, |app, event: &SliderEvent, cx| {
             let value = match event {
-                SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+                SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
                 _ => return,
             };
             app.set_shadow_offset_x(value, cx);
@@ -519,7 +519,7 @@ impl OtherPanel {
         let shadow_offset_y_slider = panel.read(cx).shadow_offset_y_slider.clone();
         shadow_offset_y_slider.clone().on_event(cx, |app, event: &SliderEvent, cx| {
             let value = match event {
-                SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+                SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
                 _ => return,
             };
             app.set_shadow_offset_y(value, cx);

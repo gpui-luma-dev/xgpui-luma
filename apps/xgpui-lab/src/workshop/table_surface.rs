@@ -221,7 +221,7 @@ impl SurfaceControl for TableSurface {
                 return;
             }
             let state = match event {
-                TableEvent::RowHoverChanged { hovered, .. } => Some(("hover", *hovered)),
+                TableEvent::ItemHoverChanged { hovered, .. } => Some(("hover", *hovered)),
                 TableEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 TableEvent::SelectionChanged { selected_indices } => Some(("selected", !selected_indices.is_empty())),
                 _ => None,

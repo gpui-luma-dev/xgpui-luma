@@ -27,7 +27,7 @@ use crate::key_handling::{
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum PopupMenuEvent {
-    ActionClick,
+    Activate,
     Select { item_id: SharedString, label: SharedString },
     OpenChanged { open: bool },
     Dismiss,
@@ -481,7 +481,7 @@ impl PopupMenu {
             return;
         }
         self.dismiss_menu(cx);
-        cx.emit(PopupMenuEvent::ActionClick);
+        cx.emit(PopupMenuEvent::Activate);
         cx.notify();
     }
 

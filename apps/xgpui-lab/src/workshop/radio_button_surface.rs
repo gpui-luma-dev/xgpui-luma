@@ -82,7 +82,7 @@ impl SurfaceControl for RadioButtonSurface {
                 return;
             }
             let state = match event {
-                RadioButtonEvent::Change { selected } => Some(("selected", *selected)),
+                RadioButtonEvent::ValueChanged { selected } => Some(("selected", *selected)),
                 RadioButtonEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
                 RadioButtonEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 _ => None,

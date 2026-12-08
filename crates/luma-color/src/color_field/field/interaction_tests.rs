@@ -111,10 +111,10 @@ fn events(
     (log, sub)
 }
 fn changes(log: &[ColorFieldEvent]) -> usize {
-    log.iter().filter(|e| matches!(e, ColorFieldEvent::Change(_))).count()
+    log.iter().filter(|e| matches!(e, ColorFieldEvent::ValueChanged(_))).count()
 }
 fn releases(log: &[ColorFieldEvent]) -> usize {
-    log.iter().filter(|e| matches!(e, ColorFieldEvent::Release(_))).count()
+    log.iter().filter(|e| matches!(e, ColorFieldEvent::Commit(_))).count()
 }
 
 #[test]
@@ -126,7 +126,7 @@ fn arrows_repeat_shift_and_release_without_drag_events_or_ancestor_keys() {
     // Consumers commonly mirror Change back into the field; that must not end a gesture.
     let _mirror = cx.update(|_, app| {
         app.subscribe(&field, |field, event: &ColorFieldEvent, app| {
-            if let ColorFieldEvent::Change(hsv) = event {
+            if let ColorFieldEvent::ValueChanged(hsv) = event {
                 field.update(app, |state, cx| state.set_hsv(*hsv, cx));
             }
         })
@@ -146,7 +146,7 @@ fn arrows_repeat_shift_and_release_without_drag_events_or_ancestor_keys() {
     assert!(
         !log.borrow()
             .iter()
-            .any(|e| matches!(e, ColorFieldEvent::DragStart { .. } | ColorFieldEvent::DragEnd { .. }))
+            .any(|e| matches!(e, ColorFieldEvent::DragStarted { .. } | ColorFieldEvent::DragEnded { .. }))
     );
     cx.update(|_, app| {
         let hsv = field.read(app).hsv;
@@ -214,8 +214,8 @@ fn pointer_focus_override_and_wheel_preserve_mouse_lifecycle() {
             assert!((field.read(app).hsv.s - 0.75).abs() < 0.00001);
         });
         assert_eq!(releases(&log.borrow()), 1);
-        assert_eq!(log.borrow().iter().filter(|e| matches!(e, ColorFieldEvent::DragStart { .. })).count(), 1);
-        assert_eq!(log.borrow().iter().filter(|e| matches!(e, ColorFieldEvent::DragEnd { .. })).count(), 1);
+        assert_eq!(log.borrow().iter().filter(|e| matches!(e, ColorFieldEvent::DragStarted { .. })).count(), 1);
+        assert_eq!(log.borrow().iter().filter(|e| matches!(e, ColorFieldEvent::DragEnded { .. })).count(), 1);
         let value = cx.update(|_, app| field.read(app).hsv);
         cx.simulate_event(ScrollEvent {
             position: point(px(100.0), px(100.0)),

@@ -342,7 +342,7 @@ impl Page {
                     .look(&look)
                     .outline()
                     .label(label)
-                    .on_click(cx, move |this: &mut Self, cx| this.start(job, None, cx))
+                    .on_activate(cx, move |this: &mut Self, cx| this.start(job, None, cx))
                     .spawn(cx)
             })
             .collect();
@@ -351,13 +351,13 @@ impl Page {
             .outline()
             .label("Stop")
             .enabled(false)
-            .on_click(cx, |this: &mut Self, cx| this.stop(cx))
+            .on_activate(cx, |this: &mut Self, cx| this.stop(cx))
             .spawn(cx);
         let reveal = radix::Button::new("bench-reveal")
             .look(&look)
             .outline()
             .label("Reveal results")
-            .on_click(cx, |this: &mut Self, cx| {
+            .on_activate(cx, |this: &mut Self, cx| {
                 if let Some(path) = &this.output {
                     cx.reveal_path(path);
                 }
@@ -367,7 +367,7 @@ impl Page {
             .look(&look)
             .outline()
             .label("Export…")
-            .on_click(cx, |this: &mut Self, cx| this.export_svg(cx))
+            .on_activate(cx, |this: &mut Self, cx| this.export_svg(cx))
             .spawn(cx);
         let svg_raster_view = crate::lab_controls::toggle_group(&look, "svg-raster-view", look.size())
             .horizontal()
@@ -380,7 +380,8 @@ impl Page {
         cx.subscribe(
             &svg_raster_view,
             |this: &mut Self, _, event: &xgpui_luma::controls::control_group::ControlGroupEvent, cx| {
-                if let xgpui_luma::controls::control_group::ControlGroupEvent::Change { selected_ids, .. } = event
+                if let xgpui_luma::controls::control_group::ControlGroupEvent::SelectionChanged { selected_ids, .. } =
+                    event
                     && let Some(index) = selected_ids.first().and_then(|id| id.parse::<usize>().ok())
                 {
                     this.svg_raster_merged = index == 1;
@@ -400,7 +401,8 @@ impl Page {
         cx.subscribe(
             &svg_zoom_choice,
             |this: &mut Self, _, event: &xgpui_luma::controls::control_group::ControlGroupEvent, cx| {
-                if let xgpui_luma::controls::control_group::ControlGroupEvent::Change { selected_ids, .. } = event
+                if let xgpui_luma::controls::control_group::ControlGroupEvent::SelectionChanged { selected_ids, .. } =
+                    event
                     && let Some(index) = selected_ids.first().and_then(|id| id.parse::<usize>().ok())
                 {
                     this.svg_zooms = svg_screen::zooms(index);
@@ -420,7 +422,8 @@ impl Page {
         cx.subscribe(
             &svg_budget_choice,
             |this: &mut Self, _, event: &xgpui_luma::controls::control_group::ControlGroupEvent, cx| {
-                if let xgpui_luma::controls::control_group::ControlGroupEvent::Change { selected_ids, .. } = event
+                if let xgpui_luma::controls::control_group::ControlGroupEvent::SelectionChanged { selected_ids, .. } =
+                    event
                     && let Some(index) = selected_ids.first().and_then(|id| id.parse::<usize>().ok())
                 {
                     this.svg_budget_index = index;
@@ -450,7 +453,7 @@ impl Page {
                     .map(|(_, id, label)| xgpui_luma::controls::tabs::TabsItem::new(*id).label(*label)),
             )
             .active(svg_screen::Tab::ALL[0].1)
-            .on_value_changed(cx, |this: &mut Self, id, _, cx| {
+            .on_selection_changed(cx, |this: &mut Self, id, _, cx| {
                 this.svg_tab = svg_screen::Tab::from_id(id);
                 cx.notify();
             })
@@ -1148,7 +1151,7 @@ mod tests {
             assert_eq!(page.svg_table.read(cx).items().len(), 10);
         });
         let stop = cx.update(|_, cx| page.read(cx).cancel_button.clone());
-        stop.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        stop.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.update(|_, cx| {
             let page = page.read(cx);
             assert!(page.cancel.load(Ordering::Relaxed));

@@ -34,7 +34,7 @@ impl Example {
     fn new(cx: &amp;mut Context&lt;Self&gt;) -&gt; Self {
         let look = cx.try_global::&lt;radix::Look&gt;().cloned().unwrap_or_else(radix::Look::built_in);
         let trigger = radix::Button::new("details-trigger").label("Details")
-            .on_click(cx, |app: &amp;mut Self, cx| {
+            .on_activate(cx, |app: &amp;mut Self, cx| {
                 app.control.update(cx, |popover, cx| popover.toggle_guarded(cx));
             }).spawn(cx);
         let control = PopoverButton::&lt;()&gt;::new("details")

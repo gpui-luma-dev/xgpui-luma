@@ -296,12 +296,12 @@ impl<D: Clone + 'static> ButtonBuilder<D> {
     /// Repeated registrations append in order. The owner is held weakly; the
     /// Button retains the callback until dropped. Events use the existing SDK
     /// event stream, including programmatic state changes that emit events.
-    pub fn on_click<M: 'static>(
+    pub fn on_activate<M: 'static>(
         mut self,
         cx: &Context<M>,
         callback: impl Fn(&mut M, &mut Context<M>) + 'static,
     ) -> Self {
-        self.callbacks = self.callbacks.on_click(cx, callback);
+        self.callbacks = self.callbacks.on_activate(cx, callback);
         self
     }
 

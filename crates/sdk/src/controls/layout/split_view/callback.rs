@@ -10,14 +10,14 @@ pub trait SplitViewEventExt: Sized {
         callback: impl Fn(&mut M, &crate::controls::split_view::SplitViewEvent, &mut gpui::Context<M>) + 'static,
     ) -> Self;
 
-    /// Handle `SplitViewEvent::ResizeStart` through the existing event stream.
-    fn on_resize_start<M: 'static>(
+    /// Handle `SplitViewEvent::ResizeStarted` through the existing event stream.
+    fn on_resize_started<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::split_view::SplitViewEvent::ResizeStart = event {
+            if let crate::controls::split_view::SplitViewEvent::ResizeStarted = event {
                 callback(owner, cx);
             }
         })
@@ -36,14 +36,14 @@ pub trait SplitViewEventExt: Sized {
         })
     }
 
-    /// Handle `SplitViewEvent::ResizeEnd` through the existing event stream.
-    fn on_resize_end<M: 'static>(
+    /// Handle `SplitViewEvent::ResizeEnded` through the existing event stream.
+    fn on_resize_ended<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, gpui::Pixels, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::split_view::SplitViewEvent::ResizeEnd { width } = event {
+            if let crate::controls::split_view::SplitViewEvent::ResizeEnded { width } = event {
                 callback(owner, *width, cx);
             }
         })

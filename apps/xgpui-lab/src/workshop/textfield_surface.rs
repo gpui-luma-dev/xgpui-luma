@@ -161,7 +161,7 @@ impl SurfaceControl for TextFieldSurface {
                 return;
             }
             let state = match event {
-                TextFieldEvent::Change { .. } => Some(("invalid", field.read(cx).state().invalid)),
+                TextFieldEvent::ValueChanged { .. } => Some(("invalid", field.read(cx).state().invalid)),
                 TextFieldEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 TextFieldEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
                 _ => None,

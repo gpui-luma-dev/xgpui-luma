@@ -60,7 +60,9 @@ impl ResizablePanelsExpositionLeftPane {
         cx: &mut Context<Self>,
     ) {
         let sizes = match event {
-            ResizablePanelsEvent::SizesChanged { sizes_px } | ResizablePanelsEvent::ResizeEnd { sizes_px } => sizes_px,
+            ResizablePanelsEvent::SizesChanged { sizes_px } | ResizablePanelsEvent::ResizeEnded { sizes_px } => {
+                sizes_px
+            }
             _ => return,
         };
         assign(self, format_sizes(sizes));
@@ -406,7 +408,7 @@ impl ResizablePanelsControlExposition {
                 };
                 left_pane.update(cx, |pane, cx| {
                     if let ResizablePanelsEvent::SizesChanged { sizes_px }
-                    | ResizablePanelsEvent::ResizeEnd { sizes_px } = event
+                    | ResizablePanelsEvent::ResizeEnded { sizes_px } = event
                         && sizes_px.len() >= 2
                     {
                         pane.controlled_panel_sizes.set([sizes_px[0], sizes_px[1]]);
@@ -416,7 +418,7 @@ impl ResizablePanelsControlExposition {
                 append_resizable_event(&event_stream, event, cx);
             }
         });
-        reset_controlled_button.clone().on_click(cx, {
+        reset_controlled_button.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -431,7 +433,7 @@ impl ResizablePanelsControlExposition {
                 });
             }
         });
-        toggle_animated_button.clone().on_click(cx, {
+        toggle_animated_button.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -462,7 +464,7 @@ impl ResizablePanelsControlExposition {
                 append_resizable_event(&event_stream, event, cx);
             }
         });
-        toggle_instant_button.clone().on_click(cx, {
+        toggle_instant_button.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -570,12 +572,12 @@ fn append_resizable_event(
 
 fn format_resizable_panels_event(event: &ResizablePanelsEvent) -> Option<String> {
     match event {
-        ResizablePanelsEvent::ResizeStart => Some("ResizablePanelsEvent::ResizeStart".to_string()),
+        ResizablePanelsEvent::ResizeStarted => Some("ResizablePanelsEvent::ResizeStarted".to_string()),
         ResizablePanelsEvent::SizesChanged { sizes_px } => {
             Some(format!("ResizablePanelsEvent::SizesChanged {{ sizes_px: {:?} }}", format_sizes(sizes_px)))
         }
-        ResizablePanelsEvent::ResizeEnd { sizes_px } => {
-            Some(format!("ResizablePanelsEvent::ResizeEnd {{ sizes_px: {:?} }}", format_sizes(sizes_px)))
+        ResizablePanelsEvent::ResizeEnded { sizes_px } => {
+            Some(format!("ResizablePanelsEvent::ResizeEnded {{ sizes_px: {:?} }}", format_sizes(sizes_px)))
         }
         ResizablePanelsEvent::PanelHiddenChanged { panel_index, hidden } => Some(format!(
             "ResizablePanelsEvent::PanelHiddenChanged {{ panel_index: {panel_index}, hidden: {hidden} }}"

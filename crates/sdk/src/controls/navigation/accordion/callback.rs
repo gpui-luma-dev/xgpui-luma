@@ -29,7 +29,7 @@ pub trait AccordionEventExt: Sized {
         callback: impl Fn(&mut M, gpui::EntityId, &Vec<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::DragStarted { source, keys } = event {
+            if let crate::infra::drag_drop::DragDropEvent::DragStarted { source, item_keys: keys } = event {
                 callback(owner, *source, keys, cx);
             }
         })
@@ -42,7 +42,7 @@ pub trait AccordionEventExt: Sized {
         callback: impl Fn(&mut M, gpui::EntityId, gpui::EntityId, &Vec<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::ItemsRemoved { source, target, keys } = event {
+            if let crate::infra::drag_drop::DragDropEvent::ItemsRemoved { source, target, item_keys: keys } = event {
                 callback(owner, *source, *target, keys, cx);
             }
         })
@@ -62,7 +62,9 @@ pub trait AccordionEventExt: Sized {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::ItemsAdded { source, target, keys, before } = event {
+            if let crate::infra::drag_drop::DragDropEvent::ItemsAdded { source, target, item_keys: keys, before } =
+                event
+            {
                 callback(owner, *source, *target, keys, before, cx);
             }
         })
@@ -81,7 +83,7 @@ pub trait AccordionEventExt: Sized {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::ItemsReordered { target, keys, before } = event {
+            if let crate::infra::drag_drop::DragDropEvent::ItemsReordered { target, item_keys: keys, before } = event {
                 callback(owner, *target, keys, before, cx);
             }
         })
@@ -102,7 +104,14 @@ pub trait AccordionEventExt: Sized {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::Dropped { source, target, keys, before, changed } = event {
+            if let crate::infra::drag_drop::DragDropEvent::Dropped {
+                source,
+                target,
+                item_keys: keys,
+                before,
+                changed,
+            } = event
+            {
                 callback(owner, *source, *target, keys, before, *changed, cx);
             }
         })
@@ -123,7 +132,13 @@ pub trait AccordionEventExt: Sized {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::DropRejected { source, target, keys, before, error } = event
+            if let crate::infra::drag_drop::DragDropEvent::DropRejected {
+                source,
+                target,
+                item_keys: keys,
+                before,
+                error,
+            } = event
             {
                 callback(owner, *source, *target, keys, before, error, cx);
             }
@@ -143,7 +158,7 @@ pub trait AccordionEventExt: Sized {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::DragEnded { source, keys, reason } = event {
+            if let crate::infra::drag_drop::DragDropEvent::DragEnded { source, item_keys: keys, reason } = event {
                 callback(owner, *source, keys, *reason, cx);
             }
         })
@@ -175,14 +190,14 @@ pub trait AccordionEventExt: Sized {
         })
     }
 
-    /// Handle `AccordionEvent::ItemFocused` through the existing event stream.
-    fn on_item_focused<M: 'static>(
+    /// Handle `AccordionEvent::ActiveItemChanged` through the existing event stream.
+    fn on_active_item_changed<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::accordion::AccordionEvent::ItemFocused { item_id } = event {
+            if let crate::controls::accordion::AccordionEvent::ActiveItemChanged { item_id } = event {
                 callback(owner, item_id, cx);
             }
         })

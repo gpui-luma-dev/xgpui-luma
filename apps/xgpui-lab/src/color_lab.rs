@@ -214,7 +214,7 @@ impl ColorPage {
                         .look(look.as_ref())
                         .outline()
                         .label(label)
-                        .on_click(cx, move |this: &mut Self, cx| this.action(action, cx))
+                        .on_activate(cx, move |this: &mut Self, cx| this.action(action, cx))
                         .spawn(cx),
                 )
             })
@@ -435,7 +435,7 @@ mod tests {
         let transparency = cx.update(|_, cx| page.read(cx).transparency.clone());
         transparency.update(cx, |switch, cx| {
             switch.set_data(true, cx);
-            cx.emit(xgpui_luma::controls::switch::SwitchEvent::Change { on: true });
+            cx.emit(xgpui_luma::controls::switch::SwitchEvent::ValueChanged { on: true });
         });
         cx.update(|_, cx| source.select(2, cx));
         red.update(cx, |slider, cx| {

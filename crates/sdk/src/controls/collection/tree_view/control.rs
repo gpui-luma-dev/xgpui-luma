@@ -49,15 +49,14 @@ where
     T: Clone,
 {
     DragDrop(super::TreeViewDragEvent),
-    NodeActivated { node_id: SharedString, data: T },
+    Activate { item_id: SharedString, data: T },
     SelectionPolicyChanged { policy: super::TreeViewSelectionPolicy },
-    NodeExpanded { node_id: SharedString, data: T },
-    NodeCollapsed { node_id: SharedString, data: T },
+    ExpandedChanged { item_id: SharedString, data: T, expanded: bool },
     SelectionChanged { selected_ids: HashSet<SharedString> },
-    ActiveNodeChanged { node_id: Option<SharedString> },
+    ActiveItemChanged { item_id: Option<SharedString> },
     ScrollChanged { top_index: usize },
     FocusChanged { focused: bool },
-    RowHoverChanged { node_id: SharedString, index: usize, hovered: bool },
+    ItemHoverChanged { item_id: SharedString, index: usize, hovered: bool },
     EnabledChanged { enabled: bool },
 }
 
@@ -330,7 +329,7 @@ where
             cx.emit(TreeViewEvent::SelectionChanged { selected_ids: self.selected_ids.clone() });
         }
         if active_before != self.active_node_id {
-            cx.emit(TreeViewEvent::ActiveNodeChanged { node_id: self.active_node_id.clone() });
+            cx.emit(TreeViewEvent::ActiveItemChanged { item_id: self.active_node_id.clone() });
         }
         self.emit_scroll_changed_if_needed(cx);
         Ok(())
@@ -418,7 +417,7 @@ where
         if !already_expanded {
             self.expanded_ids.insert(node_id.clone());
             if let Some(data) = self.data_for_id(&node_id) {
-                cx.emit(TreeViewEvent::NodeExpanded { node_id: node_id.clone(), data });
+                cx.emit(TreeViewEvent::ExpandedChanged { item_id: node_id.clone(), data, expanded: true });
             }
         }
 
@@ -444,7 +443,7 @@ where
         }
 
         if was_expanded && let Some(data) = self.data_for_id(&node_id) {
-            cx.emit(TreeViewEvent::NodeCollapsed { node_id: node_id.clone(), data });
+            cx.emit(TreeViewEvent::ExpandedChanged { item_id: node_id.clone(), data, expanded: false });
         }
 
         self.set_expand_target(&node_id, 0.0);
@@ -463,7 +462,7 @@ where
         );
         if self.active_node_id != next_active {
             self.active_node_id = next_active.clone();
-            cx.emit(TreeViewEvent::ActiveNodeChanged { node_id: next_active });
+            cx.emit(TreeViewEvent::ActiveItemChanged { item_id: next_active });
         }
         self.refresh_flat_motion_factors();
         let changes = self.rows_pointer.retain(|id| visible.contains(id));
@@ -660,7 +659,7 @@ where
             && self.flat_index_for_id(&active_id).is_none()
         {
             self.active_node_id = None;
-            cx.emit(TreeViewEvent::ActiveNodeChanged { node_id: None });
+            cx.emit(TreeViewEvent::ActiveItemChanged { item_id: None });
         }
 
         self.sync_list_state_after_flat_change(&old_ids);
@@ -738,7 +737,7 @@ where
             self.reveal_item(idx);
             self.emit_scroll_changed_if_needed(cx);
         }
-        cx.emit(TreeViewEvent::ActiveNodeChanged { node_id: next });
+        cx.emit(TreeViewEvent::ActiveItemChanged { item_id: next });
         true
     }
 
@@ -853,7 +852,7 @@ where
             if let ItemChange::Hovered { key: node_id, hovered } = change
                 && let Some(index) = self.flat_index_for_id(&node_id)
             {
-                cx.emit(TreeViewEvent::RowHoverChanged { node_id, index, hovered });
+                cx.emit(TreeViewEvent::ItemHoverChanged { item_id: node_id, index, hovered });
             }
         }
         cx.notify();

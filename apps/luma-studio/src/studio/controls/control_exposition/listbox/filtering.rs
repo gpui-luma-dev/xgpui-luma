@@ -96,13 +96,13 @@ impl FilteringExample {
             .spawn(cx);
         let subscriptions = {
             search.clone().on_event(cx, |this, event, cx| {
-                if let TextFieldEvent::Change { value } = event {
+                if let TextFieldEvent::ValueChanged { value } = event {
                     this.query = value.trim().to_lowercase();
                     this.update_projection(cx);
                 }
             });
             sort.clone().on_event(cx, |this, event, cx| {
-                if let SelectorEvent::Change { item_id, .. } = event {
+                if let SelectorEvent::SelectionChanged { item_id, .. } = event {
                     this.sort_order = item_id.clone();
                     this.update_projection(cx);
                 }
@@ -237,7 +237,7 @@ mod tests {
             });
             view.read(app).search.clone().update(app, |field, cx| {
                 field.set_value("DESIGN", cx);
-                cx.emit(TextFieldEvent::Change { value: "DESIGN".into() });
+                cx.emit(TextFieldEvent::ValueChanged { value: "DESIGN".into() });
             });
         });
         settle(cx);
@@ -248,7 +248,7 @@ mod tests {
             assert_eq!(state.visible_index(&0), None);
             assert_eq!(state.snapshot().items().len(), 12);
             view.read(app).sort.clone().update(app, |_, cx| {
-                cx.emit(SelectorEvent::Change { item_id: "descending".into(), label: "Title Z–A".into() })
+                cx.emit(SelectorEvent::SelectionChanged { item_id: "descending".into(), label: "Title Z–A".into() })
             });
         });
         settle(cx);
@@ -259,7 +259,7 @@ mod tests {
             );
             view.read(app).search.clone().update(app, |field, cx| {
                 field.set_value("no matches here", cx);
-                cx.emit(TextFieldEvent::Change { value: "no matches here".into() });
+                cx.emit(TextFieldEvent::ValueChanged { value: "no matches here".into() });
             });
         });
         settle(cx);
@@ -271,7 +271,7 @@ mod tests {
             assert_eq!(state.selected_key(), Some(&0));
             view.read(app).search.clone().update(app, |field, cx| {
                 field.set_value("", cx);
-                cx.emit(TextFieldEvent::Change { value: "".into() });
+                cx.emit(TextFieldEvent::ValueChanged { value: "".into() });
             });
         });
         settle(cx);

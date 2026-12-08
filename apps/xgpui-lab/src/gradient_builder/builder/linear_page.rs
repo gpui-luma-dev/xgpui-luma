@@ -131,7 +131,7 @@ impl LinearPage {
         let labels = Engine::ALL.map(|engine| (engine.label(), true));
         let engine_group = page_kit::renderer_switch(look, "gradient-renderer", &labels, cx);
         cx.subscribe(&engine_group, |this: &mut GradientBuilder, _, event: &ControlGroupEvent, cx| {
-            if let ControlGroupEvent::Change { selected_ids, .. } = event
+            if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event
                 && let Some(engine) =
                     selected_ids.first().and_then(|id| id.parse::<usize>().ok()).and_then(|i| Engine::ALL.get(i))
             {
@@ -194,7 +194,7 @@ impl GradientBuilder {
         self.renderer_selector.update(cx, |selector, cx| {
             selector.set_selected_id(id, cx);
         });
-        self.handle_renderer_event(&SelectorEvent::Change { item_id: id.into(), label: id.into() }, cx);
+        self.handle_renderer_event(&SelectorEvent::SelectionChanged { item_id: id.into(), label: id.into() }, cx);
         let p3 = engine == Engine::ShaderP3;
         self.preview_p3 = p3;
         self.p3_switch.update(cx, |switch, cx| switch.set_data(p3, cx));

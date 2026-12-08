@@ -84,7 +84,7 @@ impl InlineColorPicker {
 
         let subscriptions = vec![
             cx.subscribe(&field, |this, _, event: &ColorFieldEvent, cx| {
-                let (ColorFieldEvent::Change(hsv) | ColorFieldEvent::Release(hsv)) = event else {
+                let (ColorFieldEvent::ValueChanged(hsv) | ColorFieldEvent::Commit(hsv)) = event else {
                     return;
                 };
                 let Some(_guard) = this.sync.begin_guard() else {

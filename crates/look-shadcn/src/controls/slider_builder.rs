@@ -53,53 +53,53 @@ impl Slider {
         self
     }
 
-    /// Handle `SliderEvent::Change` through the existing event stream.
+    /// Handle `SliderEvent::ValueChanged` through the existing event stream.
     pub fn on_value_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &xgpui_luma::controls::slider::ThumbId, f32, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::slider::SliderEvent::Change { thumb_id, value } = event {
+            if let xgpui_luma::controls::slider::SliderEvent::ValueChanged { thumb_id, value } = event {
                 callback(owner, thumb_id, *value, cx);
             }
         })
     }
 
-    /// Handle `SliderEvent::Release` through the existing event stream.
-    pub fn on_release<M: 'static>(
+    /// Handle `SliderEvent::Commit` through the existing event stream.
+    pub fn on_commit<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &xgpui_luma::controls::slider::ThumbId, f32, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::slider::SliderEvent::Release { thumb_id, value } = event {
+            if let xgpui_luma::controls::slider::SliderEvent::Commit { thumb_id, value } = event {
                 callback(owner, thumb_id, *value, cx);
             }
         })
     }
 
-    /// Handle `SliderEvent::DragStart` through the existing event stream.
-    pub fn on_drag_start<M: 'static>(
+    /// Handle `SliderEvent::DragStarted` through the existing event stream.
+    pub fn on_drag_started<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &xgpui_luma::controls::slider::ThumbId, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::slider::SliderEvent::DragStart { thumb_id } = event {
+            if let xgpui_luma::controls::slider::SliderEvent::DragStarted { thumb_id } = event {
                 callback(owner, thumb_id, cx);
             }
         })
     }
 
-    /// Handle `SliderEvent::DragEnd` through the existing event stream.
-    pub fn on_drag_end<M: 'static>(
+    /// Handle `SliderEvent::DragEnded` through the existing event stream.
+    pub fn on_drag_ended<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &xgpui_luma::controls::slider::ThumbId, f32, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::slider::SliderEvent::DragEnd { thumb_id, value } = event {
+            if let xgpui_luma::controls::slider::SliderEvent::DragEnded { thumb_id, value } = event {
                 callback(owner, thumb_id, *value, cx);
             }
         })

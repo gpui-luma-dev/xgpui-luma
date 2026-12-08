@@ -10,14 +10,14 @@ pub trait SearchSelectorEventExt: Sized {
         callback: impl Fn(&mut M, &crate::controls::search_selector::SearchSelectorEvent, &mut gpui::Context<M>) + 'static,
     ) -> Self;
 
-    /// Handle `SearchSelectorEvent::Change` through the existing event stream.
-    fn on_value_changed<M: 'static>(
+    /// Handle `SearchSelectorEvent::QueryChanged` through the existing event stream.
+    fn on_query_changed<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::search_selector::SearchSelectorEvent::Change { query } = event {
+            if let crate::controls::search_selector::SearchSelectorEvent::QueryChanged { query } = event {
                 callback(owner, query, cx);
             }
         })

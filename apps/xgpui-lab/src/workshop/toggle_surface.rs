@@ -84,7 +84,7 @@ impl SurfaceControl for ToggleSurface {
                 return;
             }
             let state = match event {
-                ToggleEvent::Change { selected } => Some(("selected", *selected)),
+                ToggleEvent::ValueChanged { selected } => Some(("selected", *selected)),
                 ToggleEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
                 ToggleEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 _ => None,

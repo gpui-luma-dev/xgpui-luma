@@ -135,8 +135,8 @@ impl SurfaceControl for ScrollbarSurface {
             }
             let state = match event {
                 ScrollbarEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
-                ScrollbarEvent::DragStart => Some(("pressed", true)),
-                ScrollbarEvent::DragEnd { .. } => Some(("pressed", false)),
+                ScrollbarEvent::DragStarted => Some(("pressed", true)),
+                ScrollbarEvent::DragEnded { .. } => Some(("pressed", false)),
                 _ => None,
             };
             on_event(side, SurfaceEvent { line: format!("{event:?}"), state }, cx);

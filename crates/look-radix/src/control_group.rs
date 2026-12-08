@@ -283,7 +283,7 @@ mod tests {
                             ControlGroupItem::new("c").label("C").enabled(false),
                         ])
                         .item_template(template)
-                        .on_value_changed(cx, |owner: &mut Harness, _, _, _, _| owner.changes += 1);
+                        .on_selection_changed(cx, |owner: &mut Harness, _, _, _, _| owner.changes += 1);
                     if multiple {
                         builder = builder.multiple().independent_toggles(true);
                     }

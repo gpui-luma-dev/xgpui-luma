@@ -6,7 +6,7 @@ use super::{SplitButtonBuilder, SplitButtonTemplate, SplitButtonTriggerModel};
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum SplitButtonEvent {
-    ActionClick,
+    Activate,
     Select { item_id: SharedString, label: SharedString },
     OpenChanged { open: bool },
     Dismiss,
@@ -37,7 +37,7 @@ impl SplitButton {
         let popup = builder.into_popup_builder().spawn(cx);
         let events = cx.subscribe(&popup, |_, _, event, cx| {
             let event = match event {
-                PopupMenuEvent::ActionClick => SplitButtonEvent::ActionClick,
+                PopupMenuEvent::Activate => SplitButtonEvent::Activate,
                 PopupMenuEvent::Select { item_id, label } => {
                     SplitButtonEvent::Select { item_id: item_id.clone(), label: label.clone() }
                 }

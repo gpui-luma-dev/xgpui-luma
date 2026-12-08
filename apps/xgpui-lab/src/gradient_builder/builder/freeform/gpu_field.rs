@@ -117,7 +117,7 @@ mod tests {
         cx.run_until_parked();
         view.update(cx, |view, cx| {
             view.handle_top_tabs_event(
-                &TabsEvent::Activate { tab_id: "freeform".into(), label: "Freeform".into() },
+                &TabsEvent::Activate { item_id: "freeform".into(), label: "Freeform".into() },
                 cx,
             );
             view.point_transforms[0] = [75., 0.4];
@@ -127,13 +127,17 @@ mod tests {
             view.update(cx, |view, _| (view.freeform_renderer_selector.clone(), view.freeform_mixing_selector.clone()));
         let original = view.update(cx, |view, _| view.points.clone());
         for method in ["normalized", "ordered"] {
-            mixing.update(cx, |_, cx| cx.emit(SelectorEvent::Change { item_id: method.into(), label: method.into() }));
+            mixing.update(cx, |_, cx| {
+                cx.emit(SelectorEvent::SelectionChanged { item_id: method.into(), label: method.into() })
+            });
             cx.run_until_parked();
             for id in ["wgpu", "metal", "cpu"] {
                 if Renderer::from_id(id).is_none() {
                     continue;
                 }
-                renderer.update(cx, |_, cx| cx.emit(SelectorEvent::Change { item_id: id.into(), label: id.into() }));
+                renderer.update(cx, |_, cx| {
+                    cx.emit(SelectorEvent::SelectionChanged { item_id: id.into(), label: id.into() })
+                });
                 cx.run_until_parked();
                 view.update(cx, |view, cx| {
                     assert_eq!(view.points, original);

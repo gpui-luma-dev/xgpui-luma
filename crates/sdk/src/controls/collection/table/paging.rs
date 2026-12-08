@@ -48,7 +48,7 @@ impl<T: 'static> PagingTableControl<T> {
                         pager.set_page(current_page, cx);
                     });
                 }
-                TableEvent::ActiveIndexChanged { .. } => {}
+                TableEvent::ActiveItemChanged { .. } => {}
                 _ => {}
             }
         })
@@ -207,7 +207,7 @@ impl<T: 'static> PagingTableBuilder<T> {
         callback: impl Fn(&mut M, gpui::EntityId, &Vec<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::DragStarted { source, keys } = event {
+            if let crate::infra::drag_drop::DragDropEvent::DragStarted { source, item_keys: keys } = event {
                 callback(owner, *source, keys, cx);
             }
         })
@@ -220,7 +220,7 @@ impl<T: 'static> PagingTableBuilder<T> {
         callback: impl Fn(&mut M, gpui::EntityId, gpui::EntityId, &Vec<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::ItemsRemoved { source, target, keys } = event {
+            if let crate::infra::drag_drop::DragDropEvent::ItemsRemoved { source, target, item_keys: keys } = event {
                 callback(owner, *source, *target, keys, cx);
             }
         })
@@ -240,7 +240,9 @@ impl<T: 'static> PagingTableBuilder<T> {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::ItemsAdded { source, target, keys, before } = event {
+            if let crate::infra::drag_drop::DragDropEvent::ItemsAdded { source, target, item_keys: keys, before } =
+                event
+            {
                 callback(owner, *source, *target, keys, before, cx);
             }
         })
@@ -259,7 +261,7 @@ impl<T: 'static> PagingTableBuilder<T> {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::ItemsReordered { target, keys, before } = event {
+            if let crate::infra::drag_drop::DragDropEvent::ItemsReordered { target, item_keys: keys, before } = event {
                 callback(owner, *target, keys, before, cx);
             }
         })
@@ -280,7 +282,14 @@ impl<T: 'static> PagingTableBuilder<T> {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::Dropped { source, target, keys, before, changed } = event {
+            if let crate::infra::drag_drop::DragDropEvent::Dropped {
+                source,
+                target,
+                item_keys: keys,
+                before,
+                changed,
+            } = event
+            {
                 callback(owner, *source, *target, keys, before, *changed, cx);
             }
         })
@@ -301,7 +310,13 @@ impl<T: 'static> PagingTableBuilder<T> {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::DropRejected { source, target, keys, before, error } = event
+            if let crate::infra::drag_drop::DragDropEvent::DropRejected {
+                source,
+                target,
+                item_keys: keys,
+                before,
+                error,
+            } = event
             {
                 callback(owner, *source, *target, keys, before, error, cx);
             }
@@ -321,7 +336,7 @@ impl<T: 'static> PagingTableBuilder<T> {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let crate::infra::drag_drop::DragDropEvent::DragEnded { source, keys, reason } = event {
+            if let crate::infra::drag_drop::DragDropEvent::DragEnded { source, item_keys: keys, reason } = event {
                 callback(owner, *source, keys, *reason, cx);
             }
         })
@@ -366,14 +381,14 @@ impl<T: 'static> PagingTableBuilder<T> {
         })
     }
 
-    /// Handle `TableEvent::ActiveIndexChanged` through the existing event stream.
-    pub fn on_active_index_changed<M: 'static>(
+    /// Handle `TableEvent::ActiveItemChanged` through the existing event stream.
+    pub fn on_active_item_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &Option<usize>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::table::TableEvent::ActiveIndexChanged { active_index } = event {
+            if let crate::controls::table::TableEvent::ActiveItemChanged { index: active_index } = event {
                 callback(owner, active_index, cx);
             }
         })
@@ -431,14 +446,14 @@ impl<T: 'static> PagingTableBuilder<T> {
         })
     }
 
-    /// Handle `TableEvent::RowHoverChanged` through the existing event stream.
-    pub fn on_row_hover_changed<M: 'static>(
+    /// Handle `TableEvent::ItemHoverChanged` through the existing event stream.
+    pub fn on_item_hover_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, usize, bool, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::table::TableEvent::RowHoverChanged { index, hovered } = event {
+            if let crate::controls::table::TableEvent::ItemHoverChanged { index, hovered } = event {
                 callback(owner, *index, *hovered, cx);
             }
         })

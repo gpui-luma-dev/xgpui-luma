@@ -72,14 +72,14 @@ impl TextAreaBuilder {
         self
     }
 
-    /// Handle `TextAreaEvent::Change` through the existing event stream.
+    /// Handle `TextAreaEvent::ValueChanged` through the existing event stream.
     pub fn on_value_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &String, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::textarea::TextAreaEvent::Change { value } = event {
+            if let crate::controls::textarea::TextAreaEvent::ValueChanged { value } = event {
                 callback(owner, value, cx);
             }
         })

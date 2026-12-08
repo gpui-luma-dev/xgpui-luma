@@ -10,14 +10,14 @@ pub trait TextAreaEventExt: Sized {
         callback: impl Fn(&mut M, &crate::controls::textarea::TextAreaEvent, &mut gpui::Context<M>) + 'static,
     ) -> Self;
 
-    /// Handle `TextAreaEvent::Change` through the existing event stream.
+    /// Handle `TextAreaEvent::ValueChanged` through the existing event stream.
     fn on_value_changed<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &String, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::textarea::TextAreaEvent::Change { value } = event {
+            if let crate::controls::textarea::TextAreaEvent::ValueChanged { value } = event {
                 callback(owner, value, cx);
             }
         })

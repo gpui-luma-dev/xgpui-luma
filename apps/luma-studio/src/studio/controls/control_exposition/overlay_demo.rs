@@ -10,8 +10,8 @@ use xgpui_luma_look_shadcn::ShadcnLook;
 
 pub(super) fn overlay_status_for(event: &OverlayWindowEvent, label: &str) -> String {
     match event {
-        OverlayWindowEvent::Opened => format!("Opened {label}."),
-        OverlayWindowEvent::Dismissed => format!("Dismissed {label}."),
+        OverlayWindowEvent::OpenChanged { open: true } => format!("Opened {label}."),
+        OverlayWindowEvent::OpenChanged { open: false } => format!("Dismissed {label}."),
         _ => format!("Updated {label}."),
     }
 }

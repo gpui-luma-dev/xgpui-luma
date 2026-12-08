@@ -161,7 +161,7 @@ impl SurfaceControl for TextAreaSurface {
                 return;
             }
             let state = match event {
-                TextAreaEvent::Change { .. } => Some(("invalid", area.read(cx).state().invalid)),
+                TextAreaEvent::ValueChanged { .. } => Some(("invalid", area.read(cx).state().invalid)),
                 TextAreaEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 TextAreaEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
                 _ => None,

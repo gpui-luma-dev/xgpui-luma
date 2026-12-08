@@ -48,7 +48,7 @@ fn spring_state_interrupts_completes_and_obeys_animation_disable() {
 
 fn activate(control: &Switch, cx: &mut App) {
     let button = control.read(cx).button.clone();
-    button.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+    button.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn callbacks_are_additive_and_coexist_with_subscribers() {
         cx.new(|cx| {
             let control = new("choice")
                 .on_event(cx, |owner: &mut Owner, event, _| {
-                    if matches!(event, SwitchEvent::Change { .. }) {
+                    if matches!(event, SwitchEvent::ValueChanged { .. }) {
                         owner.log.push("all".into());
                     }
                 })
@@ -67,7 +67,7 @@ fn callbacks_are_additive_and_coexist_with_subscribers() {
                 .with_data(false)
                 .spawn(cx);
             let observer = cx.subscribe(&control, |owner: &mut Owner, _, event: &SwitchEvent, _| {
-                if matches!(event, SwitchEvent::Change { .. }) {
+                if matches!(event, SwitchEvent::ValueChanged { .. }) {
                     owner.log.push("observer".into());
                 }
             });

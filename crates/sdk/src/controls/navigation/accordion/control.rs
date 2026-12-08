@@ -28,7 +28,7 @@ pub enum AccordionEvent {
     FocusChanged {
         focused: bool,
     },
-    ItemFocused {
+    ActiveItemChanged {
         item_id: SharedString,
     },
     ItemHoverChanged {
@@ -482,7 +482,7 @@ impl AccordionControl {
 
         self.focused_item_index = focused_item_index;
         if let Some(index) = focused_item_index {
-            cx.emit(AccordionEvent::ItemFocused { item_id: self.model.items[index].id.clone() });
+            cx.emit(AccordionEvent::ActiveItemChanged { item_id: self.model.items[index].id.clone() });
         }
     }
 }

@@ -13,9 +13,9 @@ use crate::theme::observe_theme_revision;
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum DockSplitterEvent {
-    ResizeStart,
-    Resize { total_delta: f32 },
-    ResizeEnd,
+    ResizeStarted,
+    Resized { total_delta: f32 },
+    ResizeEnded,
     FocusChanged { focused: bool },
     HoverChanged { hovered: bool },
     EnabledChanged { enabled: bool },
@@ -77,7 +77,7 @@ impl DockSplitter {
             }
             self.hovered = false;
             if self.dragging {
-                cx.emit(DockSplitterEvent::ResizeEnd);
+                cx.emit(DockSplitterEvent::ResizeEnded);
             }
             self.dragging = false;
             self.emit_focus_changed(false, cx);
@@ -160,7 +160,7 @@ impl DockSplitter {
         self.focus_handle.focus(window, cx);
         self.dragging = true;
         self.drag_start_axis_px = self.axis_position(event.position);
-        cx.emit(DockSplitterEvent::ResizeStart);
+        cx.emit(DockSplitterEvent::ResizeStarted);
         cx.notify();
     }
 
@@ -187,7 +187,7 @@ impl DockSplitter {
         if let Some(on_resize) = &self.model.on_resize {
             on_resize(&total_delta, window, cx);
         }
-        cx.emit(DockSplitterEvent::Resize { total_delta });
+        cx.emit(DockSplitterEvent::Resized { total_delta });
     }
 
     fn handle_key_down(&mut self, event: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -208,12 +208,12 @@ impl DockSplitter {
         };
 
         self.focus_handle.focus(window, cx);
-        cx.emit(DockSplitterEvent::ResizeStart);
+        cx.emit(DockSplitterEvent::ResizeStarted);
         if let Some(on_resize) = &self.model.on_resize {
             on_resize(&total_delta, window, cx);
         }
-        cx.emit(DockSplitterEvent::Resize { total_delta });
-        cx.emit(DockSplitterEvent::ResizeEnd);
+        cx.emit(DockSplitterEvent::Resized { total_delta });
+        cx.emit(DockSplitterEvent::ResizeEnded);
         window.prevent_default();
         cx.stop_propagation();
         cx.notify();
@@ -225,7 +225,7 @@ impl DockSplitter {
         }
 
         self.dragging = false;
-        cx.emit(DockSplitterEvent::ResizeEnd);
+        cx.emit(DockSplitterEvent::ResizeEnded);
         cx.notify();
     }
 }

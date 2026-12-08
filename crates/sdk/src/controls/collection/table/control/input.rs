@@ -101,7 +101,7 @@ where
         }
         for change in changes {
             if let ItemChange::Hovered { key, hovered } = change {
-                cx.emit(TableEvent::RowHoverChanged { index: key, hovered });
+                cx.emit(TableEvent::ItemHoverChanged { index: key, hovered });
             }
         }
         cx.notify();

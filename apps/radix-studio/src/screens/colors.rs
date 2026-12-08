@@ -39,7 +39,7 @@ impl State {
                 );
                 let source_look = Arc::clone(look);
                 let panel = panel.downgrade();
-                button.clone().on_click(cx, move |_, cx| {
+                button.clone().on_activate(cx, move |_, cx| {
                     let Some(panel) = panel.upgrade() else {
                         return;
                     };
@@ -72,7 +72,7 @@ impl State {
                 );
                 let source_look = Arc::clone(look);
                 let panel = panel.downgrade();
-                button.clone().on_click(cx, move |_, cx| {
+                button.clone().on_activate(cx, move |_, cx| {
                     let Some(panel) = panel.upgrade() else {
                         return;
                     };

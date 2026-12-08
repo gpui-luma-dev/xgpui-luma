@@ -63,7 +63,7 @@ impl ColorFieldState {
     pub(super) fn finish_keyboard_adjustment(&mut self, cx: &mut Context<Self>) {
         self.held_arrows = 0;
         if std::mem::take(&mut self.keyboard_changed) {
-            cx.emit(ColorFieldEvent::Release(self.hsv));
+            cx.emit(ColorFieldEvent::Commit(self.hsv));
         }
     }
 
@@ -113,7 +113,7 @@ impl ColorFieldState {
         if next != self.hsv {
             self.hsv = next;
             self.keyboard_changed = true;
-            cx.emit(ColorFieldEvent::Change(self.hsv));
+            cx.emit(ColorFieldEvent::ValueChanged(self.hsv));
             cx.notify();
         }
     }

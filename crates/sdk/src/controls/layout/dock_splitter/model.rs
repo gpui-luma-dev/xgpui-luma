@@ -53,40 +53,40 @@ impl DockSplitterBuilder {
         self
     }
 
-    /// Handle `DockSplitterEvent::ResizeStart` through the existing event stream.
-    pub fn on_resize_start<M: 'static>(
+    /// Handle `DockSplitterEvent::ResizeStarted` through the existing event stream.
+    pub fn on_resize_started<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::dock_splitter::DockSplitterEvent::ResizeStart = event {
+            if let crate::controls::dock_splitter::DockSplitterEvent::ResizeStarted = event {
                 callback(owner, cx);
             }
         })
     }
 
-    /// Handle `DockSplitterEvent::Resize` through the existing event stream.
-    pub fn on_resize_delta<M: 'static>(
+    /// Handle `DockSplitterEvent::Resized` through the existing event stream.
+    pub fn on_resized<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, f32, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::dock_splitter::DockSplitterEvent::Resize { total_delta } = event {
+            if let crate::controls::dock_splitter::DockSplitterEvent::Resized { total_delta } = event {
                 callback(owner, *total_delta, cx);
             }
         })
     }
 
-    /// Handle `DockSplitterEvent::ResizeEnd` through the existing event stream.
-    pub fn on_resize_end<M: 'static>(
+    /// Handle `DockSplitterEvent::ResizeEnded` through the existing event stream.
+    pub fn on_resize_ended<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::dock_splitter::DockSplitterEvent::ResizeEnd = event {
+            if let crate::controls::dock_splitter::DockSplitterEvent::ResizeEnded = event {
                 callback(owner, cx);
             }
         })

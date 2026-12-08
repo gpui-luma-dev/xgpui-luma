@@ -62,14 +62,14 @@ impl TextFieldBuilder {
         self
     }
 
-    /// Handle `TextFieldEvent::Change` through the existing event stream.
+    /// Handle `TextFieldEvent::ValueChanged` through the existing event stream.
     pub fn on_value_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &String, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::textfield::TextFieldEvent::Change { value } = event {
+            if let crate::controls::textfield::TextFieldEvent::ValueChanged { value } = event {
                 callback(owner, value, cx);
             }
         })

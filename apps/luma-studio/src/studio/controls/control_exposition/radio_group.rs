@@ -191,7 +191,7 @@ fn wire_group<T: RadioGroupItemLike + 'static>(
     event_stream: Entity<ControlEventStream>,
 ) {
     group.clone().on_event(cx, move |_this, event: &RadioGroupEvent, cx| {
-        if let RadioGroupEvent::Change { value } = event {
+        if let RadioGroupEvent::SelectionChanged { item_id: value } = event {
             let choice = value.as_ref().map_or_else(|| "None".to_string(), ToString::to_string);
             pane.update(cx, |pane, cx| {
                 match target {
@@ -569,9 +569,9 @@ where
 
 fn format_radio_group_event(source: &str, event: &RadioGroupEvent) -> Option<String> {
     match event {
-        RadioGroupEvent::Change { value } => {
+        RadioGroupEvent::SelectionChanged { item_id: value } => {
             let value = value.as_ref().map_or_else(|| "None".to_string(), |value| format!("\"{value}\""));
-            Some(format!("RadioGroupEvent::Change - {source} (value: {value})"))
+            Some(format!("RadioGroupEvent::SelectionChanged - {source} (value: {value})"))
         }
         RadioGroupEvent::FocusChanged { focused } => {
             Some(format!("RadioGroupEvent::FocusChanged - {source} (focused: {focused})"))

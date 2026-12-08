@@ -42,8 +42,8 @@ pub enum TableEvent {
     SelectedKeysChanged {
         selected_keys: Vec<SharedString>,
     },
-    ActiveIndexChanged {
-        active_index: Option<usize>,
+    ActiveItemChanged {
+        index: Option<usize>,
     },
     PageChanged {
         page: usize,
@@ -57,7 +57,7 @@ pub enum TableEvent {
     FocusChanged {
         focused: bool,
     },
-    RowHoverChanged {
+    ItemHoverChanged {
         index: usize,
         hovered: bool,
     },

@@ -30,7 +30,7 @@ struct ScrollbarExpositionLeftPane {
 
 impl ScrollbarExpositionLeftPane {
     fn handle_scrollbar_event(&mut self, axis: &str, event: &ScrollbarEvent, cx: &mut Context<Self>) {
-        if let ScrollbarEvent::Change { value } = event {
+        if let ScrollbarEvent::ValueChanged { value } = event {
             match axis {
                 "horizontal" => self.horizontal_value = *value,
                 _ => self.vertical_value = *value,
@@ -169,9 +169,13 @@ impl Render for ScrollbarControlExposition {
 
 fn format_scrollbar_event(axis: &str, event: &ScrollbarEvent) -> Option<String> {
     match event {
-        ScrollbarEvent::Change { value } => Some(format!("ScrollbarEvent::Change {{ value: {value:.0} }} ({axis})")),
-        ScrollbarEvent::DragStart => Some(format!("ScrollbarEvent::DragStart ({axis})")),
-        ScrollbarEvent::DragEnd { value } => Some(format!("ScrollbarEvent::DragEnd {{ value: {value:.0} }} ({axis})")),
+        ScrollbarEvent::ValueChanged { value } => {
+            Some(format!("ScrollbarEvent::ValueChanged {{ value: {value:.0} }} ({axis})"))
+        }
+        ScrollbarEvent::DragStarted => Some(format!("ScrollbarEvent::DragStarted ({axis})")),
+        ScrollbarEvent::DragEnded { value } => {
+            Some(format!("ScrollbarEvent::DragEnded {{ value: {value:.0} }} ({axis})"))
+        }
         ScrollbarEvent::FocusChanged { focused } => {
             Some(format!("ScrollbarEvent::FocusChanged {{ focused: {focused} }} ({axis})"))
         }

@@ -173,7 +173,7 @@ mod tests {
         cx.simulate_click(at, gpui::Modifiers::none());
         cx.run_until_parked();
         let text = cx.update(|_, cx| side.read(cx).events_text(cx));
-        assert!(text.contains("Click"), "the click is logged: {text}");
+        assert!(text.contains("Activate"), "the activation is logged: {text}");
         // The live states went from none to :focused without the row changing height.
         assert_eq!(ControlSide::live_row_height(cx), idle, "the events below don't shift");
 
@@ -218,7 +218,7 @@ mod tests {
         cx.simulate_click(at, gpui::Modifiers::none());
         cx.run_until_parked();
         let text = cx.update(|_, cx| side.read(cx).events_text(cx));
-        assert!(text.contains("Click"), "the click is logged: {text}");
+        assert!(text.contains("Activate"), "the activation is logged: {text}");
 
         // Design pins the picked state; the matrix draws icon buttons.
         side.update(cx, |side, cx| side.choose_work_mode(WorkMode::Design, cx));

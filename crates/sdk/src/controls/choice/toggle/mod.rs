@@ -40,7 +40,7 @@ impl Default for ToggleData {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum ToggleEvent {
-    Change { selected: bool },
+    ValueChanged { selected: bool },
     FocusChanged { focused: bool },
     EnabledChanged { enabled: bool },
     HoverChanged { hovered: bool },
@@ -188,12 +188,12 @@ impl ToggleControl {
 
     fn handle_button_event(&mut self, _: Entity<Button<ToggleData>>, event: &ButtonEvent, cx: &mut Context<Self>) {
         match event {
-            ButtonEvent::Click => {
+            ButtonEvent::Activate => {
                 let selected = !self.selected;
                 self.selected = selected;
                 self.retarget();
                 self.push_button_data(cx);
-                cx.emit(ToggleEvent::Change { selected });
+                cx.emit(ToggleEvent::ValueChanged { selected });
                 cx.notify();
             }
             ButtonEvent::FocusChanged { focused } => cx.emit(ToggleEvent::FocusChanged { focused: *focused }),

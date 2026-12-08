@@ -126,7 +126,7 @@ impl MeshPane {
             .look(look.as_ref())
             .outline()
             .label("Reset point")
-            .on_click(cx, |this: &mut Self, cx| {
+            .on_activate(cx, |this: &mut Self, cx| {
                 this.editor.reset_selected();
                 this.sync(cx);
                 cx.notify();
@@ -161,7 +161,7 @@ impl MeshPane {
                 let domain = builder.domain_renderer();
                 let slider = builder.spawn(cx);
                 slider.clone().on_event(cx, move |this: &mut Self, event: &SliderEvent, cx| {
-                    if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+                    if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                         this.editor.set(control, *value / 255.);
                         this.sync_channels(cx);
                         cx.notify();

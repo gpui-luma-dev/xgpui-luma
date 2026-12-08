@@ -307,7 +307,7 @@ mod callback_tests {
         app.read(|cx| assert!(*control.read(cx).data()));
         app.update(|cx| {
             control.update(cx, |_, cx| {
-                cx.emit(ToggleEvent::Change { selected: true });
+                cx.emit(ToggleEvent::ValueChanged { selected: true });
                 cx.emit(ToggleEvent::FocusChanged { focused: true });
                 cx.emit(ToggleEvent::HoverChanged { hovered: true });
                 cx.emit(ToggleEvent::EnabledChanged { enabled: true });

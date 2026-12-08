@@ -10,14 +10,14 @@ pub trait RadioButtonEventExt: Sized {
         callback: impl Fn(&mut M, &crate::controls::radio_button::RadioButtonEvent, &mut gpui::Context<M>) + 'static,
     ) -> Self;
 
-    /// Handle `RadioButtonEvent::Change` through the existing event stream.
+    /// Handle `RadioButtonEvent::ValueChanged` through the existing event stream.
     fn on_value_changed<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::radio_button::RadioButtonEvent::Change { selected } = event {
+            if let crate::controls::radio_button::RadioButtonEvent::ValueChanged { selected } = event {
                 callback(owner, *selected, cx);
             }
         })

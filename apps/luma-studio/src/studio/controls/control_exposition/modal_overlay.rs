@@ -117,7 +117,7 @@ impl ModalOverlayControlExposition {
             overlay: overlay.clone(),
         });
 
-        trigger.clone().on_click(cx, {
+        trigger.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -129,7 +129,7 @@ impl ModalOverlayControlExposition {
                 });
             }
         });
-        cancel.clone().on_click(cx, {
+        cancel.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -141,7 +141,7 @@ impl ModalOverlayControlExposition {
                 });
             }
         });
-        confirm.clone().on_click(cx, {
+        confirm.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {

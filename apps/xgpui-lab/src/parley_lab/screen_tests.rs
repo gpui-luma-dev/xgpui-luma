@@ -69,7 +69,7 @@ fn numeric_edits_rebuild_masks_and_reset_the_retained_controls() {
     let field = cx.update(|_, cx| page.read(cx).numbers[0].field.clone());
     field.update(cx, |f, cx| {
         f.set_value("36", cx);
-        cx.emit(TextFieldEvent::Change { value: "36".into() });
+        cx.emit(TextFieldEvent::ValueChanged { value: "36".into() });
     });
     cx.run_until_parked();
     cx.update(|_, cx| {
@@ -79,7 +79,7 @@ fn numeric_edits_rebuild_masks_and_reset_the_retained_controls() {
         assert!(p.rows.as_ref().unwrap().is_ok());
     });
     let reset = cx.update(|_, cx| page.read(cx).buttons[1].clone());
-    reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+    reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.run_until_parked();
     cx.update(|_, cx| {
         assert_eq!(page.read(cx).font_size, 28.);

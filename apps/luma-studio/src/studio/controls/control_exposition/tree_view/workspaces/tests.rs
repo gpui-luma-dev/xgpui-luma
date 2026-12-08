@@ -54,13 +54,13 @@ fn phases(events: &[TreeViewDragEvent]) -> Vec<&'static str> {
     events
         .iter()
         .map(|event| match event {
-            TreeViewDragEvent::Started { .. } => "start",
+            TreeViewDragEvent::DragStarted { .. } => "start",
             TreeViewDragEvent::ItemsRemoved { .. } => "remove",
             TreeViewDragEvent::ItemsAdded { .. } => "add",
             TreeViewDragEvent::ItemsReordered { .. } => "reorder",
             TreeViewDragEvent::Dropped { .. } => "drop",
-            TreeViewDragEvent::Rejected { .. } => "reject",
-            TreeViewDragEvent::Ended { .. } => "end",
+            TreeViewDragEvent::DropRejected { .. } => "reject",
+            TreeViewDragEvent::DragEnded { .. } => "end",
         })
         .collect()
 }
@@ -69,7 +69,7 @@ fn ended(events: &[TreeViewDragEvent]) -> Vec<TreeDragEndReason> {
     events
         .iter()
         .filter_map(|e| match e {
-            TreeViewDragEvent::Ended { reason, .. } => Some(*reason),
+            TreeViewDragEvent::DragEnded { reason, .. } => Some(*reason),
             _ => None,
         })
         .collect()
@@ -99,7 +99,7 @@ fn tree_view_workspace_drag_transfers_hidden_selection_and_expansion_once() {
     assert_eq!(ended(&events.borrow()), [TreeDragEndReason::MovedAcrossTrees]);
     assert_eq!(phases(&events.borrow()), ["start", "remove", "add", "drop", "end"]);
     assert!(events.borrow().iter().any(|event| matches!(event,
-        TreeViewDragEvent::ItemsAdded { node_ids, location, .. }
+        TreeViewDragEvent::ItemsAdded { item_ids: node_ids, location, .. }
             if node_ids == &["docs"] && location.position == TreeDropPosition::Into
                 && location.parent_id.as_deref() == Some("archive")
     )));
@@ -125,7 +125,7 @@ fn tree_view_workspace_before_after_into_and_root_append_follow_hierarchy() {
         assert_eq!(ended(&events.borrow()), [TreeDragEndReason::MovedWithinTree]);
         assert_eq!(phases(&events.borrow()), ["start", "reorder", "drop", "end"]);
         assert!(events.borrow().iter().any(|event| matches!(event,
-            TreeViewDragEvent::ItemsReordered { node_ids, location, .. }
+            TreeViewDragEvent::ItemsReordered { item_ids: node_ids, location, .. }
                 if node_ids == &["draft"] && location.parent_id.as_deref() == parent
                     && location.anchor_id.as_deref() == Some(anchor)
                     && location.position == if fraction < 0.25 { TreeDropPosition::Before } else if fraction > 0.75 { TreeDropPosition::After } else { TreeDropPosition::Into }
@@ -171,7 +171,7 @@ fn tree_view_workspace_embedded_sdk_action_does_not_select_expand_or_drag() {
         for action in &view.read(app).actions.clone() {
             let clicks = clicks.clone();
             app.subscribe(action, move |_, event, _| {
-                if matches!(event, ButtonEvent::Click) {
+                if matches!(event, ButtonEvent::Activate) {
                     clicks.set(clicks.get() + 1);
                 }
             })
@@ -268,7 +268,7 @@ fn tree_view_workspace_filter_and_sort_controls_preserve_hidden_selection_and_so
         cx.update(|_, app| {
             view.read(app).search.clone().update(app, |field, cx| {
                 field.set_value(value.to_owned(), cx);
-                cx.emit(TextFieldEvent::Change { value: value.to_owned() });
+                cx.emit(TextFieldEvent::ValueChanged { value: value.to_owned() });
             });
         });
         cx.run_until_parked();
@@ -286,7 +286,7 @@ fn tree_view_workspace_filter_and_sort_controls_preserve_hidden_selection_and_so
     cx.update(|_, app| {
         assert!(!trees[0].read(app).is_expanded(&"project".into()));
         view.read(app).sort.clone().update(app, |_, cx| {
-            cx.emit(SelectorEvent::Change { item_id: "ascending".into(), label: "Name A–Z".into() });
+            cx.emit(SelectorEvent::SelectionChanged { item_id: "ascending".into(), label: "Name A–Z".into() });
         });
     });
     cx.run_until_parked();
@@ -295,7 +295,7 @@ fn tree_view_workspace_filter_and_sort_controls_preserve_hidden_selection_and_so
         assert_eq!(trees[0].read(app).items()[0].id.as_ref(), "project");
         assert!(trees[0].read(app).selected_ids().contains("readme"));
         view.read(app).sort.clone().update(app, |_, cx| {
-            cx.emit(SelectorEvent::Change { item_id: "source".into(), label: "Source order".into() });
+            cx.emit(SelectorEvent::SelectionChanged { item_id: "source".into(), label: "Source order".into() });
         });
     });
     cx.run_until_parked();
@@ -381,7 +381,7 @@ fn tree_view_workspace_extended_keys_do_not_intercept_embedded_button() {
     cx.update(|_, app| {
         let activations = activations.clone();
         app.subscribe(&tree, move |_, event, _| {
-            if matches!(event, TreeViewEvent::NodeActivated { .. }) {
+            if matches!(event, TreeViewEvent::Activate { .. }) {
                 activations.set(activations.get() + 1);
             }
         })
@@ -408,7 +408,7 @@ fn started_roots(events: &[TreeViewDragEvent]) -> Vec<Vec<SharedString>> {
     events
         .iter()
         .filter_map(|event| match event {
-            TreeViewDragEvent::Started { node_ids, .. } => Some(node_ids.clone()),
+            TreeViewDragEvent::DragStarted { item_ids: node_ids, .. } => Some(node_ids.clone()),
             _ => None,
         })
         .collect()

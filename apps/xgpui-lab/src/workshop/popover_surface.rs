@@ -198,13 +198,13 @@ mod tests {
         cx.run_until_parked();
         let open_stage = cx.debug_bounds("workshop-sdk-popover").expect("the stage");
 
-        option.update(cx, |_, cx| cx.emit(CheckboxEvent::Change { checked: false }));
+        option.update(cx, |_, cx| cx.emit(CheckboxEvent::ValueChanged { checked: false }));
         cx.run_until_parked();
         assert!(cx.debug_bounds("popover-panel").is_none(), "closed");
         let closed_stage = cx.debug_bounds("workshop-sdk-popover").expect("the stage");
         assert_eq!(closed_stage.size, open_stage.size, "the stage keeps its size while the panel is closed");
 
-        option.update(cx, |_, cx| cx.emit(CheckboxEvent::Change { checked: true }));
+        option.update(cx, |_, cx| cx.emit(CheckboxEvent::ValueChanged { checked: true }));
         cx.run_until_parked();
         assert!(cx.debug_bounds("popover-panel").is_some(), "open again");
     }

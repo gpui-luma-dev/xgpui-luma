@@ -20,7 +20,7 @@ use self::layout::TextAreaLayoutCache;
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum TextAreaEvent {
-    Change {
+    ValueChanged {
         value: String,
     },
     FocusChanged {
@@ -142,7 +142,7 @@ impl TextArea {
             .orientation(ScrollbarOrientation::Vertical)
             .spawn(cx);
         let subscriptions = vec![cx.subscribe(&scrollbar, |this, _, event: &ScrollbarEvent, cx| {
-            if let ScrollbarEvent::Change { value } = event {
+            if let ScrollbarEvent::ValueChanged { value } = event {
                 this.vertical_scroll = px(*value);
                 this.clamp_vertical_scroll_to_cache();
                 cx.notify();
@@ -407,7 +407,7 @@ impl TextArea {
 
     fn emit_change(&mut self, cx: &mut Context<Self>) {
         self.change_count += 1;
-        cx.emit(TextAreaEvent::Change { value: self.model.value.to_string() });
+        cx.emit(TextAreaEvent::ValueChanged { value: self.model.value.to_string() });
     }
 }
 

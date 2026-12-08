@@ -86,7 +86,7 @@ impl CustomButtonControlExposition {
                 cx,
                 look.clone(),
                 "controls-custom-button-event-log",
-                "Click customized buttons; ButtonEvent::Click appears below.",
+                "Click customized buttons; ButtonEvent::Activate appears below.",
             )
         });
 
@@ -111,7 +111,7 @@ impl CustomButtonControlExposition {
                 };
 
                 append_button_event(&event_stream, event, cx);
-                if !event.is_click() {
+                if !event.is_activate() {
                     return;
                 }
                 this.modified_clicks += 1;
@@ -127,7 +127,7 @@ impl CustomButtonControlExposition {
                 };
 
                 append_button_event(&event_stream, event, cx);
-                if !event.is_click() {
+                if !event.is_activate() {
                     return;
                 }
                 this.custom_clicks += 1;
@@ -160,7 +160,7 @@ impl CustomButtonControlExposition {
                 };
 
                 append_button_event(&event_stream, event, cx);
-                if !event.is_click() {
+                if !event.is_activate() {
                     return;
                 }
                 this.reactive_button.update(cx, |button, cx| {
@@ -261,8 +261,8 @@ fn append_button_event(
     event: &ButtonEvent,
     cx: &mut Context<CustomButtonControlExposition>,
 ) {
-    if let ButtonEvent::Click = event {
-        event_stream.update(cx, |stream, cx| stream.append_line("ButtonEvent::Click", cx));
+    if let ButtonEvent::Activate = event {
+        event_stream.update(cx, |stream, cx| stream.append_line("ButtonEvent::Activate", cx));
     } else if let ButtonEvent::HoverChanged { hovered } = event {
         event_stream.update(cx, |stream, cx| {
             stream.append_line(&format!("ButtonEvent::HoverChanged {{ hovered: {hovered} }}"), cx);
@@ -304,8 +304,8 @@ mod tests {
             let sample = sample.read(cx);
             (sample.modified_button.clone(), sample.custom_button.clone(), sample.reactive_button.clone())
         });
-        modified.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
-        custom.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        modified.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
+        custom.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.update(|window, cx| reactive.read(cx).focus_handle(cx).focus(window, cx));
         cx.run_until_parked();
         cx.simulate_keystrokes("enter");

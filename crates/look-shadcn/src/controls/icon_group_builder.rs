@@ -51,21 +51,21 @@ where
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::control_group::ControlGroupEvent::Activate { activated_id } = event {
+            if let xgpui_luma::controls::control_group::ControlGroupEvent::Activate { item_id: activated_id } = event {
                 callback(owner, activated_id, cx);
             }
         })
     }
 
-    /// Handle `ControlGroupEvent::Change` through the existing event stream.
-    pub fn on_value_changed<M: 'static>(
+    /// Handle `ControlGroupEvent::SelectionChanged` through the existing event stream.
+    pub fn on_selection_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, bool, &Vec<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::control_group::ControlGroupEvent::Change {
-                changed_id,
+            if let xgpui_luma::controls::control_group::ControlGroupEvent::SelectionChanged {
+                item_id: changed_id,
                 selected,
                 selected_ids,
             } = event
@@ -102,14 +102,14 @@ where
         })
     }
 
-    /// Handle `ControlGroupEvent::ItemFocused` through the existing event stream.
-    pub fn on_item_focused<M: 'static>(
+    /// Handle `ControlGroupEvent::ActiveItemChanged` through the existing event stream.
+    pub fn on_active_item_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::control_group::ControlGroupEvent::ItemFocused { item_id } = event {
+            if let xgpui_luma::controls::control_group::ControlGroupEvent::ActiveItemChanged { item_id } = event {
                 callback(owner, item_id, cx);
             }
         })

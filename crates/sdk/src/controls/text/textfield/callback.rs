@@ -10,14 +10,14 @@ pub trait TextFieldEventExt: Sized {
         callback: impl Fn(&mut M, &crate::controls::textfield::TextFieldEvent, &mut gpui::Context<M>) + 'static,
     ) -> Self;
 
-    /// Handle `TextFieldEvent::Change` through the existing event stream.
+    /// Handle `TextFieldEvent::ValueChanged` through the existing event stream.
     fn on_value_changed<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &String, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::textfield::TextFieldEvent::Change { value } = event {
+            if let crate::controls::textfield::TextFieldEvent::ValueChanged { value } = event {
                 callback(owner, value, cx);
             }
         })

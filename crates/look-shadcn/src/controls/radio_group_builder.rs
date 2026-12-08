@@ -44,14 +44,14 @@ where
         self
     }
 
-    /// Handle `RadioGroupEvent::Change` through the existing event stream.
-    pub fn on_value_changed<M: 'static>(
+    /// Handle `RadioGroupEvent::SelectionChanged` through the existing event stream.
+    pub fn on_selection_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &Option<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::radio_group::RadioGroupEvent::Change { value } = event {
+            if let xgpui_luma::controls::radio_group::RadioGroupEvent::SelectionChanged { item_id: value } = event {
                 callback(owner, value, cx);
             }
         })
@@ -64,7 +64,7 @@ where
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::radio_group::RadioGroupEvent::Activate { value } = event {
+            if let xgpui_luma::controls::radio_group::RadioGroupEvent::Activate { item_id: value } = event {
                 callback(owner, value, cx);
             }
         })
@@ -83,14 +83,14 @@ where
         })
     }
 
-    /// Handle `RadioGroupEvent::ItemFocused` through the existing event stream.
-    pub fn on_item_focused<M: 'static>(
+    /// Handle `RadioGroupEvent::ActiveItemChanged` through the existing event stream.
+    pub fn on_active_item_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::radio_group::RadioGroupEvent::ItemFocused { item_id } = event {
+            if let xgpui_luma::controls::radio_group::RadioGroupEvent::ActiveItemChanged { item_id } = event {
                 callback(owner, item_id, cx);
             }
         })

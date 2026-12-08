@@ -36,7 +36,7 @@ impl CheckboxCallbacks {
         callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let CheckboxEvent::Change { checked } = event {
+            if let CheckboxEvent::ValueChanged { checked } = event {
                 callback(owner, *checked, cx);
             }
         })
@@ -121,7 +121,7 @@ pub trait CheckboxEventExt: Sized {
         callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let CheckboxEvent::Change { checked } = event {
+            if let CheckboxEvent::ValueChanged { checked } = event {
                 callback(owner, *checked, cx);
             }
         })

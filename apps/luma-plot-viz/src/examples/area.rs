@@ -49,7 +49,7 @@ impl AreaExample {
                 .template(look.button_template())
                 .label("Replay")
                 .spawn(cx)
-                .on_click(cx, |this, cx| {
+                .on_activate(cx, |this, cx| {
                     this.motion.snap_to(0.0);
                     this.motion.set_target(1.0);
                     cx.notify();

@@ -20,10 +20,10 @@ fn named_callbacks_filter_events_preserve_payloads_and_coexist_with_subscribers(
         cx.new(|cx| {
             let field = cx
                 .new(|_| ColorFieldState::saturation_value_rect("field", hsv(), 16.0))
-                .on_value_changed(cx, |owner: &mut Owner, hsv, _| owner.log.push(ColorFieldEvent::Change(hsv)))
-                .on_release(cx, |owner, hsv, _| owner.log.push(ColorFieldEvent::Release(hsv)))
-                .on_drag_start(cx, |owner, hsv, _| owner.log.push(ColorFieldEvent::DragStart { hsv }))
-                .on_drag_end(cx, |owner, hsv, _| owner.log.push(ColorFieldEvent::DragEnd { hsv }))
+                .on_value_changed(cx, |owner: &mut Owner, hsv, _| owner.log.push(ColorFieldEvent::ValueChanged(hsv)))
+                .on_commit(cx, |owner, hsv, _| owner.log.push(ColorFieldEvent::Commit(hsv)))
+                .on_drag_started(cx, |owner, hsv, _| owner.log.push(ColorFieldEvent::DragStarted { hsv }))
+                .on_drag_ended(cx, |owner, hsv, _| owner.log.push(ColorFieldEvent::DragEnded { hsv }))
                 .on_hover_changed(cx, |owner, hovered, _| owner.log.push(ColorFieldEvent::HoverChanged { hovered }))
                 .on_enabled_changed(cx, |owner, enabled, _| {
                     owner.log.push(ColorFieldEvent::EnabledChanged { enabled })
@@ -37,10 +37,10 @@ fn named_callbacks_filter_events_preserve_payloads_and_coexist_with_subscribers(
     });
     let field = app.read(|cx| owner.read(cx).field.clone());
     let events = [
-        ColorFieldEvent::DragStart { hsv: hsv() },
-        ColorFieldEvent::Change(Hsv { h: 100.0, ..hsv() }),
-        ColorFieldEvent::Release(Hsv { v: 0.4, ..hsv() }),
-        ColorFieldEvent::DragEnd { hsv: Hsv { s: 0.3, ..hsv() } },
+        ColorFieldEvent::DragStarted { hsv: hsv() },
+        ColorFieldEvent::ValueChanged(Hsv { h: 100.0, ..hsv() }),
+        ColorFieldEvent::Commit(Hsv { v: 0.4, ..hsv() }),
+        ColorFieldEvent::DragEnded { hsv: Hsv { s: 0.3, ..hsv() } },
         ColorFieldEvent::HoverChanged { hovered: true },
         ColorFieldEvent::EnabledChanged { enabled: false },
     ];
@@ -60,22 +60,22 @@ fn callbacks_append_and_can_update_the_field() {
                 .new(|_| ColorFieldState::saturation_value_rect("field", hsv(), 16.0))
                 .on_event(cx, |owner: &mut Owner, event, _| owner.log.push(event.clone()))
                 .on_value_changed(cx, |owner, value, cx| {
-                    owner.log.push(ColorFieldEvent::Release(value));
+                    owner.log.push(ColorFieldEvent::Commit(value));
                     owner.field.update(cx, |field, cx| field.set_enabled(false, cx));
                 })
-                .on_value_changed(cx, |owner, hsv, _| owner.log.push(ColorFieldEvent::DragEnd { hsv }));
+                .on_value_changed(cx, |owner, hsv, _| owner.log.push(ColorFieldEvent::DragEnded { hsv }));
             Owner { field, log: vec![], _observer: None }
         })
     });
     let field = app.read(|cx| owner.read(cx).field.clone());
-    app.update(|cx| field.update(cx, |_, cx| cx.emit(ColorFieldEvent::Change(hsv()))));
+    app.update(|cx| field.update(cx, |_, cx| cx.emit(ColorFieldEvent::ValueChanged(hsv()))));
     app.read(|cx| {
         assert_eq!(
             owner.read(cx).log,
             [
-                ColorFieldEvent::Change(hsv()),
-                ColorFieldEvent::Release(hsv()),
-                ColorFieldEvent::DragEnd { hsv: hsv() },
+                ColorFieldEvent::ValueChanged(hsv()),
+                ColorFieldEvent::Commit(hsv()),
+                ColorFieldEvent::DragEnded { hsv: hsv() },
                 ColorFieldEvent::EnabledChanged { enabled: false },
             ]
         );
@@ -107,7 +107,7 @@ fn callbacks_hold_owner_weakly_and_release_captures_with_field() {
     let weak_field = field.downgrade();
     app.update(|_| drop(owner));
     assert!(weak_owner.upgrade().is_none());
-    app.update(|cx| field.update(cx, |_, cx| cx.emit(ColorFieldEvent::Change(hsv()))));
+    app.update(|cx| field.update(cx, |_, cx| cx.emit(ColorFieldEvent::ValueChanged(hsv()))));
     assert_eq!(calls.get(), 0);
     assert_eq!(Rc::strong_count(&capture), 2);
     app.update(|_| drop(field));

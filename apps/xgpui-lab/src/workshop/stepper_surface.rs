@@ -43,7 +43,7 @@ impl StepperSurface {
             .soft()
             .size(xgpui_luma_look_radix::ButtonSize::One)
             .content(|_, _| div().child("Next"))
-            .on_click(cx, move |_: &mut ControlSide, cx| {
+            .on_activate(cx, move |_: &mut ControlSide, cx| {
                 target.update(cx, |stepper, cx| {
                     if stepper.current_step() + 1 < stepper.step_count() {
                         stepper.set_current_step(stepper.current_step() + 1, cx);
@@ -59,7 +59,7 @@ impl StepperSurface {
             .soft()
             .size(xgpui_luma_look_radix::ButtonSize::One)
             .content(|_, _| div().child("Reset"))
-            .on_click(cx, move |_: &mut ControlSide, cx| {
+            .on_activate(cx, move |_: &mut ControlSide, cx| {
                 target.update(cx, |stepper, cx| stepper.set_current_step(0, cx));
             })
             .spawn(cx);

@@ -41,7 +41,7 @@ where
                 self.scroll_active_into_view(index, scroll_direction, cx);
             }
         }
-        cx.emit(TableEvent::ActiveIndexChanged { active_index: next });
+        cx.emit(TableEvent::ActiveItemChanged { index: next });
         cx.notify();
         true
     }

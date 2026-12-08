@@ -42,7 +42,7 @@ impl Example {
                 owner.preview = value;
                 cx.notify();
             })
-            .on_release(cx, |owner, _, value, cx| {
+            .on_commit(cx, |owner, _, value, cx| {
                 owner.committed = value;
                 cx.notify();
             });
@@ -59,10 +59,10 @@ impl Render for Example {
 <table>
 <thead><tr><th scope="col">Event</th><th scope="col">Payload</th><th scope="col">Callback</th></tr></thead>
 <tbody>
-<tr><td><code>Change</code></td><td><code>thumb_id: ThumbId</code><br><code>value: f32</code></td><td><code>on_value_changed</code><br>Update the live preview.</td></tr>
-<tr><td><code>Release</code></td><td><code>thumb_id: ThumbId</code><br><code>value: f32</code></td><td><code>on_release</code><br>Commit the interaction value.</td></tr>
-<tr><td><code>DragStart</code></td><td><code>thumb_id: ThumbId</code></td><td><code>on_drag_start</code><br>Begin a pointer gesture.</td></tr>
-<tr><td><code>DragEnd</code></td><td><code>thumb_id: ThumbId</code><br><code>value: f32</code></td><td><code>on_drag_end</code><br>Finish a pointer gesture.</td></tr>
+<tr><td><code>ValueChanged</code></td><td><code>thumb_id: ThumbId</code><br><code>value: f32</code></td><td><code>on_value_changed</code><br>Update the live preview.</td></tr>
+<tr><td><code>Commit</code></td><td><code>thumb_id: ThumbId</code><br><code>value: f32</code></td><td><code>on_commit</code><br>Commit the interaction value.</td></tr>
+<tr><td><code>DragStarted</code></td><td><code>thumb_id: ThumbId</code></td><td><code>on_drag_started</code><br>Begin a pointer gesture.</td></tr>
+<tr><td><code>DragEnded</code></td><td><code>thumb_id: ThumbId</code><br><code>value: f32</code></td><td><code>on_drag_ended</code><br>Finish a pointer gesture.</td></tr>
 <tr><td><code>ThumbAdded</code></td><td><code>thumb_id: ThumbId</code><br><code>value: f32</code></td><td><code>on_thumb_added</code><br>Track an added gradient stop.</td></tr>
 <tr><td><code>ThumbRemoved</code></td><td><code>thumb_id: ThumbId</code></td><td><code>on_thumb_removed</code><br>Track a removed stop.</td></tr>
 <tr><td><code>ThumbSelected</code></td><td><code>thumb_id: ThumbId</code></td><td><code>on_thumb_selected</code><br>Update the selected thumb.</td></tr>

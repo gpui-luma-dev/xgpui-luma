@@ -193,7 +193,7 @@ impl ChromaticityLab {
                     .size(radix::ButtonSize::One)
                     .outline()
                     .label(*label)
-                    .on_click(cx, move |this: &mut Self, cx| {
+                    .on_activate(cx, move |this: &mut Self, cx| {
                         this.set_rgb(model::PATCHES[index].1, cx);
                     })
                     .spawn(cx)

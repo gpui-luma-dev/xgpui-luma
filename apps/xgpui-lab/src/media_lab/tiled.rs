@@ -63,7 +63,7 @@ impl TiledDemo {
                     .look(look.as_ref())
                     .outline()
                     .label(label)
-                    .on_click(cx, move |s: &mut Self, cx| {
+                    .on_activate(cx, move |s: &mut Self, cx| {
                         let scale = s.render_scale;
                         match index {
                             0 => {
@@ -399,11 +399,11 @@ mod tests {
             assert!(restored.size.width >= blurred_width);
             assert_eq!(restored.size.width, cx.debug_bounds("media-tiled-hero").unwrap().size.width);
             let one_to_one = cx.update(|_, cx| page.read(cx).buttons[1].clone());
-            one_to_one.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+            one_to_one.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
             cx.run_until_parked();
             cx.update(|_, cx| assert_eq!(page.read(cx).render_scale, 1.));
             let fit = cx.update(|_, cx| page.read(cx).buttons[0].clone());
-            fit.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+            fit.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
             cx.run_until_parked();
             cx.update(|_, cx| assert!(page.read(cx).render_scale < 1.));
         }

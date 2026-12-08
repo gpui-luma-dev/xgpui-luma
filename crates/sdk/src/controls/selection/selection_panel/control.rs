@@ -26,9 +26,9 @@ use crate::key_handling::{
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum SelectionPanelEvent {
-    HoverChanged { visible_index: Option<usize> },
-    ActivateRow { source_index: usize, visible_index: usize, item_id: SharedString },
-    ActiveIndexChanged { visible_index: Option<usize> },
+    HoveredItemChanged { visible_index: Option<usize> },
+    Activate { source_index: usize, visible_index: usize, item_id: SharedString },
+    ActiveItemChanged { visible_index: Option<usize> },
     FocusChanged { focused: bool },
     OpenChanged { open: bool },
 }
@@ -130,7 +130,7 @@ where
         popup_surface.set_snap_to_rows(true);
 
         let subscriptions = vec![cx.subscribe(&popup_surface.scrollbar(), |this, _, event: &ScrollbarEvent, cx| {
-            if let ScrollbarEvent::Change { value } = event {
+            if let ScrollbarEvent::ValueChanged { value } = event {
                 this.popup_surface.set_vertical_offset(*value, cx);
                 cx.notify();
             }
@@ -183,7 +183,7 @@ where
             if let Some(active_visible_index) = self.state.active_visible_index() {
                 self.popup_surface.ensure_item_visible(active_visible_index, cx);
             }
-            cx.emit(SelectionPanelEvent::ActiveIndexChanged { visible_index: self.state.active_visible_index() });
+            cx.emit(SelectionPanelEvent::ActiveItemChanged { visible_index: self.state.active_visible_index() });
             cx.notify();
         }
     }
@@ -323,12 +323,12 @@ where
 
         self.model.selected_source_index = Some(source_index);
         if self.state.set_active_visible_index(Some(visible_index)) {
-            cx.emit(SelectionPanelEvent::ActiveIndexChanged { visible_index: self.state.active_visible_index() });
+            cx.emit(SelectionPanelEvent::ActiveItemChanged { visible_index: self.state.active_visible_index() });
         }
 
         self.popup_surface.ensure_item_visible(visible_index, cx);
 
-        cx.emit(SelectionPanelEvent::ActivateRow { source_index, visible_index, item_id: item.id().clone() });
+        cx.emit(SelectionPanelEvent::Activate { source_index, visible_index, item_id: item.id().clone() });
         cx.notify();
     }
 
@@ -341,7 +341,7 @@ where
             if let Some(active_visible_index) = self.state.active_visible_index() {
                 self.popup_surface.ensure_item_visible(active_visible_index, cx);
             }
-            cx.emit(SelectionPanelEvent::ActiveIndexChanged { visible_index: self.state.active_visible_index() });
+            cx.emit(SelectionPanelEvent::ActiveItemChanged { visible_index: self.state.active_visible_index() });
             cx.notify();
         }
     }
@@ -361,7 +361,7 @@ where
             if let Some(active_visible_index) = self.state.active_visible_index() {
                 self.popup_surface.ensure_item_visible(active_visible_index, cx);
             }
-            cx.emit(SelectionPanelEvent::ActiveIndexChanged { visible_index: self.state.active_visible_index() });
+            cx.emit(SelectionPanelEvent::ActiveItemChanged { visible_index: self.state.active_visible_index() });
             cx.notify();
         }
     }
@@ -385,10 +385,10 @@ where
                 && self.state.set_active_visible_index(Some(visible_index))
             {
                 self.popup_surface.ensure_item_visible(visible_index, cx);
-                cx.emit(SelectionPanelEvent::ActiveIndexChanged { visible_index: self.state.active_visible_index() });
+                cx.emit(SelectionPanelEvent::ActiveItemChanged { visible_index: self.state.active_visible_index() });
             }
 
-            cx.emit(SelectionPanelEvent::HoverChanged { visible_index: self.state.hovered_visible_index() });
+            cx.emit(SelectionPanelEvent::HoveredItemChanged { visible_index: self.state.hovered_visible_index() });
             cx.notify();
         }
     }
@@ -406,7 +406,7 @@ where
 
         self.pressed_visible_index = Some(visible_index);
         if self.state.set_active_visible_index(Some(visible_index)) {
-            cx.emit(SelectionPanelEvent::ActiveIndexChanged { visible_index: self.state.active_visible_index() });
+            cx.emit(SelectionPanelEvent::ActiveItemChanged { visible_index: self.state.active_visible_index() });
         }
         self.model.pointer_focus.apply(&self.focus_handle, window, cx);
         cx.notify();
@@ -523,7 +523,7 @@ where
 
         if self.state.set_active_visible_index(Some(next)) {
             self.popup_surface.ensure_item_visible(next, cx);
-            cx.emit(SelectionPanelEvent::ActiveIndexChanged { visible_index: self.state.active_visible_index() });
+            cx.emit(SelectionPanelEvent::ActiveItemChanged { visible_index: self.state.active_visible_index() });
             cx.notify();
         }
     }
@@ -543,7 +543,7 @@ where
 
         if self.state.set_active_visible_index(Some(next)) {
             self.popup_surface.ensure_item_visible(next, cx);
-            cx.emit(SelectionPanelEvent::ActiveIndexChanged { visible_index: self.state.active_visible_index() });
+            cx.emit(SelectionPanelEvent::ActiveItemChanged { visible_index: self.state.active_visible_index() });
             cx.notify();
         }
     }
@@ -863,16 +863,16 @@ mod interaction_tests {
             assert_eq!(panel.popup_surface.vertical_offset(), px(0.0));
             assert!(panel.state.hovered_visible_index().is_some());
         });
-        assert!(!events.borrow().iter().any(|e| matches!(e, SelectionPanelEvent::ActiveIndexChanged { .. })));
+        assert!(!events.borrow().iter().any(|e| matches!(e, SelectionPanelEvent::ActiveItemChanged { .. })));
         cx.simulate_click(point(px(35.0), px(55.0)), Default::default());
         cx.run_until_parked();
         cx.update(|window, app| assert!(panel.read(app).focus_handle.is_focused(window)));
-        assert_eq!(events.borrow().iter().filter(|e| matches!(e, SelectionPanelEvent::ActivateRow { .. })).count(), 1);
+        assert_eq!(events.borrow().iter().filter(|e| matches!(e, SelectionPanelEvent::Activate { .. })).count(), 1);
         assert_eq!(
             events
                 .borrow()
                 .iter()
-                .filter(|e| matches!(e, SelectionPanelEvent::ActiveIndexChanged { .. }))
+                .filter(|e| matches!(e, SelectionPanelEvent::ActiveItemChanged { .. }))
                 .count(),
             1
         );

@@ -162,7 +162,7 @@ impl SeaPane {
                     .look(look.as_ref())
                     .outline()
                     .label(*label)
-                    .on_click(cx, move |this: &mut Self, cx| {
+                    .on_activate(cx, move |this: &mut Self, cx| {
                         match i {
                             0 => {
                                 this.animated = !this.animated;
@@ -389,11 +389,11 @@ mod tests {
             assert!(!pane.read(cx).animated);
         });
         let compare = cx.update(|_, cx| pane.read(cx).buttons[1].clone());
-        compare.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        compare.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| assert!(pane.read(cx).compare));
         let reset = cx.update(|_, cx| pane.read(cx).buttons[2].clone());
-        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         pane.update(cx, |pane, _| {
             assert_eq!(pane.parameters.values(), SeaInstance::default().values());
@@ -422,21 +422,21 @@ mod tests {
         });
         animate.update(cx, |switch, cx| {
             switch.set_data(true, cx);
-            cx.emit(SwitchEvent::Change { on: true });
+            cx.emit(SwitchEvent::ValueChanged { on: true });
         });
         time.update(cx, |field, cx| {
             field.set_value("12.5", cx);
-            cx.emit(TextFieldEvent::Change { value: "12.5".into() });
+            cx.emit(TextFieldEvent::ValueChanged { value: "12.5".into() });
         });
         for switch in [&compare, &detail] {
             switch.update(cx, |switch, cx| {
                 switch.set_data(false, cx);
-                cx.emit(SwitchEvent::Change { on: false });
+                cx.emit(SwitchEvent::ValueChanged { on: false });
             });
         }
         compare.update(cx, |switch, cx| {
             switch.set_data(true, cx);
-            cx.emit(SwitchEvent::Change { on: true });
+            cx.emit(SwitchEvent::ValueChanged { on: true });
         });
         cx.run_until_parked();
         cx.update(|_, cx| {
@@ -448,7 +448,7 @@ mod tests {
             assert_eq!(page.parameters.detail, 0.);
         });
         let reset = cx.update(|_, cx| page.read(cx).buttons[2].clone());
-        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let page = page.read(cx);

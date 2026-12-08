@@ -163,19 +163,19 @@ impl RadioButtonControlExposition {
             cx,
         ));
         secondary_radio.clone().on_event(cx, |this, event, cx| {
-            if matches!(event, RadioButtonEvent::Change { selected: true }) {
+            if matches!(event, RadioButtonEvent::ValueChanged { selected: true }) {
                 this.primary_radio.update(cx, |radio, cx| radio.set_data(false, cx));
                 this.content_only_radio.update(cx, |radio, cx| radio.set_data(false, cx));
             }
         });
         primary_radio.clone().on_event(cx, |this, event, cx| {
-            if matches!(event, RadioButtonEvent::Change { selected: true }) {
+            if matches!(event, RadioButtonEvent::ValueChanged { selected: true }) {
                 this.secondary_radio.update(cx, |radio, cx| radio.set_data(false, cx));
                 this.content_only_radio.update(cx, |radio, cx| radio.set_data(false, cx));
             }
         });
         content_only_radio.clone().on_event(cx, |this, event, cx| {
-            if matches!(event, RadioButtonEvent::Change { selected: true }) {
+            if matches!(event, RadioButtonEvent::ValueChanged { selected: true }) {
                 this.secondary_radio.update(cx, |radio, cx| radio.set_data(false, cx));
                 this.primary_radio.update(cx, |radio, cx| radio.set_data(false, cx));
             }
@@ -247,7 +247,9 @@ fn subscribe_radio(
 
 fn format_radio_event(event: &RadioButtonEvent) -> String {
     match event {
-        RadioButtonEvent::Change { selected } => format!("RadioButtonEvent::Change {{ selected: {selected} }}"),
+        RadioButtonEvent::ValueChanged { selected } => {
+            format!("RadioButtonEvent::ValueChanged {{ selected: {selected} }}")
+        }
         RadioButtonEvent::FocusChanged { focused } => {
             format!("RadioButtonEvent::FocusChanged {{ focused: {focused} }}")
         }

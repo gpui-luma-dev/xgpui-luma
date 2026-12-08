@@ -166,12 +166,13 @@ mod tests {
         let (view, cx) = app.add_window_view(|_, cx| GradientBuilder::new(crate::theme::default_look(), cx));
         cx.run_until_parked();
         view.update(cx, |view, cx| {
-            view.handle_top_tabs_event(&TabsEvent::Activate { tab_id: "mesh".into(), label: "Mesh".into() }, cx);
+            view.handle_top_tabs_event(&TabsEvent::Activate { item_id: "mesh".into(), label: "Mesh".into() }, cx);
         });
         let selector = view.update(cx, |view, _| view.mesh_renderer_selector.clone());
         let points = view.update(cx, |view, _| view.points.clone());
         for id in ["shader", "cpu", "shader"] {
-            selector.update(cx, |_, cx| cx.emit(SelectorEvent::Change { item_id: id.into(), label: id.into() }));
+            selector
+                .update(cx, |_, cx| cx.emit(SelectorEvent::SelectionChanged { item_id: id.into(), label: id.into() }));
             cx.run_until_parked();
             view.update(cx, |view, cx| {
                 assert_eq!(view.points, points);
@@ -181,7 +182,7 @@ mod tests {
         }
         view.update(cx, |view, cx| {
             view.handle_top_tabs_event(
-                &TabsEvent::Activate { tab_id: "freeform".into(), label: "Freeform".into() },
+                &TabsEvent::Activate { item_id: "freeform".into(), label: "Freeform".into() },
                 cx,
             );
             assert!(view.uses_render_preview(cx));

@@ -266,14 +266,14 @@ impl ResizablePanelsBuilder {
         self
     }
 
-    /// Handle `ResizablePanelsEvent::ResizeStart` through the existing event stream.
-    pub fn on_resize_start<M: 'static>(
+    /// Handle `ResizablePanelsEvent::ResizeStarted` through the existing event stream.
+    pub fn on_resize_started<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::resizable_panels::ResizablePanelsEvent::ResizeStart = event {
+            if let crate::controls::resizable_panels::ResizablePanelsEvent::ResizeStarted = event {
                 callback(owner, cx);
             }
         })
@@ -292,14 +292,14 @@ impl ResizablePanelsBuilder {
         })
     }
 
-    /// Handle `ResizablePanelsEvent::ResizeEnd` through the existing event stream.
-    pub fn on_resize_end<M: 'static>(
+    /// Handle `ResizablePanelsEvent::ResizeEnded` through the existing event stream.
+    pub fn on_resize_ended<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &Vec<f32>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::resizable_panels::ResizablePanelsEvent::ResizeEnd { sizes_px } = event {
+            if let crate::controls::resizable_panels::ResizablePanelsEvent::ResizeEnded { sizes_px } = event {
                 callback(owner, sizes_px, cx);
             }
         })

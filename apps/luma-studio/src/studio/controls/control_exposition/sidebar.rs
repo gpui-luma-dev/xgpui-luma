@@ -251,7 +251,7 @@ impl SidebarControlExposition {
                 }
             }
         });
-        sidebar_toggle.clone().on_click(cx, {
+        sidebar_toggle.clone().on_activate(cx, {
             let sidebar_control = sidebar_control.downgrade();
             move |_, cx| {
                 let Some(sidebar_control) = sidebar_control.upgrade() else {
@@ -549,14 +549,16 @@ fn format_sidebar_control_event(event: &SidebarEvent) -> Option<String> {
         SidebarEvent::PresentationChanged { presentation } => {
             Some(format!("SidebarEvent::PresentationChanged {{ presentation: {presentation:?} }}"))
         }
-        SidebarEvent::Select { id } => Some(format!("SidebarEvent::Select {{ id: \"{id}\" }}")),
-        SidebarEvent::ItemFocused { id } => Some(format!("SidebarEvent::ItemFocused {{ id: \"{id}\" }}")),
-        SidebarEvent::HoverChanged { id } => Some(match id {
-            Some(id) => format!("SidebarEvent::HoverChanged {{ id: Some(\"{id}\") }}"),
-            None => "SidebarEvent::HoverChanged { id: None }".to_string(),
+        SidebarEvent::Activate { item_id: id } => Some(format!("SidebarEvent::Activate {{ item_id: \"{id}\" }}")),
+        SidebarEvent::ActiveItemChanged { item_id: id } => {
+            Some(format!("SidebarEvent::ActiveItemChanged {{ item_id: \"{id}\" }}"))
+        }
+        SidebarEvent::HoverChanged { item_id: id } => Some(match id {
+            Some(id) => format!("SidebarEvent::HoverChanged {{ item_id: Some(\"{id}\") }}"),
+            None => "SidebarEvent::HoverChanged { item_id: None }".to_string(),
         }),
-        SidebarEvent::SubMenuToggle { id, open } => {
-            Some(format!("SidebarEvent::SubMenuToggle {{ id: \"{id}\", open: {open} }}"))
+        SidebarEvent::ExpandedChanged { item_id: id, expanded: open } => {
+            Some(format!("SidebarEvent::ExpandedChanged {{ item_id: \"{id}\", open: {open} }}"))
         }
         SidebarEvent::EnabledChanged { enabled } => {
             Some(format!("SidebarEvent::EnabledChanged {{ enabled: {enabled} }}"))

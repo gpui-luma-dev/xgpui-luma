@@ -270,7 +270,7 @@ impl SlidePanelDemo {
         this.wire_trigger(&trigger_top, SlidePanelEdge::Top, cx);
         this.wire_trigger(&trigger_bottom, SlidePanelEdge::Bottom, cx);
 
-        close_button.clone().on_click(cx, {
+        close_button.clone().on_activate(cx, {
             let event_stream = event_stream.downgrade();
             move |this, cx| {
                 let Some(event_stream) = event_stream.upgrade() else {
@@ -289,13 +289,13 @@ impl SlidePanelDemo {
         ] {
             let event_stream = event_stream.clone();
             let label = label.to_string();
-            button.clone().on_click(cx, move |this, cx| {
+            button.clone().on_activate(cx, move |this, cx| {
                 this.set_action(&label, &event_stream, cx);
             });
         }
 
         backdrop_toggle.clone().on_event(cx, move |this, event: &ToggleEvent, cx| {
-            let ToggleEvent::Change { selected } = event else {
+            let ToggleEvent::ValueChanged { selected } = event else {
                 return;
             };
             let enabled = *selected;
@@ -313,7 +313,7 @@ impl SlidePanelDemo {
 
     fn wire_trigger(&self, button: &Entity<Button>, edge: SlidePanelEdge, cx: &mut Context<Self>) {
         let event_stream = self.event_stream.clone();
-        button.clone().on_click(cx, move |this, cx| {
+        button.clone().on_activate(cx, move |this, cx| {
             this.open_from_trigger(edge, cx);
             this.set_action(&format!("Opened the {} slide panel.", edge.label()), &event_stream, cx);
         });

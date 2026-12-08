@@ -245,7 +245,7 @@ impl Benchmarks {
                     .look(&look)
                     .outline()
                     .label(label)
-                    .on_click(cx, move |this: &mut Self, cx| this.start(case, None, cx))
+                    .on_activate(cx, move |this: &mut Self, cx| this.start(case, None, cx))
                     .spawn(cx)
             })
             .collect();
@@ -253,7 +253,7 @@ impl Benchmarks {
             .look(&look)
             .outline()
             .label("Cancel")
-            .on_click(cx, |this: &mut Self, cx| {
+            .on_activate(cx, |this: &mut Self, cx| {
                 this.cancel.store(true, Ordering::Relaxed);
                 this.status = "Cancelling…".into();
                 cx.notify();
@@ -263,7 +263,7 @@ impl Benchmarks {
             .look(&look)
             .outline()
             .label("Reveal results")
-            .on_click(cx, |this: &mut Self, cx| {
+            .on_activate(cx, |this: &mut Self, cx| {
                 if let Some(path) = &this.output {
                     cx.reveal_path(path);
                 }

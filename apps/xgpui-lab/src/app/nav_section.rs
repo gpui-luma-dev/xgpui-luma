@@ -77,7 +77,7 @@ impl NavSection {
                         .child(title)
                 })
                 .with_template_modifier(|row, _| row.w_full())
-                .on_click(cx, move |_: &mut Self, cx| {
+                .on_activate(cx, move |_: &mut Self, cx| {
                     shell.update(cx, |shell, cx| shell.activate(workspace, page, cx)).ok();
                 })
                 .spawn(cx);

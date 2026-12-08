@@ -146,7 +146,7 @@ impl GridPane {
                     .look(look.as_ref())
                     .outline()
                     .label(*label)
-                    .on_click(cx, move |this: &mut Self, cx| {
+                    .on_activate(cx, move |this: &mut Self, cx| {
                         match i {
                             0 => {
                                 this.settings.pulse = !this.settings.pulse;
@@ -340,11 +340,11 @@ mod tests {
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(pane.read(cx).settings.grid.grid_dimensions, 51.));
         let toggle = cx.update(|_, cx| pane.read(cx).buttons[0].clone());
-        toggle.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        toggle.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| assert!(!pane.read(cx).settings.pulse));
         let reset = cx.update(|_, cx| pane.read(cx).buttons[1].clone());
-        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         pane.update(cx, |pane, _| {
             assert_eq!(pane.settings.values(), Settings::default().values());
@@ -366,7 +366,7 @@ mod tests {
         let field = cx.update(|_, cx| page.read(cx).numbers[0].field.clone());
         field.update(cx, |field, cx| {
             field.set_value("12.8", cx);
-            cx.emit(TextFieldEvent::Change { value: "12.8".into() });
+            cx.emit(TextFieldEvent::ValueChanged { value: "12.8".into() });
         });
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(page.read(cx).settings.grid.grid_dimensions, 13.));
@@ -375,10 +375,10 @@ mod tests {
         let pulse = cx.update(|_, cx| page.read(cx).pulse_switch.clone());
         pulse.update(cx, |switch, cx| {
             switch.set_data(false, cx);
-            cx.emit(SwitchEvent::Change { on: false });
+            cx.emit(SwitchEvent::ValueChanged { on: false });
         });
         let reset = cx.update(|_, cx| page.read(cx).buttons[1].clone());
-        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| {
             assert_eq!(field.read(cx).value(), "10.0");

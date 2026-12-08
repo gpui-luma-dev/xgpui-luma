@@ -274,7 +274,7 @@ fn bind_checkbox_events(
 
 fn format_checkbox_event(event: &CheckboxEvent) -> String {
     match event {
-        CheckboxEvent::Change { checked } => format!("CheckboxEvent::Change {{ checked: {checked} }}"),
+        CheckboxEvent::ValueChanged { checked } => format!("CheckboxEvent::ValueChanged {{ checked: {checked} }}"),
         CheckboxEvent::FocusChanged { focused } => format!("CheckboxEvent::FocusChanged {{ focused: {focused} }}"),
         CheckboxEvent::EnabledChanged { enabled } => format!("CheckboxEvent::EnabledChanged {{ enabled: {enabled} }}"),
         CheckboxEvent::HoverChanged { hovered } => format!("CheckboxEvent::HoverChanged {{ hovered: {hovered} }}"),

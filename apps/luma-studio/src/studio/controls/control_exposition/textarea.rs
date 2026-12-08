@@ -62,7 +62,7 @@ impl TextAreaExpositionLeftPane {
     }
 
     fn handle_option_changed(&mut self, option: TextAreaOption, event: &CheckboxEvent, cx: &mut Context<Self>) {
-        let CheckboxEvent::Change { checked } = event else {
+        let CheckboxEvent::ValueChanged { checked } = event else {
             return;
         };
         match option {
@@ -237,7 +237,7 @@ impl TextAreaControlExposition {
             });
             Vec::new()
         };
-        set_sample_button.clone().on_click(cx, {
+        set_sample_button.clone().on_activate(cx, {
             let text_area = text_area.downgrade();
             move |_, cx| {
 let Some(text_area) = text_area.upgrade() else { return; };
@@ -249,7 +249,7 @@ let Some(text_area) = text_area.upgrade() else { return; };
                 text_area.update(cx, |area, cx| area.set_value(value.as_ref(), cx));
             }
         });
-        clear_button.clone().on_click(cx, {
+        clear_button.clone().on_activate(cx, {
             let text_area = text_area.downgrade();
             move |_, cx| {
                 let Some(text_area) = text_area.upgrade() else {
@@ -313,8 +313,8 @@ impl Render for TextAreaControlExposition {
 
 fn format_textarea_event(event: &TextAreaEvent) -> Option<String> {
     match event {
-        TextAreaEvent::Change { value } => {
-            Some(format!("TextAreaEvent::Change {{ value: \"{}\" }}", value.replace('\n', "\\n")))
+        TextAreaEvent::ValueChanged { value } => {
+            Some(format!("TextAreaEvent::ValueChanged {{ value: \"{}\" }}", value.replace('\n', "\\n")))
         }
         TextAreaEvent::FocusChanged { focused } => {
             Some(format!("TextAreaEvent::FocusChanged {{ focused: {focused} }}"))

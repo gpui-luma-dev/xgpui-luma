@@ -27,7 +27,7 @@ fn projection_preserves_source_and_hidden_selection_and_reconciles_active_anchor
         update.events,
         vec![
             ListBoxEvent::ProjectionChanged { visible_count: 3 },
-            ListBoxEvent::ActiveItemChanged { active: Some(6) },
+            ListBoxEvent::ActiveItemChanged { item_key: Some(6) },
         ]
     );
     assert_eq!(update.reveal, None);
@@ -86,7 +86,7 @@ fn projection_validation_and_combined_replacement_are_atomic() {
         vec![
             ListBoxEvent::ProjectionChanged { visible_count: 2 },
             ListBoxEvent::SelectionChanged { selected: vec![7, 8], active: Some(8) },
-            ListBoxEvent::ActiveItemChanged { active: Some(8) },
+            ListBoxEvent::ActiveItemChanged { item_key: Some(8) },
         ]
     );
 }

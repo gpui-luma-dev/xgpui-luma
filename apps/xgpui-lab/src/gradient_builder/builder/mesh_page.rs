@@ -124,7 +124,7 @@ impl MeshPage {
         let labels = MeshEngine::ALL.map(|engine| (engine.label(), true));
         let engine_group = page_kit::renderer_switch(look, "mesh-renderer", &labels, cx);
         cx.subscribe(&engine_group, |this: &mut GradientBuilder, _, event: &ControlGroupEvent, cx| {
-            if let ControlGroupEvent::Change { selected_ids, .. } = event
+            if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event
                 && let Some(engine) =
                     selected_ids.first().and_then(|id| id.parse::<usize>().ok()).and_then(|i| MeshEngine::ALL.get(i))
             {
@@ -144,7 +144,7 @@ impl MeshPage {
             .spawn(cx);
         let grain_slider = radix::Slider::new("mesh-grain").look(look).range(0.0..0.1).step(0.005).value(0.0).spawn(cx);
         cx.subscribe(&grain_slider, |this: &mut GradientBuilder, _, event: &SliderEvent, cx| {
-            if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                 this.mesh_page.grain = *value;
                 cx.notify();
             }
@@ -162,7 +162,7 @@ impl MeshPage {
             .selected_id("0")
             .spawn(cx);
         cx.subscribe(&palette_selector, |this: &mut GradientBuilder, _, event: &SelectorEvent, cx| {
-            if let SelectorEvent::Change { item_id, .. } = event
+            if let SelectorEvent::SelectionChanged { item_id, .. } = event
                 && let Ok(index) = item_id.parse::<usize>()
             {
                 this.choose_mesh_palette(index, cx);
@@ -452,7 +452,7 @@ mod tests {
         app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
         let (view, cx) = app.add_window_view(|_, cx| GradientBuilder::new(look, cx));
         view.update(cx, |builder, cx| {
-            builder.handle_top_tabs_event(&TabsEvent::Activate { tab_id: "mesh".into(), label: "mesh".into() }, cx)
+            builder.handle_top_tabs_event(&TabsEvent::Activate { item_id: "mesh".into(), label: "mesh".into() }, cx)
         });
         cx.run_until_parked();
         (view, cx)
@@ -487,7 +487,9 @@ mod tests {
         view.update(cx, |builder, cx| builder.set_mesh_engine(MeshEngine::ShaderBrush, cx));
         for (grid, falls_back) in [("3x4", true), ("3x3", false), ("2x2", false), ("4x4", true)] {
             let selector = cx.update(|_, cx| view.read(cx).mesh_grid_selector.clone());
-            selector.update(cx, |_, cx| cx.emit(SelectorEvent::Change { item_id: grid.into(), label: grid.into() }));
+            selector.update(cx, |_, cx| {
+                cx.emit(SelectorEvent::SelectionChanged { item_id: grid.into(), label: grid.into() })
+            });
             cx.run_until_parked();
             cx.update(|window, _| window.refresh());
             cx.run_until_parked();
@@ -522,7 +524,9 @@ mod tests {
         let mut app = TestAppContext::single();
         let (view, cx) = open_mesh(&mut app, crate::theme::default_look());
         let selector = cx.update(|_, cx| view.read(cx).mesh_page.palette_selector.clone());
-        selector.update(cx, |_, cx| cx.emit(SelectorEvent::Change { item_id: "3".into(), label: "Citrus".into() }));
+        selector.update(cx, |_, cx| {
+            cx.emit(SelectorEvent::SelectionChanged { item_id: "3".into(), label: "Citrus".into() })
+        });
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(view.read(cx).mesh_palette, 3));
         view.update(cx, |builder, cx| builder.cycle_mesh_palette(cx));

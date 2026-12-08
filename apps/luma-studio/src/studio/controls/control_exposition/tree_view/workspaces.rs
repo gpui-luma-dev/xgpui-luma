@@ -76,7 +76,7 @@ impl Workspaces {
                         root.debug_selector(move || format!("workspace-action-{id}"))
                     })
                     .spawn(cx)
-                    .on_click(cx, move |this: &mut Self, cx| {
+                    .on_activate(cx, move |this: &mut Self, cx| {
                         this.log(format!("Info: {id}"), cx);
                     });
                 (id.into(), button)
@@ -126,7 +126,7 @@ impl Workspaces {
             .full_width(true)
             .spawn(cx);
         search.clone().on_event(cx, |this, event, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 let query = value.trim().to_lowercase();
                 for tree in &this.trees {
                     let query = query.clone();
@@ -158,7 +158,7 @@ impl Workspaces {
             .selected_id("source")
             .spawn(cx);
         sort.clone().on_event(cx, |this, event, cx| {
-            if let SelectorEvent::Change { item_id, .. } = event {
+            if let SelectorEvent::SelectionChanged { item_id, .. } = event {
                 for tree in &this.trees {
                     tree.update(cx, |tree, cx| match item_id.as_ref() {
                         "ascending" => tree.set_sort(|a, b| a.label.cmp(&b.label), cx),
@@ -193,19 +193,19 @@ impl Workspaces {
             }
         };
         match event {
-            TreeViewDragEvent::Started { source, node_ids, .. } => {
+            TreeViewDragEvent::DragStarted { source, item_ids: node_ids, .. } => {
                 format!("Started: {} in {}", ids(node_ids), workspace(*source))
             }
-            TreeViewDragEvent::ItemsRemoved { source, target, node_ids, .. } => {
+            TreeViewDragEvent::ItemsRemoved { source, target, item_ids: node_ids, .. } => {
                 format!("Removed: {} · {} → {}", ids(node_ids), workspace(*source), workspace(*target))
             }
-            TreeViewDragEvent::ItemsAdded { target, node_ids, .. } => {
+            TreeViewDragEvent::ItemsAdded { target, item_ids: node_ids, .. } => {
                 format!("Added: {} in {}", ids(node_ids), workspace(*target))
             }
-            TreeViewDragEvent::ItemsReordered { target, node_ids, .. } => {
+            TreeViewDragEvent::ItemsReordered { target, item_ids: node_ids, .. } => {
                 format!("Reordered: {} in {}", ids(node_ids), workspace(*target))
             }
-            TreeViewDragEvent::Dropped { source, target, node_ids, location, changed, .. } => {
+            TreeViewDragEvent::Dropped { source, target, item_ids: node_ids, location, changed, .. } => {
                 let position = match location.position {
                     TreeDropPosition::Before => "before",
                     TreeDropPosition::After => "after",
@@ -220,10 +220,10 @@ impl Workspaces {
                     workspace(*target)
                 )
             }
-            TreeViewDragEvent::Rejected { source, target, node_ids, error, .. } => {
+            TreeViewDragEvent::DropRejected { source, target, item_ids: node_ids, error, .. } => {
                 format!("Rejected: {} · {} → {} · {error}", ids(node_ids), workspace(*source), workspace(*target))
             }
-            TreeViewDragEvent::Ended { node_ids, reason, .. } => {
+            TreeViewDragEvent::DragEnded { item_ids: node_ids, reason, .. } => {
                 let reason = match reason {
                     TreeDragEndReason::MovedWithinTree => "moved within workspace",
                     TreeDragEndReason::MovedAcrossTrees => "moved across workspaces",

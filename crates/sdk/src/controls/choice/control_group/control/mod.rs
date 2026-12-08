@@ -20,10 +20,10 @@ use self::selection::{enabled_item_index_by_id, normalize_active_id, normalize_m
 #[non_exhaustive]
 pub enum ControlGroupEvent {
     Activate {
-        activated_id: SharedString,
+        item_id: SharedString,
     },
-    Change {
-        changed_id: SharedString,
+    SelectionChanged {
+        item_id: SharedString,
         selected: bool,
         selected_ids: Vec<SharedString>,
     },
@@ -34,7 +34,7 @@ pub enum ControlGroupEvent {
     FocusChanged {
         focused: bool,
     },
-    ItemFocused {
+    ActiveItemChanged {
         item_id: SharedString,
     },
     /// The pointer moved onto (`hovered`) or off an item.

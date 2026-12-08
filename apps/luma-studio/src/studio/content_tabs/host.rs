@@ -78,19 +78,19 @@ impl ContentPaneHost {
         let picker_for_sub = catalog_picker.clone();
 
         tabs_for_sub.clone().on_event(cx, |host, event: &TabsEvent, cx| match event {
-            TabsEvent::Change { tab_id, .. } => {
+            TabsEvent::SelectionChanged { item_id: tab_id, .. } => {
                 let Some(tab) = ContentTab::from_id(tab_id.as_ref()) else {
                     return;
                 };
                 host.set_active_tab(tab, cx);
             }
-            TabsEvent::DropdownRequested { tab_id, bounds, .. } => {
+            TabsEvent::DropdownRequested { item_id: tab_id, bounds, .. } => {
                 if tab_id.as_ref() != "controls" {
                     return;
                 }
                 host.toggle_catalog_picker(*bounds, cx);
             }
-            TabsEvent::ItemBoundsChanged { tab_id, bounds } if tab_id.as_ref() == "controls" => {
+            TabsEvent::ItemBoundsChanged { item_id: tab_id, bounds } if tab_id.as_ref() == "controls" => {
                 host.set_catalog_picker_anchor(*bounds, cx);
             }
             _ => {}

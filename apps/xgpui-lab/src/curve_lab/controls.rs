@@ -77,7 +77,7 @@ impl Controls {
                     .look(look)
                     .outline()
                     .label(*label)
-                    .on_click(cx, move |lab: &mut ZetaLab, cx| {
+                    .on_activate(cx, move |lab: &mut ZetaLab, cx| {
                         lab.pause_at(STAGES[index].1);
                         cx.notify();
                     })
@@ -375,7 +375,7 @@ fn button(look: &Look, cx: &mut Context<ZetaLab>, id: &str, label: &str, action:
         .look(look)
         .outline()
         .label(label)
-        .on_click(cx, move |lab: &mut ZetaLab, cx| {
+        .on_activate(cx, move |lab: &mut ZetaLab, cx| {
             action(lab);
             cx.notify();
         })

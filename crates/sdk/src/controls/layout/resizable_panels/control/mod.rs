@@ -34,13 +34,13 @@ impl Render for ResizablePanelsHandleDrag {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum ResizablePanelsEvent {
-    ResizeStart,
+    ResizeStarted,
     /// Current visible panel sizes, including animation frames and parent layout changes.
     /// Use this to keep external layout elements aligned with the panels.
     SizesChanged {
         sizes_px: Vec<f32>,
     },
-    ResizeEnd {
+    ResizeEnded {
         sizes_px: Vec<f32>,
     },
     PanelHiddenChanged {
@@ -204,7 +204,7 @@ impl ResizablePanels {
                 cx.emit(ResizablePanelsEvent::HandleHoverChanged { handle_index, hovered: false });
             }
             if self.dragging_handle.take().is_some() {
-                cx.emit(ResizablePanelsEvent::ResizeEnd { sizes_px: self.panel_sizes_px.clone() });
+                cx.emit(ResizablePanelsEvent::ResizeEnded { sizes_px: self.panel_sizes_px.clone() });
             }
             self.drag_content_axis_px = None;
             for index in 0..self.emitted_focused_handles.len() {
@@ -439,10 +439,10 @@ impl ResizablePanels {
         self.transitions[panel_index].set_target(0.0);
         self.refresh_panel_sizes_px();
         let sizes_px = self.panel_sizes_px.clone();
-        cx.emit(ResizablePanelsEvent::ResizeStart);
+        cx.emit(ResizablePanelsEvent::ResizeStarted);
         if !self.model.motion_enabled {
             cx.emit(ResizablePanelsEvent::SizesChanged { sizes_px: sizes_px.clone() });
-            cx.emit(ResizablePanelsEvent::ResizeEnd { sizes_px });
+            cx.emit(ResizablePanelsEvent::ResizeEnded { sizes_px });
         }
         self.emit_panel_hidden_changed(panel_index, true, cx);
         cx.notify();
@@ -463,7 +463,7 @@ impl ResizablePanels {
             if self.apply_restore_state(restore, !motion_enabled, cx) && motion_enabled {
                 self.transitions[panel_index].set_target(1.0);
                 self.refresh_panel_sizes_px();
-                cx.emit(ResizablePanelsEvent::ResizeStart);
+                cx.emit(ResizablePanelsEvent::ResizeStarted);
             }
             return;
         }
@@ -475,7 +475,7 @@ impl ResizablePanels {
             self.transitions[panel_index].set_target(1.0);
             self.refresh_panel_sizes_px();
             if self.model.motion_enabled {
-                cx.emit(ResizablePanelsEvent::ResizeStart);
+                cx.emit(ResizablePanelsEvent::ResizeStarted);
             }
             self.emit_panel_hidden_changed(panel_index, false, cx);
             cx.notify();

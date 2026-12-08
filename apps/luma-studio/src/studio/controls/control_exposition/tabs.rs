@@ -186,18 +186,18 @@ impl Render for TabsControlExposition {
 fn format_tabs_event(event: &TabsEvent) -> Option<String> {
     match event {
         TabsEvent::DragDrop(event) => Some(format!("TabsEvent::DragDrop {event:?}")),
-        TabsEvent::Activate { tab_id, label } => {
-            Some(format!("TabsEvent::Activate {{ tab_id: \"{tab_id}\", label: \"{label}\" }}"))
+        TabsEvent::Activate { item_id: tab_id, label } => {
+            Some(format!("TabsEvent::Activate {{ item_id: \"{tab_id}\", label: \"{label}\" }}"))
         }
-        TabsEvent::Change { tab_id, label } => {
-            Some(format!("TabsEvent::Change {{ tab_id: \"{tab_id}\", label: \"{label}\" }}"))
+        TabsEvent::SelectionChanged { item_id: tab_id, label } => {
+            Some(format!("TabsEvent::SelectionChanged {{ item_id: \"{tab_id}\", label: \"{label}\" }}"))
         }
         TabsEvent::FocusChanged { focused } => Some(format!("TabsEvent::FocusChanged {{ focused: {focused} }}")),
-        TabsEvent::ItemFocused { tab_id, label } => {
-            Some(format!("TabsEvent::ItemFocused {{ tab_id: \"{tab_id}\", label: \"{label}\" }}"))
+        TabsEvent::ActiveItemChanged { item_id: tab_id, label } => {
+            Some(format!("TabsEvent::ActiveItemChanged {{ item_id: \"{tab_id}\", label: \"{label}\" }}"))
         }
-        TabsEvent::Reactivate { tab_id, label } => {
-            Some(format!("TabsEvent::Reactivate {{ tab_id: \"{tab_id}\", label: \"{label}\" }}"))
+        TabsEvent::Reactivate { item_id: tab_id, label } => {
+            Some(format!("TabsEvent::Reactivate {{ item_id: \"{tab_id}\", label: \"{label}\" }}"))
         }
         _ => None,
     }
@@ -288,7 +288,7 @@ impl RetainedTabPage {
         let increment = shadcn::Button::new("tabs-dnd-increment")
             .look(look.as_ref())
             .label("Increment")
-            .on_click(cx, |page: &mut Self, cx| {
+            .on_activate(cx, |page: &mut Self, cx| {
                 page.count += 1;
                 cx.notify();
             })

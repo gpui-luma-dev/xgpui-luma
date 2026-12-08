@@ -176,7 +176,7 @@ impl SurfaceControl for TreeViewSurface {
                 return;
             }
             let state = match event {
-                TreeViewEvent::RowHoverChanged { hovered, .. } => Some(("hover", *hovered)),
+                TreeViewEvent::ItemHoverChanged { hovered, .. } => Some(("hover", *hovered)),
                 TreeViewEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 TreeViewEvent::SelectionChanged { selected_ids } => Some(("selected", !selected_ids.is_empty())),
                 _ => None,

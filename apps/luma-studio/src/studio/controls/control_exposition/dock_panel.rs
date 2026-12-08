@@ -209,17 +209,17 @@ impl DockPanelDemo {
         let event_stream = event_stream.clone();
         splitter.clone().on_event(cx, move |this, event: &DockSplitterEvent, cx| {
             match event {
-                DockSplitterEvent::ResizeStart => match name {
+                DockSplitterEvent::ResizeStarted => match name {
                     "left" => this.drag_start_left_width = this.left_width,
                     "right" => this.drag_start_right_width = this.right_width,
                     "top" => this.drag_start_top_height = this.top_height,
                     _ => this.drag_start_bottom_height = this.bottom_height,
                 },
-                DockSplitterEvent::Resize { total_delta } => {
+                DockSplitterEvent::Resized { total_delta } => {
                     apply_delta(this, *total_delta);
                     cx.notify();
                 }
-                DockSplitterEvent::ResizeEnd => {}
+                DockSplitterEvent::ResizeEnded => {}
                 _ => {}
             }
             if let Some(line) = format_dock_splitter_event(name, event) {
@@ -299,11 +299,11 @@ impl Render for DockPanelDemo {
 
 fn format_dock_splitter_event(name: &str, event: &DockSplitterEvent) -> Option<String> {
     match event {
-        DockSplitterEvent::ResizeStart => Some(format!("DockSplitterEvent::ResizeStart ({name})")),
-        DockSplitterEvent::Resize { total_delta } => {
-            Some(format!("DockSplitterEvent::Resize {{ total_delta: {total_delta:.1} }} ({name})"))
+        DockSplitterEvent::ResizeStarted => Some(format!("DockSplitterEvent::ResizeStarted ({name})")),
+        DockSplitterEvent::Resized { total_delta } => {
+            Some(format!("DockSplitterEvent::Resized {{ total_delta: {total_delta:.1} }} ({name})"))
         }
-        DockSplitterEvent::ResizeEnd => Some(format!("DockSplitterEvent::ResizeEnd ({name})")),
+        DockSplitterEvent::ResizeEnded => Some(format!("DockSplitterEvent::ResizeEnded ({name})")),
         DockSplitterEvent::FocusChanged { focused } => {
             Some(format!("DockSplitterEvent::FocusChanged {{ focused: {focused} }} ({name})"))
         }

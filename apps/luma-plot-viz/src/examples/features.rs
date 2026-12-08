@@ -50,9 +50,11 @@ impl Features {
             .into_iter()
             .enumerate()
             {
-                let button = button::Button::new(id).template(look.button_template()).label(label).spawn(cx).on_click(
-                    cx,
-                    move |this: &mut Self, cx| {
+                let button = button::Button::new(id)
+                    .template(look.button_template())
+                    .label(label)
+                    .spawn(cx)
+                    .on_activate(cx, move |this: &mut Self, cx| {
                         let change = match index {
                             0 => this.viewport.zoom_at(1.5, 0.5, 0.5),
                             1 => this.viewport.zoom_at(1.0 / 1.5, 0.5, 0.5),
@@ -63,8 +65,7 @@ impl Features {
                         if change.is_some() {
                             cx.notify();
                         }
-                    },
-                );
+                    });
                 buttons.push(button);
             }
             // Known finite sample limits; construction does not depend on external input.
@@ -181,7 +182,7 @@ mod tests {
         let (host, cx) = cx.add_window_view(|_, cx| Host { feature: Features::spawn(&AppTheme::new(), cx).unwrap() });
         let feature = host.read_with(cx, |host, _| host.feature.clone());
         feature.update(cx, |f, cx| {
-            f.buttons[0].update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+            f.buttons[0].update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         });
         feature.read_with(cx, |f, _| {
             assert!(f.viewport.x().end() - f.viewport.x().start() < 60.0);
@@ -191,7 +192,7 @@ mod tests {
             window.draw(cx).clear(cx);
         });
         feature.update(cx, |f, cx| {
-            f.buttons[4].update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+            f.buttons[4].update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         });
         feature.read_with(cx, |f, _| assert_eq!(f.viewport.x(), 20.0..=80.0));
     }

@@ -21,7 +21,7 @@ use super::text_selection::{self, TextSelectionEvent};
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum AutocompleteEvent {
-    Change { query: SharedString },
+    QueryChanged { query: SharedString },
     Select { item_id: SharedString, label: SharedString },
     Complete { item_id: SharedString, label: SharedString },
     Clear,
@@ -88,7 +88,7 @@ impl AutocompleteControl {
                 }
             }),
             cx.subscribe(&popup_surface.scrollbar(), |this, _, event: &ScrollbarEvent, cx| {
-                if let ScrollbarEvent::Change { value } = event {
+                if let ScrollbarEvent::ValueChanged { value } = event {
                     this.popup_surface.set_vertical_offset(*value, cx);
                     cx.notify();
                 }
@@ -120,7 +120,7 @@ impl AutocompleteControl {
                 self.behavior.set_query(value.clone(), &self.model.items);
                 self.last_event = SharedString::from("change");
                 self.emit_open_changed_if_needed(was_open, false, cx);
-                cx.emit(AutocompleteEvent::Change { query: value.into() });
+                cx.emit(AutocompleteEvent::QueryChanged { query: value.into() });
                 cx.notify();
             }
             TextSelectionEvent::Submit { value } => {

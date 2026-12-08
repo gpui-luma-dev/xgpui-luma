@@ -120,7 +120,7 @@ impl WheelModelsDemo {
 
         let subscriptions = vec![
             cx.subscribe(&wheel, |this, _, event: &ColorFieldEvent, cx| {
-                let (ColorFieldEvent::Change(hsv) | ColorFieldEvent::Release(hsv)) = event else {
+                let (ColorFieldEvent::ValueChanged(hsv) | ColorFieldEvent::Commit(hsv)) = event else {
                     return;
                 };
                 let Some(_sync_guard) = this.sync.begin_guard() else {
@@ -143,7 +143,7 @@ impl WheelModelsDemo {
                 cx.notify();
             }),
             cx.subscribe(&model_menu, |this, _, event: &SelectorEvent, cx| {
-                let SelectorEvent::Change { item_id, .. } = event else {
+                let SelectorEvent::SelectionChanged { item_id, .. } = event else {
                     return;
                 };
                 let Some(selected) = WheelModel::from_id(item_id.as_ref()) else {

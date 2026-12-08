@@ -184,25 +184,25 @@ impl PagerPreview {
             });
         }
 
-        self.page_prev_button.clone().on_click(cx, |preview, cx| {
+        self.page_prev_button.clone().on_activate(cx, |preview, cx| {
             preview.step_page(-1, cx);
         });
-        self.page_next_button.clone().on_click(cx, |preview, cx| {
+        self.page_next_button.clone().on_activate(cx, |preview, cx| {
             preview.step_page(1, cx);
         });
-        self.total_down_button.clone().on_click(cx, |preview, cx| {
+        self.total_down_button.clone().on_activate(cx, |preview, cx| {
             preview.step_total_items(-1, cx);
         });
-        self.total_up_button.clone().on_click(cx, |preview, cx| {
+        self.total_up_button.clone().on_activate(cx, |preview, cx| {
             preview.step_total_items(1, cx);
         });
-        self.size_down_button.clone().on_click(cx, |preview, cx| {
+        self.size_down_button.clone().on_activate(cx, |preview, cx| {
             preview.step_page_size(-1, cx);
         });
-        self.size_up_button.clone().on_click(cx, |preview, cx| {
+        self.size_up_button.clone().on_activate(cx, |preview, cx| {
             preview.step_page_size(1, cx);
         });
-        self.enabled_toggle_button.clone().on_click(cx, |preview, cx| {
+        self.enabled_toggle_button.clone().on_activate(cx, |preview, cx| {
             preview.toggle_enabled(cx);
         });
     }

@@ -25,7 +25,7 @@ use crate::motion::overlay_presence::OverlayPresence;
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum SelectorEvent {
-    Change { item_id: SharedString, label: SharedString },
+    SelectionChanged { item_id: SharedString, label: SharedString },
     FocusChanged { focused: bool },
     OpenChanged { open: bool },
     Dismiss,
@@ -459,7 +459,7 @@ where
         };
 
         if emit && changed {
-            cx.emit(SelectorEvent::Change { item_id, label });
+            cx.emit(SelectorEvent::SelectionChanged { item_id, label });
         }
 
         changed || closed

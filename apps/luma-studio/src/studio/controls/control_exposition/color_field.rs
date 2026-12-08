@@ -53,7 +53,7 @@ impl ColorFieldExpositionLeftPane {
 
     fn handle_event(&mut self, event: &ColorFieldEvent, cx: &mut Context<Self>) {
         self.hsv = match event {
-            ColorFieldEvent::Change(hsv) | ColorFieldEvent::Release(hsv) => *hsv,
+            ColorFieldEvent::ValueChanged(hsv) | ColorFieldEvent::Commit(hsv) => *hsv,
             _ => return,
         };
         cx.notify();

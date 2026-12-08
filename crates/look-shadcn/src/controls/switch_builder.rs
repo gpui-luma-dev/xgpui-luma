@@ -376,7 +376,7 @@ mod callback_tests {
         app.read(|cx| assert!(*control.read(cx).data()));
         app.update(|cx| {
             control.update(cx, |_, cx| {
-                cx.emit(SwitchEvent::Change { on: true });
+                cx.emit(SwitchEvent::ValueChanged { on: true });
                 cx.emit(SwitchEvent::FocusChanged { focused: true });
                 cx.emit(SwitchEvent::HoverChanged { hovered: true });
                 cx.emit(SwitchEvent::EnabledChanged { enabled: true });

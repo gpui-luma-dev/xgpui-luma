@@ -19,9 +19,9 @@ use crate::theme::observe_theme_revision;
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum ScrollbarEvent {
-    Change { value: f32 },
-    DragStart,
-    DragEnd { value: f32 },
+    ValueChanged { value: f32 },
+    DragStarted,
+    DragEnded { value: f32 },
     FocusChanged { focused: bool },
     HoverChanged { hovered: bool },
     EnabledChanged { enabled: bool },
@@ -220,7 +220,7 @@ impl Scrollbar {
             self.drag_anchor = None;
             self.scroll_remainder = 0.0;
             if was_pressed {
-                cx.emit(ScrollbarEvent::DragEnd { value: self.model.value });
+                cx.emit(ScrollbarEvent::DragEnded { value: self.model.value });
             }
             if was_hovered {
                 cx.emit(ScrollbarEvent::HoverChanged { hovered: false });
@@ -271,7 +271,7 @@ impl Scrollbar {
         self.model.value = value;
 
         if emit {
-            cx.emit(ScrollbarEvent::Change { value });
+            cx.emit(ScrollbarEvent::ValueChanged { value });
         }
 
         cx.notify();
@@ -415,7 +415,7 @@ impl Scrollbar {
     fn handle_mouse_up(&mut self, _event: &MouseUpEvent, _window: &mut Window, cx: &mut Context<Self>) {
         self.drag_anchor = None;
         if self.interaction.handle_mouse_up() {
-            cx.emit(ScrollbarEvent::DragEnd { value: self.model.value });
+            cx.emit(ScrollbarEvent::DragEnded { value: self.model.value });
             cx.notify();
         }
     }
@@ -500,7 +500,7 @@ impl Scrollbar {
             return;
         }
 
-        cx.emit(ScrollbarEvent::DragStart);
+        cx.emit(ScrollbarEvent::DragStarted);
     }
 }
 

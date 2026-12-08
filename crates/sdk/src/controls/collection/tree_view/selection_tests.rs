@@ -145,11 +145,16 @@ fn keyboard_focus_space_activation_ranges_and_select_all_are_distinct() {
         events
             .borrow()
             .iter()
-            .filter(|event| matches!(event, TreeViewEvent::NodeActivated { node_id, .. } if node_id == "folder"))
+            .filter(|event| matches!(event, TreeViewEvent::Activate { item_id: node_id, .. } if node_id == "folder"))
             .count(),
         1
     );
-    assert!(!events.borrow().iter().any(|event| matches!(event, TreeViewEvent::NodeCollapsed { .. })));
+    assert!(
+        !events
+            .borrow()
+            .iter()
+            .any(|event| matches!(event, TreeViewEvent::ExpandedChanged { expanded: false, .. }))
+    );
     cx.simulate_keystrokes("escape");
     // Without an enclosing focus scope, Escape leaves selection alone.
     selected(&tree, cx, &["folder", "c", "a", "b", "last"]);

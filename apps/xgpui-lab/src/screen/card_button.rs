@@ -32,7 +32,7 @@ pub(crate) fn card_button<M: 'static, E: IntoElement + 'static>(
     on_click: impl Fn(&mut M, &mut Context<M>) + 'static,
 ) -> Entity<Button> {
     let id: SharedString = id.into();
-    let button = Button::new(id.clone()).content(move |_, cx| content(cx)).on_click(cx, on_click).spawn(cx);
+    let button = Button::new(id.clone()).content(move |_, cx| content(cx)).on_activate(cx, on_click).spawn(cx);
     let paint_look = look.clone();
     let selector = id.to_string();
     // Selection and keyboard focus use the card fill, without an outer ring.

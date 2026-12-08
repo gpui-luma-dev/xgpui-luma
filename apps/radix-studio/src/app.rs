@@ -310,7 +310,7 @@ impl RadixStudioApp {
                     move || swatch_look.resolve_step(family, step).hsla(),
                     cx,
                 )
-                .on_click(cx, move |this, cx| {
+                .on_activate(cx, move |this, cx| {
                     this.open_swatch_info(family, step, cx);
                 });
                 palette_swatches.push(swatch);
@@ -318,7 +318,7 @@ impl RadixStudioApp {
         }
 
         mode_selector.clone().on_event(cx, |this, event: &RadioGroupEvent, cx| {
-            if let RadioGroupEvent::Change { value: Some(value) } = event {
+            if let RadioGroupEvent::SelectionChanged { item_id: Some(value) } = event {
                 this.set_mode(
                     if value.as_ref() == "light" {
                         ThemeMode::Light

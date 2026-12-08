@@ -38,13 +38,15 @@ fn named_handlers_filter_payloads_and_preserve_batch_order() {
                         .push(ListBoxEvent::SelectionChanged { selected: selected.to_vec(), active: active.cloned() })
                 })
                 .on_active_item_changed(cx, |owner, active, _| {
-                    owner.log.push(ListBoxEvent::ActiveItemChanged { active: active.cloned() })
+                    owner.log.push(ListBoxEvent::ActiveItemChanged { item_key: active.cloned() })
                 })
-                .on_item_activated(cx, |owner, key, _| owner.log.push(ListBoxEvent::ItemActivated { key: key.clone() }))
+                .on_activate(cx, |owner, key, _| owner.log.push(ListBoxEvent::Activate { item_key: key.clone() }))
                 .on_projection_changed(cx, |owner, visible_count, _| {
                     owner.log.push(ListBoxEvent::ProjectionChanged { visible_count })
                 })
-                .on_focus_changed(cx, |owner, is_focused, _| owner.log.push(ListBoxEvent::FocusChanged { is_focused }))
+                .on_focus_changed(cx, |owner, is_focused, _| {
+                    owner.log.push(ListBoxEvent::FocusChanged { focused: is_focused })
+                })
                 .on_event(cx, |owner, event, _| owner.batches.push(event.clone()));
             Owner { list, log: vec![], batches: vec![] }
         })
@@ -52,10 +54,10 @@ fn named_handlers_filter_payloads_and_preserve_batch_order() {
     let events = vec![
         ListBoxEvent::SelectionPolicyChanged { policy: SelectionPolicy::new(SelectionMode::Extended) },
         ListBoxEvent::SelectionChanged { selected: vec!["a".into(), "b".into()], active: Some("b".into()) },
-        ListBoxEvent::ActiveItemChanged { active: None },
-        ListBoxEvent::ItemActivated { key: "a".into() },
+        ListBoxEvent::ActiveItemChanged { item_key: None },
+        ListBoxEvent::Activate { item_key: "a".into() },
         ListBoxEvent::ProjectionChanged { visible_count: 1 },
-        ListBoxEvent::FocusChanged { is_focused: true },
+        ListBoxEvent::FocusChanged { focused: true },
     ];
     app.update(|cx| {
         owner.update(cx, |owner, cx| {
@@ -76,14 +78,12 @@ fn callbacks_observe_committed_state_append_and_can_update_list() {
         cx.new(|cx| {
             let list = list(cx)
                 .on_event(cx, |owner, event, _| owner.batches.push(event.clone()))
-                .on_item_activated(cx, |owner, key, cx| {
+                .on_activate(cx, |owner, key, cx| {
                     assert_eq!(owner.list.state.active_key(), Some(key));
-                    owner.log.push(ListBoxEvent::ItemActivated { key: key.clone() });
+                    owner.log.push(ListBoxEvent::Activate { item_key: key.clone() });
                     owner.list.apply(ListBoxInput::Focus(true), cx);
                 })
-                .on_item_activated(cx, |owner, key, _| {
-                    owner.log.push(ListBoxEvent::ItemActivated { key: key.clone() })
-                });
+                .on_activate(cx, |owner, key, _| owner.log.push(ListBoxEvent::Activate { item_key: key.clone() }));
             Owner { list, log: vec![], batches: vec![] }
         })
     });
@@ -95,9 +95,9 @@ fn callbacks_observe_committed_state_append_and_can_update_list() {
     });
     app.read(|cx| {
         let owner = owner.read(cx);
-        assert_eq!(owner.log, vec![ListBoxEvent::ItemActivated { key: "b".into() }; 2]);
-        assert_eq!(returned.events, vec![ListBoxEvent::ItemActivated { key: "b".into() }]);
-        assert_eq!(owner.batches.last(), Some(&ListBoxEvent::FocusChanged { is_focused: true }));
+        assert_eq!(owner.log, vec![ListBoxEvent::Activate { item_key: "b".into() }; 2]);
+        assert_eq!(returned.events, vec![ListBoxEvent::Activate { item_key: "b".into() }]);
+        assert_eq!(owner.batches.last(), Some(&ListBoxEvent::FocusChanged { focused: true }));
     });
 }
 
@@ -164,27 +164,29 @@ fn drag_handlers_register_on_the_control_and_share_its_event_stream() {
         cx.new(|cx| {
             let list = list(cx)
                 .on_drag_started(cx, |owner, source, keys, _| {
-                    owner.log.push(ListBoxEvent::DragDrop(DragDropEvent::DragStarted { source, keys: keys.clone() }))
+                    owner
+                        .log
+                        .push(ListBoxEvent::DragDrop(DragDropEvent::DragStarted { source, item_keys: keys.clone() }))
                 })
                 .on_items_removed(cx, |owner, source, target, keys, _| {
                     owner.log.push(ListBoxEvent::DragDrop(DragDropEvent::ItemsRemoved {
                         source,
                         target,
-                        keys: keys.clone(),
+                        item_keys: keys.clone(),
                     }))
                 })
                 .on_items_added(cx, |owner, source, target, keys, before, _| {
                     owner.log.push(ListBoxEvent::DragDrop(DragDropEvent::ItemsAdded {
                         source,
                         target,
-                        keys: keys.clone(),
+                        item_keys: keys.clone(),
                         before: before.clone(),
                     }))
                 })
                 .on_items_reordered(cx, |owner, target, keys, before, _| {
                     owner.log.push(ListBoxEvent::DragDrop(DragDropEvent::ItemsReordered {
                         target,
-                        keys: keys.clone(),
+                        item_keys: keys.clone(),
                         before: before.clone(),
                     }))
                 })
@@ -192,7 +194,7 @@ fn drag_handlers_register_on_the_control_and_share_its_event_stream() {
                     owner.log.push(ListBoxEvent::DragDrop(DragDropEvent::Dropped {
                         source,
                         target,
-                        keys: keys.clone(),
+                        item_keys: keys.clone(),
                         before: before.clone(),
                         changed,
                     }))
@@ -201,7 +203,7 @@ fn drag_handlers_register_on_the_control_and_share_its_event_stream() {
                     owner.log.push(ListBoxEvent::DragDrop(DragDropEvent::DropRejected {
                         source,
                         target,
-                        keys: keys.clone(),
+                        item_keys: keys.clone(),
                         before: before.clone(),
                         error: error.clone(),
                     }))
@@ -209,7 +211,7 @@ fn drag_handlers_register_on_the_control_and_share_its_event_stream() {
                 .on_drag_ended(cx, |owner, source, keys, reason, _| {
                     owner.log.push(ListBoxEvent::DragDrop(DragDropEvent::DragEnded {
                         source,
-                        keys: keys.clone(),
+                        item_keys: keys.clone(),
                         reason,
                     }))
                 })
@@ -220,41 +222,41 @@ fn drag_handlers_register_on_the_control_and_share_its_event_stream() {
     let events = vec![
         ListBoxEvent::DragDrop(DragDropEvent::DragStarted {
             source: gpui::EntityId::from(1),
-            keys: vec!["a".into(), "b".into()],
+            item_keys: vec!["a".into(), "b".into()],
         }),
         ListBoxEvent::DragDrop(DragDropEvent::ItemsRemoved {
             source: gpui::EntityId::from(1),
             target: gpui::EntityId::from(2),
-            keys: vec!["a".into(), "b".into()],
+            item_keys: vec!["a".into(), "b".into()],
         }),
         ListBoxEvent::DragDrop(DragDropEvent::ItemsAdded {
             source: gpui::EntityId::from(1),
             target: gpui::EntityId::from(2),
-            keys: vec!["a".into(), "b".into()],
+            item_keys: vec!["a".into(), "b".into()],
             before: Some("c".into()),
         }),
         ListBoxEvent::DragDrop(DragDropEvent::ItemsReordered {
             target: gpui::EntityId::from(2),
-            keys: vec!["a".into(), "b".into()],
+            item_keys: vec!["a".into(), "b".into()],
             before: Some("c".into()),
         }),
         ListBoxEvent::DragDrop(DragDropEvent::Dropped {
             source: gpui::EntityId::from(1),
             target: gpui::EntityId::from(2),
-            keys: vec!["a".into(), "b".into()],
+            item_keys: vec!["a".into(), "b".into()],
             before: Some("c".into()),
             changed: false,
         }),
         ListBoxEvent::DragDrop(DragDropEvent::DropRejected {
             source: gpui::EntityId::from(1),
             target: gpui::EntityId::from(2),
-            keys: vec!["a".into(), "b".into()],
+            item_keys: vec!["a".into(), "b".into()],
             before: Some("c".into()),
             error: "locked".into(),
         }),
         ListBoxEvent::DragDrop(DragDropEvent::DragEnded {
             source: gpui::EntityId::from(1),
-            keys: vec!["a".into(), "b".into()],
+            item_keys: vec!["a".into(), "b".into()],
             reason: crate::infra::drag_drop::DragEndReason::Unchanged,
         }),
     ];
@@ -280,7 +282,7 @@ fn releasing_list_control_skips_queued_events_and_releases_named_captures() {
             let capture = capture.clone();
             let list = list(cx).on_drag_started(cx, move |owner, _, _, _| {
                 let _keep = &capture;
-                owner.log.push(ListBoxEvent::FocusChanged { is_focused: true });
+                owner.log.push(ListBoxEvent::FocusChanged { focused: true });
             });
             Owner { list, log: vec![], batches: vec![] }
         })
@@ -294,7 +296,7 @@ fn releasing_list_control_skips_queued_events_and_releases_named_captures() {
                     reveal: None,
                     events: vec![ListBoxEvent::DragDrop(DragDropEvent::DragStarted {
                         source: owner.list.drag_drop_id(),
-                        keys: vec!["a".into()],
+                        item_keys: vec!["a".into()],
                     })],
                 },
                 cx,

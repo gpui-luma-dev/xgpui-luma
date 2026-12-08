@@ -102,7 +102,7 @@ impl PhotoViewport {
                     .look(look.as_ref())
                     .outline()
                     .label(label)
-                    .on_click(cx, move |this: &mut Self, cx| {
+                    .on_activate(cx, move |this: &mut Self, cx| {
                         match index {
                             0 => {
                                 this.open(cx);
@@ -543,11 +543,11 @@ mod screen_tests {
                     page.wide_switch.clone(),
                 )
             });
-            brighter.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
-            one_to_one.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+            brighter.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
+            one_to_one.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
             wide.update(cx, |switch, cx| {
                 switch.set_data(false, cx);
-                cx.emit(SwitchEvent::Change { on: false });
+                cx.emit(SwitchEvent::ValueChanged { on: false });
             });
             cx.run_until_parked();
             cx.update(|_, cx| {

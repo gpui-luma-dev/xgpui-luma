@@ -87,7 +87,7 @@ impl OverlayWindowControl {
         self.model.open = true;
         self.pending_focus = true;
         self.pending_focus_restore = false;
-        cx.emit(OverlayWindowEvent::Opened);
+        cx.emit(OverlayWindowEvent::OpenChanged { open: true });
         cx.notify();
     }
 
@@ -99,7 +99,7 @@ impl OverlayWindowControl {
         self.pending_focus = false;
         self.pending_focus_restore = self.restore_focus.is_some();
         self.dragging = None;
-        cx.emit(OverlayWindowEvent::Dismissed);
+        cx.emit(OverlayWindowEvent::OpenChanged { open: false });
         cx.notify();
     }
 

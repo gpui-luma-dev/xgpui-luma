@@ -55,10 +55,10 @@ impl Shell2026App {
                 cx.notify();
             }
         });
-        titlebar.sidebar_toggle.clone().on_click(cx, |this, cx| {
+        titlebar.sidebar_toggle.clone().on_activate(cx, |this, cx| {
             this.panels.update(cx, |panels, cx| panels.toggle_panel_hidden(0, PanelHideMode::Completely, cx));
         });
-        titlebar.theme_toggle.clone().on_click(cx, |this, cx| {
+        titlebar.theme_toggle.clone().on_activate(cx, |this, cx| {
             handle_theme_toggle(this, cx);
         });
 

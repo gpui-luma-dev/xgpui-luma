@@ -63,7 +63,7 @@ fn setup(
             .template(Arc::new(Probe(probe)))
             .on_event(cx, move |_: &mut Page, event, _| {
                 capture.borrow_mut().push(match event {
-                    SplitButtonEvent::ActionClick => "action".into(),
+                    SplitButtonEvent::Activate => "action".into(),
                     SplitButtonEvent::Select { item_id, .. } => format!("select:{item_id}"),
                     SplitButtonEvent::OpenChanged { open } => format!("open:{open}"),
                     SplitButtonEvent::Dismiss => "dismiss".into(),
@@ -175,11 +175,11 @@ fn builder_and_entity_callbacks_remain_ordered_and_allow_reentry() {
     let owner = app.update(|cx| {
         cx.new(|cx| {
             let control = SplitButton::new("callbacks")
-                .on_action_click(cx, |owner: &mut Owner, cx| {
+                .on_activate(cx, |owner: &mut Owner, cx| {
                     owner.log.push("first");
                     owner.control.update(cx, |split, cx| split.set_enabled(false, cx));
                 })
-                .on_action_click(cx, |owner, _| owner.log.push("second"))
+                .on_activate(cx, |owner, _| owner.log.push("second"))
                 .spawn(cx)
                 .on_enabled_changed(cx, |owner, _, _| owner.log.push("disabled"));
             Owner { control, log: Vec::new() }
@@ -201,9 +201,9 @@ fn popup_builder_migration_preserves_existing_and_specialized_callbacks() {
     let control = app.update(|cx| {
         owner.update(cx, |_, cx| {
             let popup = crate::controls::popup_menu::PopupMenu::new("migrated")
-                .on_action_click(cx, |owner: &mut Owner, _| owner.log.push("legacy"));
+                .on_activate(cx, |owner: &mut Owner, _| owner.log.push("legacy"));
             SplitButtonBuilder::from_popup_builder(popup)
-                .on_action_click(cx, |owner, _| owner.log.push("specialized"))
+                .on_activate(cx, |owner, _| owner.log.push("specialized"))
                 .spawn(cx)
         })
     });

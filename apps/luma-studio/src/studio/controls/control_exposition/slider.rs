@@ -305,7 +305,7 @@ impl SliderControlExposition {
             pane.sync_stop_summary(cx);
             pane
         });
-        animate_button.clone().on_click(cx, {
+        animate_button.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -441,17 +441,17 @@ impl Render for SliderControlExposition {
 
 fn slider_release_or_change_value(event: &SliderEvent) -> Option<f32> {
     match event {
-        SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => Some(*value),
+        SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => Some(*value),
         _ => None,
     }
 }
 
 fn format_slider_event(source: &str, event: &SliderEvent) -> Option<String> {
     match event {
-        SliderEvent::Change { value, .. } => Some(format!("SliderEvent::Change - {source} ({value:.0})")),
-        SliderEvent::Release { value, .. } => Some(format!("SliderEvent::Release - {source} ({value:.0})")),
-        SliderEvent::DragStart { .. } => Some(format!("SliderEvent::DragStart - {source}")),
-        SliderEvent::DragEnd { value, .. } => Some(format!("SliderEvent::DragEnd - {source} ({value:.0})")),
+        SliderEvent::ValueChanged { value, .. } => Some(format!("SliderEvent::ValueChanged - {source} ({value:.0})")),
+        SliderEvent::Commit { value, .. } => Some(format!("SliderEvent::Commit - {source} ({value:.0})")),
+        SliderEvent::DragStarted { .. } => Some(format!("SliderEvent::DragStarted - {source}")),
+        SliderEvent::DragEnded { value, .. } => Some(format!("SliderEvent::DragEnded - {source} ({value:.0})")),
         SliderEvent::ThumbSelected { thumb_id } => {
             Some(format!("SliderEvent::ThumbSelected {{ thumb_id: {thumb_id:?} }}"))
         }

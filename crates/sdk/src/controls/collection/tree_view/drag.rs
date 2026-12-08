@@ -46,49 +46,49 @@ pub enum TreeViewDragEvent {
     ItemsRemoved {
         source: EntityId,
         target: EntityId,
-        node_id: SharedString,
-        node_ids: Vec<SharedString>,
+        item_id: SharedString,
+        item_ids: Vec<SharedString>,
     },
     /// Committed transfer addition, delivered to the target before completion.
     ItemsAdded {
         source: EntityId,
         target: EntityId,
-        node_id: SharedString,
-        node_ids: Vec<SharedString>,
+        item_id: SharedString,
+        item_ids: Vec<SharedString>,
         location: TreeDropLocation,
     },
     /// Committed move within a tree, including reparenting, before completion.
     ItemsReordered {
         target: EntityId,
-        node_id: SharedString,
-        node_ids: Vec<SharedString>,
+        item_id: SharedString,
+        item_ids: Vec<SharedString>,
         location: TreeDropLocation,
     },
 
-    Started {
+    DragStarted {
         source: EntityId,
-        node_id: SharedString,
-        node_ids: Vec<SharedString>,
+        item_id: SharedString,
+        item_ids: Vec<SharedString>,
     },
     Dropped {
         source: EntityId,
         target: EntityId,
-        node_id: SharedString,
-        node_ids: Vec<SharedString>,
+        item_id: SharedString,
+        item_ids: Vec<SharedString>,
         location: TreeDropLocation,
         changed: bool,
     },
-    Rejected {
+    DropRejected {
         source: EntityId,
         target: EntityId,
-        node_id: SharedString,
-        node_ids: Vec<SharedString>,
+        item_id: SharedString,
+        item_ids: Vec<SharedString>,
         error: SharedString,
     },
-    Ended {
+    DragEnded {
         source: EntityId,
-        node_id: SharedString,
-        node_ids: Vec<SharedString>,
+        item_id: SharedString,
+        item_ids: Vec<SharedString>,
         reason: TreeDragEndReason,
     },
 }
@@ -254,7 +254,7 @@ pub(super) fn deliver<T: Clone + Send + Sync + 'static>(
     let mapped = project_event(event, location);
     if let Some(event) = mapped {
         let _ = owner.update(cx, |tree, cx| {
-            if matches!(event, TreeViewDragEvent::Ended { .. }) {
+            if matches!(event, TreeViewDragEvent::DragEnded { .. }) {
                 let changes = tree.rows_pointer.release();
                 tree.emit_row_changes(changes, cx);
             }
@@ -270,64 +270,64 @@ pub(super) fn project_event<T: Clone + Send + Sync + 'static>(
     location: Option<&TreeDropLocation>,
 ) -> Option<TreeViewDragEvent> {
     match event {
-        DragDropEvent::DragStarted { source, keys } => keys.first().map(|id| TreeViewDragEvent::Started {
-            source: source.entity_id(),
-            node_id: id.clone(),
-            node_ids: keys.clone(),
+        DragDropEvent::DragStarted { source, item_keys: keys } => keys.first().map(|id| {
+            TreeViewDragEvent::DragStarted { source: source.entity_id(), item_id: id.clone(), item_ids: keys.clone() }
         }),
-        DragDropEvent::DragEnded { source, keys, reason } => keys.first().map(|id| TreeViewDragEvent::Ended {
-            source: source.entity_id(),
-            node_id: id.clone(),
-            node_ids: keys.clone(),
-            reason: match reason {
-                DragEndReason::Reordered => TreeDragEndReason::MovedWithinTree,
-                DragEndReason::Transferred => TreeDragEndReason::MovedAcrossTrees,
-                DragEndReason::Unchanged => TreeDragEndReason::Unchanged,
-                DragEndReason::Rejected => TreeDragEndReason::Rejected,
-                DragEndReason::Cancelled => TreeDragEndReason::Cancelled,
-            },
-        }),
-        DragDropEvent::Dropped { source, target, keys, changed, .. } => {
+        DragDropEvent::DragEnded { source, item_keys: keys, reason } => {
+            keys.first().map(|id| TreeViewDragEvent::DragEnded {
+                source: source.entity_id(),
+                item_id: id.clone(),
+                item_ids: keys.clone(),
+                reason: match reason {
+                    DragEndReason::Reordered => TreeDragEndReason::MovedWithinTree,
+                    DragEndReason::Transferred => TreeDragEndReason::MovedAcrossTrees,
+                    DragEndReason::Unchanged => TreeDragEndReason::Unchanged,
+                    DragEndReason::Rejected => TreeDragEndReason::Rejected,
+                    DragEndReason::Cancelled => TreeDragEndReason::Cancelled,
+                },
+            })
+        }
+        DragDropEvent::Dropped { source, target, item_keys: keys, changed, .. } => {
             keys.first().zip(location).map(|(id, location)| TreeViewDragEvent::Dropped {
                 source: source.entity_id(),
                 target: target.entity_id(),
-                node_id: id.clone(),
-                node_ids: keys.clone(),
+                item_id: id.clone(),
+                item_ids: keys.clone(),
                 location: location.clone(),
                 changed,
             })
         }
-        DragDropEvent::DropRejected { source, target, keys, error, .. } => {
-            keys.first().map(|id| TreeViewDragEvent::Rejected {
+        DragDropEvent::DropRejected { source, target, item_keys: keys, error, .. } => {
+            keys.first().map(|id| TreeViewDragEvent::DropRejected {
                 source: source.entity_id(),
                 target: target.entity_id(),
-                node_id: id.clone(),
-                node_ids: keys.clone(),
+                item_id: id.clone(),
+                item_ids: keys.clone(),
                 error,
             })
         }
-        DragDropEvent::ItemsRemoved { source, target, keys } => {
+        DragDropEvent::ItemsRemoved { source, target, item_keys: keys } => {
             keys.first().map(|id| TreeViewDragEvent::ItemsRemoved {
                 source: source.entity_id(),
                 target: target.entity_id(),
-                node_id: id.clone(),
-                node_ids: keys.clone(),
+                item_id: id.clone(),
+                item_ids: keys.clone(),
             })
         }
-        DragDropEvent::ItemsAdded { source, target, keys, .. } => {
+        DragDropEvent::ItemsAdded { source, target, item_keys: keys, .. } => {
             keys.first().zip(location).map(|(id, location)| TreeViewDragEvent::ItemsAdded {
                 source: source.entity_id(),
                 target: target.entity_id(),
-                node_id: id.clone(),
-                node_ids: keys.clone(),
+                item_id: id.clone(),
+                item_ids: keys.clone(),
                 location: location.clone(),
             })
         }
-        DragDropEvent::ItemsReordered { target, keys, .. } => {
+        DragDropEvent::ItemsReordered { target, item_keys: keys, .. } => {
             keys.first().zip(location).map(|(id, location)| TreeViewDragEvent::ItemsReordered {
                 target: target.entity_id(),
-                node_id: id.clone(),
-                node_ids: keys.clone(),
+                item_id: id.clone(),
+                item_ids: keys.clone(),
                 location: location.clone(),
             })
         }

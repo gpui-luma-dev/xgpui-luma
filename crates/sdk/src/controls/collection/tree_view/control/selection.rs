@@ -160,7 +160,7 @@ impl<T: Clone + Send + Sync + 'static> TreeViewControl<T> {
         if self.model.enabled
             && let Some(node) = self.flat_cache.get(index).filter(|node| node.enabled)
         {
-            cx.emit(TreeViewEvent::NodeActivated { node_id: node.id.clone(), data: node.data.clone() });
+            cx.emit(TreeViewEvent::Activate { item_id: node.id.clone(), data: node.data.clone() });
         }
     }
 

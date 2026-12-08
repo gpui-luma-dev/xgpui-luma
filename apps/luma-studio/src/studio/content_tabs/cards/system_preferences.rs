@@ -70,28 +70,28 @@ declare_form! {
 
 impl SystemPreferencesPanel {
     fn handle_terms_event(&mut self, event: &CheckboxEvent, cx: &mut Context<Self>) {
-        if let CheckboxEvent::Change { checked } = event {
+        if let CheckboxEvent::ValueChanged { checked } = event {
             self.accepted_terms = *checked;
             cx.notify();
         }
     }
 
     fn handle_social_event(&mut self, event: &CheckboxEvent, cx: &mut Context<Self>) {
-        if let CheckboxEvent::Change { checked } = event {
+        if let CheckboxEvent::ValueChanged { checked } = event {
             self.social_source = *checked;
             cx.notify();
         }
     }
 
     fn handle_referral_event(&mut self, event: &CheckboxEvent, cx: &mut Context<Self>) {
-        if let CheckboxEvent::Change { checked } = event {
+        if let CheckboxEvent::ValueChanged { checked } = event {
             self.referral_source = *checked;
             cx.notify();
         }
     }
 
     fn handle_two_factor_event(&mut self, event: &SwitchEvent, cx: &mut Context<Self>) {
-        if let SwitchEvent::Change { on } = event {
+        if let SwitchEvent::ValueChanged { on } = event {
             self.two_factor_enabled = *on;
             cx.notify();
         }
@@ -99,7 +99,7 @@ impl SystemPreferencesPanel {
 
     fn handle_budget_event(&mut self, event: &SliderEvent, cx: &mut Context<Self>) {
         let value = match event {
-            SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+            SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
             _ => return,
         };
         self.budget = value;

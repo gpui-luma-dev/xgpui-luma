@@ -13,9 +13,9 @@ use crate::motion::{VisualTransition};
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum SplitViewEvent {
-    ResizeStart,
+    ResizeStarted,
     SidebarWidthChanged { width: Pixels },
-    ResizeEnd { width: Pixels },
+    ResizeEnded { width: Pixels },
     CollapsedChanged { collapsed: bool },
     SeparatorHoverChanged { hovered: bool },
     EnabledChanged { enabled: bool },
@@ -190,7 +190,7 @@ impl SplitView {
         self.model.enabled = enabled;
         if !enabled {
             if self.dragging_separator && self.drag_moved {
-                cx.emit(SplitViewEvent::ResizeEnd { width: self.model.sidebar_width });
+                cx.emit(SplitViewEvent::ResizeEnded { width: self.model.sidebar_width });
             }
             if self.separator_hovered {
                 cx.emit(SplitViewEvent::SeparatorHoverChanged { hovered: false });
@@ -288,7 +288,7 @@ impl SplitView {
 
         if !self.drag_moved {
             self.drag_moved = true;
-            cx.emit(SplitViewEvent::ResizeStart);
+            cx.emit(SplitViewEvent::ResizeStarted);
         }
 
         self.set_sidebar_width(self.drag_start_width + px(delta), cx);
@@ -302,7 +302,7 @@ impl SplitView {
         self.dragging_separator = false;
         if self.drag_moved {
             self.suppress_next_separator_click = true;
-            cx.emit(SplitViewEvent::ResizeEnd { width: self.model.sidebar_width });
+            cx.emit(SplitViewEvent::ResizeEnded { width: self.model.sidebar_width });
             cx.notify();
         }
     }
@@ -316,7 +316,7 @@ impl SplitView {
         self.suppress_next_separator_click = false;
         if self.drag_moved {
             self.drag_moved = false;
-            cx.emit(SplitViewEvent::ResizeEnd { width: self.model.sidebar_width });
+            cx.emit(SplitViewEvent::ResizeEnded { width: self.model.sidebar_width });
             cx.notify();
         }
     }

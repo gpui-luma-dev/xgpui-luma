@@ -219,7 +219,7 @@ impl ProgressControlExposition {
             animate_button: animate_button.clone(),
         });
 
-        animate_button.clone().on_click(cx, {
+        animate_button.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {

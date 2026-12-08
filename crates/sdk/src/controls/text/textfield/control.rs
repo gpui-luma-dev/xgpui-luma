@@ -39,7 +39,7 @@ struct TextFieldLayoutPreview {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum TextFieldEvent {
-    Change {
+    ValueChanged {
         value: String,
     },
     Submit {
@@ -493,7 +493,7 @@ impl TextFieldControl {
 
     fn emit_change(&mut self, cx: &mut Context<Self>) {
         self.change_count += 1;
-        cx.emit(TextFieldEvent::Change { value: self.model.value.to_string() });
+        cx.emit(TextFieldEvent::ValueChanged { value: self.model.value.to_string() });
     }
 
     fn handle_hover_changed(&mut self, hovered: &bool, _window: &mut Window, cx: &mut Context<Self>) {

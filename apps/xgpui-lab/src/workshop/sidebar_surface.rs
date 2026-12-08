@@ -200,8 +200,8 @@ impl SurfaceControl for SidebarSurface {
                 return;
             }
             let state = match event {
-                SidebarEvent::HoverChanged { id } => Some(("hover", id.is_some())),
-                SidebarEvent::Select { .. } => Some(("selected", true)),
+                SidebarEvent::HoverChanged { item_id: id } => Some(("hover", id.is_some())),
+                SidebarEvent::Activate { .. } => Some(("selected", true)),
                 SidebarEvent::ItemPressedChanged { pressed, .. } => Some(("pressed", *pressed)),
                 SidebarEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 _ => None,
@@ -279,7 +279,7 @@ mod tests {
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(sidebar.read(cx).selected_id().map(|id| id.as_ref()), Some("playground")));
         let text = cx.update(|_, cx| side.read(cx).events_text(cx));
-        assert!(text.contains("Select"), "selection is logged: {text}");
+        assert!(text.contains("Activate"), "activation is logged: {text}");
 
         side.update(cx, |side, cx| side.choose_work_mode(WorkMode::Design, cx));
         side.update(cx, |side, cx| side.choose_interaction("pressed", cx));

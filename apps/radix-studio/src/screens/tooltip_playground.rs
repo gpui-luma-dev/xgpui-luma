@@ -113,27 +113,27 @@ impl TooltipPlayground {
             .with_template_modifier(|root, _| root.flex_none().debug_selector(|| "tooltip-reset-all".into()))
             .spawn(cx);
 
-        reset_all.clone().on_click(cx, |this, cx| {
+        reset_all.clone().on_activate(cx, |this, cx| {
             this.reset_properties(cx);
         });
-        reset_text.clone().on_click(cx, |this, cx| {
+        reset_text.clone().on_activate(cx, |this, cx| {
             this.text = DEFAULT_TEXT.into();
             this.text_input.update(cx, |field, cx| field.set_value(DEFAULT_TEXT, cx));
             this.apply(cx);
         });
-        reset_shortcut.clone().on_click(cx, |this, cx| {
+        reset_shortcut.clone().on_activate(cx, |this, cx| {
             this.shortcut = DEFAULT_HINT.into();
             this.shortcut_input.update(cx, |field, cx| field.set_value(DEFAULT_HINT, cx));
             this.apply(cx);
         });
         text_input.clone().on_event(cx, |this, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 this.text = value.clone();
                 this.apply(cx);
             }
         });
         shortcut_input.clone().on_event(cx, |this, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } = event {
+            if let TextFieldEvent::ValueChanged { value } = event {
                 this.shortcut = value.clone();
                 this.apply(cx);
             }
@@ -142,7 +142,7 @@ impl TooltipPlayground {
             this.custom = on;
             this.apply(cx);
         });
-        preview.clone().on_click(cx, |this, cx| {
+        preview.clone().on_activate(cx, |this, cx| {
             this.clicks = this.clicks.saturating_add(1);
             this.preview.update(cx, |button, cx| {
                 button.set_label(
@@ -153,19 +153,19 @@ impl TooltipPlayground {
             cx.notify();
         });
         delay.clone().on_event(cx, |this, event: &SliderEvent, cx| {
-            if let SliderEvent::Change { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } = event {
                 this.delay_ms = value.round() as u64;
                 this.apply(cx);
             }
         });
         hide_delay.clone().on_event(cx, |this, event: &SliderEvent, cx| {
-            if let SliderEvent::Change { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } = event {
                 this.hide_delay_ms = value.round() as u64;
                 this.apply(cx);
             }
         });
         duration.clone().on_event(cx, |this, event: &SliderEvent, cx| {
-            if let SliderEvent::Change { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } = event {
                 this.duration_ms = value.round() as u64;
                 this.apply(cx);
             }
@@ -186,7 +186,7 @@ impl TooltipPlayground {
             this.once = on;
             this.apply(cx);
         });
-        rearm.clone().on_click(cx, |this, cx| {
+        rearm.clone().on_activate(cx, |this, cx| {
             this.apply(cx);
         });
         Self {
@@ -772,10 +772,10 @@ mod tests {
         use xgpui_luma::controls::tooltip::TooltipEvent;
         cx.executor().advance_clock(Duration::from_millis(duration_ms - 1));
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::Shown));
+        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::OpenChanged { open: true }));
         cx.executor().advance_clock(Duration::from_millis(1));
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::Hidden));
+        assert_eq!(events.lock().unwrap().last(), Some(&TooltipEvent::OpenChanged { open: false }));
         let expired_count = rendered.load(Ordering::Relaxed);
         cx.simulate_event(MouseMoveEvent { position: preview_bounds.center(), ..Default::default() });
         cx.executor().advance_clock(Duration::from_millis(delay_ms));

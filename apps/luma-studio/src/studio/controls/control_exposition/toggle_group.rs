@@ -151,7 +151,7 @@ impl ToggleGroupExpositionLeftPane {
         let Some(demo) = self.demos.get_mut(index) else {
             return;
         };
-        let IconGroupEvent::Change { changed_id, selected, selected_ids, .. } = event else {
+        let IconGroupEvent::SelectionChanged { item_id: changed_id, selected, selected_ids, .. } = event else {
             return;
         };
         demo.selection = match &demo.selection {
@@ -331,8 +331,8 @@ fn placement_icon(id: &str) -> LucideIcon {
 
 fn format_icon_group_event(event: &IconGroupEvent) -> Option<String> {
     match event {
-        IconGroupEvent::Change { changed_id, selected, selected_ids, .. } => Some(format!(
-            "IconGroupEvent::Change {{ changed_id: \"{changed_id}\", selected: {selected}, selected_ids: {selected_ids:?} }}"
+        IconGroupEvent::SelectionChanged { item_id: changed_id, selected, selected_ids, .. } => Some(format!(
+            "IconGroupEvent::SelectionChanged {{ item_id: \"{changed_id}\", selected: {selected}, selected_ids: {selected_ids:?} }}"
         )),
         IconGroupEvent::FocusChanged { focused } => {
             Some(format!("IconGroupEvent::FocusChanged {{ focused: {focused} }}"))

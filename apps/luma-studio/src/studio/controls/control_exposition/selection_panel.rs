@@ -166,16 +166,16 @@ impl Render for SelectionPanelControlExposition {
 
 fn format_selection_panel_event(event: &SelectionPanelEvent) -> String {
     match event {
-        SelectionPanelEvent::HoverChanged { visible_index } => {
-            format!("SelectionPanelEvent::HoverChanged {{ visible_index: {visible_index:?} }}")
+        SelectionPanelEvent::HoveredItemChanged { visible_index } => {
+            format!("SelectionPanelEvent::HoveredItemChanged {{ visible_index: {visible_index:?} }}")
         }
-        SelectionPanelEvent::ActivateRow { source_index, visible_index, item_id } => {
+        SelectionPanelEvent::Activate { source_index, visible_index, item_id } => {
             format!(
-                "SelectionPanelEvent::ActivateRow {{ source_index: {source_index}, visible_index: {visible_index}, item_id: \"{item_id}\" }}"
+                "SelectionPanelEvent::Activate {{ source_index: {source_index}, visible_index: {visible_index}, item_id: \"{item_id}\" }}"
             )
         }
-        SelectionPanelEvent::ActiveIndexChanged { visible_index } => {
-            format!("SelectionPanelEvent::ActiveIndexChanged {{ visible_index: {visible_index:?} }}")
+        SelectionPanelEvent::ActiveItemChanged { visible_index } => {
+            format!("SelectionPanelEvent::ActiveItemChanged {{ visible_index: {visible_index:?} }}")
         }
         SelectionPanelEvent::FocusChanged { focused } => {
             format!("SelectionPanelEvent::FocusChanged {{ focused: {focused} }}")

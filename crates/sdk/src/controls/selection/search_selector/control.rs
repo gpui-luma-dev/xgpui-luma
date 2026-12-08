@@ -37,7 +37,7 @@ use super::text_selection::{self, TextSelectionEvent};
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum SearchSelectorEvent {
-    Change { query: SharedString },
+    QueryChanged { query: SharedString },
     Select { item_id: SharedString, label: SharedString },
     Complete { item_id: SharedString, label: SharedString },
     Clear,
@@ -113,7 +113,7 @@ impl SearchSelectorControl {
                 }
             }),
             cx.subscribe(&popup_surface.scrollbar(), |this, _, event: &ScrollbarEvent, cx| {
-                if let ScrollbarEvent::Change { value } = event {
+                if let ScrollbarEvent::ValueChanged { value } = event {
                     this.popup_surface.set_vertical_offset(*value, cx);
                     cx.notify();
                 }
@@ -200,7 +200,7 @@ impl SearchSelectorControl {
                     self.clear_committed_selection(cx);
                 }
 
-                cx.emit(SearchSelectorEvent::Change { query: value.into() });
+                cx.emit(SearchSelectorEvent::QueryChanged { query: value.into() });
                 self.sync_popup_highlight_visibility(cx);
                 cx.notify();
             }

@@ -121,7 +121,8 @@ impl ParagraphApiPage {
         cx.subscribe(
             &sample_choice,
             |this: &mut Self, _, event: &xgpui_luma::controls::control_group::ControlGroupEvent, cx| {
-                if let xgpui_luma::controls::control_group::ControlGroupEvent::Change { selected_ids, .. } = event
+                if let xgpui_luma::controls::control_group::ControlGroupEvent::SelectionChanged { selected_ids, .. } =
+                    event
                     && let Some(index) = selected_ids.first().and_then(|id| id.parse::<usize>().ok())
                 {
                     this.sample = index;
@@ -141,7 +142,8 @@ impl ParagraphApiPage {
         cx.subscribe(
             &direction_choice,
             |this: &mut Self, _, event: &xgpui_luma::controls::control_group::ControlGroupEvent, cx| {
-                if let xgpui_luma::controls::control_group::ControlGroupEvent::Change { selected_ids, .. } = event
+                if let xgpui_luma::controls::control_group::ControlGroupEvent::SelectionChanged { selected_ids, .. } =
+                    event
                     && let Some(index) = selected_ids.first().and_then(|id| id.parse::<usize>().ok())
                 {
                     this.direction = index;
@@ -161,7 +163,8 @@ impl ParagraphApiPage {
         cx.subscribe(
             &width_choice,
             |this: &mut Self, _, event: &xgpui_luma::controls::control_group::ControlGroupEvent, cx| {
-                if let xgpui_luma::controls::control_group::ControlGroupEvent::Change { selected_ids, .. } = event
+                if let xgpui_luma::controls::control_group::ControlGroupEvent::SelectionChanged { selected_ids, .. } =
+                    event
                     && let Some(index) = selected_ids.first().and_then(|id| id.parse::<usize>().ok())
                 {
                     this.width = index;

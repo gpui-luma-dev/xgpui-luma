@@ -730,7 +730,7 @@ impl SurfaceControl for SelectionPanelSurface {
             &self.control,
             move |side: &mut ControlSide, _, event: &selection_panel::SelectionPanelEvent, cx| {
                 let state = match event {
-                    selection_panel::SelectionPanelEvent::HoverChanged { visible_index } => {
+                    selection_panel::SelectionPanelEvent::HoveredItemChanged { visible_index } => {
                         Some(("hover", visible_index.is_some()))
                     }
                     _ => None,
@@ -829,7 +829,7 @@ mod tests {
         cx.simulate_keystrokes("space down end enter");
         cx.run_until_parked();
         let text = cx.update(|_, cx| side.read(cx).events_text(cx));
-        assert!(text.contains("ActionClick") && text.contains("quality"), "acting and choosing are logged: {text}");
+        assert!(text.contains("Activate") && text.contains("quality"), "acting and choosing are logged: {text}");
         pin_and_show_matrix(&side, "pressed", cx);
     }
 

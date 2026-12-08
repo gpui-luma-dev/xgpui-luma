@@ -66,7 +66,7 @@ fn a_button_is_pressed_while_its_activating_key_is_down() {
         let _subscription = cx.update(|_, cx| {
             let (clicks, presses) = (clicks.clone(), presses.clone());
             cx.subscribe(&button, move |_, event: &ButtonEvent, _| match event {
-                ButtonEvent::Click => *clicks.lock().unwrap() += 1,
+                ButtonEvent::Activate => *clicks.lock().unwrap() += 1,
                 ButtonEvent::PressedChanged { pressed, key } => presses.lock().unwrap().push((*pressed, name(key))),
                 _ => {}
             })

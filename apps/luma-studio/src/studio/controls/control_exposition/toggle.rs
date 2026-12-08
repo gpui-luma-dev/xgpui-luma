@@ -237,7 +237,7 @@ fn wire_toggle(
     event_stream: Entity<ControlEventStream>,
 ) {
     toggle.clone().on_event(cx, move |this, event: &ToggleEvent, cx| {
-        if let ToggleEvent::Change { selected } = event {
+        if let ToggleEvent::ValueChanged { selected } = event {
             match target {
                 ToggleTarget::Secondary => this.secondary_selected = *selected,
                 ToggleTarget::Primary => this.primary_selected = *selected,
@@ -292,7 +292,9 @@ impl Render for ToggleControlExposition {
 
 fn format_toggle_event(source: &str, event: &ToggleEvent) -> Option<String> {
     match event {
-        ToggleEvent::Change { selected } => Some(format!("ToggleEvent::Change - {source} (selected: {selected})")),
+        ToggleEvent::ValueChanged { selected } => {
+            Some(format!("ToggleEvent::ValueChanged - {source} (selected: {selected})"))
+        }
         ToggleEvent::FocusChanged { focused } => {
             Some(format!("ToggleEvent::FocusChanged - {source} (focused: {focused})"))
         }

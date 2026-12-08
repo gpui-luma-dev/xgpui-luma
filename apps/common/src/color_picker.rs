@@ -157,7 +157,7 @@ impl ColorPickerPopover {
         let subscriptions = {
             let mut retained_subscriptions = Vec::new();
             retained_subscriptions.push(cx.subscribe(&field, |picker, _, event: &ColorFieldEvent, cx| {
-                let (ColorFieldEvent::Change(hsv) | ColorFieldEvent::Release(hsv)) = event else {
+                let (ColorFieldEvent::ValueChanged(hsv) | ColorFieldEvent::Commit(hsv)) = event else {
                     return;
                 };
                 picker.hsv.a = picker.color.alpha();
@@ -190,7 +190,7 @@ impl ColorPickerPopover {
             retained_subscriptions
         };
         if let (Some(copy_button), Some(format_color_readout)) = (&copy_button, copy_format) {
-            copy_button.clone().on_click(cx, move |picker, cx| {
+            copy_button.clone().on_activate(cx, move |picker, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(format_color_readout(picker.color)));
             });
         }
@@ -222,7 +222,7 @@ impl ColorPickerPopover {
             .spawn(cx);
 
         let popover_for_button = popover.downgrade();
-        button.clone().on_click(cx, move |_, cx| {
+        button.clone().on_activate(cx, move |_, cx| {
             let Some(popover_for_button) = popover_for_button.upgrade() else {
                 return;
             };

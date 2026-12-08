@@ -157,7 +157,7 @@ impl TextFieldControlExposition {
             });
             Vec::new()
         };
-        set_sample_button.clone().on_click(cx, {
+        set_sample_button.clone().on_activate(cx, {
             let preview = preview.downgrade();
             move |_, cx| {
 let Some(preview) = preview.upgrade() else { return; };
@@ -208,7 +208,7 @@ impl Render for TextFieldControlExposition {
 
 fn format_textfield_event(event: &TextFieldEvent) -> String {
     match event {
-        TextFieldEvent::Change { value } => format!("TextFieldEvent::Change {{ value: \"{value}\" }}"),
+        TextFieldEvent::ValueChanged { value } => format!("TextFieldEvent::ValueChanged {{ value: \"{value}\" }}"),
         TextFieldEvent::Submit { value } => format!("TextFieldEvent::Submit {{ value: \"{value}\" }}"),
         TextFieldEvent::FocusChanged { focused } => {
             format!("TextFieldEvent::FocusChanged {{ focused: {focused} }}")

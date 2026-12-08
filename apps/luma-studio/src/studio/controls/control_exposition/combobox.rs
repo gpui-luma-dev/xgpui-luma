@@ -220,7 +220,7 @@ fn combobox_demo_items() -> Vec<SelectionItem> {
 
 pub(crate) fn format_combobox_event(event: &ComboBoxEvent) -> String {
     match event {
-        ComboBoxEvent::Change { query } => format!("ComboBoxEvent::Change {{ query: \"{query}\" }}"),
+        ComboBoxEvent::QueryChanged { query } => format!("ComboBoxEvent::QueryChanged {{ query: \"{query}\" }}"),
         ComboBoxEvent::Select { item_id, label } => {
             format!("ComboBoxEvent::Select {{ item_id: \"{item_id}\", label: \"{label}\" }}")
         }

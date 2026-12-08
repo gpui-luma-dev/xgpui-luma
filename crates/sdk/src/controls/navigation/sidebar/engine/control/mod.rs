@@ -135,7 +135,7 @@ impl SidebarPanelEngine {
         let scrollbar = main_scroll.scrollbar();
         let subscriptions = vec![
             cx.subscribe(&scrollbar, |this, _, event: &ScrollbarEvent, cx| {
-                if let ScrollbarEvent::Change { value } = event {
+                if let ScrollbarEvent::ValueChanged { value } = event {
                     this.main_scroll.set_vertical_offset(*value, cx);
                 }
             }),

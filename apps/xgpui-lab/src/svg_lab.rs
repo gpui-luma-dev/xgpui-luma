@@ -305,7 +305,7 @@ impl SvgPage {
                     .look(look.as_ref())
                     .outline()
                     .label(label)
-                    .on_click(cx, move |this: &mut Self, cx| this.action(action, cx))
+                    .on_activate(cx, move |this: &mut Self, cx| this.action(action, cx))
                     .spawn(cx),
             )
         })
@@ -731,7 +731,7 @@ mod tests {
         assert_eq!(names(cx), ["mine.svg"]);
         let builtin =
             cx.update(|_, cx| page.read(cx).buttons.iter().find(|(id, _)| *id == Action::Builtin).unwrap().1.clone());
-        builtin.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        builtin.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         assert_eq!(names(cx), expected);
     }
@@ -763,7 +763,7 @@ mod tests {
         });
         let run =
             cx.update(|_, cx| page.read(cx).buttons.iter().find(|(id, _)| *id == Action::Benchmark).unwrap().1.clone());
-        run.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        run.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let page = page.read(cx);
@@ -796,7 +796,7 @@ mod tests {
         assert!(cx.debug_bounds("svg-action-Zoom8").is_some());
         let zoom =
             cx.update(|_, cx| page.read(cx).buttons.iter().find(|(id, _)| *id == Action::Zoom8).unwrap().1.clone());
-        zoom.update(&mut cx, |_, cx| cx.emit(ButtonEvent::Click));
+        zoom.update(&mut cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         page.update(&mut cx, |page, cx| {
             page.zoom_at(point(px(30.), px(20.)), 1., cx);

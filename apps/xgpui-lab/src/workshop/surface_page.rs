@@ -299,7 +299,7 @@ impl InspectorColumn {
                         .map(|file| xgpui_luma::controls::tabs::TabsItem::new(file.clone()).label(file.clone())),
                 )
                 .active(files[0].clone())
-                .on_value_changed(cx, move |this: &mut Self, id, _, cx| {
+                .on_selection_changed(cx, move |this: &mut Self, id, _, cx| {
                     this.active = ids.iter().position(|file| *file == *id).unwrap_or(0);
                     cx.notify();
                 })
@@ -555,7 +555,7 @@ impl ControlSide {
                 xgpui_luma::controls::tabs::TabsItem::new("matrix").label("State matrix"),
             ])
             .active("control")
-            .on_value_changed(cx, |this: &mut Self, id, _, cx| {
+            .on_selection_changed(cx, |this: &mut Self, id, _, cx| {
                 this.stage = if id.as_ref() == "matrix" {
                     Stage::Matrix
                 } else {
@@ -626,7 +626,7 @@ impl ControlSide {
         .selected_ids([WorkMode::Test.id()])
         .spawn(cx);
         cx.subscribe(&work_mode_picker, |this: &mut Self, _, event: &ControlGroupEvent, cx| {
-            if let ControlGroupEvent::Change { selected_ids, .. } = event
+            if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event
                 && let Some(id) = selected_ids.first()
             {
                 let mode = if id.as_ref() == WorkMode::Design.id() {
@@ -678,7 +678,7 @@ impl ControlSide {
                 .selected_ids([NO_INTERACTION])
                 .spawn(cx);
             cx.subscribe(&group, |this: &mut Self, _, event: &ControlGroupEvent, cx| {
-                if let ControlGroupEvent::Change { changed_id, selected, .. } = event {
+                if let ControlGroupEvent::SelectionChanged { item_id: changed_id, selected, .. } = event {
                     this.toggle_interaction(changed_id, *selected, cx);
                 }
             })
@@ -690,7 +690,7 @@ impl ControlSide {
             .outline()
             .size(xgpui_luma_look_radix::ButtonSize::One)
             .label("Reset")
-            .on_click(cx, |this: &mut Self, cx| this.apply(StyleKey::new(this.control), cx))
+            .on_activate(cx, |this: &mut Self, cx| this.apply(StyleKey::new(this.control), cx))
             .spawn(cx);
         let events = cx.new(|cx| {
             ControlEventStream::new(

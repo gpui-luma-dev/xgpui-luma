@@ -317,7 +317,7 @@ impl Controls {
                 .look(look)
                 .outline()
                 .label(label)
-                .on_click(cx, move |lab: &mut MeshLab, cx| {
+                .on_activate(cx, move |lab: &mut MeshLab, cx| {
                     action(lab);
                     cx.notify();
                 })

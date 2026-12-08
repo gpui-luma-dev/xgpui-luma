@@ -175,7 +175,7 @@ impl PopupSelectorControlExposition {
                     stream.append_line(&line, cx);
                     cx.notify();
                 });
-                if matches!(event, SelectorEvent::Change { .. }) {
+                if matches!(event, SelectorEvent::SelectionChanged { .. }) {
                     this.has_selection = true;
                 }
                 this.sync_required_validation(cx);
@@ -241,8 +241,8 @@ fn selector_items() -> [SelectorItem; 4] {
 
 fn format_selector_event(event: &SelectorEvent) -> String {
     match event {
-        SelectorEvent::Change { item_id, label } => {
-            format!("SelectorEvent::Change {{ item_id: \"{item_id}\", label: \"{label}\" }}")
+        SelectorEvent::SelectionChanged { item_id, label } => {
+            format!("SelectorEvent::SelectionChanged {{ item_id: \"{item_id}\", label: \"{label}\" }}")
         }
         SelectorEvent::OpenChanged { open } => format!("SelectorEvent::OpenChanged {{ open: {open} }}"),
         SelectorEvent::Dismiss => "SelectorEvent::Dismiss".to_string(),

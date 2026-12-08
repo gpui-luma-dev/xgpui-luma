@@ -84,7 +84,7 @@ impl SurfaceControl for SwitchSurface {
                 return;
             }
             let state = match event {
-                SwitchEvent::Change { on } => Some(("checked", *on)),
+                SwitchEvent::ValueChanged { on } => Some(("checked", *on)),
                 SwitchEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
                 SwitchEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 _ => None,

@@ -258,7 +258,7 @@ impl ColorStopList {
                     .spawn(cx)
                     .tooltip(Tooltip::new(tip), cx);
                 subscriptions.push(cx.subscribe(&button, move |this, _, event: &ButtonEvent, cx| {
-                    if matches!(event, ButtonEvent::Click) {
+                    if matches!(event, ButtonEvent::Activate) {
                         action(this, cx);
                     }
                 }));
@@ -505,7 +505,7 @@ impl ColorStopList {
                         cx.emit(ColorStopListEvent::SelectionChanged(key));
                     }
                 }
-                ListBoxEvent::ItemActivated { key } => cx.emit(ColorStopListEvent::Activated(key)),
+                ListBoxEvent::Activate { item_key: key } => cx.emit(ColorStopListEvent::Activated(key)),
                 _ => {}
             }
         }

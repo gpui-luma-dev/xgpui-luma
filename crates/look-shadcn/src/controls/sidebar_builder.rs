@@ -54,7 +54,7 @@ impl Sidebar {
         callback: impl Fn(&mut M, gpui::EntityId, &Vec<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::sidebar::SidebarDragEvent::DragStarted { source, keys } = event {
+            if let xgpui_luma::controls::sidebar::SidebarDragEvent::DragStarted { source, item_ids: keys } = event {
                 callback(owner, *source, keys, cx);
             }
         })
@@ -67,7 +67,9 @@ impl Sidebar {
         callback: impl Fn(&mut M, gpui::EntityId, gpui::EntityId, &Vec<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::sidebar::SidebarDragEvent::ItemsRemoved { source, target, keys } = event {
+            if let xgpui_luma::controls::sidebar::SidebarDragEvent::ItemsRemoved { source, target, item_ids: keys } =
+                event
+            {
                 callback(owner, *source, *target, keys, cx);
             }
         })
@@ -87,8 +89,12 @@ impl Sidebar {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::sidebar::SidebarDragEvent::ItemsAdded { source, target, keys, location } =
-                event
+            if let xgpui_luma::controls::sidebar::SidebarDragEvent::ItemsAdded {
+                source,
+                target,
+                item_ids: keys,
+                location,
+            } = event
             {
                 callback(owner, *source, *target, keys, location, cx);
             }
@@ -108,7 +114,12 @@ impl Sidebar {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::sidebar::SidebarDragEvent::ItemsReordered { target, keys, location } = event {
+            if let xgpui_luma::controls::sidebar::SidebarDragEvent::ItemsReordered {
+                target,
+                item_ids: keys,
+                location,
+            } = event
+            {
                 callback(owner, *target, keys, location, cx);
             }
         })
@@ -132,7 +143,7 @@ impl Sidebar {
             if let xgpui_luma::controls::sidebar::SidebarDragEvent::Dropped {
                 source,
                 target,
-                keys,
+                item_ids: keys,
                 location,
                 changed,
             } = event
@@ -160,7 +171,7 @@ impl Sidebar {
             if let xgpui_luma::controls::sidebar::SidebarDragEvent::DropRejected {
                 source,
                 target,
-                keys,
+                item_ids: keys,
                 location,
                 error,
             } = event
@@ -183,7 +194,8 @@ impl Sidebar {
         ) + 'static,
     ) -> Self {
         self.on_drag_drop(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::sidebar::SidebarDragEvent::DragEnded { source, keys, reason } = event {
+            if let xgpui_luma::controls::sidebar::SidebarDragEvent::DragEnded { source, item_ids: keys, reason } = event
+            {
                 callback(owner, *source, keys, *reason, cx);
             }
         })
@@ -211,27 +223,27 @@ impl Sidebar {
         })
     }
 
-    /// Handle `SidebarEvent::Select` through the existing event stream.
-    pub fn on_select<M: 'static>(
+    /// Handle `SidebarEvent::Activate` through the existing event stream.
+    pub fn on_activate<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::sidebar::SidebarEvent::Select { id } = event {
+            if let xgpui_luma::controls::sidebar::SidebarEvent::Activate { item_id: id } = event {
                 callback(owner, id, cx);
             }
         })
     }
 
-    /// Handle `SidebarEvent::ItemFocused` through the existing event stream.
-    pub fn on_item_focused<M: 'static>(
+    /// Handle `SidebarEvent::ActiveItemChanged` through the existing event stream.
+    pub fn on_active_item_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::sidebar::SidebarEvent::ItemFocused { id } = event {
+            if let xgpui_luma::controls::sidebar::SidebarEvent::ActiveItemChanged { item_id: id } = event {
                 callback(owner, id, cx);
             }
         })
@@ -244,20 +256,21 @@ impl Sidebar {
         callback: impl Fn(&mut M, &Option<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::sidebar::SidebarEvent::HoverChanged { id } = event {
+            if let xgpui_luma::controls::sidebar::SidebarEvent::HoverChanged { item_id: id } = event {
                 callback(owner, id, cx);
             }
         })
     }
 
-    /// Handle `SidebarEvent::SubMenuToggle` through the existing event stream.
-    pub fn on_sub_menu_toggle<M: 'static>(
+    /// Handle `SidebarEvent::ExpandedChanged` through the existing event stream.
+    pub fn on_expanded_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, bool, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::sidebar::SidebarEvent::SubMenuToggle { id, open } = event {
+            if let xgpui_luma::controls::sidebar::SidebarEvent::ExpandedChanged { item_id: id, expanded: open } = event
+            {
                 callback(owner, id, *open, cx);
             }
         })

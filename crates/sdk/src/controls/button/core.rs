@@ -17,7 +17,7 @@ use crate::key_handling::ActivateControl;
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum CommandEvent {
-    Click,
+    Activate,
     FocusChanged {
         focused: bool,
     },
@@ -36,8 +36,8 @@ pub enum CommandEvent {
 }
 
 impl CommandEvent {
-    pub fn is_click(&self) -> bool {
-        matches!(self, Self::Click)
+    pub fn is_activate(&self) -> bool {
+        matches!(self, Self::Activate)
     }
 }
 
@@ -111,7 +111,7 @@ impl CommandCore {
             return false;
         }
 
-        cx.emit(CommandEvent::Click);
+        cx.emit(CommandEvent::Activate);
         true
     }
 

@@ -32,7 +32,7 @@ impl EventLogView {
         );
         let scrollbar = scroll.scrollbar();
         let subscriptions = vec![cx.subscribe(&scrollbar, |this, _, event: &ScrollbarEvent, cx| {
-            let ScrollbarEvent::Change { value } = event else {
+            let ScrollbarEvent::ValueChanged { value } = event else {
                 return;
             };
             this.scroll.set_vertical_offset(*value, cx);

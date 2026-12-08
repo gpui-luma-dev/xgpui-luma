@@ -46,7 +46,7 @@ impl ScrollingPlot {
                 ))))
                 .spawn(cx);
             scrollbar.clone().on_event(cx, |this, event: &ScrollbarEvent, cx| {
-                if let ScrollbarEvent::Change { value } = event {
+                if let ScrollbarEvent::ValueChanged { value } = event {
                     this.start = f64::from(*value);
                     this.wheel_position = this.start;
                     cx.notify();

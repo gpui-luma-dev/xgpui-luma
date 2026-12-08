@@ -102,7 +102,7 @@ where
         let selected = selected_ids_contain(&next_selected_ids, &item_id);
 
         if next_selected_ids == current {
-            cx.emit(ControlGroupEvent::Activate { activated_id: item_id });
+            cx.emit(ControlGroupEvent::Activate { item_id: item_id });
             return false;
         }
 
@@ -113,8 +113,12 @@ where
 
         self.sync_selection_transitions_to(&next_selected_ids);
 
-        cx.emit(ControlGroupEvent::Change { changed_id: item_id.clone(), selected, selected_ids: next_selected_ids });
-        cx.emit(ControlGroupEvent::Activate { activated_id: item_id });
+        cx.emit(ControlGroupEvent::SelectionChanged {
+            item_id: item_id.clone(),
+            selected,
+            selected_ids: next_selected_ids,
+        });
+        cx.emit(ControlGroupEvent::Activate { item_id: item_id });
         cx.notify();
         true
     }
@@ -185,7 +189,7 @@ where
         }
 
         self.model.active_id = Some(item_id.clone());
-        cx.emit(ControlGroupEvent::ItemFocused { item_id });
+        cx.emit(ControlGroupEvent::ActiveItemChanged { item_id });
         cx.notify();
     }
 
@@ -276,7 +280,7 @@ where
 
         let item_id = item.id().clone();
         self.model.active_id = Some(item_id.clone());
-        cx.emit(ControlGroupEvent::ItemFocused { item_id });
+        cx.emit(ControlGroupEvent::ActiveItemChanged { item_id });
         if let Some(window) = window {
             self.focus_item_for_strategy(index, window, cx);
         }

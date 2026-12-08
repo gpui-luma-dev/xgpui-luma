@@ -36,7 +36,7 @@ impl ToggleCallbacks {
         callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ToggleEvent::Change { selected } = event {
+            if let ToggleEvent::ValueChanged { selected } = event {
                 callback(owner, *selected, cx);
             }
         })
@@ -121,7 +121,7 @@ pub trait ToggleEventExt: Sized {
         callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ToggleEvent::Change { selected } = event {
+            if let ToggleEvent::ValueChanged { selected } = event {
                 callback(owner, *selected, cx);
             }
         })

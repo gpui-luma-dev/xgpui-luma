@@ -74,7 +74,7 @@ impl SplitButtonControlExposition {
             let variant_label = label.to_string();
             control.clone().on_event(cx, move |_, event: &SplitButtonEvent, cx| {
                 let line = match event {
-                    SplitButtonEvent::ActionClick => format!("{variant_label}: ActionClick"),
+                    SplitButtonEvent::Activate => format!("{variant_label}: ActionClick"),
                     SplitButtonEvent::Select { item_id, label } => {
                         format!("{variant_label}: Select {{ item_id: \"{item_id}\", label: \"{label}\" }}")
                     }

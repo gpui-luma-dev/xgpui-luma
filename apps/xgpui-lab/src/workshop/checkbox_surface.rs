@@ -83,7 +83,7 @@ impl SurfaceControl for CheckboxSurface {
                 return;
             }
             let state = match event {
-                CheckboxEvent::Change { checked } => Some(("checked", *checked)),
+                CheckboxEvent::ValueChanged { checked } => Some(("checked", *checked)),
                 CheckboxEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
                 CheckboxEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 _ => None,
