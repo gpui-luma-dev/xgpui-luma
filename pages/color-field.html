@@ -77,9 +77,17 @@ impl Render for Example {
 </table>
 </div><p>Use <code>set_hsv</code> or <code>set_hsv_components</code> to synchronize another color editor into the field. The field is an HSV editing view, not storage for an original Display P3 or Oklch source.</p></section>
 <section id="keyboard"><h2>Keyboard and rendering</h2><p>An enabled field is one Tab stop and focuses on pointer press by default. Arrows move spatially by 1%; Shift+Arrow uses 10%. <code>keyboard_steps</code>, <code>tab_stop</code>, and <code>pointer_focus_policy</code> customize this. A changed keyboard adjustment emits Change and one final Release, without pointer drag events. Wheel input passes through.</p><p><code>vector()</code> paints the field directly. Raster rendering is the default; <code>raster_image_prewarmed(width, height)</code> prepares its cache. <code>inside_field</code>, <code>edge_to_edge</code>, and <code>edge_to_edge_clipped</code> control thumb placement. Focus does not add a visual focus treatment; screen-reader semantics remain a follow-up in the current implementation.</p></section>
+<section id="style-files"><h2>Style files</h2>
+<p>Appearance comes from these <a href="style-language.html"><code>.lss</code></a> controls. A Look’s file changes only what differs from the SDK’s.</p>
+<div class="event-table"><table>
+<thead><tr><th>Style</th><th>Parts</th><th>Files</th></tr></thead>
+<tbody>
+<tr><td><code>color_field</code></td><td><code>root</code>, <code>field</code>, <code>thumb</code>, <code>thumb_inner</code></td><td><a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/display/color_field.lss">SDK</a> · <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-shadcn/src/style/color_field.lss">Shadcn</a></td></tr>
+</tbody></table></div>
+</section>
 <section id="source"><h2>Source</h2><p><a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/luma-color/src/color_field/mod.rs">Implementation</a> · <a href="colors.html#compose">Picker composition</a></p></section>
 <footer data-site-footer></footer></main>
-<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#preview">Try it</a><a href="#use">Basic use</a><a href="#domains">Planes and wheels</a><a href="#events">Events and updates</a><a href="#keyboard">Keyboard and rendering</a><a href="#source">Source</a></nav>
+<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#preview">Try it</a><a href="#use">Basic use</a><a href="#domains">Planes and wheels</a><a href="#events">Events and updates</a><a href="#keyboard">Keyboard and rendering</a><a href="#style-files">Style files</a><a href="#source">Source</a></nav>
 </div>
 </body>
 </html>

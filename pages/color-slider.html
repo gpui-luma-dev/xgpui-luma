@@ -92,9 +92,17 @@ fn gradient(cx: &amp;mut gpui::Context&lt;Example&gt;)
     xgpui_luma_color::color_slider::color_thumb::ColorThumb::new(gpui::px(20.0))
         .background_painter(painter)
 }</code></pre></div></section>
+<section id="style-files"><h2>Style files</h2>
+<p>Appearance comes from these <a href="style-language.html"><code>.lss</code></a> controls. A Look’s file changes only what differs from the SDK’s.</p>
+<div class="event-table"><table>
+<thead><tr><th>Style</th><th>Parts</th><th>Files</th></tr></thead>
+<tbody>
+<tr><td><code>color_slider</code></td><td><code>root</code>, <code>track</code>, <code>blocked</code>, <code>thumb</code>, <code>thumb_inner</code></td><td><a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/display/color_slider.lss">SDK</a> · <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-shadcn/src/style/color_slider.lss">Shadcn</a></td></tr>
+</tbody></table></div>
+</section>
 <section id="source"><h2>Source</h2><p><a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/luma-color/src/color_slider/mod.rs">Implementation</a> · <a href="slider.html">SDK Slider</a> · <a href="colors.html#compose">Picker composition</a></p></section>
 <footer data-site-footer></footer></main>
-<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#preview">Try it</a><a href="#use">Basic use</a><a href="#variants">Channels and gradients</a><a href="#events">Events</a><a href="#style">Appearance and synchronization</a><a href="#custom-thumbs">Custom thumb painting</a><a href="#source">Source</a></nav>
+<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#preview">Try it</a><a href="#use">Basic use</a><a href="#variants">Channels and gradients</a><a href="#events">Events</a><a href="#style">Appearance and synchronization</a><a href="#custom-thumbs">Custom thumb painting</a><a href="#style-files">Style files</a><a href="#source">Source</a></nav>
 </div>
 </body>
 </html>

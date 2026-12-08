@@ -72,9 +72,17 @@ impl Render for Example {
 </table>
 </div><p>These are SDK <code>SliderEvent</code> callbacks, available through <code>SliderEventExt</code>. The builders return <code>Entity&lt;SliderControl&gt;</code>. Each callback receives the owner, the listed payload values, and the owner context. Register callbacks after <code>spawn</code>; use <code>on_event</code> or <code>cx.subscribe</code> for the full event stream. See <a href="slider.html#events">Slider events</a>.</p></section>
 <section id="keyboard"><h2>Keyboard and synchronization</h2><p>Arrow keys move by 1 degree around the track, or 10 with Shift. <code>keyboard_step_degrees</code> changes the angular increment; <code>step</code> separately controls scalar snapping. Navigation wraps at the angular seam and preserves the current side of mirrored saturation/lightness tracks.</p><p>Retain <code>domain_renderer()</code> and <code>track_context()</code> before spawning. Update dependent color delegates and refresh thumb previews with <code>update_ring_delegate</code> / <code>refresh_color_ring</code>, or use the corresponding <code>ColorCompositionSync</code> helper. Numeric value changes alone do not update the base colors of the track.</p></section>
+<section id="style-files"><h2>Style files</h2>
+<p>Appearance comes from these <a href="style-language.html"><code>.lss</code></a> controls. A Look’s file changes only what differs from the SDK’s.</p>
+<div class="event-table"><table>
+<thead><tr><th>Style</th><th>Parts</th><th>Files</th></tr></thead>
+<tbody>
+<tr><td><code>color_ring</code></td><td><code>root</code>, <code>outer_edge</code>, <code>inner_edge</code>, <code>track</code>, <code>center</code>, <code>thumb</code>, <code>thumb_inner</code></td><td><a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/sdk/src/controls/display/color_ring.lss">SDK</a> · <a href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/look-shadcn/src/style/color_ring.lss">Shadcn</a></td></tr>
+</tbody></table></div>
+</section>
 <section id="source"><h2>Source</h2><p><a class="source-link" href="https://github.com/gpui-luma-dev/xgpui-luma/blob/main/crates/luma-color/src/color_ring/mod.rs">Implementation</a> · <a href="colors.html">Color controls</a></p></section>
 <footer data-site-footer></footer></main>
-<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#preview">Try it</a><a href="#use">Basic use</a><a href="#options">Channels and appearance</a><a href="#events">Events</a><a href="#keyboard">Keyboard and synchronization</a><a href="#source">Source</a></nav>
+<nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#preview">Try it</a><a href="#use">Basic use</a><a href="#options">Channels and appearance</a><a href="#events">Events</a><a href="#keyboard">Keyboard and synchronization</a><a href="#style-files">Style files</a><a href="#source">Source</a></nav>
 </div>
 </body>
 </html>
