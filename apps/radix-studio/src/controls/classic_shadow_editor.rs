@@ -314,7 +314,7 @@ impl ClassicShadowEditor {
                 .spawn(cx);
             control.clone().on_event(cx, move |this, event: &SliderEvent, cx| {
                 let value = match event {
-                    SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } => *value,
+                    SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } => *value,
                     _ => return,
                 };
                 this.set_field(field, value, cx);
@@ -330,7 +330,7 @@ impl ClassicShadowEditor {
             .with_template_modifier(|button, _| button.h(px(PREVIEW_HEIGHT)).w(px(PREVIEW_WIDTH)))
             .spawn(cx);
         let reset = radix::Button::new("classic-shadow-reset").look(look).soft().label("Reset").spawn(cx);
-        reset.clone().on_click(cx, |this, cx| {
+        reset.clone().on_activate(cx, |this, cx| {
             this.reset(cx);
         });
 
@@ -351,7 +351,7 @@ impl ClassicShadowEditor {
                     .unwrap_or_else(|| div().into_any_element())
             })
             .spawn(cx)
-            .on_click(cx, |this, cx| {
+            .on_activate(cx, |this, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(this.snippet()));
                 this.copied.store(true, Ordering::Relaxed);
                 cx.notify();

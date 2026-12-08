@@ -146,7 +146,7 @@ impl SurfaceControl for TabsSurface {
                 return;
             }
             let state = match event {
-                TabsEvent::Change { .. } => Some(("selected", true)),
+                TabsEvent::SelectionChanged { .. } => Some(("selected", true)),
                 TabsEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 TabsEvent::ItemPressedChanged { pressed, .. } => Some(("pressed", *pressed)),
                 _ => None,

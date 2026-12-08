@@ -56,7 +56,7 @@ impl ButtonTemplate for CompactButtonTemplate {
 let save = Button::new(&quot;save&quot;)
     .label(&quot;Save&quot;)
     .template(Arc::new(CompactButtonTemplate))
-    .on_click(cx, |app, cx| { app.save_requests += 1; cx.notify(); })
+    .on_activate(cx, |app, cx| { app.save_requests += 1; cx.notify(); })
     .spawn(cx);</code></pre></div>
 <p class="small">Integration snippet: <code>cx</code> is the owning view’s context; the view has a <code>save_requests: usize</code> field.</p>
 <p>The click callback remains application logic. The template controls presentation; add behavior functions only when the interaction itself needs to change. See <a href="control-specialization.html">control specialization</a> for a fuller example.</p>

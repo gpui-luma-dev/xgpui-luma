@@ -10,54 +10,54 @@ pub trait SliderEventExt: Sized {
         callback: impl Fn(&mut M, &crate::controls::slider::SliderEvent, &mut gpui::Context<M>) + 'static,
     ) -> Self;
 
-    /// Handle `SliderEvent::Change` through the existing event stream.
+    /// Handle `SliderEvent::ValueChanged` through the existing event stream.
     fn on_value_changed<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &crate::controls::slider::ThumbId, f32, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::slider::SliderEvent::Change { thumb_id, value } = event {
+            if let crate::controls::slider::SliderEvent::ValueChanged { thumb_id, value } = event {
                 callback(owner, thumb_id, *value, cx);
             }
         })
     }
 
-    /// Handle `SliderEvent::Release` through the existing event stream.
-    fn on_release<M: 'static>(
+    /// Handle `SliderEvent::Commit` through the existing event stream.
+    fn on_commit<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &crate::controls::slider::ThumbId, f32, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::slider::SliderEvent::Release { thumb_id, value } = event {
+            if let crate::controls::slider::SliderEvent::Commit { thumb_id, value } = event {
                 callback(owner, thumb_id, *value, cx);
             }
         })
     }
 
-    /// Handle `SliderEvent::DragStart` through the existing event stream.
-    fn on_drag_start<M: 'static>(
+    /// Handle `SliderEvent::DragStarted` through the existing event stream.
+    fn on_drag_started<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &crate::controls::slider::ThumbId, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::slider::SliderEvent::DragStart { thumb_id } = event {
+            if let crate::controls::slider::SliderEvent::DragStarted { thumb_id } = event {
                 callback(owner, thumb_id, cx);
             }
         })
     }
 
-    /// Handle `SliderEvent::DragEnd` through the existing event stream.
-    fn on_drag_end<M: 'static>(
+    /// Handle `SliderEvent::DragEnded` through the existing event stream.
+    fn on_drag_ended<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
-        callback: impl Fn(&mut M, &crate::controls::slider::ThumbId, f32, &mut gpui::Context<M>) + 'static,
+        callback: impl Fn(&mut M, &crate::controls::slider::ThumbId, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::slider::SliderEvent::DragEnd { thumb_id, value } = event {
-                callback(owner, thumb_id, *value, cx);
+            if let crate::controls::slider::SliderEvent::DragEnded { thumb_id } = event {
+                callback(owner, thumb_id, cx);
             }
         })
     }
@@ -101,6 +101,25 @@ pub trait SliderEventExt: Sized {
         })
     }
 
+    /// Handle a right-click: the thumb under the pointer if any, the value there, and where in the window.
+    fn on_context_requested<M: 'static>(
+        self,
+        cx: &mut gpui::Context<M>,
+        callback: impl Fn(
+            &mut M,
+            Option<crate::controls::slider::ThumbId>,
+            f32,
+            gpui::Point<gpui::Pixels>,
+            &mut gpui::Context<M>,
+        ) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::slider::SliderEvent::ContextRequested { thumb_id, value, position } = event {
+                callback(owner, *thumb_id, *value, *position, cx);
+            }
+        })
+    }
+
     /// Handle `SliderEvent::FocusChanged` through the existing event stream.
     fn on_focus_changed<M: 'static>(
         self,
@@ -123,19 +142,6 @@ pub trait SliderEventExt: Sized {
         self.on_event(cx, move |owner, event, cx| {
             if let crate::controls::slider::SliderEvent::HoverChanged { hovered } = event {
                 callback(owner, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `SliderEvent::EnabledChanged` through the existing event stream.
-    fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &mut gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::slider::SliderEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

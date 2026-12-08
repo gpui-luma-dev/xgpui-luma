@@ -77,13 +77,12 @@ fn filter_opens_only_match_paths_and_restores_saved_expansion_and_hidden_selecti
     assert_eq!(calls.get(), 6, "evaluate every loaded node, including collapsed descendants, once");
     cx.run_until_parked();
     let events = events.borrow();
-    assert!(
-        !events
-            .iter()
-            .any(|e| matches!(e, TreeViewEvent::SelectionChanged { .. } | TreeViewEvent::NodeCollapsed { .. }))
-    );
+    assert!(!events.iter().any(|e| matches!(
+        e,
+        TreeViewEvent::SelectionChanged { .. } | TreeViewEvent::ExpandedChanged { expanded: false, .. }
+    )));
     assert_eq!(
-        events.iter().filter(|e| matches!(e, TreeViewEvent::NodeExpanded { .. })).count(),
+        events.iter().filter(|e| matches!(e, TreeViewEvent::ExpandedChanged { expanded: true, .. })).count(),
         1,
         "only explicit expansion after clearing emits"
     );
@@ -146,7 +145,7 @@ fn replacement_reprojects_and_reconciles_active_once_without_hidden_selection_lo
     });
     cx.run_until_parked();
     let events = events.borrow();
-    assert_eq!(events.iter().filter(|e| matches!(e, TreeViewEvent::ActiveNodeChanged { .. })).count(), 1);
+    assert_eq!(events.iter().filter(|e| matches!(e, TreeViewEvent::ActiveItemChanged { .. })).count(), 1);
     assert!(!events.iter().any(|e| matches!(e, TreeViewEvent::SelectionChanged { .. })));
 }
 

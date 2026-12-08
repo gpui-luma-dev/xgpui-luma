@@ -34,7 +34,7 @@ impl EventLogView {
         let scrollbar = scroll.scrollbar();
         let subscriptions = {
             scrollbar.clone().on_event(cx, |this, event: &ScrollbarEvent, cx| {
-                let ScrollbarEvent::Change { value } = event else {
+                let ScrollbarEvent::ValueChanged { value } = event else {
                     return;
                 };
                 this.scroll.set_vertical_offset(*value, cx);

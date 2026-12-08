@@ -107,7 +107,7 @@ impl ScrollLab {
                     .look(look.as_ref())
                     .outline()
                     .label(label)
-                    .on_click(cx, move |this: &mut Self, cx| {
+                    .on_activate(cx, move |this: &mut Self, cx| {
                         if id == 0 {
                             this.pending_start = true;
                         } else {

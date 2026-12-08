@@ -105,6 +105,15 @@ impl SelectionBehavior {
         Self { state: SelectionState::default() }
     }
 
+    /// The id of the highlighted row while the popup is open.
+    pub(crate) fn highlighted_id(&self, items: &[SelectionItem]) -> Option<SharedString> {
+        if !self.state.open {
+            return None;
+        }
+        let index = self.state.filtered.get(self.state.highlighted_filtered?)?;
+        items.get(*index).map(|item| item.id.clone())
+    }
+
     pub fn set_query(&mut self, query: impl Into<SharedString>, items: &[SelectionItem]) {
         self.state.query = query.into();
         self.recompute(items);

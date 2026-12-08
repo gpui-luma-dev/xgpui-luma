@@ -125,34 +125,41 @@ fn deliver_batch<K: Clone + 'static>(events: Vec<DragDropEvent<WeakEntity<ListBo
                 }
             }
             let mapped = match event {
-                DragDropEvent::DragStarted { source, keys } => {
-                    DragDropEvent::DragStarted { source: source.entity_id(), keys }
+                DragDropEvent::DragStarted { source, item_keys: keys } => {
+                    DragDropEvent::DragStarted { source: source.entity_id(), item_keys: keys }
                 }
-                DragDropEvent::ItemsRemoved { source, target, keys } => {
-                    DragDropEvent::ItemsRemoved { source: source.entity_id(), target: target.entity_id(), keys }
-                }
-                DragDropEvent::ItemsAdded { source, target, keys, before } => {
-                    DragDropEvent::ItemsAdded { source: source.entity_id(), target: target.entity_id(), keys, before }
-                }
-                DragDropEvent::ItemsReordered { target, keys, before } => {
-                    DragDropEvent::ItemsReordered { target: target.entity_id(), keys, before }
-                }
-                DragDropEvent::Dropped { source, target, keys, before, changed } => DragDropEvent::Dropped {
+                DragDropEvent::ItemsRemoved { source, target, item_keys: keys } => DragDropEvent::ItemsRemoved {
                     source: source.entity_id(),
                     target: target.entity_id(),
-                    keys,
+                    item_keys: keys,
+                },
+                DragDropEvent::ItemsAdded { source, target, item_keys: keys, before } => DragDropEvent::ItemsAdded {
+                    source: source.entity_id(),
+                    target: target.entity_id(),
+                    item_keys: keys,
+                    before,
+                },
+                DragDropEvent::ItemsReordered { target, item_keys: keys, before } => {
+                    DragDropEvent::ItemsReordered { target: target.entity_id(), item_keys: keys, before }
+                }
+                DragDropEvent::Dropped { source, target, item_keys: keys, before, changed } => DragDropEvent::Dropped {
+                    source: source.entity_id(),
+                    target: target.entity_id(),
+                    item_keys: keys,
                     before,
                     changed,
                 },
-                DragDropEvent::DropRejected { source, target, keys, before, error } => DragDropEvent::DropRejected {
-                    source: source.entity_id(),
-                    target: target.entity_id(),
-                    keys,
-                    before,
-                    error,
-                },
-                DragDropEvent::DragEnded { source, keys, reason } => {
-                    DragDropEvent::DragEnded { source: source.entity_id(), keys, reason }
+                DragDropEvent::DropRejected { source, target, item_keys: keys, before, error } => {
+                    DragDropEvent::DropRejected {
+                        source: source.entity_id(),
+                        target: target.entity_id(),
+                        item_keys: keys,
+                        before,
+                        error,
+                    }
+                }
+                DragDropEvent::DragEnded { source, item_keys: keys, reason } => {
+                    DragDropEvent::DragEnded { source: source.entity_id(), item_keys: keys, reason }
                 }
             };
             let _ = recipient.update(cx, |_, cx| cx.emit(ListBoxEvent::DragDrop(mapped)));

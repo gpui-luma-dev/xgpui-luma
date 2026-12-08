@@ -41,8 +41,12 @@ impl TreeViewPanel {
 
     fn handle_event(&mut self, event: &TreeViewEvent<SharedString>, cx: &mut Context<Self>) {
         self.last_event = match event {
-            TreeViewEvent::NodeExpanded { node_id, .. } => format!("expanded {node_id}").into(),
-            TreeViewEvent::NodeCollapsed { node_id, .. } => format!("collapsed {node_id}").into(),
+            TreeViewEvent::ExpandedChanged { item_id: node_id, expanded: true, .. } => {
+                format!("expanded {node_id}").into()
+            }
+            TreeViewEvent::ExpandedChanged { item_id: node_id, expanded: false, .. } => {
+                format!("collapsed {node_id}").into()
+            }
             TreeViewEvent::SelectionChanged { selected_ids } => {
                 let ids: Vec<_> = selected_ids.iter().map(|id| id.as_ref()).collect();
                 format!("selection {:?}", ids).into()

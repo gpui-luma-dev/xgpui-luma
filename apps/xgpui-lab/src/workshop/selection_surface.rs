@@ -263,10 +263,6 @@ impl SurfaceControl for SplitButtonSurface {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.button, move |side: &mut ControlSide, _, event: &SplitButtonEvent, cx| {
-            // Enabling is the page's own doing (Design disables input), not something the person did.
-            if matches!(event, SplitButtonEvent::EnabledChanged { .. }) {
-                return;
-            }
             let state = match event {
                 SplitButtonEvent::HoverChanged { hovered } => Some(("hover", *hovered)),
                 SplitButtonEvent::FocusChanged { focused } => Some(("focused", *focused)),
@@ -730,7 +726,7 @@ impl SurfaceControl for SelectionPanelSurface {
             &self.control,
             move |side: &mut ControlSide, _, event: &selection_panel::SelectionPanelEvent, cx| {
                 let state = match event {
-                    selection_panel::SelectionPanelEvent::HoverChanged { visible_index } => {
+                    selection_panel::SelectionPanelEvent::HoveredItemChanged { visible_index } => {
                         Some(("hover", visible_index.is_some()))
                     }
                     _ => None,
@@ -829,7 +825,7 @@ mod tests {
         cx.simulate_keystrokes("space down end enter");
         cx.run_until_parked();
         let text = cx.update(|_, cx| side.read(cx).events_text(cx));
-        assert!(text.contains("ActionClick") && text.contains("quality"), "acting and choosing are logged: {text}");
+        assert!(text.contains("Activate") && text.contains("quality"), "acting and choosing are logged: {text}");
         pin_and_show_matrix(&side, "pressed", cx);
     }
 

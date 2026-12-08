@@ -89,12 +89,12 @@ fn shader_fields_keep_sorted_stop_selection_and_switches_follow_edits() {
     });
     animate.update(cx, |switch, cx| {
         switch.set_data(true, cx);
-        cx.emit(SwitchEvent::Change { on: true });
+        cx.emit(SwitchEvent::ValueChanged { on: true });
     });
     cx.run_until_parked();
     offset.update(cx, |field, cx| {
         field.set_value("0.82", cx);
-        cx.emit(TextFieldEvent::Change { value: "0.82".into() });
+        cx.emit(TextFieldEvent::ValueChanged { value: "0.82".into() });
     });
     cx.run_until_parked();
     cx.update(|_, cx| {
@@ -109,7 +109,7 @@ fn shader_fields_keep_sorted_stop_selection_and_switches_follow_edits() {
     for invalid in ["NaN", "-1", "2"] {
         offset.update(cx, |field, cx| {
             field.set_value(invalid, cx);
-            cx.emit(TextFieldEvent::Change { value: invalid.into() });
+            cx.emit(TextFieldEvent::ValueChanged { value: invalid.into() });
         });
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(page.read(cx).value(Parameter::Offset), 0.82));
@@ -118,7 +118,7 @@ fn shader_fields_keep_sorted_stop_selection_and_switches_follow_edits() {
     cx.update(|_, cx| assert_eq!(offset.read(cx).value(), "0.820"));
     let radius =
         cx.update(|_, cx| page.read(cx).sliders.iter().find(|(id, _)| *id == Parameter::RadiusX).unwrap().1.clone());
-    radius.update(cx, |slider, cx| slider.set_thumb_position(slider.primary_thumb_id(), 0.5, cx));
+    radius.update(cx, |slider, cx| crate::lab_controls::move_thumb(slider, 0.5, cx));
     cx.run_until_parked();
     cx.update(|_, cx| {
         let page = page.read(cx);
@@ -126,7 +126,7 @@ fn shader_fields_keep_sorted_stop_selection_and_switches_follow_edits() {
         assert_eq!(field.read(cx).value(), format!("{:.3}", page.value(Parameter::RadiusX)));
     });
     let reset = cx.update(|_, cx| page.read(cx).buttons.iter().find(|(id, _)| *id == Action::Reset).unwrap().1.clone());
-    reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+    reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.run_until_parked();
     cx.update(|_, cx| assert_eq!(offset.read(cx).value(), "0.000"));
 }
@@ -157,7 +157,7 @@ fn instancing_choices_and_wgsl_fields_keep_their_source_workloads() {
         cx.update(|_, cx| page.read(cx).fields.iter().find(|(id, _)| *id == Parameter::ShaderAlpha).unwrap().1.clone());
     alpha.update(cx, |field, cx| {
         field.set_value("0.25", cx);
-        cx.emit(TextFieldEvent::Change { value: "0.25".into() });
+        cx.emit(TextFieldEvent::ValueChanged { value: "0.25".into() });
     });
     cx.run_until_parked();
     cx.update(|_, cx| {
@@ -283,7 +283,7 @@ fn gallery_controls_preserve_all_source_routes_and_layer_settings() {
         cx.update(|_, cx| page.read(cx).gallery_switches.iter().find(|(id, _)| *id == "path-route").unwrap().1.clone());
     route.update(cx, |switch, cx| {
         switch.set_data(false, cx);
-        cx.emit(SwitchEvent::Change { on: false });
+        cx.emit(SwitchEvent::ValueChanged { on: false });
     });
     cx.run_until_parked();
     cx.update(|_, cx| {
@@ -301,13 +301,13 @@ fn gallery_controls_preserve_all_source_routes_and_layer_settings() {
             cx.update(|_, cx| page.read(cx).gallery_switches.iter().find(|(key, _)| *key == id).unwrap().1.clone());
         switch.update(cx, |switch, cx| {
             switch.set_data(on, cx);
-            cx.emit(SwitchEvent::Change { on });
+            cx.emit(SwitchEvent::ValueChanged { on });
         });
     }
     for id in ["backdrop-source", "backdrop-foreground"] {
         let button =
             cx.update(|_, cx| page.read(cx).gallery_buttons.iter().find(|(key, _)| *key == id).unwrap().1.clone());
-        button.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        button.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     }
     cx.run_until_parked();
     cx.update(|_, cx| {

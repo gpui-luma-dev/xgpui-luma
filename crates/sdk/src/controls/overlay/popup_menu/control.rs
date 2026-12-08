@@ -27,13 +27,12 @@ use crate::key_handling::{
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum PopupMenuEvent {
-    ActionClick,
+    Activate,
     Select { item_id: SharedString, label: SharedString },
     OpenChanged { open: bool },
     Dismiss,
     FocusChanged { focused: bool },
     HoverChanged { hovered: bool },
-    EnabledChanged { enabled: bool },
 }
 
 pub struct PopupMenu {
@@ -159,7 +158,6 @@ impl PopupMenu {
     }
 
     pub fn set_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
-        let changed = self.model.enabled != enabled;
         self.model.enabled = enabled;
         self.interaction.set_enabled(enabled);
         self.focus_subscriptions.reset();
@@ -167,9 +165,6 @@ impl PopupMenu {
             self.split_state = Default::default();
             self.close_menu(cx);
             self.emit_focus_changed(false, cx);
-        }
-        if changed {
-            cx.emit(PopupMenuEvent::EnabledChanged { enabled });
         }
         cx.notify();
     }
@@ -481,7 +476,7 @@ impl PopupMenu {
             return;
         }
         self.dismiss_menu(cx);
-        cx.emit(PopupMenuEvent::ActionClick);
+        cx.emit(PopupMenuEvent::Activate);
         cx.notify();
     }
 

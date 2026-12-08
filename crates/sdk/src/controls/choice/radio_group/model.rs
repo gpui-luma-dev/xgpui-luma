@@ -24,17 +24,24 @@ pub use crate::controls::control_group::ControlGroupItemLike as RadioGroupItemLi
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum RadioGroupEvent {
-    Change {
-        value: Option<SharedString>,
+    /// `item_id` is the first selected radio; `selected_ids` is all of them, for a group that allows several.
+    SelectionChanged {
+        item_id: Option<SharedString>,
+        selected_ids: Vec<SharedString>,
     },
     Activate {
-        value: SharedString,
+        item_id: SharedString,
     },
     FocusChanged {
         focused: bool,
     },
-    ItemFocused {
+    ActiveItemChanged {
         item_id: SharedString,
+    },
+    /// The secondary button went down on a radio; `position` is in window coordinates.
+    ItemContextRequested {
+        item_id: SharedString,
+        position: gpui::Point<gpui::Pixels>,
     },
     /// The pointer moved onto (`hovered`) or off a radio.
     ItemHoverChanged {
@@ -73,14 +80,14 @@ where
         self
     }
 
-    /// Handle `RadioGroupEvent::Change` through the existing event stream.
-    pub fn on_value_changed<M: 'static>(
+    /// Handle `RadioGroupEvent::SelectionChanged` through the existing event stream.
+    pub fn on_selection_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &Option<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::radio_group::RadioGroupEvent::Change { value } = event {
+            if let crate::controls::radio_group::RadioGroupEvent::SelectionChanged { item_id: value, .. } = event {
                 callback(owner, value, cx);
             }
         })
@@ -93,8 +100,34 @@ where
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::radio_group::RadioGroupEvent::Activate { value } = event {
+            if let crate::controls::radio_group::RadioGroupEvent::Activate { item_id: value } = event {
                 callback(owner, value, cx);
+            }
+        })
+    }
+
+    /// Handle a right-click on an item: which one, and where in the window.
+    pub fn on_item_context_requested<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, &gpui::SharedString, gpui::Point<gpui::Pixels>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::radio_group::RadioGroupEvent::ItemContextRequested { item_id, position } = event {
+                callback(owner, item_id, *position, cx);
+            }
+        })
+    }
+
+    /// Handle the pointer moving onto or off an item.
+    pub fn on_item_hover_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, &gpui::SharedString, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::radio_group::RadioGroupEvent::ItemHoverChanged { item_id, hovered } = event {
+                callback(owner, item_id, *hovered, cx);
             }
         })
     }
@@ -112,15 +145,28 @@ where
         })
     }
 
-    /// Handle `RadioGroupEvent::ItemFocused` through the existing event stream.
-    pub fn on_item_focused<M: 'static>(
+    /// Handle `RadioGroupEvent::ActiveItemChanged` through the existing event stream.
+    pub fn on_active_item_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::radio_group::RadioGroupEvent::ItemFocused { item_id } = event {
+            if let crate::controls::radio_group::RadioGroupEvent::ActiveItemChanged { item_id } = event {
                 callback(owner, item_id, cx);
+            }
+        })
+    }
+
+    /// Handle item presses: which item, down or up, and the key (`None` for the mouse).
+    pub fn on_item_pressed_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, &gpui::SharedString, bool, &Option<gpui::SharedString>, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::radio_group::RadioGroupEvent::ItemPressedChanged { item_id, pressed, key } = event {
+                callback(owner, item_id, *pressed, key, cx);
             }
         })
     }

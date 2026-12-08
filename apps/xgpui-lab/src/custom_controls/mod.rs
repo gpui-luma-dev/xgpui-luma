@@ -107,7 +107,7 @@ pub(crate) fn sidebar_rows<M: 'static>(
                         .child(*name)
                 })
                 .with_template_modifier(|row, _| row.w_full())
-                .on_click(cx, move |this: &mut M, cx| on_select(this, index, cx))
+                .on_activate(cx, move |this: &mut M, cx| on_select(this, index, cx))
                 .spawn(cx);
             let template = xgpui_luma_look_radix::button_template_for::<()>(
                 look,

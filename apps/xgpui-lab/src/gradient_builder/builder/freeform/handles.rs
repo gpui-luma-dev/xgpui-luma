@@ -146,7 +146,7 @@ mod interaction_tests {
         cx.run_until_parked();
         view.update(cx, |view, cx| {
             view.handle_top_tabs_event(
-                &TabsEvent::Activate { tab_id: "freeform".into(), label: "Freeform".into() },
+                &TabsEvent::Activate { item_id: "freeform".into(), label: "Freeform".into() },
                 cx,
             );
             view.begin_mesh_drag(1, cx);
@@ -184,9 +184,9 @@ mod interaction_tests {
             assert!(view.point_transforms[1][1] > 3.);
             assert_eq!(view.active_field_drag, None);
             let saved = view.point_transforms.clone();
-            view.handle_top_tabs_event(&TabsEvent::Activate { tab_id: "mesh".into(), label: "Mesh".into() }, cx);
+            view.handle_top_tabs_event(&TabsEvent::Activate { item_id: "mesh".into(), label: "Mesh".into() }, cx);
             view.handle_top_tabs_event(
-                &TabsEvent::Activate { tab_id: "freeform".into(), label: "Freeform".into() },
+                &TabsEvent::Activate { item_id: "freeform".into(), label: "Freeform".into() },
                 cx,
             );
             assert_eq!(view.point_transforms, saved);

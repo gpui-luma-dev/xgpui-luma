@@ -161,7 +161,7 @@ impl Workshop {
                             .child(label)
                     })
                     .with_template_modifier(|row, _| row.w_full())
-                    .on_click(cx, move |this: &mut Self, cx| this.select(id, cx))
+                    .on_activate(cx, move |this: &mut Self, cx| this.select(id, cx))
                     .spawn(cx);
                 // Like Explorer, modify the SDK's inner button surface so content
                 // alignment and selected paint apply to the actual interactive row.
@@ -389,7 +389,7 @@ mod tests {
             for entry in group.entries {
                 let button = cx
                     .update(|_, cx| view.read(cx).navigation.iter().find(|n| n.id == entry.id).unwrap().button.clone());
-                button.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+                button.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
                 cx.run_until_parked();
                 cx.update(|_, cx| {
                     let workshop = view.read(cx);

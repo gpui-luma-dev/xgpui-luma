@@ -122,8 +122,8 @@ impl DockHost {
         let bottom_splitter =
             grip_splitter("workshop-sdk-dock-bottom-splitter", SplitterOrientation::Horizontal).spawn(cx);
         cx.subscribe(&left_splitter, |this: &mut Self, _, event: &DockSplitterEvent, cx| match event {
-            DockSplitterEvent::ResizeStart => this.drag_start = this.left_width,
-            DockSplitterEvent::Resize { total_delta } => {
+            DockSplitterEvent::ResizeStarted => this.drag_start = this.left_width,
+            DockSplitterEvent::Resized { total_delta } => {
                 this.left_width = (this.drag_start + total_delta).clamp(LEFT_RANGE.0, LEFT_RANGE.1);
                 cx.notify();
             }
@@ -132,8 +132,8 @@ impl DockHost {
         .detach();
         // The console sits below its splitter, so dragging down shrinks it.
         cx.subscribe(&bottom_splitter, |this: &mut Self, _, event: &DockSplitterEvent, cx| match event {
-            DockSplitterEvent::ResizeStart => this.drag_start = this.bottom_height,
-            DockSplitterEvent::Resize { total_delta } => {
+            DockSplitterEvent::ResizeStarted => this.drag_start = this.bottom_height,
+            DockSplitterEvent::Resized { total_delta } => {
                 this.bottom_height = (this.drag_start - total_delta).clamp(BOTTOM_RANGE.0, BOTTOM_RANGE.1);
                 cx.notify();
             }
@@ -227,7 +227,7 @@ impl SurfaceControl for DockPanelSurface {
         let follow = |splitter: &Entity<DockSplitter>, name: &'static str, cx: &mut Context<ControlSide>| {
             cx.subscribe(splitter, move |side: &mut ControlSide, _, event: &DockSplitterEvent, cx| {
                 // Enabling is the page's own doing; every drag frame is noise.
-                if matches!(event, DockSplitterEvent::EnabledChanged { .. } | DockSplitterEvent::Resize { .. }) {
+                if matches!(event, DockSplitterEvent::Resized { .. }) {
                     return;
                 }
                 on_event(side, SurfaceEvent { line: format!("{name}: {event:?}"), state: None }, cx);
@@ -391,10 +391,7 @@ impl SurfaceControl for ResizablePanelsSurface {
         let follow = |panels: &Entity<ResizablePanels>, name: &'static str, cx: &mut Context<ControlSide>| {
             cx.subscribe(panels, move |side: &mut ControlSide, _, event: &ResizablePanelsEvent, cx| {
                 // Enabling is the page's own doing; size reports arrive every frame.
-                if matches!(
-                    event,
-                    ResizablePanelsEvent::EnabledChanged { .. } | ResizablePanelsEvent::SizesChanged { .. }
-                ) {
+                if matches!(event, ResizablePanelsEvent::SizesChanged { .. }) {
                     return;
                 }
                 on_event(side, SurfaceEvent { line: format!("{name}: {event:?}"), state: None }, cx);
@@ -506,7 +503,7 @@ impl SurfaceControl for SplitViewSurface {
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.split, move |side: &mut ControlSide, _, event: &SplitViewEvent, cx| {
             // Enabling is the page's own doing; width reports arrive every frame.
-            if matches!(event, SplitViewEvent::EnabledChanged { .. } | SplitViewEvent::SidebarWidthChanged { .. }) {
+            if matches!(event, SplitViewEvent::SidebarWidthChanged { .. }) {
                 return;
             }
             on_event(side, SurfaceEvent { line: format!("{event:?}"), state: None }, cx);

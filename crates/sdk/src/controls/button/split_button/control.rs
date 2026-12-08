@@ -6,13 +6,12 @@ use super::{SplitButtonBuilder, SplitButtonTemplate, SplitButtonTriggerModel};
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum SplitButtonEvent {
-    ActionClick,
+    Activate,
     Select { item_id: SharedString, label: SharedString },
     OpenChanged { open: bool },
     Dismiss,
     FocusChanged { focused: bool },
     HoverChanged { hovered: bool },
-    EnabledChanged { enabled: bool },
 }
 
 /// A distinct retained control; one shared popup engine owns all input and focus.
@@ -37,7 +36,7 @@ impl SplitButton {
         let popup = builder.into_popup_builder().spawn(cx);
         let events = cx.subscribe(&popup, |_, _, event, cx| {
             let event = match event {
-                PopupMenuEvent::ActionClick => SplitButtonEvent::ActionClick,
+                PopupMenuEvent::Activate => SplitButtonEvent::Activate,
                 PopupMenuEvent::Select { item_id, label } => {
                     SplitButtonEvent::Select { item_id: item_id.clone(), label: label.clone() }
                 }
@@ -45,7 +44,6 @@ impl SplitButton {
                 PopupMenuEvent::Dismiss => SplitButtonEvent::Dismiss,
                 PopupMenuEvent::FocusChanged { focused } => SplitButtonEvent::FocusChanged { focused: *focused },
                 PopupMenuEvent::HoverChanged { hovered } => SplitButtonEvent::HoverChanged { hovered: *hovered },
-                PopupMenuEvent::EnabledChanged { enabled } => SplitButtonEvent::EnabledChanged { enabled: *enabled },
             };
             cx.emit(event);
             cx.notify();

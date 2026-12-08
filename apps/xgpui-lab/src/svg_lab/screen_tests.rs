@@ -69,19 +69,19 @@ fn fields_switches_and_reset_keep_camera_and_path_models_independent() {
     let zoom = cx.update(|_, cx| page.read(cx).numbers[0].field.clone());
     zoom.update(cx, |f, cx| {
         f.set_value("4", cx);
-        cx.emit(TextFieldEvent::Change { value: "4".into() });
+        cx.emit(TextFieldEvent::ValueChanged { value: "4".into() });
     });
     cx.run_until_parked();
     cx.update(|_, cx| assert_eq!(page.read(cx).camera.zoom, 4.));
     page.update(cx, |p, cx| p.activate("Path Effects".into(), cx));
     let animate =
         cx.update(|_, cx| page.read(cx).switches.iter().find(|(a, _)| *a == Action::Animate).unwrap().1.clone());
-    animate.update(cx, |_, cx| cx.emit(SwitchEvent::Change { on: true }));
+    animate.update(cx, |_, cx| cx.emit(SwitchEvent::ValueChanged { on: true }));
     cx.run_until_parked();
     let trim = cx.update(|_, cx| page.read(cx).numbers[3].field.clone());
     trim.update(cx, |f, cx| {
         f.set_value("0.25", cx);
-        cx.emit(TextFieldEvent::Change { value: "0.25".into() });
+        cx.emit(TextFieldEvent::ValueChanged { value: "0.25".into() });
     });
     cx.run_until_parked();
     cx.update(|_, cx| {
@@ -91,7 +91,7 @@ fn fields_switches_and_reset_keep_camera_and_path_models_independent() {
         assert_eq!(p.camera.zoom, 4.);
     });
     let reset = cx.update(|_, cx| page.read(cx).buttons.iter().find(|(a, _)| *a == Action::Reset).unwrap().1.clone());
-    reset.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+    reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.run_until_parked();
     cx.update(|_, cx| {
         assert_eq!(trim.read(cx).value(), "0.680");

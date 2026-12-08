@@ -149,7 +149,7 @@ impl CustomButtonControlExposition {
                 cx,
                 look.clone(),
                 "controls-custom-button-event-log",
-                "Click customized buttons; ButtonEvent::Click appears below.",
+                "Click customized buttons; ButtonEvent::Activate appears below.",
             )
         });
 
@@ -178,7 +178,7 @@ impl CustomButtonControlExposition {
                 };
 
                 append_button_event(&event_stream, event, cx);
-                if !event.is_click() {
+                if !event.is_activate() {
                     return;
                 }
                 this.modified_clicks += 1;
@@ -194,7 +194,7 @@ impl CustomButtonControlExposition {
                 };
 
                 append_button_event(&event_stream, event, cx);
-                if !event.is_click() {
+                if !event.is_activate() {
                     return;
                 }
                 this.custom_clicks += 1;
@@ -233,7 +233,7 @@ impl CustomButtonControlExposition {
                 };
 
                 append_button_event(&event_stream, event, cx);
-                if !event.is_click() {
+                if !event.is_activate() {
                     return;
                 }
                 this.reactive_button.update(cx, |button, cx| {
@@ -356,8 +356,8 @@ fn append_button_event(
     event: &ButtonEvent,
     cx: &mut Context<CustomButtonControlExposition>,
 ) {
-    if let ButtonEvent::Click = event {
-        event_stream.update(cx, |stream, cx| stream.append_line("ButtonEvent::Click", cx));
+    if let ButtonEvent::Activate = event {
+        event_stream.update(cx, |stream, cx| stream.append_line("ButtonEvent::Activate", cx));
     } else if let ButtonEvent::HoverChanged { hovered } = event {
         event_stream.update(cx, |stream, cx| {
             stream.append_line(&format!("ButtonEvent::HoverChanged {{ hovered: {hovered} }}"), cx);

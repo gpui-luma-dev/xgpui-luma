@@ -198,7 +198,7 @@ impl Page {
                 radix::Button::new(format!("standalone-{i}"))
                     .look(&look)
                     .label(label)
-                    .on_click(cx, move |this: &mut Self, cx| match i {
+                    .on_activate(cx, move |this: &mut Self, cx| match i {
                         0 => this.start(cx),
                         1 => {
                             if this.busy {

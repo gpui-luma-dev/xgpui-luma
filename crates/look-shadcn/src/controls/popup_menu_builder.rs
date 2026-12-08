@@ -55,14 +55,14 @@ impl PopupMenu {
         self
     }
 
-    /// Handle `PopupMenuEvent::ActionClick` through the existing event stream.
-    pub fn on_action_click<M: 'static>(
+    /// Handle `PopupMenuEvent::Activate` through the existing event stream.
+    pub fn on_activate<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::popup_menu::PopupMenuEvent::ActionClick = event {
+            if let xgpui_luma::controls::popup_menu::PopupMenuEvent::Activate = event {
                 callback(owner, cx);
             }
         })
@@ -129,19 +129,6 @@ impl PopupMenu {
         self.on_event(cx, move |owner, event, cx| {
             if let xgpui_luma::controls::popup_menu::PopupMenuEvent::HoverChanged { hovered } = event {
                 callback(owner, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `PopupMenuEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::popup_menu::PopupMenuEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }
@@ -365,14 +352,14 @@ impl SplitButton {
         self
     }
 
-    /// Handle `SplitButtonEvent::ActionClick` through the existing event stream.
-    pub fn on_action_click<M: 'static>(
+    /// Handle `SplitButtonEvent::Activate` through the existing event stream.
+    pub fn on_activate<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::split_button::SplitButtonEvent::ActionClick = event {
+            if let xgpui_luma::controls::split_button::SplitButtonEvent::Activate = event {
                 callback(owner, cx);
             }
         })
@@ -439,19 +426,6 @@ impl SplitButton {
         self.on_event(cx, move |owner, event, cx| {
             if let xgpui_luma::controls::split_button::SplitButtonEvent::HoverChanged { hovered } = event {
                 callback(owner, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `SplitButtonEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::split_button::SplitButtonEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }
@@ -670,7 +644,7 @@ mod split_integration_tests {
                     root
                 })
                 .on_select(cx, |owner: &mut Preview, _, _, _| owner.selected += 1)
-                .on_action_click(cx, |owner, _| owner.activated += 1)
+                .on_activate(cx, |owner, _| owner.activated += 1)
                 .spawn(cx);
             control.read(cx).focus_handle(cx).focus(window, cx);
             Preview { control, selected: 0, activated: 0 }

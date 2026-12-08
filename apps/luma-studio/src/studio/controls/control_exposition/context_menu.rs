@@ -209,9 +209,6 @@ fn format_context_menu_event(event: &ContextMenuEvent) -> String {
         ContextMenuEvent::HoverChanged { hovered } => {
             format!("ContextMenuEvent::HoverChanged {{ hovered: {hovered} }}")
         }
-        ContextMenuEvent::EnabledChanged { enabled } => {
-            format!("ContextMenuEvent::EnabledChanged {{ enabled: {enabled} }}")
-        }
-        _ => "ContextMenuEvent::(unknown)".to_string(),
+        other => format!("{other:?}"),
     }
 }

@@ -201,7 +201,7 @@ impl GradientBuilder {
     }
 
     pub(crate) fn activate_page(&mut self, page: &'static str, cx: &mut Context<Self>) {
-        self.handle_top_tabs_event(&TabsEvent::Activate { tab_id: page.into(), label: page.into() }, cx);
+        self.handle_top_tabs_event(&TabsEvent::Activate { item_id: page.into(), label: page.into() }, cx);
         cx.notify();
     }
 
@@ -551,7 +551,7 @@ impl GradientBuilder {
         builder._subscriptions.push(cx.subscribe(
             &visibility_button,
             |this, _, event: &xgpui_luma::controls::switch::SwitchEvent, cx| {
-                if let xgpui_luma::controls::switch::SwitchEvent::Change { on } = event
+                if let xgpui_luma::controls::switch::SwitchEvent::ValueChanged { on } = event
                     && *on != this.points_visible()
                 {
                     this.toggle_mesh_controls(cx);
@@ -559,7 +559,7 @@ impl GradientBuilder {
             },
         ));
         builder._subscriptions.push(cx.subscribe(&copy_css_button, |this, _, event: &ButtonEvent, cx| {
-            if event.is_click() {
+            if event.is_activate() {
                 this.copy_gradient_css(cx);
             }
         }));
@@ -575,7 +575,7 @@ impl GradientBuilder {
             mesh_aspect_ratio_selector,
         );
         builder._subscriptions.push(cx.subscribe(&spread_slider, |this, _, event: &SliderEvent, cx| {
-            if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                 this.spread_percent = *value;
                 this.preview_image_cache = None;
                 let _ = this.ensure_preview_image_cache(this.preview_size, cx);
@@ -583,7 +583,7 @@ impl GradientBuilder {
             }
         }));
         builder._subscriptions.push(cx.subscribe(&blend_selector, |this, _, event: &SelectorEvent, cx| {
-            if let SelectorEvent::Change { item_id, .. } = event {
+            if let SelectorEvent::SelectionChanged { item_id, .. } = event {
                 this.freeform_hsl = item_id.as_ref() == "hsl";
                 this.preview_image_cache = None;
                 let _ = this.ensure_preview_image_cache(this.preview_size, cx);
@@ -594,7 +594,7 @@ impl GradientBuilder {
             if this.selected_tab != BuilderTab::Freeform {
                 return;
             }
-            if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                 if let Some(spread) = this.selected_point.and_then(|index| this.point_spreads.get_mut(index)) {
                     *spread = *value;
                 }
@@ -604,7 +604,7 @@ impl GradientBuilder {
             }
         }));
         builder._subscriptions.push(cx.subscribe(&softness_slider, |this, _, event: &SliderEvent, cx| {
-            if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                 this.softness_percent = *value;
                 this.preview_image_cache = None;
                 let _ = this.ensure_preview_image_cache(this.preview_size, cx);
@@ -613,7 +613,7 @@ impl GradientBuilder {
         }));
         for (slider, saturation) in [(saturation_slider, true), (vibrance_slider, false)] {
             builder._subscriptions.push(cx.subscribe(&slider, move |this, _, event: &SliderEvent, cx| {
-                if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+                if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                     if saturation {
                         this.image_adjustments.saturation = *value;
                     } else {
@@ -627,12 +627,12 @@ impl GradientBuilder {
             }));
         }
         builder._subscriptions.push(cx.subscribe(&export_button, |this, _, event: &ButtonEvent, cx| {
-            if matches!(event, ButtonEvent::Click) {
+            if matches!(event, ButtonEvent::Activate) {
                 this.export_png(cx);
             }
         }));
         builder._subscriptions.push(cx.subscribe(&angle_speed_slider, |this, _, event: &SliderEvent, cx| {
-            if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                 this.angle_speed = *value;
                 cx.notify();
             }
@@ -640,7 +640,7 @@ impl GradientBuilder {
         builder
             ._subscriptions
             .push(cx.subscribe(&animate_angle_button, |this, button, event: &ButtonEvent, cx| {
-                if matches!(event, ButtonEvent::Click) {
+                if matches!(event, ButtonEvent::Activate) {
                     this.angle_animation = !this.angle_animation;
                     this.angle_last_frame = Instant::now();
                     button.update(cx, |button, cx| {
@@ -652,7 +652,7 @@ impl GradientBuilder {
         builder
             ._subscriptions
             .push(cx.subscribe(&mesh_renderer_selector, |this, _, event: &SelectorEvent, cx| {
-                if let SelectorEvent::Change { item_id, .. } = event {
+                if let SelectorEvent::SelectionChanged { item_id, .. } = event {
                     this.mesh_shader_enabled = item_id.as_ref() == "shader";
                     this.render_task = None;
                     let _ = this.ensure_preview_image_cache(this.preview_size, cx);
@@ -662,7 +662,7 @@ impl GradientBuilder {
         builder._subscriptions.push(cx.subscribe(
             &mesh_palette_animate_button,
             |this, button, event: &ButtonEvent, cx| {
-                if matches!(event, ButtonEvent::Click) {
+                if matches!(event, ButtonEvent::Activate) {
                     this.mesh_palette_animation = !this.mesh_palette_animation;
                     this.mesh_palette_last_frame = Instant::now();
                     button.update(cx, |button, cx| {
@@ -675,7 +675,7 @@ impl GradientBuilder {
         builder
             ._subscriptions
             .push(cx.subscribe(&mesh_palette_speed_slider, |this, _, event: &SliderEvent, cx| {
-                if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+                if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                     this.mesh_palette_speed = *value;
                     cx.notify();
                 }
@@ -683,7 +683,7 @@ impl GradientBuilder {
         builder
             ._subscriptions
             .push(cx.subscribe(&freeform_renderer_selector, |this, _, event: &SelectorEvent, cx| {
-                if let SelectorEvent::Change { item_id, .. } = event {
+                if let SelectorEvent::SelectionChanged { item_id, .. } = event {
                     let Some(renderer) = freeform::gpu_field::Renderer::from_id(item_id.as_ref()) else {
                         return;
                     };
@@ -698,7 +698,7 @@ impl GradientBuilder {
         builder
             ._subscriptions
             .push(cx.subscribe(&freeform_mixing_selector, |this, _, event: &SelectorEvent, cx| {
-                if let SelectorEvent::Change { item_id, .. } = event {
+                if let SelectorEvent::SelectionChanged { item_id, .. } = event {
                     this.freeform_mixing = if item_id.as_ref() == "normalized" {
                         super::color_field::Mixing::Normalized
                     } else {
@@ -712,7 +712,7 @@ impl GradientBuilder {
         builder
             ._subscriptions
             .push(cx.subscribe(&field_background_slider, |this, _, event: &SliderEvent, cx| {
-                if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+                if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                     this.field_background_weight = *value;
                     this.preview_image_cache = None;
                     let _ = this.ensure_preview_image_cache(this.preview_size, cx);
@@ -722,7 +722,7 @@ impl GradientBuilder {
         builder
             ._subscriptions
             .push(cx.subscribe(&spread_animate_button, |this, button, event: &ButtonEvent, cx| {
-                if matches!(event, ButtonEvent::Click) {
+                if matches!(event, ButtonEvent::Activate) {
                     this.spread_animation = !this.spread_animation;
                     this.spread_last_frame = Instant::now();
                     if this.spread_animation {
@@ -742,7 +742,7 @@ impl GradientBuilder {
                 }
             }));
         builder._subscriptions.push(cx.subscribe(&spread_speed_slider, |this, _, event: &SliderEvent, cx| {
-            if let SliderEvent::Change { value, .. } | SliderEvent::Release { value, .. } = event {
+            if let SliderEvent::ValueChanged { value, .. } | SliderEvent::Commit { value, .. } = event {
                 this.spread_speed = *value;
                 cx.notify();
             }
@@ -778,7 +778,7 @@ impl GradientBuilder {
             this.handle_top_tabs_event(event, cx);
         }));
         self._subscriptions.push(cx.subscribe(&mesh_reset_button, |this, _, event: &ButtonEvent, cx| {
-            if matches!(event, ButtonEvent::Click) {
+            if matches!(event, ButtonEvent::Activate) {
                 this.reset_mesh_state(cx);
             }
         }));
@@ -910,7 +910,7 @@ mod tests {
         let (view, cx) = app.add_window_view(|_, cx| GradientBuilder::new(Look::built_in().into(), cx));
         view.update(cx, |builder, cx| {
             builder.handle_top_tabs_event(
-                &TabsEvent::Activate { tab_id: "freeform".into(), label: "Freeform".into() },
+                &TabsEvent::Activate { item_id: "freeform".into(), label: "Freeform".into() },
                 cx,
             );
             builder.point_spreads = vec![50.0, 70.0, 90.0, 110.0];
@@ -930,7 +930,7 @@ mod tests {
             builder.selected_point = Some(2);
             builder.sync_point_spread(cx);
         });
-        randomize.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        randomize.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let builder = view.read(cx);
@@ -960,7 +960,7 @@ mod tests {
         });
         slider.update(cx, |slider, cx| {
             let thumb_id = slider.thumbs()[0].id;
-            cx.emit(SliderEvent::Change { thumb_id, value: 125.0 });
+            cx.emit(SliderEvent::ValueChanged { thumb_id, value: 125.0 });
         });
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(view.read(cx).point_spreads, vec![50.0, 125.0, 110.0]));
@@ -1000,7 +1000,7 @@ mod tests {
 
         // Mesh: point list → host point → mesh shader grid.
         view.update(cx, |builder, cx| {
-            builder.handle_top_tabs_event(&TabsEvent::Activate { tab_id: "mesh".into(), label: "mesh".into() }, cx);
+            builder.handle_top_tabs_event(&TabsEvent::Activate { item_id: "mesh".into(), label: "mesh".into() }, cx);
             let key = builder.point_ids[0];
             builder.handle_point_list_event(&ColorStopListEvent::ColorChanged { key, color: p3_red }, cx);
             assert_eq!(builder.points[0].color, p3_red);
@@ -1014,7 +1014,7 @@ mod tests {
         // Freeform: point list → host point → P3 color field.
         view.update(cx, |builder, cx| {
             builder.handle_top_tabs_event(
-                &TabsEvent::Activate { tab_id: "freeform".into(), label: "freeform".into() },
+                &TabsEvent::Activate { item_id: "freeform".into(), label: "freeform".into() },
                 cx,
             );
             let key = builder.point_ids[0];
@@ -1119,7 +1119,7 @@ mod tests {
         };
         cx.update(|window, _| window.activate_window());
         let thumb = view.update(cx, |builder, cx| builder.ordered_stop_rows(cx)[1].0);
-        view.update(cx, |builder, cx| builder.handle_stops_event(&SliderEvent::DragStart { thumb_id: thumb }, cx));
+        view.update(cx, |builder, cx| builder.handle_stops_event(&SliderEvent::DragStarted { thumb_id: thumb }, cx));
         cx.run_until_parked();
         assert_eq!(open_row(cx), Some(thumb.as_u64()));
         cx.update(|_, cx| assert_eq!(view.read(cx).selected_stop, Some(thumb)));
@@ -1154,7 +1154,7 @@ mod tests {
         app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
         let (view, cx) = app.add_window_view(|_, cx| GradientBuilder::new(Look::built_in().into(), cx));
         view.update(cx, |builder, cx| {
-            builder.handle_top_tabs_event(&TabsEvent::Activate { tab_id: "mesh".into(), label: "mesh".into() }, cx)
+            builder.handle_top_tabs_event(&TabsEvent::Activate { item_id: "mesh".into(), label: "mesh".into() }, cx)
         });
         cx.run_until_parked();
         let stop = cx.update(|_, cx| view.read(cx).background_stop.clone());
@@ -1166,8 +1166,10 @@ mod tests {
 
         // Freeform keeps its own background; the control follows the swap both ways.
         view.update(cx, |builder, cx| {
-            builder
-                .handle_top_tabs_event(&TabsEvent::Activate { tab_id: "freeform".into(), label: "freeform".into() }, cx)
+            builder.handle_top_tabs_event(
+                &TabsEvent::Activate { item_id: "freeform".into(), label: "freeform".into() },
+                cx,
+            )
         });
         cx.run_until_parked();
         cx.update(|_, cx| {
@@ -1177,7 +1179,7 @@ mod tests {
             assert!(shown.s < 0.9);
         });
         view.update(cx, |builder, cx| {
-            builder.handle_top_tabs_event(&TabsEvent::Activate { tab_id: "mesh".into(), label: "mesh".into() }, cx)
+            builder.handle_top_tabs_event(&TabsEvent::Activate { item_id: "mesh".into(), label: "mesh".into() }, cx)
         });
         cx.run_until_parked();
         cx.update(|_, cx| {
@@ -1255,7 +1257,7 @@ mod tests {
         cx.run_until_parked();
         let (button, expected) =
             view.update(cx, |builder, cx| (builder.copy_css_button.clone(), builder.gradient_spec(cx)));
-        button.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+        button.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(cx.read_from_clipboard().and_then(|item| item.text()), Some(expected)));
     }
@@ -1273,7 +1275,7 @@ mod tests {
         });
         for id in ["mesh", "freeform", "mesh", "freeform"] {
             view.update(cx, |builder, cx| {
-                builder.handle_top_tabs_event(&TabsEvent::Activate { tab_id: id.into(), label: id.into() }, cx)
+                builder.handle_top_tabs_event(&TabsEvent::Activate { item_id: id.into(), label: id.into() }, cx)
             });
             cx.run_until_parked();
             view.update(cx, |builder, cx| {
@@ -1300,7 +1302,7 @@ mod tests {
         app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
         let (view, cx) = app.add_window_view(|_, cx| GradientBuilder::new(Look::built_in().into(), cx));
         view.update(cx, |builder, cx| {
-            builder.handle_top_tabs_event(&TabsEvent::Activate { tab_id: "freeform".into(), label: "f".into() }, cx)
+            builder.handle_top_tabs_event(&TabsEvent::Activate { item_id: "freeform".into(), label: "f".into() }, cx)
         });
         cx.run_until_parked();
         view.update(cx, |builder, cx| {
@@ -1330,7 +1332,7 @@ mod tests {
         cx.run_until_parked();
         for id in ["mesh", "freeform"] {
             view.update(cx, |builder, cx| {
-                builder.handle_top_tabs_event(&TabsEvent::Activate { tab_id: id.into(), label: id.into() }, cx)
+                builder.handle_top_tabs_event(&TabsEvent::Activate { item_id: id.into(), label: id.into() }, cx)
             });
             cx.run_until_parked();
             let bounds = cx.debug_bounds("color-stop-rows-item-0").expect("point row");

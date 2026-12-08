@@ -123,7 +123,7 @@ impl NativeText {
                     .look(look.as_ref())
                     .outline()
                     .label(label)
-                    .on_click(cx, move |this: &mut Self, cx| this.show(id, cx))
+                    .on_activate(cx, move |this: &mut Self, cx| this.show(id, cx))
                     .spawn(cx)
             })
             .collect();

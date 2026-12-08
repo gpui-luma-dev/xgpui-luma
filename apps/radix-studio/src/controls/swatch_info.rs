@@ -135,7 +135,7 @@ impl ColorDetails {
             .with_template_modifier(|root, _| {
                 root.aria_label("Close color details").debug_selector(|| "swatch-info-close".into())
             })
-            .on_click(cx, |this, cx| {
+            .on_activate(cx, |this, cx| {
                 this.overlay.update(cx, |overlay, cx| overlay.dismiss(cx));
             })
             .spawn(cx)
@@ -182,7 +182,7 @@ impl ColorDetails {
                     .help("Copy to clipboard", cx);
                 {
                     let callback_button = (&button).downgrade();
-                    button.clone().on_click(cx, move |this, cx| {
+                    button.clone().on_activate(cx, move |this, cx| {
                         let Some(button) = callback_button.upgrade() else {
                             return;
                         };

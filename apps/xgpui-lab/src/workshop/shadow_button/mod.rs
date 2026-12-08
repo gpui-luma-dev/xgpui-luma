@@ -66,21 +66,21 @@ impl ShadowButtonSample {
         let demo = Button::new("workshop-shadow-demo")
             .content(|_, _| div().child("Floating Action"))
             .template(prototype_shadow_button_template(controls, None))
-            .on_click(cx, |this: &mut Self, cx| {
+            .on_activate(cx, |this: &mut Self, cx| {
                 this.clicks += 1;
                 this.record("SDK Button clicked", cx);
             })
             .spawn(cx);
         let reset = Button::new("workshop-shadow-reset")
             .content(|_, _| div().child("Reset Shadow"))
-            .on_click(cx, |this: &mut Self, cx| this.reset_shadow(cx))
+            .on_activate(cx, |this: &mut Self, cx| this.reset_shadow(cx))
             .spawn(cx);
         let bounds_toggle = toggle::new("workshop-shadow-bounds")
             .with_data(true)
             .content(|_, _| div().child("Show Bounds"))
             .spawn(cx);
         cx.subscribe(&bounds_toggle, |this: &mut Self, _, event: &ToggleEvent, cx| {
-            if let ToggleEvent::Change { selected } = event {
+            if let ToggleEvent::ValueChanged { selected } = event {
                 this.show_bounds = *selected;
                 cx.notify();
             }
@@ -91,7 +91,7 @@ impl ShadowButtonSample {
             .validator(Arc::new(|value| value.trim().is_empty() || parse_shadow_color_input(value).is_some()))
             .spawn(cx);
         cx.subscribe(&color_field, |this: &mut Self, _, event: &TextFieldEvent, cx| {
-            if let TextFieldEvent::Change { value } | TextFieldEvent::Submit { value } = event {
+            if let TextFieldEvent::ValueChanged { value } | TextFieldEvent::Submit { value } = event {
                 let parsed = parse_shadow_color_input(value);
                 this.color_valid = value.trim().is_empty() || parsed.is_some();
                 if this.color_valid {
@@ -113,7 +113,7 @@ impl ShadowButtonSample {
         .map(|(field, id, min, max)| {
             let slider = slider::SliderBuilder::new(id).range(min..max).step(1.).value(field.value(controls)).spawn(cx);
             cx.subscribe(&slider, move |this: &mut Self, _, event: &SliderEvent, cx| {
-                if let SliderEvent::Change { value, .. } = event {
+                if let SliderEvent::ValueChanged { value, .. } = event {
                     match field {
                         Field::X => this.controls.offset_x = *value,
                         Field::Y => this.controls.offset_y = *value,

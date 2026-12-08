@@ -41,7 +41,7 @@ where
                 self.scroll_active_into_view(index, scroll_direction, cx);
             }
         }
-        cx.emit(TableEvent::ActiveIndexChanged { active_index: next });
+        cx.emit(TableEvent::ActiveItemChanged { index: next });
         cx.notify();
         true
     }
@@ -102,7 +102,7 @@ where
         } else {
             (0..self.model.items.len()).filter(|&index| self.can_use_item(index)).collect()
         };
-        self.set_selected_indices(indices, cx);
+        self.change_selected_indices(indices, true, cx);
     }
 
     pub(super) fn can_use_item(&self, index: usize) -> bool {

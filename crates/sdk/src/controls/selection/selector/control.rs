@@ -25,9 +25,20 @@ use crate::motion::overlay_presence::OverlayPresence;
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum SelectorEvent {
-    Change { item_id: SharedString, label: SharedString },
-    FocusChanged { focused: bool },
-    OpenChanged { open: bool },
+    /// The pointer moved onto (`hovered`) or off the control.
+    HoverChanged {
+        hovered: bool,
+    },
+    SelectionChanged {
+        item_id: SharedString,
+        label: SharedString,
+    },
+    FocusChanged {
+        focused: bool,
+    },
+    OpenChanged {
+        open: bool,
+    },
     Dismiss,
 }
 
@@ -177,7 +188,11 @@ where
 
     pub fn set_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
         self.model.enabled = enabled;
+        let was_hovered = self.interaction.hovered();
         self.interaction.set_enabled(enabled);
+        if was_hovered && !self.interaction.hovered() {
+            cx.emit(SelectorEvent::HoverChanged { hovered: false });
+        }
         self.focus_subscriptions.reset();
         if !enabled {
             self.close_menu();
@@ -459,7 +474,7 @@ where
         };
 
         if emit && changed {
-            cx.emit(SelectorEvent::Change { item_id, label });
+            cx.emit(SelectorEvent::SelectionChanged { item_id, label });
         }
 
         changed || closed
@@ -543,6 +558,7 @@ where
 
     fn handle_hover(&mut self, hovered: &bool, _window: &mut Window, cx: &mut Context<Self>) {
         if self.interaction.handle_hover(*hovered) {
+            cx.emit(SelectorEvent::HoverChanged { hovered: self.interaction.hovered() });
             cx.notify();
         }
     }

@@ -80,7 +80,7 @@ pub(super) fn picker(
         .selected_ids([selected])
         .spawn(cx);
     cx.subscribe(&picker, move |_: &mut ControlSide, _, event: &ControlGroupEvent, cx| {
-        if let ControlGroupEvent::Change { changed_id, .. } = event {
+        if let ControlGroupEvent::SelectionChanged { item_id: changed_id, .. } = event {
             pick(changed_id, cx);
             // The matrix draws from the options too.
             cx.notify();

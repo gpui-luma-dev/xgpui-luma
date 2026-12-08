@@ -138,7 +138,7 @@ fn projected_dnd_gaps_use_the_next_visible_key() {
         cx.update(|_, app| {
             let host = view.read(app);
             assert_eq!(host.drops, vec![(1, Some(12))]);
-            assert_eq!(host.events[0], DragDropEvent::DragStarted { source: 0, keys: vec![1, 2] });
+            assert_eq!(host.events[0], DragDropEvent::DragStarted { source: 0, item_keys: vec![1, 2] });
         });
     }
 }
@@ -179,7 +179,7 @@ fn selected_group_reaches_keyed_gaps_and_same_list_targets() {
             let state = view.read(app);
             assert_eq!(state.drops, vec![expected]);
             assert_eq!(state.previews.get(), 1);
-            assert_eq!(state.events[0], DragDropEvent::DragStarted { source: 0, keys: vec![1, 2] });
+            assert_eq!(state.events[0], DragDropEvent::DragStarted { source: 0, item_keys: vec![1, 2] });
             assert_eq!(state.events.iter().filter(|event| matches!(event, DragDropEvent::DragEnded { .. })).count(), 1);
             assert!(!app.has_active_drag());
         });
@@ -236,7 +236,7 @@ fn empty_destination_accepts_append_and_escape_cancels_once() {
             } else {
                 DragEndReason::Transferred
             };
-            assert_eq!(state.events.last(), Some(&DragDropEvent::DragEnded { source: 0, keys: vec![1], reason }));
+            assert_eq!(state.events.last(), Some(&DragDropEvent::DragEnded { source: 0, item_keys: vec![1], reason }));
             assert_eq!(state.events.iter().filter(|event| matches!(event, DragDropEvent::DragEnded { .. })).count(), 1);
         });
     }
@@ -288,7 +288,7 @@ fn virtualized_group_drops_use_collection_gaps_after_rows_are_unmounted() {
         cx.update(|_, app| {
             let host = view.read(app);
             assert_eq!(host.drops, vec![(if same_list { 0 } else { 1 }, Some(if same_list { 16 } else { 10_016 }))]);
-            assert_eq!(host.events[0], DragDropEvent::DragStarted { source: 0, keys: vec![1, 2] });
+            assert_eq!(host.events[0], DragDropEvent::DragStarted { source: 0, item_keys: vec![1, 2] });
             assert_eq!(host.previews.get(), 1);
             assert!(!app.has_active_drag());
         });
@@ -326,7 +326,7 @@ fn virtualized_drag_auto_scroll_mounts_new_targets_without_focus() {
     cx.update(|_, app| {
         let host = view.read(app);
         assert_eq!(host.drops, vec![(1, Some(11_000))]);
-        assert_eq!(host.events[0], DragDropEvent::DragStarted { source: 0, keys: vec![1, 2] });
+        assert_eq!(host.events[0], DragDropEvent::DragStarted { source: 0, item_keys: vec![1, 2] });
     });
 }
 
@@ -377,7 +377,7 @@ fn content_sized_drops_follow_actual_row_halves_in_both_rendering_modes() {
                         })
                     )]
                 );
-                assert_eq!(host.events[0], DragDropEvent::DragStarted { source: 0, keys: vec![1, 2] });
+                assert_eq!(host.events[0], DragDropEvent::DragStarted { source: 0, item_keys: vec![1, 2] });
             });
         }
     }

@@ -112,7 +112,7 @@ where
         let page_size = self.page_size().unwrap_or(1);
         let page = index / page_size;
         if page != self.current_page {
-            self.set_page(page, cx);
+            self.change_page(page, true, cx);
         }
     }
 
@@ -165,7 +165,7 @@ where
         self.fill_row_height = Some(row_height);
 
         if self.page_size() != Some(page_size) {
-            self.set_page_size(page_size, cx);
+            self.change_page_size(page_size, true, cx);
             self.list_state.remeasure();
         } else if height_changed {
             self.list_state.remeasure();

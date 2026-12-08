@@ -63,9 +63,11 @@ impl<D: Default + 'static> PopoverButton<D> {
             panel.spawn(cx)
         };
         let measure_trigger = builder.measure_trigger;
-        cx.subscribe(&panel, move |_popover, _, event: &PopoverPanelEvent, cx| {
-            if let PopoverPanelEvent::OpenChanged { open } = event {
-                cx.emit(PopoverButtonEvent::OpenChanged { open: *open });
+        cx.subscribe(&panel, move |_popover, _, event: &PopoverPanelEvent, cx| match event {
+            PopoverPanelEvent::OpenChanged { open } => cx.emit(PopoverButtonEvent::OpenChanged { open: *open }),
+            PopoverPanelEvent::Dismiss => cx.emit(PopoverButtonEvent::Dismiss),
+            PopoverPanelEvent::FocusChanged { focused } => {
+                cx.emit(PopoverButtonEvent::FocusChanged { focused: *focused })
             }
         })
         .detach();
@@ -125,7 +127,12 @@ impl<D: 'static> Render for PopoverButton<D> {
         let panel_for_bounds = self.panel.clone();
         let panel_for_trigger = self.panel.clone();
         let open_on = self.open_on;
-        let trigger = div().id((self.id.clone(), 0usize)).child(trigger);
+        let trigger = div()
+            .id((self.id.clone(), 0usize))
+            .on_hover(cx.listener(|_, hovered: &bool, _, cx| {
+                cx.emit(PopoverButtonEvent::HoverChanged { hovered: *hovered });
+            }))
+            .child(trigger);
         let trigger = match open_on {
             TriggerOpenOn::Press => trigger.on_mouse_down(MouseButton::Left, move |_, _, cx| {
                 // Guarded: the same press must not count as a click outside the panel.

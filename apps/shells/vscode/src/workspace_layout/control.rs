@@ -85,14 +85,14 @@ impl WorkspaceLayout {
         };
 
         this.panel_splitter.clone().on_event(cx, |this, event: &DockSplitterEvent, cx| match event {
-            DockSplitterEvent::ResizeStart => this.drag_start_panel_height_px = this.panel_height_px,
-            DockSplitterEvent::Resize { total_delta } => {
+            DockSplitterEvent::ResizeStarted => this.drag_start_panel_height_px = this.panel_height_px,
+            DockSplitterEvent::Resized { total_delta } => {
                 this.panel_height_px = this.clamp_panel_height(this.drag_start_panel_height_px - *total_delta);
                 this.workbench.set_panel_height(px(this.panel_height_px), cx);
                 cx.emit(WorkspaceLayoutEvent::PanelHeightChanged { height_px: this.panel_height_px });
                 cx.notify();
             }
-            DockSplitterEvent::ResizeEnd => {}
+            DockSplitterEvent::ResizeEnded => {}
             _ => {}
         });
 

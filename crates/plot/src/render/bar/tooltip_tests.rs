@@ -64,13 +64,19 @@ fn motion_tooltip_opens_on_bar_body_retargets_and_dismisses_in_gap(cx: &mut Test
     draw(point(px(20.0), px(50.0)), cx);
     assert_eq!(created.borrow().len(), 1);
     assert_eq!(created.borrow()[0].sample, Sample::new(0.0, 2.0));
-    assert!(events.lock().unwrap().iter().any(|event| matches!(event, TooltipEvent::Shown)));
+    assert!(events.lock().unwrap().iter().any(|event| matches!(event, TooltipEvent::OpenChanged { open: true })));
     draw(point(px(30.0), px(50.0)), cx);
     assert_eq!(created.borrow().len(), 1);
     draw(point(px(30.0), px(150.0)), cx);
     assert_eq!(created.borrow().last().unwrap().sample, Sample::new(1.0, 4.0));
     draw(point(px(30.0), px(100.0)), cx);
-    assert!(events.lock().unwrap().iter().any(|event| matches!(event, TooltipEvent::Hidden)));
+    assert!(
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| matches!(event, TooltipEvent::OpenChanged { open: false }))
+    );
 }
 
 struct SiblingHarness {
@@ -117,7 +123,12 @@ fn neighboring_charts_do_not_dismiss_each_others_tooltips(cx: &mut TestAppContex
             window.draw(cx).clear(cx);
         });
     }
-    let first_count = events.lock().unwrap().iter().filter(|event| matches!(event, TooltipEvent::Shown)).count();
+    let first_count = events
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|event| matches!(event, TooltipEvent::OpenChanged { open: true }))
+        .count();
     assert!(first_count > 0);
     for _ in 0..4 {
         cx.executor().advance_clock(Duration::from_millis(10));
@@ -126,5 +137,13 @@ fn neighboring_charts_do_not_dismiss_each_others_tooltips(cx: &mut TestAppContex
             window.draw(cx).clear(cx);
         });
     }
-    assert!(events.lock().unwrap().iter().filter(|event| matches!(event, TooltipEvent::Shown)).count() > first_count);
+    assert!(
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|event| matches!(event, TooltipEvent::OpenChanged { open: true }))
+            .count()
+            > first_count
+    );
 }

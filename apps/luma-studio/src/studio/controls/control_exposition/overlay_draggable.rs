@@ -114,7 +114,7 @@ impl DraggableOverlayControlExposition {
             status: "Closed".into(),
         });
 
-        trigger.clone().on_click(cx, {
+        trigger.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -131,7 +131,7 @@ impl DraggableOverlayControlExposition {
                 });
             }
         });
-        close.clone().on_click(cx, {
+        close.clone().on_activate(cx, {
             let left_pane = left_pane.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {

@@ -217,7 +217,7 @@ impl ScrollingTableControlExposition {
             .outline()
             .label("Jump to last row")
             .spawn(cx);
-        jump_button.clone().on_click(cx, {
+        jump_button.clone().on_activate(cx, {
             let table = table.downgrade();
             move |_, cx| {
                 if let Some(table) = table.upgrade() {
@@ -225,7 +225,7 @@ impl ScrollingTableControlExposition {
                 }
             }
         });
-        sort_button.clone().on_click(cx, {
+        sort_button.clone().on_activate(cx, {
             let table = table.downgrade();
             move |_, cx| {
                 let Some(table) = table.upgrade() else {
@@ -238,7 +238,7 @@ impl ScrollingTableControlExposition {
                 });
             }
         });
-        select_button.clone().on_click(cx, {
+        select_button.clone().on_activate(cx, {
             let table = table.downgrade();
             move |_, cx| {
                 let Some(table) = table.upgrade() else {
@@ -357,8 +357,8 @@ fn format_table_event(event: &TableEvent) -> Option<String> {
             Some(format!("TableEvent::SelectionChanged {{ selected_indices: {selected_indices:?} }}"))
         }
         TableEvent::SelectedKeysChanged { selected_keys } => Some(format!("Selected task IDs: {selected_keys:?}")),
-        TableEvent::ActiveIndexChanged { active_index } => {
-            Some(format!("TableEvent::ActiveIndexChanged {{ active_index: {active_index:?} }}"))
+        TableEvent::ActiveItemChanged { index: active_index } => {
+            Some(format!("TableEvent::ActiveItemChanged {{ active_index: {active_index:?} }}"))
         }
         TableEvent::ScrollChanged { top_index } => {
             Some(format!("TableEvent::ScrollChanged {{ top_index: {top_index} }}"))
@@ -368,10 +368,9 @@ fn format_table_event(event: &TableEvent) -> Option<String> {
             Some(format!("TableEvent::PageSizeChanged {{ page_size: {page_size} }}"))
         }
         TableEvent::FocusChanged { focused } => Some(format!("TableEvent::FocusChanged {{ focused: {focused} }}")),
-        TableEvent::RowHoverChanged { index, hovered } => {
-            Some(format!("TableEvent::RowHoverChanged {{ index: {index}, hovered: {hovered} }}"))
+        TableEvent::ItemHoverChanged { index, hovered } => {
+            Some(format!("TableEvent::ItemHoverChanged {{ index: {index}, hovered: {hovered} }}"))
         }
-        TableEvent::EnabledChanged { enabled } => Some(format!("TableEvent::EnabledChanged {{ enabled: {enabled} }}")),
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }

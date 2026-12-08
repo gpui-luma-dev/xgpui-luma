@@ -151,9 +151,9 @@ impl ResizablePanels {
         self.refresh_panel_sizes_px();
         if emit_resize_events {
             let sizes_px = self.panel_sizes_px.clone();
-            cx.emit(ResizablePanelsEvent::ResizeStart);
+            cx.emit(ResizablePanelsEvent::ResizeStarted);
             cx.emit(ResizablePanelsEvent::SizesChanged { sizes_px: sizes_px.clone() });
-            cx.emit(ResizablePanelsEvent::ResizeEnd { sizes_px });
+            cx.emit(ResizablePanelsEvent::ResizeEnded { sizes_px });
         }
         cx.notify();
         true
@@ -229,10 +229,10 @@ impl ResizablePanels {
         }
         self.refresh_panel_sizes_px();
         let sizes_px = self.panel_sizes_px.clone();
-        cx.emit(ResizablePanelsEvent::ResizeStart);
+        cx.emit(ResizablePanelsEvent::ResizeStarted);
         if !motion_enabled {
             cx.emit(ResizablePanelsEvent::SizesChanged { sizes_px: sizes_px.clone() });
-            cx.emit(ResizablePanelsEvent::ResizeEnd { sizes_px });
+            cx.emit(ResizablePanelsEvent::ResizeEnded { sizes_px });
         }
         cx.notify();
         true

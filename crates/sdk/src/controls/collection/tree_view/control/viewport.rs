@@ -54,17 +54,17 @@ impl<T: Clone + Send + Sync + 'static> TreeViewControl<T> {
 
     pub(super) fn handle_scrollbar(&mut self, event: &ScrollbarEvent, cx: &mut Context<Self>) {
         match event {
-            ScrollbarEvent::Change { value } if self.model.enabled => {
+            ScrollbarEvent::ValueChanged { value } if self.model.enabled => {
                 self.cancel_position();
                 self.list_state.set_offset_from_scrollbar(point(px(0.0), px(-*value)));
                 cx.notify();
             }
-            ScrollbarEvent::DragStart => {
+            ScrollbarEvent::DragStarted => {
                 self.cancel_position();
                 self.list_state.scrollbar_drag_started();
                 self.wake_scrollbar(cx);
             }
-            ScrollbarEvent::DragEnd { .. } => {
+            ScrollbarEvent::DragEnded { .. } => {
                 self.list_state.scrollbar_drag_ended();
                 self.wake_scrollbar(cx);
                 cx.notify();

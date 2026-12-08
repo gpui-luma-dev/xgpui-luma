@@ -140,7 +140,7 @@ mod interaction_tests {
                 .primary_enabled(false)
                 .items([MenuItem::new("disabled").enabled(false), MenuItem::new("save-as").label("Save as")])
                 .on_event(cx, move |_: &mut Harness, event, _| match event {
-                    SplitButtonEvent::ActionClick => capture.borrow_mut().push("action"),
+                    SplitButtonEvent::Activate => capture.borrow_mut().push("action"),
                     SplitButtonEvent::Select { .. } => capture.borrow_mut().push("select"),
                     SplitButtonEvent::Dismiss => capture.borrow_mut().push("dismiss"),
                     _ => {}

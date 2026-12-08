@@ -150,15 +150,28 @@ where
         self
     }
 
-    /// Handle `SelectorEvent::Change` through the existing event stream.
-    pub fn on_value_changed<M: 'static>(
+    /// Handle `SelectorEvent::SelectionChanged` through the existing event stream.
+    pub fn on_selection_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::selector::SelectorEvent::Change { item_id, label } = event {
+            if let crate::controls::selector::SelectorEvent::SelectionChanged { item_id, label } = event {
                 callback(owner, item_id, label, cx);
+            }
+        })
+    }
+
+    /// Handle the pointer moving onto or off the control.
+    pub fn on_hover_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::selector::SelectorEvent::HoverChanged { hovered } = event {
+                callback(owner, *hovered, cx);
             }
         })
     }

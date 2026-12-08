@@ -109,8 +109,8 @@ fn ring_arrows_move_locally_on_both_halves_and_across_seams() {
                             .cloned()
                             .collect();
                         assert_eq!(events.len(), 2, "{events:?}");
-                        assert!(matches!(events[0], SliderEvent::Change { value, .. } if value == ring.value()));
-                        assert!(matches!(events[1], SliderEvent::Release { value, .. } if value == ring.value()));
+                        assert!(matches!(events[0], SliderEvent::ValueChanged { value, .. } if value == ring.value()));
+                        assert!(matches!(events[1], SliderEvent::Commit { value, .. } if value == ring.value()));
                     });
                 }
             }

@@ -255,8 +255,8 @@ fn format_table_event(event: &TableEvent) -> Option<String> {
         TableEvent::SelectionChanged { selected_indices } => {
             Some(format!("TableEvent::SelectionChanged {{ selected_indices: {selected_indices:?} }}"))
         }
-        TableEvent::ActiveIndexChanged { active_index } => {
-            Some(format!("TableEvent::ActiveIndexChanged {{ active_index: {active_index:?} }}"))
+        TableEvent::ActiveItemChanged { index: active_index } => {
+            Some(format!("TableEvent::ActiveItemChanged {{ active_index: {active_index:?} }}"))
         }
         TableEvent::ScrollChanged { top_index } => {
             Some(format!("TableEvent::ScrollChanged {{ top_index: {top_index} }}"))
@@ -266,10 +266,9 @@ fn format_table_event(event: &TableEvent) -> Option<String> {
             Some(format!("TableEvent::PageSizeChanged {{ page_size: {page_size} }}"))
         }
         TableEvent::FocusChanged { focused } => Some(format!("TableEvent::FocusChanged {{ focused: {focused} }}")),
-        TableEvent::RowHoverChanged { index, hovered } => {
-            Some(format!("TableEvent::RowHoverChanged {{ index: {index}, hovered: {hovered} }}"))
+        TableEvent::ItemHoverChanged { index, hovered } => {
+            Some(format!("TableEvent::ItemHoverChanged {{ index: {index}, hovered: {hovered} }}"))
         }
-        TableEvent::EnabledChanged { enabled } => Some(format!("TableEvent::EnabledChanged {{ enabled: {enabled} }}")),
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }

@@ -254,7 +254,7 @@ mod tests {
                 vec![
                     ListBoxEvent::ProjectionChanged { visible_count: 8 },
                     ListBoxEvent::SelectionChanged { selected: vec![], active: Some(offset + 1) },
-                    ListBoxEvent::ActiveItemChanged { active: Some(offset + 1) },
+                    ListBoxEvent::ActiveItemChanged { item_key: Some(offset + 1) },
                 ]
             );
             assert_eq!(
@@ -262,7 +262,7 @@ mod tests {
                 vec![
                     ListBoxEvent::ProjectionChanged { visible_count: 12 },
                     ListBoxEvent::SelectionChanged { selected: vec![offset + 2, offset + 5], active: Some(offset + 2) },
-                    ListBoxEvent::ActiveItemChanged { active: Some(offset + 2) },
+                    ListBoxEvent::ActiveItemChanged { item_key: Some(offset + 2) },
                 ]
             );
         }
@@ -279,7 +279,7 @@ mod tests {
             vec![
                 ListBoxEvent::ProjectionChanged { visible_count: 2 },
                 ListBoxEvent::SelectionChanged { selected: vec![2, 5], active: Some(2) },
-                ListBoxEvent::ActiveItemChanged { active: Some(2) },
+                ListBoxEvent::ActiveItemChanged { item_key: Some(2) },
             ]
         );
     }

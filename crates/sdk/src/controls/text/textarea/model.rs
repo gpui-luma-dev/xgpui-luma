@@ -72,15 +72,41 @@ impl TextAreaBuilder {
         self
     }
 
-    /// Handle `TextAreaEvent::Change` through the existing event stream.
+    /// Handle `TextAreaEvent::ValueChanged` through the existing event stream.
     pub fn on_value_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &String, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::textarea::TextAreaEvent::Change { value } = event {
+            if let crate::controls::textarea::TextAreaEvent::ValueChanged { value } = event {
                 callback(owner, value, cx);
+            }
+        })
+    }
+
+    /// Handle focus leaving after the user changed the value.
+    pub fn on_commit<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, &String, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::textarea::TextAreaEvent::Commit { value } = event {
+                callback(owner, value, cx);
+            }
+        })
+    }
+
+    /// Handle the pointer moving onto or off the control.
+    pub fn on_hover_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::textarea::TextAreaEvent::HoverChanged { hovered } = event {
+                callback(owner, *hovered, cx);
             }
         })
     }
@@ -94,19 +120,6 @@ impl TextAreaBuilder {
         self.on_event(cx, move |owner, event, cx| {
             if let crate::controls::textarea::TextAreaEvent::FocusChanged { focused } = event {
                 callback(owner, *focused, cx);
-            }
-        })
-    }
-
-    /// Handle `TextAreaEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::textarea::TextAreaEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

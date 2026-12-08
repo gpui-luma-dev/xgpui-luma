@@ -39,29 +39,42 @@ impl Toolbar {
         self
     }
 
-    /// Handle `ToolbarEvent::Click` through the existing event stream.
-    pub fn on_click<M: 'static>(
+    /// Handle `ToolbarEvent::Activate` through the existing event stream.
+    pub fn on_activate<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::toolbar::ToolbarEvent::Click { id } = event {
+            if let xgpui_luma::controls::toolbar::ToolbarEvent::Activate { item_id: id } = event {
                 callback(owner, id, cx);
             }
         })
     }
 
-    /// Handle `ToolbarEvent::Change` through the existing event stream.
-    pub fn on_value_changed<M: 'static>(
+    /// Handle `ToolbarEvent::ItemValueChanged` through the existing event stream.
+    pub fn on_item_value_changed<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &gpui::SharedString, &xgpui_luma::controls::toolbar::ToolbarValue, &mut gpui::Context<M>)
         + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let xgpui_luma::controls::toolbar::ToolbarEvent::Change { id, value } = event {
+            if let xgpui_luma::controls::toolbar::ToolbarEvent::ItemValueChanged { item_id: id, value } = event {
                 callback(owner, id, value, cx);
+            }
+        })
+    }
+
+    /// Handle focus entering or leaving the toolbar.
+    pub fn on_focus_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let xgpui_luma::controls::toolbar::ToolbarEvent::FocusChanged { focused } = event {
+                callback(owner, *focused, cx);
             }
         })
     }

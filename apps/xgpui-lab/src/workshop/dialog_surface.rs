@@ -127,7 +127,7 @@ impl DialogSurface {
         .spawn(cx);
         let target = host.clone();
         cx.subscribe(&variant_picker, move |_: &mut ControlSide, _, event: &ControlGroupEvent, cx| {
-            if let ControlGroupEvent::Change { selected_ids, .. } = event
+            if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event
                 && let Some(id) = selected_ids.first()
             {
                 let mode = if id.as_ref() == MODAL {
@@ -230,8 +230,8 @@ mod tests {
         assert!(matches!(mode(cx), OverlayWindowMode::Modeless), "Modeless first");
 
         picker.update(cx, |_, cx| {
-            cx.emit(ControlGroupEvent::Change {
-                changed_id: MODAL.into(),
+            cx.emit(ControlGroupEvent::SelectionChanged {
+                item_id: MODAL.into(),
                 selected: true,
                 selected_ids: vec![MODAL.into()],
             })

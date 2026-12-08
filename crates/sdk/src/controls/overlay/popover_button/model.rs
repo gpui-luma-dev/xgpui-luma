@@ -8,8 +8,21 @@ pub type PopoverTrigger<D> = Arc<dyn for<'a> Fn(&PopoverRenderModel<'a, D>, &mut
 pub type PopoverContent<D> = Arc<dyn Fn(&PopoverRenderModel<'_, D>, &mut Window, &mut App) -> AnyElement + 'static>;
 
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub enum PopoverButtonEvent {
-    OpenChanged { open: bool },
+    /// The pointer moved onto (`hovered`) or off the control.
+    HoverChanged {
+        hovered: bool,
+    },
+    OpenChanged {
+        open: bool,
+    },
+    /// The person cancelled the panel.
+    Dismiss,
+    /// Focus entered or left the panel.
+    FocusChanged {
+        focused: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -69,8 +82,49 @@ impl<D: Default + 'static> PopoverButtonBuilder<D> {
         callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            let crate::controls::popover_button::PopoverButtonEvent::OpenChanged { open } = event;
+            let crate::controls::popover_button::PopoverButtonEvent::OpenChanged { open } = event else {
+                return;
+            };
             callback(owner, *open, cx);
+        })
+    }
+
+    /// Handle the user dismissing the popover.
+    pub fn on_dismiss<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::popover_button::PopoverButtonEvent::Dismiss = event {
+                callback(owner, cx);
+            }
+        })
+    }
+
+    /// Handle focus entering or leaving the popover.
+    pub fn on_focus_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::popover_button::PopoverButtonEvent::FocusChanged { focused } = event {
+                callback(owner, *focused, cx);
+            }
+        })
+    }
+
+    /// Handle the pointer moving onto or off the trigger.
+    pub fn on_hover_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::popover_button::PopoverButtonEvent::HoverChanged { hovered } = event {
+                callback(owner, *hovered, cx);
+            }
         })
     }
 

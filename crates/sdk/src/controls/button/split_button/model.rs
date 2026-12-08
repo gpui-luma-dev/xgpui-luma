@@ -55,14 +55,14 @@ impl SplitButtonBuilder {
         self
     }
 
-    /// Handle `SplitButtonEvent::ActionClick` through the existing event stream.
-    pub fn on_action_click<M: 'static>(
+    /// Handle `SplitButtonEvent::Activate` through the existing event stream.
+    pub fn on_activate<M: 'static>(
         self,
         cx: &gpui::Context<M>,
         callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::split_button::SplitButtonEvent::ActionClick = event {
+            if let crate::controls::split_button::SplitButtonEvent::Activate = event {
                 callback(owner, cx);
             }
         })
@@ -129,19 +129,6 @@ impl SplitButtonBuilder {
         self.on_event(cx, move |owner, event, cx| {
             if let crate::controls::split_button::SplitButtonEvent::HoverChanged { hovered } = event {
                 callback(owner, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `SplitButtonEvent::EnabledChanged` through the existing event stream.
-    pub fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::split_button::SplitButtonEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

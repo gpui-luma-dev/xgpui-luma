@@ -48,7 +48,7 @@ impl Controls {
                 .look(look)
                 .outline()
                 .label(label)
-                .on_click(cx, move |lab: &mut Lab, cx| {
+                .on_activate(cx, move |lab: &mut Lab, cx| {
                     lab.cancel_interaction();
                     action(lab, cx);
                     cx.notify();

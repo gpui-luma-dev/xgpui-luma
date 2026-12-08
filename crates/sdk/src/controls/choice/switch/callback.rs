@@ -36,7 +36,7 @@ impl SwitchCallbacks {
         callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let SwitchEvent::Change { on } = event {
+            if let SwitchEvent::ValueChanged { on } = event {
                 callback(owner, *on, cx);
             }
         })
@@ -68,15 +68,15 @@ impl SwitchCallbacks {
         })
     }
 
-    /// Append a callback for the semantic EnabledChanged event.
-    pub fn on_enabled_changed<M: 'static>(
+    /// Handle presses: down or up, and the key (`None` for the mouse).
+    pub fn on_pressed_changed<M: 'static>(
         self,
         cx: &Context<M>,
-        callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
+        callback: impl Fn(&mut M, bool, &Option<gpui::SharedString>, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let SwitchEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
+            if let SwitchEvent::PressedChanged { pressed, key } = event {
+                callback(owner, *pressed, key, cx);
             }
         })
     }
@@ -121,7 +121,7 @@ pub trait SwitchEventExt: Sized {
         callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let SwitchEvent::Change { on } = event {
+            if let SwitchEvent::ValueChanged { on } = event {
                 callback(owner, *on, cx);
             }
         })
@@ -152,16 +152,15 @@ pub trait SwitchEventExt: Sized {
             }
         })
     }
-
-    /// Attach a callback for the semantic EnabledChanged event.
-    fn on_enabled_changed<M: 'static>(
+    /// Handle presses: down or up, and the key (`None` for the mouse).
+    fn on_pressed_changed<M: 'static>(
         self,
         cx: &mut Context<M>,
-        callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
+        callback: impl Fn(&mut M, bool, &Option<gpui::SharedString>, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let SwitchEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
+            if let SwitchEvent::PressedChanged { pressed, key } = event {
+                callback(owner, *pressed, key, cx);
             }
         })
     }

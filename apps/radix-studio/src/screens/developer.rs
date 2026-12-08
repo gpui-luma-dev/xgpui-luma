@@ -96,7 +96,7 @@ mod tests {
             let shadow = cx.new(|cx| ClassicShadowEditor::new(&look, cx));
             let state = State::new(&look, shadow, cx);
             state.tabs.clone().on_event(cx, |this: &mut Page, event: &TabsEvent, _| {
-                if let TabsEvent::ItemBoundsChanged { tab_id, bounds } = event {
+                if let TabsEvent::ItemBoundsChanged { item_id: tab_id, bounds } = event {
                     this.bounds.insert(tab_id.to_string(), *bounds);
                 }
             });

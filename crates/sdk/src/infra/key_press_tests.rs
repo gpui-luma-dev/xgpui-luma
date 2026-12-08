@@ -66,7 +66,7 @@ fn a_button_is_pressed_while_its_activating_key_is_down() {
         let _subscription = cx.update(|_, cx| {
             let (clicks, presses) = (clicks.clone(), presses.clone());
             cx.subscribe(&button, move |_, event: &ButtonEvent, _| match event {
-                ButtonEvent::Click => *clicks.lock().unwrap() += 1,
+                ButtonEvent::Activate => *clicks.lock().unwrap() += 1,
                 ButtonEvent::PressedChanged { pressed, key } => presses.lock().unwrap().push((*pressed, name(key))),
                 _ => {}
             })
@@ -156,4 +156,95 @@ fn a_groups_active_item_is_pressed_while_its_activating_key_is_down() {
     group.update(cx, |group, cx| group.set_enabled(false, cx));
     down(cx, "space");
     assert_eq!(*drawn.lock().unwrap(), [false, false], "a disabled group never presses");
+}
+
+/// Every other control with a press reports it with the key: a checkbox, an accordion trigger, a sidebar row (#409).
+#[test]
+fn checkbox_accordion_and_sidebar_report_the_pressing_key() {
+    use crate::controls::accordion::{AccordionContent, AccordionEvent, AccordionItem, AccordionTrigger};
+    use crate::controls::checkbox::{self, CheckboxEvent};
+    use crate::controls::sidebar::{
+        SidebarControl, SidebarEvent, sidebar, sidebar_content, sidebar_group, sidebar_menu, sidebar_menu_item,
+    };
+
+    let expected = [(true, "space".to_string()), (false, "space".to_string())];
+
+    let mut checkbox_app = app();
+    let (host, cx) = checkbox_app.add_window_view(|window, cx| {
+        window.activate_window();
+        let control = checkbox::new("held-check").spawn(cx);
+        control.read(cx).focus_handle(cx).focus(window, cx);
+        Host(control)
+    });
+    let control = cx.update(|_, cx| host.read(cx).0.clone());
+    let presses: Presses = Arc::default();
+    let _subscription = cx.update(|_, cx| {
+        let presses = presses.clone();
+        cx.subscribe(&control, move |_, event: &CheckboxEvent, _| {
+            if let CheckboxEvent::PressedChanged { pressed, key } = event {
+                presses.lock().unwrap().push((*pressed, name(key)));
+            }
+        })
+    });
+    cx.run_until_parked();
+    down(cx, "space");
+    up(cx, "space");
+    assert_eq!(taken(&presses), expected, "checkbox");
+
+    let mut accordion_app = app();
+    let (host, cx) = accordion_app.add_window_view(|window, cx| {
+        window.activate_window();
+        let content = AccordionContent::custom(|_, _| div().into_any_element());
+        let control = crate::controls::accordion::new("held-accordion")
+            .item(AccordionItem::new("one", AccordionTrigger::new("One"), content))
+            .spawn(cx);
+        control.read(cx).focus_handle(cx).focus(window, cx);
+        Host(control)
+    });
+    let control = cx.update(|_, cx| host.read(cx).0.clone());
+    let presses: Presses = Arc::default();
+    let _subscription = cx.update(|_, cx| {
+        let presses = presses.clone();
+        cx.subscribe(&control, move |_, event: &AccordionEvent, _| {
+            if let AccordionEvent::ItemPressedChanged { pressed, key, .. } = event {
+                presses.lock().unwrap().push((*pressed, name(key)));
+            }
+        })
+    });
+    cx.run_until_parked();
+    down(cx, "home");
+    down(cx, "space");
+    up(cx, "space");
+    assert_eq!(taken(&presses), expected, "accordion");
+
+    let mut sidebar_app = app();
+    let (control, cx) = sidebar_app.add_window_view(|window, cx| {
+        window.activate_window();
+        SidebarControl::from_builder(
+            SidebarControl::new("held-nav").motion_enabled(false).sidebar(
+                sidebar("content").content(
+                    sidebar_content()
+                        .group(sidebar_group().menu(sidebar_menu("main").item(sidebar_menu_item("first", "First")))),
+                ),
+            ),
+            cx,
+        )
+    });
+    let presses: Presses = Arc::default();
+    let _subscription = cx.update(|_, cx| {
+        let presses = presses.clone();
+        cx.subscribe(&control, move |_, event: &SidebarEvent, _| {
+            if let SidebarEvent::ItemPressedChanged { pressed, key, .. } = event {
+                presses.lock().unwrap().push((*pressed, name(key)));
+            }
+        })
+    });
+    cx.run_until_parked();
+    // A click puts focus on the first row; its own press is the mouse's.
+    cx.simulate_click(gpui::point(px(40.), px(15.)), Default::default());
+    cx.run_until_parked();
+    taken(&presses);
+    down(cx, "space");
+    up(cx, "space");
+    assert_eq!(taken(&presses), expected, "sidebar");
 }

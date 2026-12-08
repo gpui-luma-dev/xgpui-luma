@@ -26,7 +26,6 @@ pub enum ContextMenuEvent {
     Dismiss,
     FocusChanged { focused: bool },
     HoverChanged { hovered: bool },
-    EnabledChanged { enabled: bool },
 }
 
 pub struct ContextMenu {
@@ -99,16 +98,12 @@ impl ContextMenu {
     }
 
     pub fn set_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
-        let changed = self.model.enabled != enabled;
         self.model.enabled = enabled;
         self.interaction.set_enabled(enabled);
         self.focus_subscriptions.reset();
         if !enabled {
             self.close_menu(cx);
             self.emit_focus_changed(false, cx);
-        }
-        if changed {
-            cx.emit(ContextMenuEvent::EnabledChanged { enabled });
         }
         cx.notify();
     }

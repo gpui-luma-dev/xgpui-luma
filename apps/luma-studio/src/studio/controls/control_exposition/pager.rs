@@ -367,7 +367,7 @@ impl PagerControlExposition {
         };
 
         let left_pane_for_buttons = left_pane.clone();
-        page_prev_button.clone().on_click(cx, {
+        page_prev_button.clone().on_activate(cx, {
             let left_pane = left_pane_for_buttons.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -377,7 +377,7 @@ impl PagerControlExposition {
                 left_pane.update(cx, |pane, cx| pane.step_page(-1, cx));
             }
         });
-        page_next_button.clone().on_click(cx, {
+        page_next_button.clone().on_activate(cx, {
             let left_pane = left_pane_for_buttons.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -387,7 +387,7 @@ impl PagerControlExposition {
                 left_pane.update(cx, |pane, cx| pane.step_page(1, cx));
             }
         });
-        total_down_button.clone().on_click(cx, {
+        total_down_button.clone().on_activate(cx, {
             let left_pane = left_pane_for_buttons.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -397,7 +397,7 @@ impl PagerControlExposition {
                 left_pane.update(cx, |pane, cx| pane.step_total_items(-1, cx));
             }
         });
-        total_up_button.clone().on_click(cx, {
+        total_up_button.clone().on_activate(cx, {
             let left_pane = left_pane_for_buttons.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -407,7 +407,7 @@ impl PagerControlExposition {
                 left_pane.update(cx, |pane, cx| pane.step_total_items(1, cx));
             }
         });
-        size_down_button.clone().on_click(cx, {
+        size_down_button.clone().on_activate(cx, {
             let left_pane = left_pane_for_buttons.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -417,7 +417,7 @@ impl PagerControlExposition {
                 left_pane.update(cx, |pane, cx| pane.step_page_size(-1, cx));
             }
         });
-        size_up_button.clone().on_click(cx, {
+        size_up_button.clone().on_activate(cx, {
             let left_pane = left_pane_for_buttons.downgrade();
             move |_, cx| {
                 let Some(left_pane) = left_pane.upgrade() else {
@@ -427,7 +427,7 @@ impl PagerControlExposition {
                 left_pane.update(cx, |pane, cx| pane.step_page_size(1, cx));
             }
         });
-        enabled_toggle_button.clone().on_click(cx, {
+        enabled_toggle_button.clone().on_activate(cx, {
             let left_pane = left_pane_for_buttons;
             move |_, cx| {
                 left_pane.update(cx, |pane, cx| pane.toggle_enabled(cx));
@@ -490,7 +490,6 @@ fn format_pager_event(event: &PagerEvent) -> Option<String> {
             Some(format!("PagerEvent::PageSizeChanged {{ page_size: {page_size} }}"))
         }
         PagerEvent::PageSizeOpenChanged { open } => Some(format!("PagerEvent::PageSizeOpenChanged {{ open: {open} }}")),
-        PagerEvent::EnabledChanged { enabled } => Some(format!("PagerEvent::EnabledChanged {{ enabled: {enabled} }}")),
         _ => None,
     }
 }

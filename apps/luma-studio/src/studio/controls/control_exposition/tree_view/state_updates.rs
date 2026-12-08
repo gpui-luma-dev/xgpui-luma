@@ -64,7 +64,7 @@ impl StateUpdates {
                 .label(label)
                 .with_template_modifier(move |root, _| root.debug_selector(move || format!("tree-state-{id}")))
                 .spawn(cx)
-                .on_click(cx, move |this, cx| {
+                .on_activate(cx, move |this, cx| {
                     this.apply(update, cx);
                 })
         })

@@ -37,41 +37,41 @@ pub struct SidebarDropLocation {
 pub enum SidebarDragEvent {
     DragStarted {
         source: EntityId,
-        keys: Vec<SharedString>,
+        item_ids: Vec<SharedString>,
     },
     ItemsRemoved {
         source: EntityId,
         target: EntityId,
-        keys: Vec<SharedString>,
+        item_ids: Vec<SharedString>,
     },
     ItemsAdded {
         source: EntityId,
         target: EntityId,
-        keys: Vec<SharedString>,
+        item_ids: Vec<SharedString>,
         location: SidebarDropLocation,
     },
     ItemsReordered {
         target: EntityId,
-        keys: Vec<SharedString>,
+        item_ids: Vec<SharedString>,
         location: SidebarDropLocation,
     },
     Dropped {
         source: EntityId,
         target: EntityId,
-        keys: Vec<SharedString>,
+        item_ids: Vec<SharedString>,
         location: SidebarDropLocation,
         changed: bool,
     },
     DropRejected {
         source: EntityId,
         target: EntityId,
-        keys: Vec<SharedString>,
+        item_ids: Vec<SharedString>,
         location: SidebarDropLocation,
         error: SharedString,
     },
     DragEnded {
         source: EntityId,
-        keys: Vec<SharedString>,
+        item_ids: Vec<SharedString>,
         reason: crate::infra::drag_drop::DragEndReason,
     },
 }
@@ -393,8 +393,12 @@ impl SidebarControl {
             self.active_drag = None;
         }
         let event = match event {
-            DragDropEvent::DragStarted { source, keys } => SidebarDragEvent::DragStarted { source, keys },
-            DragDropEvent::DragEnded { source, keys, reason } => SidebarDragEvent::DragEnded { source, keys, reason },
+            DragDropEvent::DragStarted { source, item_keys: keys } => {
+                SidebarDragEvent::DragStarted { source, item_ids: keys }
+            }
+            DragDropEvent::DragEnded { source, item_keys: keys, reason } => {
+                SidebarDragEvent::DragEnded { source, item_ids: keys, reason }
+            }
             _ => return,
         };
         cx.emit(SidebarEvent::DragDrop(event));
@@ -408,14 +412,14 @@ impl SidebarControl {
         cx: &mut Context<Self>,
     ) {
         let event = match event {
-            DragDropEvent::ItemsReordered { target, keys, .. } => {
-                SidebarDragEvent::ItemsReordered { target, keys, location: location.clone() }
+            DragDropEvent::ItemsReordered { target, item_keys: keys, .. } => {
+                SidebarDragEvent::ItemsReordered { target, item_ids: keys, location: location.clone() }
             }
-            DragDropEvent::Dropped { source, target, keys, changed, .. } => {
-                SidebarDragEvent::Dropped { source, target, keys, changed, location: location.clone() }
+            DragDropEvent::Dropped { source, target, item_keys: keys, changed, .. } => {
+                SidebarDragEvent::Dropped { source, target, item_ids: keys, changed, location: location.clone() }
             }
-            DragDropEvent::DropRejected { source, target, keys, error, .. } => {
-                SidebarDragEvent::DropRejected { source, target, keys, error, location: location.clone() }
+            DragDropEvent::DropRejected { source, target, item_keys: keys, error, .. } => {
+                SidebarDragEvent::DropRejected { source, target, item_ids: keys, error, location: location.clone() }
             }
             event => {
                 self.drag_event(event, cx);

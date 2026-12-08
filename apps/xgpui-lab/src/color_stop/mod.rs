@@ -157,7 +157,7 @@ impl ColorStop {
                 .spawn(cx)
                 .tooltip(Tooltip::new("Remove color"), cx);
             subscriptions.push(cx.subscribe(&button, |_, _, event: &ButtonEvent, cx| {
-                if matches!(event, ButtonEvent::Click) {
+                if matches!(event, ButtonEvent::Activate) {
                     cx.emit(ColorStopEvent::RemoveRequested);
                 }
             }));
@@ -380,7 +380,7 @@ impl ColorStop {
         // A swatch press toggles the editor: focusing the stop opens it, and a
         // press while open closes it and gives up focus and any host hold.
         let swatch_click = cx.subscribe_in(&self.swatch_button, window, |this, _, event: &ButtonEvent, window, cx| {
-            if matches!(event, ButtonEvent::Click) {
+            if matches!(event, ButtonEvent::Activate) {
                 if std::mem::take(&mut this.opened_by_swatch_press) {
                     // Already opened by this press.
                 } else if this.expanded {

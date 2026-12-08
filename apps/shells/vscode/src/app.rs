@@ -119,7 +119,7 @@ impl VscodeShellApp {
             );
             this.refresh_customize_layout_dialog(cx);
         }));
-        customize_layout_toggle.clone().on_click(cx, |this, cx| {
+        customize_layout_toggle.clone().on_activate(cx, |this, cx| {
             let action = ShellUiAction::ToggleCustomizeLayout;
             this.dispatch_shell_ui_action(action);
             if this.shell_ui_state.customize_layout_open {
@@ -128,13 +128,13 @@ impl VscodeShellApp {
                 this.dismiss_customize_layout(cx);
             }
         });
-        primary_side_bar_toggle.clone().on_click(cx, |this, cx| {
+        primary_side_bar_toggle.clone().on_activate(cx, |this, cx| {
             this.toggle_primary_side_bar(cx);
         });
-        secondary_side_bar_toggle.clone().on_click(cx, |this, cx| {
+        secondary_side_bar_toggle.clone().on_activate(cx, |this, cx| {
             this.toggle_secondary_side_bar(cx);
         });
-        theme_toggle_button.clone().on_click(cx, |this, cx| {
+        theme_toggle_button.clone().on_activate(cx, |this, cx| {
             handle_theme_toggle(this, cx);
             this.sync_titlebar_icon_button_presenters(cx);
             this.sync_workbench_theme(cx);
@@ -408,24 +408,28 @@ fn wire_customize_layout_subscriptions(
 ) {
     subscriptions.push(cx.subscribe(dialog, |app, _, event: &OverlayWindowEvent, cx| {
         match event {
-            OverlayWindowEvent::Opened => app.dispatch_shell_ui_action(ShellUiAction::CustomizeLayoutOpened),
-            OverlayWindowEvent::Dismissed => app.dispatch_shell_ui_action(ShellUiAction::CustomizeLayoutDismissed),
+            OverlayWindowEvent::OpenChanged { open: true } => {
+                app.dispatch_shell_ui_action(ShellUiAction::CustomizeLayoutOpened)
+            }
+            OverlayWindowEvent::OpenChanged { open: false } => {
+                app.dispatch_shell_ui_action(ShellUiAction::CustomizeLayoutDismissed)
+            }
             _ => {}
         }
         cx.notify();
     }));
 
-    dialog.read(cx).close_button().on_click(cx, |app, cx| {
+    dialog.read(cx).close_button().on_activate(cx, |app, cx| {
         app.dismiss_customize_layout(cx);
     });
 
-    dialog.read(cx).reset_button().on_click(cx, |app, cx| {
+    dialog.read(cx).reset_button().on_activate(cx, |app, cx| {
         app.reset_layout_config(cx);
     });
 
     let visibility_group = dialog.read(cx).visibility_group();
     visibility_group.clone().on_event(cx, |app, event: &ControlGroupEvent, cx| {
-        let ControlGroupEvent::Change { changed_id, selected, .. } = event else {
+        let ControlGroupEvent::SelectionChanged { item_id: changed_id, selected, .. } = event else {
             return;
         };
         let region = match changed_id.as_ref() {
@@ -442,7 +446,7 @@ fn wire_customize_layout_subscriptions(
 
     let position_group = dialog.read(cx).primary_side_bar_position_group();
     position_group.clone().on_event(cx, |app, event: &ControlGroupEvent, cx| {
-        let ControlGroupEvent::Change { changed_id, .. } = event else {
+        let ControlGroupEvent::SelectionChanged { item_id: changed_id, .. } = event else {
             return;
         };
         let position = match changed_id.as_ref() {
@@ -454,7 +458,7 @@ fn wire_customize_layout_subscriptions(
 
     let alignment_group = dialog.read(cx).panel_alignment_group();
     alignment_group.clone().on_event(cx, |app, event: &ControlGroupEvent, cx| {
-        let ControlGroupEvent::Change { changed_id, .. } = event else {
+        let ControlGroupEvent::SelectionChanged { item_id: changed_id, .. } = event else {
             return;
         };
         let alignment = match changed_id.as_ref() {

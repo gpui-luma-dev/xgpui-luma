@@ -1,13 +1,14 @@
 use crate::infra::focus_report::ReportsFocus as _;
 use gpui::{
-    Bounds, Context, DragMoveEvent, FocusOutEvent, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, Window,
+    Bounds, Context, DragMoveEvent, FocusOutEvent, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
+    Point, Window,
 };
 
 use super::super::input::{
     angle_for_percentage, angle_from_position, percentage_from_angle, percentage_from_position, unwrap_angle_near,
     SliderInputStrategy,
 };
-use super::super::model::ThumbId;
+use super::super::model::{ThumbId, value_for_position};
 use super::super::thumbs::{insert_thumb, nearest_thumb, normalized_hit_radius};
 use super::{SliderControl, SliderDrag, SliderEvent};
 use crate::key_handling::{
@@ -63,7 +64,7 @@ impl SliderControl {
             let value = self.thumb_value(thumb_id).unwrap_or(self.model.range.start);
             if emit {
                 cx.emit(SliderEvent::ThumbAdded { thumb_id, value });
-                cx.emit(SliderEvent::Change { thumb_id, value });
+                cx.emit(SliderEvent::ValueChanged { thumb_id, value });
             }
             cx.notify();
         } else if let Some((thumb, _)) = nearest_thumb(&self.model.thumbs, percentage, f32::MAX) {
@@ -118,10 +119,20 @@ impl SliderControl {
     pub(super) fn handle_thumb_mouse_down(
         &mut self,
         thumb_id: &ThumbId,
-        _event: &MouseDownEvent,
+        event: &MouseDownEvent,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if event.button == MouseButton::Right
+            && self.model.enabled
+            && let Some(value) = self.thumb_value(*thumb_id)
+        {
+            self.thumb_context_at = Some(event.position);
+            cx.emit(SliderEvent::ContextRequested { thumb_id: Some(*thumb_id), value, position: event.position });
+        }
+        if event.button != MouseButton::Left {
+            return;
+        }
         let was_pressed = self.interaction.is_pressed();
         let interaction_changed = self.interaction.handle_mouse_down(self.model.enabled, window, cx);
         let selection_changed = self.select_thumb(*thumb_id, true, cx);
@@ -133,7 +144,33 @@ impl SliderControl {
         }
     }
 
+    /// A secondary press on the track; one on a thumb has already been reported.
+    fn request_track_context(&mut self, position: Point<Pixels>, cx: &mut Context<Self>) {
+        if self.thumb_context_at.take() == Some(position) || !self.model.enabled {
+            return;
+        }
+        let Some(bounds) = self.track_bounds else {
+            return;
+        };
+        if matches!(self.model.strategy, SliderInputStrategy::Angular { .. })
+            && !self.angular_accepts_pointer(bounds, position)
+        {
+            return;
+        }
+        let Some(raw) = percentage_from_position(self.model.strategy, self.model.reversed, bounds, position) else {
+            return;
+        };
+        let value = value_for_position(&self.model, self.constrained_position_for_raw_position(raw));
+        cx.emit(SliderEvent::ContextRequested { thumb_id: None, value, position });
+    }
+
     pub(super) fn handle_mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if event.button == MouseButton::Right {
+            self.request_track_context(event.position, cx);
+        }
+        if event.button != MouseButton::Left {
+            return;
+        }
         match self.model.strategy {
             SliderInputStrategy::Angular { min_angle, max_angle } => {
                 let Some(bounds) = self.track_bounds else {
@@ -207,8 +244,8 @@ impl SliderControl {
         if self.interaction.handle_mouse_up() {
             if let Some(thumb_id) = self.active_thumb_id {
                 let value = self.thumb_value(thumb_id).unwrap_or(self.model.range.start);
-                cx.emit(SliderEvent::Release { thumb_id, value });
-                cx.emit(SliderEvent::DragEnd { thumb_id, value });
+                cx.emit(SliderEvent::Commit { thumb_id, value });
+                cx.emit(SliderEvent::DragEnded { thumb_id });
             }
             cx.notify();
         }
@@ -360,7 +397,7 @@ impl SliderControl {
         }
 
         if let Some(thumb_id) = thumb_id {
-            cx.emit(SliderEvent::DragStart { thumb_id });
+            cx.emit(SliderEvent::DragStarted { thumb_id });
         }
     }
 }

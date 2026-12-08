@@ -59,14 +59,14 @@ impl PlotVizApp {
         .visibility(ScrollbarVisibility::AutoHide)
         .auto_hide_activate(ScrollbarAutoHideActivate::HoverOrMove);
         mode_selector.clone().on_event(cx, |this, event: &RadioGroupEvent, cx| {
-            if let RadioGroupEvent::Change { value: Some(value) } = event {
+            if let RadioGroupEvent::SelectionChanged { item_id: Some(value), .. } = event {
                 this.set_mode(theme::mode_for_id(value.as_ref()), cx);
             }
         });
         let scrollbar = scroll.scrollbar();
         let scroll_for_event = scroll.clone();
         scrollbar.clone().on_event(cx, move |_, event: &ScrollbarEvent, cx| {
-            if let ScrollbarEvent::Change { value } = event {
+            if let ScrollbarEvent::ValueChanged { value } = event {
                 scroll_for_event.set_vertical_offset(*value, cx);
             }
         });
@@ -76,7 +76,7 @@ impl PlotVizApp {
             .active("Line")
             .spawn(cx);
         tabs.clone().on_event(cx, |this, event: &TabsEvent, cx| {
-            if let TabsEvent::Change { tab_id, .. } = event {
+            if let TabsEvent::SelectionChanged { item_id: tab_id, .. } = event {
                 if this.active_tab != *tab_id {
                     this.entrance.snap_to(0.0);
                     this.entrance.set_target(1.0);
@@ -240,7 +240,9 @@ mod tests {
         });
         for (id, expected) in [("light", ThemeMode::Light), ("dark", ThemeMode::Dark)] {
             host.update(cx, |app, cx| {
-                app.mode_selector.update(cx, |_, cx| cx.emit(RadioGroupEvent::Change { value: Some(id.into()) }));
+                app.mode_selector.update(cx, |_, cx| {
+                    cx.emit(RadioGroupEvent::SelectionChanged { item_id: Some(id.into()), selected_ids: Vec::new() })
+                });
             });
             host.read_with(cx, |app, cx| {
                 assert_eq!(app.look.mode(), expected);
@@ -266,7 +268,9 @@ mod tests {
         for name in ["Area", "Bar", "Pie", "Radar", "Radial", "Line"] {
             host.update(cx, |app, cx| {
                 app.entrance.snap_to(1.0);
-                app.tabs.update(cx, |_, cx| cx.emit(TabsEvent::Change { tab_id: name.into(), label: name.into() }));
+                app.tabs.update(cx, |_, cx| {
+                    cx.emit(TabsEvent::SelectionChanged { item_id: name.into(), label: name.into() })
+                });
             });
             host.read_with(cx, |app, _| {
                 assert_eq!(app.active_tab, name);

@@ -25,47 +25,47 @@ pub trait ColorFieldEventExt: Sized {
         callback: impl Fn(&mut M, Hsv, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ColorFieldEvent::Change(hsv) = event {
+            if let ColorFieldEvent::ValueChanged(hsv) = event {
                 callback(owner, *hsv, cx);
             }
         })
     }
 
     /// Commit a completed pointer gesture or changed keyboard adjustment.
-    fn on_release<M: 'static>(
+    fn on_commit<M: 'static>(
         self,
         cx: &mut Context<M>,
         callback: impl Fn(&mut M, Hsv, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ColorFieldEvent::Release(hsv) = event {
+            if let ColorFieldEvent::Commit(hsv) = event {
                 callback(owner, *hsv, cx);
             }
         })
     }
 
     /// Handle the start of a pointer gesture.
-    fn on_drag_start<M: 'static>(
+    fn on_drag_started<M: 'static>(
         self,
         cx: &mut Context<M>,
         callback: impl Fn(&mut M, Hsv, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ColorFieldEvent::DragStart { hsv } = event {
+            if let ColorFieldEvent::DragStarted { hsv } = event {
                 callback(owner, *hsv, cx);
             }
         })
     }
 
     /// Handle the end of a pointer gesture.
-    fn on_drag_end<M: 'static>(
+    fn on_drag_ended<M: 'static>(
         self,
         cx: &mut Context<M>,
-        callback: impl Fn(&mut M, Hsv, &mut Context<M>) + 'static,
+        callback: impl Fn(&mut M, &mut Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let ColorFieldEvent::DragEnd { hsv } = event {
-                callback(owner, *hsv, cx);
+            if let ColorFieldEvent::DragEnded = event {
+                callback(owner, cx);
             }
         })
     }
@@ -79,19 +79,6 @@ pub trait ColorFieldEventExt: Sized {
         self.on_event(cx, move |owner, event, cx| {
             if let ColorFieldEvent::HoverChanged { hovered } = event {
                 callback(owner, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle enablement changes.
-    fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &mut Context<M>,
-        callback: impl Fn(&mut M, bool, &mut Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let ColorFieldEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

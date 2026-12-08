@@ -120,19 +120,14 @@ struct FieldImageCacheKey {
 #[derive(Clone, Debug, PartialEq)]
 #[non_exhaustive]
 pub enum ColorFieldEvent {
-    Change(Hsv),
-    Release(Hsv),
-    DragStart {
+    ValueChanged(Hsv),
+    Commit(Hsv),
+    DragStarted {
         hsv: Hsv,
     },
-    DragEnd {
-        hsv: Hsv,
-    },
+    DragEnded,
     HoverChanged {
         hovered: bool,
-    },
-    EnabledChanged {
-        enabled: bool,
     },
     /// The field took or lost keyboard focus.
     FocusChanged {
@@ -591,7 +586,6 @@ impl ColorFieldState {
                 self.end_interaction(cx);
                 self.emit_hover_changed(false, cx);
             }
-            cx.emit(ColorFieldEvent::EnabledChanged { enabled });
             cx.notify();
         }
     }
@@ -664,7 +658,7 @@ impl ColorFieldState {
 
         if self.hsv != next {
             self.hsv = next;
-            cx.emit(ColorFieldEvent::Change(self.hsv));
+            cx.emit(ColorFieldEvent::ValueChanged(self.hsv));
             cx.notify();
         }
     }
@@ -763,7 +757,7 @@ impl ColorFieldState {
 
     pub(super) fn begin_interaction(&mut self, cx: &mut Context<Self>) {
         if !self.interaction_active {
-            cx.emit(ColorFieldEvent::DragStart { hsv: self.hsv });
+            cx.emit(ColorFieldEvent::DragStarted { hsv: self.hsv });
         }
         self.interaction_active = true;
     }
@@ -773,8 +767,8 @@ impl ColorFieldState {
             return;
         }
         self.interaction_active = false;
-        cx.emit(ColorFieldEvent::Release(self.hsv));
-        cx.emit(ColorFieldEvent::DragEnd { hsv: self.hsv });
+        cx.emit(ColorFieldEvent::Commit(self.hsv));
+        cx.emit(ColorFieldEvent::DragEnded);
     }
 
     pub(super) fn is_interaction_active(&self) -> bool {

@@ -56,7 +56,7 @@ impl PagerSurface {
         .spawn(cx);
         let target = pager.clone();
         cx.subscribe(&style_picker, move |_: &mut ControlSide, _, event: &ControlGroupEvent, cx| {
-            if let ControlGroupEvent::Change { selected_ids, .. } = event
+            if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event
                 && let Some((_, _, style)) =
                     selected_ids.first().and_then(|id| STYLES.iter().find(|(item, _, _)| *item == id.as_ref()))
             {
@@ -159,10 +159,6 @@ impl SurfaceControl for PagerSurface {
     /// Page and page-size changes; none sets a pager state.
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.pager, move |side: &mut ControlSide, _, event: &PagerEvent, cx| {
-            // Enabling is the page's own doing (Design disables input), not something the person did.
-            if matches!(event, PagerEvent::EnabledChanged { .. }) {
-                return;
-            }
             on_event(side, SurfaceEvent { line: format!("{event:?}"), state: None }, cx);
         })
     }
@@ -231,8 +227,8 @@ mod tests {
         assert!(text.contains("PageChanged"), "page changes are logged: {text}");
 
         picker.update(cx, |_, cx| {
-            cx.emit(ControlGroupEvent::Change {
-                changed_id: "numeric".into(),
+            cx.emit(ControlGroupEvent::SelectionChanged {
+                item_id: "numeric".into(),
                 selected: true,
                 selected_ids: vec!["numeric".into()],
             })

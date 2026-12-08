@@ -67,7 +67,7 @@ pub(super) fn settings_scroll<M: 'static>(
 ) -> ScrollContainer {
     let scroll = ScrollContainer::new(id, look.scrollbar_template(), cx).overlay(true).auto_hide(true);
     cx.subscribe(&scroll.scrollbar(), move |owner: &mut M, _, event: &ScrollbarEvent, cx| {
-        if let ScrollbarEvent::Change { value } = event {
+        if let ScrollbarEvent::ValueChanged { value } = event {
             pick(owner).set_vertical_offset(*value, cx);
         }
     })

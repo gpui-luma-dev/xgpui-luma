@@ -174,7 +174,7 @@ impl TreeViewControlExposition {
                     .secondary()
                     .label(label)
                     .spawn(cx)
-                    .on_click(cx, move |pane: &mut TreeViewExpositionLeftPane, cx| {
+                    .on_activate(cx, move |pane: &mut TreeViewExpositionLeftPane, cx| {
                         pane.tree.update(cx, |tree, cx| tree.set_scrollbar_visibility(visibility, cx));
                         pane.scrollbar_visibility = visibility;
                         cx.notify();
@@ -241,20 +241,20 @@ impl Render for TreeViewControlExposition {
 
 fn format_tree_view_event(event: &TreeViewEvent<SharedString>) -> Option<String> {
     match event {
-        TreeViewEvent::NodeExpanded { node_id, .. } => {
-            Some(format!("TreeViewEvent::NodeExpanded {{ node_id: \"{node_id}\" }}"))
+        TreeViewEvent::ExpandedChanged { item_id: node_id, expanded: true, .. } => {
+            Some(format!("TreeViewEvent::ExpandedChanged {{ item_id: \"{node_id}\", expanded: true }}"))
         }
-        TreeViewEvent::NodeCollapsed { node_id, .. } => {
-            Some(format!("TreeViewEvent::NodeCollapsed {{ node_id: \"{node_id}\" }}"))
+        TreeViewEvent::ExpandedChanged { item_id: node_id, expanded: false, .. } => {
+            Some(format!("TreeViewEvent::ExpandedChanged {{ item_id: \"{node_id}\", expanded: false }}"))
         }
         TreeViewEvent::SelectionChanged { selected_ids } => {
             let mut ids: Vec<_> = selected_ids.iter().map(|id| id.as_ref()).collect();
             ids.sort_unstable();
             Some(format!("TreeViewEvent::SelectionChanged {{ selected_ids: {ids:?} }}"))
         }
-        TreeViewEvent::ActiveNodeChanged { node_id } => Some(match node_id {
-            Some(id) => format!("TreeViewEvent::ActiveNodeChanged {{ node_id: \"{id}\" }}"),
-            None => "TreeViewEvent::ActiveNodeChanged { node_id: None }".to_string(),
+        TreeViewEvent::ActiveItemChanged { item_id: node_id } => Some(match node_id {
+            Some(id) => format!("TreeViewEvent::ActiveItemChanged {{ item_id: \"{id}\" }}"),
+            None => "TreeViewEvent::ActiveItemChanged { item_id: None }".to_string(),
         }),
         TreeViewEvent::FocusChanged { focused } => {
             Some(format!("TreeViewEvent::FocusChanged {{ focused: {focused} }}"))
@@ -262,10 +262,10 @@ fn format_tree_view_event(event: &TreeViewEvent<SharedString>) -> Option<String>
         TreeViewEvent::ScrollChanged { top_index } => {
             Some(format!("TreeViewEvent::ScrollChanged {{ top_index: {top_index} }}"))
         }
-        TreeViewEvent::RowHoverChanged { node_id, index, hovered } => Some(format!(
-            "TreeViewEvent::RowHoverChanged {{ node_id: {node_id:?}, index: {index}, hovered: {hovered} }}"
+        TreeViewEvent::ItemHoverChanged { item_id: node_id, index, hovered } => Some(format!(
+            "TreeViewEvent::ItemHoverChanged {{ item_id: {node_id:?}, index: {index}, hovered: {hovered} }}"
         )),
-        _ => None,
+        other => Some(format!("{other:?}")),
     }
 }
 

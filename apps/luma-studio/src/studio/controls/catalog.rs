@@ -26,9 +26,9 @@ pub const CONTROL_CATALOG: &[ControlDocEntry] = &[
     ControlDocEntry {
         id: "button",
         title: "Button",
-        description: "Command buttons commit actions in forms, dialogs, and toolbars. The look exposes primary, secondary, outline, and ghost builders that map to Shadcn emphasis tiers—use primary for the main call to action and ghost for low-priority utilities. Each button is a GPUI entity: use on_click for application actions and on_focus_changed, on_hover_changed, or on_enabled_changed for state transitions. The Button retains callbacks automatically.",
+        description: "Command buttons commit actions in forms, dialogs, and toolbars. The look exposes primary, secondary, outline, and ghost builders that map to Shadcn emphasis tiers—use primary for the main call to action and ghost for low-priority utilities. Each button is a GPUI entity: use on_activate for application actions and on_focus_changed, on_hover_changed, or on_pressed_changed for state transitions. The Button retains callbacks automatically.",
         category: ControlCategory::Command,
-        snippet: "shadcn::Button::new(\"save\").primary().label(\"Save\")\n    .on_click(cx, |app, cx| {\n        app.save_requests += 1;\n        cx.notify();\n    })\n    .spawn(cx);",
+        snippet: "shadcn::Button::new(\"save\").primary().label(\"Save\")\n    .on_activate(cx, |app, cx| {\n        app.save_requests += 1;\n        cx.notify();\n    })\n    .spawn(cx);",
         section_order: 100,
     },
     ControlDocEntry {
@@ -74,7 +74,7 @@ pub const CONTROL_CATALOG: &[ControlDocEntry] = &[
     ControlDocEntry {
         id: "radio-button",
         title: "Radio Button",
-        description: "Single-select choice within a mutually exclusive set. Standalone radio buttons emit RadioButtonEvent::Change when selected; coordinate sibling deselection in the parent or use a radio group for managed value binding. Primary and secondary builders support indicator-only or labeled content layouts.",
+        description: "Single-select choice within a mutually exclusive set. Standalone radio buttons emit RadioButtonEvent::ValueChanged when selected; coordinate sibling deselection in the parent or use a radio group for managed value binding. Primary and secondary builders support indicator-only or labeled content layouts.",
         category: ControlCategory::Choice,
         snippet: "let option_a = shadcn::Radio::new(\"option-a\").look(look.as_ref()).primary()\n    .with_data(false).label(\"Option A\")\n    .on_value_changed(cx, |app: &mut Self, selected, cx| {\n        app.option_a_selected = selected;\n        cx.notify();\n    })\n    .spawn(cx);",
         section_order: 120,
@@ -90,7 +90,7 @@ pub const CONTROL_CATALOG: &[ControlDocEntry] = &[
     ControlDocEntry {
         id: "radio-group",
         title: "Radio Group",
-        description: "Single-selection groups with vertical, horizontal, custom indent, and card-style item layouts. Built on control_group with RadioGroupEvent::Change for value binding.",
+        description: "Single-selection groups with vertical, horizontal, custom indent, and card-style item layouts. Built on control_group with RadioGroupEvent::SelectionChanged for value binding.",
         category: ControlCategory::Choice,
         snippet: "shadcn::RadioGroup::new(\"density\").look(look.as_ref())\n    .items(items)\n    .selected(\"comfortable\")\n    .spawn(cx);",
         section_order: 121,
@@ -202,7 +202,7 @@ pub const CONTROL_CATALOG: &[ControlDocEntry] = &[
     ControlDocEntry {
         id: "slider",
         title: "Slider",
-        description: "Unified linear and angular slider engine — fill tracks, vertical and reversed orientation, blocked intervals, multi-stop thumbs, dials, and size variants. Subscribe to SliderEvent::Change for live preview and SliderEvent::Release to commit.",
+        description: "Unified linear and angular slider engine — fill tracks, vertical and reversed orientation, blocked intervals, multi-stop thumbs, dials, and size variants. Subscribe to SliderEvent::ValueChanged for live preview and SliderEvent::Commit to commit.",
         category: ControlCategory::Inputs,
         snippet: "shadcn::Slider::new(\"volume\").look(look.as_ref())\n    .range(0..100)\n    .step(1)\n    .value(50)\n    .spawn(cx);",
         section_order: 202,
@@ -282,9 +282,9 @@ pub const CONTROL_CATALOG: &[ControlDocEntry] = &[
     ControlDocEntry {
         id: "color-slider",
         title: "Color Slider",
-        description: "Spectrum sliders built on the unified Slider engine with color-specific delegates for hue, saturation, alpha, channel, and gradient interpolation. ColorSliderBuilder returns Slider entities—subscribe to SliderEvent::Change for live preview and SliderEvent::Release to commit values. Linked saturation and alpha tracks refresh when the base color changes.",
+        description: "Spectrum sliders built on the unified Slider engine with color-specific delegates for hue, saturation, alpha, channel, and gradient interpolation. ColorSliderBuilder returns Slider entities—subscribe to SliderEvent::ValueChanged for live preview and SliderEvent::Commit to commit values. Linked saturation and alpha tracks refresh when the base color changes.",
         category: ControlCategory::Color,
-        snippet: "let hue_slider = ColorSliderBuilder::hue(\"accent-hue\", 210.0)\n    .track_thickness(14.0).thumb_medium().spawn(cx)\n    .on_release(cx, |app: &mut Self, _, value, cx| {\n        app.hue = value;\n        cx.notify();\n    });",
+        snippet: "let hue_slider = ColorSliderBuilder::hue(\"accent-hue\", 210.0)\n    .track_thickness(14.0).thumb_medium().spawn(cx)\n    .on_commit(cx, |app: &mut Self, _, value, cx| {\n        app.hue = value;\n        cx.notify();\n    });",
         section_order: 210,
     },
     ControlDocEntry {

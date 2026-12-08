@@ -172,7 +172,7 @@ impl ColorHarmoniesDemo {
         let subscriptions = vec![
             cx.subscribe(&wheel, |this, _, event: &ColorFieldEvent, cx| {
                 let hsv = match event {
-                    ColorFieldEvent::Change(hsv) | ColorFieldEvent::Release(hsv) => *hsv,
+                    ColorFieldEvent::ValueChanged(hsv) | ColorFieldEvent::Commit(hsv) => *hsv,
                     _ => return,
                 };
                 if !this.sync.begin_sync() {
@@ -198,7 +198,7 @@ impl ColorHarmoniesDemo {
                 cx.notify();
             }),
             cx.subscribe(&harmony_menu, |this, _, event: &SelectorEvent, cx| {
-                if let SelectorEvent::Change { item_id, .. } = event {
+                if let SelectorEvent::SelectionChanged { item_id, .. } = event {
                     this.selected_combination = ColorCombination::from_id(item_id.as_ref());
                     cx.notify();
                 }
@@ -208,7 +208,7 @@ impl ColorHarmoniesDemo {
                     return;
                 }
 
-                if let TextFieldEvent::Change { value } | TextFieldEvent::Submit { value } = event
+                if let TextFieldEvent::ValueChanged { value } | TextFieldEvent::Submit { value } = event
                     && let Some(color) = parse_color_input(value)
                 {
                     this.color = color;

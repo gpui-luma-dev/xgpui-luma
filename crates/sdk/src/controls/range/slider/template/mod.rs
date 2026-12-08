@@ -247,7 +247,7 @@ pub fn attach_radial_interaction(
 
     root = root
         .on_hover(hover)
-        .on_mouse_down(MouseButton::Left, mouse_down)
+        .on_any_mouse_down(mouse_down)
         .on_mouse_move(mouse_move)
         .on_mouse_up(MouseButton::Left, mouse_up)
         .on_mouse_up_out(MouseButton::Left, mouse_up_out)
@@ -276,7 +276,7 @@ pub fn attach_linear_interaction(
 
     root = root
         .on_hover(hover)
-        .on_mouse_down(MouseButton::Left, mouse_down)
+        .on_any_mouse_down(mouse_down)
         .on_mouse_move(mouse_move)
         .on_mouse_up(MouseButton::Left, mouse_up)
         .on_mouse_up_out(MouseButton::Left, mouse_up_out)
@@ -301,7 +301,7 @@ pub fn attach_thumb_drag(
     enabled: bool,
 ) -> Stateful<Div> {
     thumb = thumb
-        .on_mouse_down(MouseButton::Left, {
+        .on_any_mouse_down({
             let mouse_down = mouse_down.clone();
             move |event, window, cx| mouse_down(&thumb_id, event, window, cx)
         })

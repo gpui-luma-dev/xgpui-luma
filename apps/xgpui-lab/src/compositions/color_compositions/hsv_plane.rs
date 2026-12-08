@@ -97,7 +97,7 @@ impl HsvPlaneDemo {
         let subscriptions = vec![
             cx.subscribe(&plane, |this, _, event: &ColorFieldEvent, cx| {
                 let hsv = match event {
-                    ColorFieldEvent::Change(hsv) | ColorFieldEvent::Release(hsv) => *hsv,
+                    ColorFieldEvent::ValueChanged(hsv) | ColorFieldEvent::Commit(hsv) => *hsv,
                     _ => return,
                 };
                 let Some(_sync_guard) = this.sync.begin_guard() else {

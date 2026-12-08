@@ -10,40 +10,53 @@ pub trait ScrollbarEventExt: Sized {
         callback: impl Fn(&mut M, &crate::controls::scrollbar::ScrollbarEvent, &mut gpui::Context<M>) + 'static,
     ) -> Self;
 
-    /// Handle `ScrollbarEvent::Change` through the existing event stream.
+    /// Handle `ScrollbarEvent::ValueChanged` through the existing event stream.
     fn on_value_changed<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, f32, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::scrollbar::ScrollbarEvent::Change { value } = event {
+            if let crate::controls::scrollbar::ScrollbarEvent::ValueChanged { value } = event {
                 callback(owner, *value, cx);
             }
         })
     }
 
-    /// Handle `ScrollbarEvent::DragStart` through the existing event stream.
-    fn on_drag_start<M: 'static>(
+    /// Handle `ScrollbarEvent::DragStarted` through the existing event stream.
+    fn on_drag_started<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::scrollbar::ScrollbarEvent::DragStart = event {
+            if let crate::controls::scrollbar::ScrollbarEvent::DragStarted = event {
                 callback(owner, cx);
             }
         })
     }
 
-    /// Handle `ScrollbarEvent::DragEnd` through the existing event stream.
-    fn on_drag_end<M: 'static>(
+    /// Handle `ScrollbarEvent::DragEnded` through the existing event stream.
+    fn on_drag_ended<M: 'static>(
+        self,
+        cx: &mut gpui::Context<M>,
+        callback: impl Fn(&mut M, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::scrollbar::ScrollbarEvent::DragEnded = event {
+                callback(owner, cx);
+            }
+        })
+    }
+
+    /// Handle a drag release, key step or wheel step settling on a value.
+    fn on_commit<M: 'static>(
         self,
         cx: &mut gpui::Context<M>,
         callback: impl Fn(&mut M, f32, &mut gpui::Context<M>) + 'static,
     ) -> Self {
         self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::scrollbar::ScrollbarEvent::DragEnd { value } = event {
+            if let crate::controls::scrollbar::ScrollbarEvent::Commit { value } = event {
                 callback(owner, *value, cx);
             }
         })
@@ -71,19 +84,6 @@ pub trait ScrollbarEventExt: Sized {
         self.on_event(cx, move |owner, event, cx| {
             if let crate::controls::scrollbar::ScrollbarEvent::HoverChanged { hovered } = event {
                 callback(owner, *hovered, cx);
-            }
-        })
-    }
-
-    /// Handle `ScrollbarEvent::EnabledChanged` through the existing event stream.
-    fn on_enabled_changed<M: 'static>(
-        self,
-        cx: &mut gpui::Context<M>,
-        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
-    ) -> Self {
-        self.on_event(cx, move |owner, event, cx| {
-            if let crate::controls::scrollbar::ScrollbarEvent::EnabledChanged { enabled } = event {
-                callback(owner, *enabled, cx);
             }
         })
     }

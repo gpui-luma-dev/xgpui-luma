@@ -52,7 +52,7 @@ impl VisitorsExample {
                 )))
                 .spawn(cx);
             range.clone().on_event(cx, |this, event: &SelectorEvent, cx| {
-                if let SelectorEvent::Change { item_id, .. } = event {
+                if let SelectorEvent::SelectionChanged { item_id, .. } = event {
                     this.days = match item_id.as_ref() {
                         "7" => 7,
                         "30" => 30,
@@ -66,7 +66,7 @@ impl VisitorsExample {
                 .template(look.button_template())
                 .label("Replay")
                 .spawn(cx)
-                .on_click(cx, |this, cx| {
+                .on_activate(cx, |this, cx| {
                     this.restart_motion();
                     cx.notify();
                 });

@@ -9,8 +9,8 @@ use std::{
 };
 
 use gpui::{
-    App, ClickEvent, Context, EventEmitter, FocusOutEvent, Focusable, FocusHandle, IntoElement, ListAlignment,
-    ListState, Render, SharedString, Subscription, Window, div, list, prelude::*, px,
+    MouseDownEvent, MouseButton, App, ClickEvent, Context, EventEmitter, FocusOutEvent, Focusable, FocusHandle,
+    IntoElement, ListAlignment, ListState, Render, SharedString, Subscription, Window, div, list, prelude::*, px,
 };
 
 use super::{
@@ -49,16 +49,38 @@ where
     T: Clone,
 {
     DragDrop(super::TreeViewDragEvent),
-    NodeActivated { node_id: SharedString, data: T },
-    SelectionPolicyChanged { policy: super::TreeViewSelectionPolicy },
-    NodeExpanded { node_id: SharedString, data: T },
-    NodeCollapsed { node_id: SharedString, data: T },
-    SelectionChanged { selected_ids: HashSet<SharedString> },
-    ActiveNodeChanged { node_id: Option<SharedString> },
-    ScrollChanged { top_index: usize },
-    FocusChanged { focused: bool },
-    RowHoverChanged { node_id: SharedString, index: usize, hovered: bool },
-    EnabledChanged { enabled: bool },
+    Activate {
+        item_id: SharedString,
+        data: T,
+    },
+    ExpandedChanged {
+        item_id: SharedString,
+        data: T,
+        expanded: bool,
+    },
+    SelectionChanged {
+        selected_ids: HashSet<SharedString>,
+    },
+    ActiveItemChanged {
+        item_id: Option<SharedString>,
+    },
+    ScrollChanged {
+        top_index: usize,
+    },
+    /// The secondary button went down on a row; `position` is in window coordinates.
+    ItemContextRequested {
+        item_id: SharedString,
+        data: T,
+        position: gpui::Point<gpui::Pixels>,
+    },
+    FocusChanged {
+        focused: bool,
+    },
+    ItemHoverChanged {
+        item_id: SharedString,
+        index: usize,
+        hovered: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -330,7 +352,7 @@ where
             cx.emit(TreeViewEvent::SelectionChanged { selected_ids: self.selected_ids.clone() });
         }
         if active_before != self.active_node_id {
-            cx.emit(TreeViewEvent::ActiveNodeChanged { node_id: self.active_node_id.clone() });
+            cx.emit(TreeViewEvent::ActiveItemChanged { item_id: self.active_node_id.clone() });
         }
         self.emit_scroll_changed_if_needed(cx);
         Ok(())
@@ -401,7 +423,6 @@ where
             self.emit_focus_changed(false, cx);
         }
 
-        cx.emit(TreeViewEvent::EnabledChanged { enabled });
         cx.notify();
     }
 
@@ -418,7 +439,7 @@ where
         if !already_expanded {
             self.expanded_ids.insert(node_id.clone());
             if let Some(data) = self.data_for_id(&node_id) {
-                cx.emit(TreeViewEvent::NodeExpanded { node_id: node_id.clone(), data });
+                cx.emit(TreeViewEvent::ExpandedChanged { item_id: node_id.clone(), data, expanded: true });
             }
         }
 
@@ -444,7 +465,7 @@ where
         }
 
         if was_expanded && let Some(data) = self.data_for_id(&node_id) {
-            cx.emit(TreeViewEvent::NodeCollapsed { node_id: node_id.clone(), data });
+            cx.emit(TreeViewEvent::ExpandedChanged { item_id: node_id.clone(), data, expanded: false });
         }
 
         self.set_expand_target(&node_id, 0.0);
@@ -463,7 +484,7 @@ where
         );
         if self.active_node_id != next_active {
             self.active_node_id = next_active.clone();
-            cx.emit(TreeViewEvent::ActiveNodeChanged { node_id: next_active });
+            cx.emit(TreeViewEvent::ActiveItemChanged { item_id: next_active });
         }
         self.refresh_flat_motion_factors();
         let changes = self.rows_pointer.retain(|id| visible.contains(id));
@@ -660,7 +681,7 @@ where
             && self.flat_index_for_id(&active_id).is_none()
         {
             self.active_node_id = None;
-            cx.emit(TreeViewEvent::ActiveNodeChanged { node_id: None });
+            cx.emit(TreeViewEvent::ActiveItemChanged { item_id: None });
         }
 
         self.sync_list_state_after_flat_change(&old_ids);
@@ -738,7 +759,7 @@ where
             self.reveal_item(idx);
             self.emit_scroll_changed_if_needed(cx);
         }
-        cx.emit(TreeViewEvent::ActiveNodeChanged { node_id: next });
+        cx.emit(TreeViewEvent::ActiveItemChanged { item_id: next });
         true
     }
 
@@ -853,7 +874,7 @@ where
             if let ItemChange::Hovered { key: node_id, hovered } = change
                 && let Some(index) = self.flat_index_for_id(&node_id)
             {
-                cx.emit(TreeViewEvent::RowHoverChanged { node_id, index, hovered });
+                cx.emit(TreeViewEvent::ItemHoverChanged { item_id: node_id, index, hovered });
             }
         }
         cx.notify();
@@ -894,10 +915,24 @@ where
                     this.handle_row_hover(idx, *hovered, cx);
                 }
             })),
-            mouse_down: Rc::new(cx.listener(move |this, _, window, cx| {
+            mouse_down: Rc::new(cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                 let Some(idx) = this.flat_index_for_id(&press_id) else {
                     return;
                 };
+                if event.button == MouseButton::Right
+                    && this.model.enabled
+                    && let Some(node) = this.flat_cache.get(idx).filter(|node| node.enabled)
+                {
+                    let data = node.data.clone();
+                    cx.emit(TreeViewEvent::ItemContextRequested {
+                        item_id: press_id.clone(),
+                        data,
+                        position: event.position,
+                    });
+                }
+                if event.button != MouseButton::Left {
+                    return;
+                }
                 if this.model.enabled && this.flat_cache.get(idx).is_some_and(|node| node.enabled) {
                     this.cancel_position();
                     this.prepare_selection_anchor();

@@ -16,28 +16,26 @@ use crate::theme::observe_theme_revision;
 pub enum SidebarEvent {
     /// Shared drag lifecycle with Sidebar destinations.
     DragDrop(super::SidebarDragEvent),
-    /// Navigation presentation changed; host pane visibility is independent.
-    PresentationChanged { presentation: SidebarPresentation },
     /// Fired when an item or sub-item is selected.
-    Select { id: SharedString },
+    Activate { item_id: SharedString },
 
     /// Fired when keyboard or pointer focus moves to an item.
-    ItemFocused { id: SharedString },
+    ActiveItemChanged { item_id: SharedString },
+
+    /// Fired when the secondary button goes down on an item; `position` is in window coordinates.
+    ItemContextRequested { item_id: SharedString, position: gpui::Point<gpui::Pixels> },
 
     /// Fired when item hover state changes (used for collapsed popover tracking).
-    HoverChanged { id: Option<SharedString> },
+    HoverChanged { item_id: Option<SharedString> },
 
     /// Fired when the primary button goes down (`pressed`) or up on an item.
-    ItemPressedChanged { id: SharedString, pressed: bool },
+    ItemPressedChanged { item_id: SharedString, pressed: bool, key: Option<SharedString> },
 
     /// Fired when keyboard focus enters (`focused`) or leaves the sidebar.
     FocusChanged { focused: bool },
 
     /// Fired when a sub-menu branch expands or collapses.
-    SubMenuToggle { id: SharedString, open: bool },
-
-    /// Fired when sidebar enabled state changes.
-    EnabledChanged { enabled: bool },
+    ExpandedChanged { item_id: SharedString, expanded: bool },
 }
 
 /// Bare navigation. The host owns pane geometry; use a Frame for container styling.
@@ -114,7 +112,6 @@ impl SidebarControl {
         self.model.presentation = presentation;
         self.panel
             .update(cx, |panel, cx| panel.set_collapsed(presentation == SidebarPresentation::Icons, cx));
-        cx.emit(SidebarEvent::PresentationChanged { presentation });
         cx.notify();
     }
 
@@ -139,7 +136,6 @@ impl SidebarControl {
         }
         self.model.enabled = enabled;
         self.panel.update(cx, |panel, cx| panel.set_enabled(enabled, cx));
-        cx.emit(SidebarEvent::EnabledChanged { enabled });
         cx.notify();
     }
 
@@ -203,36 +199,42 @@ impl SidebarControl {
         match event {
             SidebarPanelEngineEvent::Activate { node_id, .. } => {
                 self.model.selected_id = Some(node_id.clone());
-                cx.emit(SidebarEvent::Select { id: node_id.clone() });
+                cx.emit(SidebarEvent::Activate { item_id: node_id.clone() });
             }
             SidebarPanelEngineEvent::BranchExpandedChanged { node_id, expanded } => {
                 if let Some(panel) = self.model.sidebar.as_mut() {
                     super::drag::set_expanded(panel, node_id, *expanded);
                 }
-                cx.emit(SidebarEvent::SubMenuToggle { id: node_id.clone(), open: *expanded });
+                cx.emit(SidebarEvent::ExpandedChanged { item_id: node_id.clone(), expanded: *expanded });
             }
             SidebarPanelEngineEvent::CollapsedChanged { .. } => {}
             SidebarPanelEngineEvent::ItemFocused { node_id, .. } => {
-                cx.emit(SidebarEvent::ItemFocused { id: node_id.clone() });
+                cx.emit(SidebarEvent::ActiveItemChanged { item_id: node_id.clone() });
             }
             SidebarPanelEngineEvent::ItemHoverChanged { node_id, hovered } => {
                 let id = if *hovered { Some(node_id.clone()) } else { None };
-                cx.emit(SidebarEvent::HoverChanged { id });
+                cx.emit(SidebarEvent::HoverChanged { item_id: id });
             }
             SidebarPanelEngineEvent::RailSubmenuOpenChanged { node_id } => {
-                cx.emit(SidebarEvent::HoverChanged { id: node_id.clone() });
+                cx.emit(SidebarEvent::HoverChanged { item_id: node_id.clone() });
             }
             SidebarPanelEngineEvent::EnabledChanged { enabled } => {
                 if self.model.enabled != *enabled {
                     self.model.enabled = *enabled;
-                    cx.emit(SidebarEvent::EnabledChanged { enabled: *enabled });
                 }
             }
             SidebarPanelEngineEvent::FocusChanged { focused } => {
                 cx.emit(SidebarEvent::FocusChanged { focused: *focused });
             }
-            SidebarPanelEngineEvent::ItemPressedChanged { node_id, pressed } => {
-                cx.emit(SidebarEvent::ItemPressedChanged { id: node_id.clone(), pressed: *pressed });
+            SidebarPanelEngineEvent::ItemContextRequested { node_id, position } => {
+                cx.emit(SidebarEvent::ItemContextRequested { item_id: node_id.clone(), position: *position });
+            }
+            SidebarPanelEngineEvent::ItemPressedChanged { node_id, pressed, key } => {
+                cx.emit(SidebarEvent::ItemPressedChanged {
+                    item_id: node_id.clone(),
+                    pressed: *pressed,
+                    key: key.clone(),
+                });
             }
         }
     }
@@ -376,10 +378,13 @@ mod tests {
         let position = point(bounds.left() + px(20.0), bounds.top() + px(15.0));
         cx.simulate_event(gpui::MouseMoveEvent { position, ..Default::default() });
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::Shown]);
+        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::OpenChanged { open: true }]);
         cx.simulate_click(position, Default::default());
         cx.run_until_parked();
-        assert_eq!(events.lock().unwrap().as_slice(), &[TooltipEvent::Shown, TooltipEvent::Hidden]);
+        assert_eq!(
+            events.lock().unwrap().as_slice(),
+            &[TooltipEvent::OpenChanged { open: true }, TooltipEvent::OpenChanged { open: false }]
+        );
         sidebar.update(cx, |sidebar, cx| sidebar.set_presentation(SidebarPresentation::Icons, cx));
         cx.run_until_parked();
         cx.simulate_event(gpui::MouseMoveEvent { position, ..Default::default() });

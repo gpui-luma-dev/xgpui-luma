@@ -181,7 +181,7 @@ impl Controls {
                 .look(look)
                 .outline()
                 .label(label)
-                .on_click(cx, move |lab: &mut ShapesLab, cx| {
+                .on_activate(cx, move |lab: &mut ShapesLab, cx| {
                     action(lab);
                     cx.notify();
                 })
@@ -563,7 +563,7 @@ mod tests {
             cx.notify();
         });
         let reset = cx.update(|_, cx| lab.read(cx).controls.reset.clone());
-        reset.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
+        reset.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| {
             let lab = lab.read(cx);

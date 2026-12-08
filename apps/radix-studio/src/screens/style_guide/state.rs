@@ -75,7 +75,7 @@ pub(super) fn preview_navigation<M: 'static>(name: &str, look: &Look, cx: &mut C
         .with_template_modifier(|root, _| root.w_full())
         .spawn(cx);
     tabs.clone().on_event(cx, |_, event: &TabsEvent, cx| {
-        if matches!(event, TabsEvent::Change { .. }) {
+        if matches!(event, TabsEvent::SelectionChanged { .. }) {
             cx.notify();
         }
     });

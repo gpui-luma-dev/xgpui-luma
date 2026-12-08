@@ -104,12 +104,12 @@ struct ColorArcExpositionLeftPane {
 impl ColorArcExpositionLeftPane {
     fn handle_event(&mut self, event: &SliderEvent, cx: &mut Context<Self>) {
         let hue = match event {
-            SliderEvent::Change { value, .. } => {
+            SliderEvent::ValueChanged { value, .. } => {
                 self.last_event = format!("Change {:.1}", value);
                 *value
             }
-            SliderEvent::Release { value, .. } => {
-                self.last_event = format!("Release {:.1}", value);
+            SliderEvent::Commit { value, .. } => {
+                self.last_event = format!("Commit {:.1}", value);
                 *value
             }
             _ => return,
@@ -386,7 +386,7 @@ impl ColorArcControlExposition {
                 thickness_small_arc,
                 thickness_large_arc,
                 hsv,
-                last_event: "Release".to_string(),
+                last_event: "Commit".to_string(),
                 event_stream,
                 _subscriptions: subscriptions,
             }

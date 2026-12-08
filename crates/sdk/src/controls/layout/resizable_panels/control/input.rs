@@ -28,7 +28,7 @@ impl ResizablePanels {
         self.drag_start_axis_px = self.axis_position(event.position);
         self.drag_start_states = self.layout_states.clone();
         self.drag_content_axis_px = Some(self.content_axis_size_px());
-        cx.emit(ResizablePanelsEvent::ResizeStart);
+        cx.emit(ResizablePanelsEvent::ResizeStarted);
         cx.notify();
     }
 
@@ -120,7 +120,7 @@ impl ResizablePanels {
             return;
         }
         self.drag_content_axis_px = None;
-        cx.emit(ResizablePanelsEvent::ResizeEnd { sizes_px: self.panel_sizes_px.clone() });
+        cx.emit(ResizablePanelsEvent::ResizeEnded { sizes_px: self.panel_sizes_px.clone() });
         cx.notify();
     }
 
@@ -153,9 +153,9 @@ impl ResizablePanels {
         if self.apply_pair_delta(index, delta_px, cx) {
             self.refresh_panel_sizes_px();
             let sizes_px = self.panel_sizes_px.clone();
-            cx.emit(ResizablePanelsEvent::ResizeStart);
+            cx.emit(ResizablePanelsEvent::ResizeStarted);
             cx.emit(ResizablePanelsEvent::SizesChanged { sizes_px: sizes_px.clone() });
-            cx.emit(ResizablePanelsEvent::ResizeEnd { sizes_px });
+            cx.emit(ResizablePanelsEvent::ResizeEnded { sizes_px });
             window.prevent_default();
             cx.stop_propagation();
             cx.notify();

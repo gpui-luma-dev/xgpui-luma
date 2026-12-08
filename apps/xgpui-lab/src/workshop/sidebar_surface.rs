@@ -195,13 +195,9 @@ impl SurfaceControl for SidebarSurface {
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
         cx.subscribe(&self.sidebar, move |side: &mut ControlSide, _, event: &SidebarEvent, cx| {
-            // Enabling is the page's own doing (Design disables input), not something the person did.
-            if matches!(event, SidebarEvent::EnabledChanged { .. }) {
-                return;
-            }
             let state = match event {
-                SidebarEvent::HoverChanged { id } => Some(("hover", id.is_some())),
-                SidebarEvent::Select { .. } => Some(("selected", true)),
+                SidebarEvent::HoverChanged { item_id: id } => Some(("hover", id.is_some())),
+                SidebarEvent::Activate { .. } => Some(("selected", true)),
                 SidebarEvent::ItemPressedChanged { pressed, .. } => Some(("pressed", *pressed)),
                 SidebarEvent::FocusChanged { focused } => Some(("focused", *focused)),
                 _ => None,
@@ -279,7 +275,7 @@ mod tests {
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(sidebar.read(cx).selected_id().map(|id| id.as_ref()), Some("playground")));
         let text = cx.update(|_, cx| side.read(cx).events_text(cx));
-        assert!(text.contains("Select"), "selection is logged: {text}");
+        assert!(text.contains("Activate"), "activation is logged: {text}");
 
         side.update(cx, |side, cx| side.choose_work_mode(WorkMode::Design, cx));
         side.update(cx, |side, cx| side.choose_interaction("pressed", cx));

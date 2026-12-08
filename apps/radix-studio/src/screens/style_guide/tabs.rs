@@ -50,7 +50,7 @@ impl TabsExamples {
             .active("template-preview")
             .spawn(cx);
         navigation.clone().on_event(cx, |_, event: &TabsEvent, cx| {
-            if matches!(event, TabsEvent::Change { .. }) {
+            if matches!(event, TabsEvent::SelectionChanged { .. }) {
                 cx.notify();
             }
         });

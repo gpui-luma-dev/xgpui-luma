@@ -7,8 +7,8 @@ use super::model::{ToolbarBuilder, ToolbarItem, ToolbarItemSource};
 use super::theme::ToolbarVariant;
 use crate::controls::button::ButtonEvent;
 use crate::controls::control_group::{
-    ControlGroupArrowPolicy, ControlGroupControl, ControlGroupFocusStrategy, ControlGroupFocusTarget,
-    ControlGroupLayout, ControlSelectionMode,
+    ControlGroupEvent, ControlGroupArrowPolicy, ControlGroupControl, ControlGroupFocusStrategy,
+    ControlGroupFocusTarget, ControlGroupLayout, ControlSelectionMode,
 };
 use crate::controls::popup_menu::PopupMenuEvent;
 use crate::controls::selector::SelectorEvent;
@@ -24,10 +24,12 @@ pub enum ToolbarValue {
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum ToolbarEvent {
+    /// Focus entered or left the toolbar.
+    FocusChanged { focused: bool },
     /// Triggered when a button or toggle is clicked.
-    Click { id: SharedString },
+    Activate { item_id: SharedString },
     /// Triggered when a toggle, menu, selector, or text field value changes.
-    Change { id: SharedString, value: ToolbarValue },
+    ItemValueChanged { item_id: SharedString, value: ToolbarValue },
 }
 
 pub struct ToolbarControl {
@@ -81,6 +83,13 @@ impl ToolbarControl {
             held_disabled: Vec::new(),
             _item_subscriptions: Vec::new(),
         };
+        // The group owns the toolbar's focus.
+        cx.subscribe(&toolbar.group, |_, _, event: &ControlGroupEvent, cx| {
+            if let ControlGroupEvent::FocusChanged { focused } = event {
+                cx.emit(ToolbarEvent::FocusChanged { focused: *focused });
+            }
+        })
+        .detach();
         toolbar.rewire_item_subscriptions(cx);
         toolbar.hold_sources(cx);
         toolbar
@@ -201,14 +210,14 @@ impl ToolbarControl {
         if let Some(handler) = self.items.iter().find(|item| &item.id == id).and_then(|item| item.on_click.clone()) {
             handler(cx);
         }
-        cx.emit(ToolbarEvent::Click { id: id.clone() });
+        cx.emit(ToolbarEvent::Activate { item_id: id.clone() });
     }
 
     fn dispatch_change(&mut self, id: &SharedString, value: ToolbarValue, cx: &mut Context<Self>) {
         if let Some(handler) = self.items.iter().find(|item| &item.id == id).and_then(|item| item.on_change.clone()) {
             handler(&value, cx);
         }
-        cx.emit(ToolbarEvent::Change { id: id.clone(), value });
+        cx.emit(ToolbarEvent::ItemValueChanged { item_id: id.clone(), value });
     }
 }
 
@@ -222,14 +231,14 @@ fn wire_item_subscriptions(items: &[ToolbarItem], cx: &mut Context<ToolbarContro
         match source {
             ToolbarItemSource::CommandButton(entity) => {
                 subscriptions.push(cx.subscribe(&entity, move |this, _, event: &ButtonEvent, cx| {
-                    if matches!(event, ButtonEvent::Click) {
+                    if matches!(event, ButtonEvent::Activate) {
                         this.dispatch_click(&id, cx);
                     }
                 }));
             }
             ToolbarItemSource::ToggleButton(entity) => {
                 subscriptions.push(cx.subscribe(&entity, move |this, _, event: &ToggleEvent, cx| {
-                    if let ToggleEvent::Change { selected } = event {
+                    if let ToggleEvent::ValueChanged { selected } = event {
                         this.dispatch_click(&id, cx);
                         this.dispatch_change(&id, ToolbarValue::Bool(*selected), cx);
                     }
@@ -244,14 +253,14 @@ fn wire_item_subscriptions(items: &[ToolbarItem], cx: &mut Context<ToolbarContro
             }
             ToolbarItemSource::Selector(entity) => {
                 subscriptions.push(cx.subscribe(&entity, move |this, _, event: &SelectorEvent, cx| {
-                    if let SelectorEvent::Change { item_id, .. } = event {
+                    if let SelectorEvent::SelectionChanged { item_id, .. } = event {
                         this.dispatch_change(&id, ToolbarValue::String(item_id.clone()), cx);
                     }
                 }));
             }
             ToolbarItemSource::TextField(entity) => {
                 subscriptions.push(cx.subscribe(&entity, move |this, _, event: &TextFieldEvent, cx| {
-                    if let TextFieldEvent::Change { value } = event {
+                    if let TextFieldEvent::ValueChanged { value } = event {
                         this.dispatch_change(&id, ToolbarValue::String(SharedString::from(value.clone())), cx);
                     }
                 }));

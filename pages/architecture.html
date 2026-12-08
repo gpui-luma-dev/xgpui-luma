@@ -36,7 +36,7 @@ use xgpui_luma_look_shadcn as shadcn;
 let save: Entity&lt;Button&gt; = shadcn::Button::new(&quot;save&quot;)
     .primary()
     .label(&quot;Save changes&quot;)
-    .on_click(cx, |app, cx| {
+    .on_activate(cx, |app, cx| {
         app.save_requests += 1;
         cx.notify();
     })

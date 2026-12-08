@@ -210,7 +210,7 @@ impl GamutPage {
             .map(|(action, button)| {
                 let action = *action;
                 cx.subscribe(button, move |this, _, event: &ButtonEvent, cx| {
-                    if event.is_click() {
+                    if event.is_activate() {
                         match action {
                             Action::Route | Action::Preset => unreachable!("selector setting"),
                             Action::Mapping => this.policy = crate::gamut::reference::next_mapping(this.policy),
@@ -382,7 +382,7 @@ mod tests {
         let buttons = cx.update(|_, cx| page.read(cx).controls.clone());
         for (action, button) in buttons {
             if action != Action::Presentation {
-                button.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+                button.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
                 cx.run_until_parked();
             }
         }
@@ -390,7 +390,7 @@ mod tests {
             page.read(cx).controls.iter().find(|(action, _)| *action == Action::Background).unwrap().1.clone()
         });
         for expected in [Background::Transparent, Background::Dark, Background::Light] {
-            background.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+            background.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
             cx.run_until_parked();
             cx.update(|_, cx| assert_eq!(page.read(cx).background, expected));
         }
@@ -403,7 +403,7 @@ mod tests {
             switch.update(cx, |switch, cx| {
                 let on = !*switch.data();
                 switch.set_data(on, cx);
-                cx.emit(xgpui_luma::controls::switch::SwitchEvent::Change { on });
+                cx.emit(xgpui_luma::controls::switch::SwitchEvent::ValueChanged { on });
             });
             cx.run_until_parked();
         }

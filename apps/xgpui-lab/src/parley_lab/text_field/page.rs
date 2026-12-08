@@ -169,10 +169,9 @@ impl TextFieldPage {
                     .invert_colors(invert_colors)
                     .on_event(cx, move |this: &mut Self, event, cx| {
                         this.last_event = match event {
-                            ParleyTextFieldEvent::Change { value } => format!("{label}: changed to {value:?}"),
+                            ParleyTextFieldEvent::ValueChanged { value } => format!("{label}: changed to {value:?}"),
                             ParleyTextFieldEvent::Submit { value } => format!("{label}: submitted {value:?}"),
                             ParleyTextFieldEvent::FocusChanged { focused } => format!("{label}: focused {focused}"),
-                            ParleyTextFieldEvent::EnabledChanged { enabled } => format!("{label}: enabled {enabled}"),
                         };
                         cx.notify();
                     });
@@ -193,7 +192,7 @@ impl TextFieldPage {
             .look(look.as_ref())
             .outline()
             .label("Enable / disable")
-            .on_click(cx, |this: &mut Self, cx| {
+            .on_activate(cx, |this: &mut Self, cx| {
                 let field = this.fields[DISABLED].clone();
                 field.update(cx, |field, cx| field.set_enabled(!field.is_enabled(), cx));
             })
@@ -204,7 +203,7 @@ impl TextFieldPage {
                 .line()
                 .items(Screen::ALL.iter().map(|(_, id, label)| TabsItem::new(*id).label(*label)))
                 .active(Screen::ALL[0].1)
-                .on_value_changed(cx, |this: &mut Self, id, _, cx| {
+                .on_selection_changed(cx, |this: &mut Self, id, _, cx| {
                     this.screen = Screen::from_id(id);
                     cx.notify();
                 })

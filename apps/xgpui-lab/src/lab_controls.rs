@@ -70,7 +70,7 @@ impl Choice {
             .enabled(!labels.borrow().is_empty())
             .items(items(&labels.borrow()))
             .selected_id(selected.to_string())
-            .on_value_changed(cx, move |owner, id, _, cx| {
+            .on_selection_changed(cx, move |owner, id, _, cx| {
                 let count = callback_labels.borrow().len();
                 if let Ok(index) = id.parse::<usize>()
                     && index < count
@@ -111,7 +111,7 @@ impl Choice {
         let label = self.labels.borrow()[index].clone();
         self.selector.update(cx, |selector, cx| {
             selector.set_selected_id(index.to_string(), cx);
-            cx.emit(xgpui_luma::controls::selector::SelectorEvent::Change {
+            cx.emit(xgpui_luma::controls::selector::SelectorEvent::SelectionChanged {
                 item_id: index.to_string().into(),
                 label: label.into(),
             });
@@ -136,10 +136,24 @@ pub(crate) fn choose(
     let ids: Vec<SharedString> = vec![index.to_string().into()];
     group.update(cx, |group, cx| {
         group.set_selected_ids(ids.clone(), cx);
-        cx.emit(xgpui_luma::controls::control_group::ControlGroupEvent::Change {
-            changed_id: ids[0].clone(),
+        cx.emit(xgpui_luma::controls::control_group::ControlGroupEvent::SelectionChanged {
+            item_id: ids[0].clone(),
             selected: true,
             selected_ids: ids,
         });
     });
+}
+
+/// Move a slider's thumb as a person would, for tests: the setter is silent, so report the change too.
+#[cfg(test)]
+pub(crate) fn move_thumb(
+    slider: &mut xgpui_luma::controls::slider::SliderControl,
+    position: f32,
+    cx: &mut gpui::Context<xgpui_luma::controls::slider::SliderControl>,
+) {
+    let thumb_id = slider.primary_thumb_id();
+    slider.set_thumb_position(thumb_id, position, cx);
+    if let Some(value) = slider.thumb_value(thumb_id) {
+        cx.emit(xgpui_luma::controls::slider::SliderEvent::ValueChanged { thumb_id, value });
+    }
 }

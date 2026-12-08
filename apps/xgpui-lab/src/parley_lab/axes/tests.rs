@@ -81,21 +81,21 @@ fn drags_preview_releases_apply_and_presets_move_the_sliders() {
     let before = cx.update(|window, cx| specimen_width(window, lab.read(cx).controls.as_ref().unwrap().font.clone()));
     let thumb_id = ThumbId::next();
     lab.update(cx, |lab, cx| {
-        lab.slider_event(0, &SliderEvent::DragStart { thumb_id }, cx);
-        lab.slider_event(0, &SliderEvent::Change { thumb_id, value: 650. }, cx);
+        lab.slider_event(0, &SliderEvent::DragStarted { thumb_id }, cx);
+        lab.slider_event(0, &SliderEvent::ValueChanged { thumb_id, value: 650. }, cx);
         let controls = lab.controls.as_ref().unwrap();
         assert!(controls.font.variations.is_preview(), "a drag previews");
-        lab.slider_event(0, &SliderEvent::DragEnd { thumb_id, value: 660. }, cx);
+        lab.slider_event(0, &SliderEvent::Commit { thumb_id, value: 660. }, cx);
         let controls = lab.controls.as_ref().unwrap();
         assert_eq!(controls.values[0], 660.);
         assert!(!controls.font.variations.is_preview(), "releasing applies the exact value");
         assert!(lab.dragging.is_none());
         // A keyboard step arrives as a change outside a drag, and applies at once.
-        lab.slider_event(1, &SliderEvent::Change { thumb_id, value: 120. }, cx);
+        lab.slider_event(1, &SliderEvent::ValueChanged { thumb_id, value: 120. }, cx);
         assert!(!lab.controls.as_ref().unwrap().font.variations.is_preview());
     });
     let wide = cx.update(|_, cx| lab.read(cx).widgets.as_ref().unwrap().presets[3].clone());
-    wide.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
+    wide.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Activate));
     cx.run_until_parked();
     cx.update(|window, cx| {
         let lab = lab.read(cx);

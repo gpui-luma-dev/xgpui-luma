@@ -26,7 +26,7 @@ fn ranges_extend_contract_reverse_and_skip_disabled_items() {
         update.events,
         vec![
             ListBoxEvent::SelectionChanged { selected: vec![2, 4, 5, 6], active: Some(6) },
-            ListBoxEvent::ActiveItemChanged { active: Some(6) },
+            ListBoxEvent::ActiveItemChanged { item_key: Some(6) },
         ]
     );
     list.apply(gesture(4, false, true));
@@ -148,7 +148,7 @@ fn no_selection_keeps_navigation_and_activation_and_rejects_programmatic_selecti
     assert!(!list.apply(ListBoxInput::SelectAll).changed);
     assert!(!list.apply(ListBoxInput::SelectActive).changed);
     assert_eq!(list.apply(ListBoxInput::Navigate(ListBoxNavigation::Next)).reveal, Some(6));
-    assert_eq!(list.apply(ListBoxInput::ActivateActive).events, vec![ListBoxEvent::ItemActivated { key: 6 }]);
+    assert_eq!(list.apply(ListBoxInput::ActivateActive).events, vec![ListBoxEvent::Activate { item_key: 6 }]);
 }
 
 #[test]
@@ -202,7 +202,7 @@ fn single_toggle_off_and_follow_navigation_obey_required_selection() {
             update.events,
             vec![
                 ListBoxEvent::SelectionChanged { selected: vec![4], active: Some(4) },
-                ListBoxEvent::ActiveItemChanged { active: Some(4) },
+                ListBoxEvent::ActiveItemChanged { item_key: Some(4) },
             ]
         );
         let mut policy = list.selection_policy();

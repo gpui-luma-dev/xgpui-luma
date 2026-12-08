@@ -426,7 +426,7 @@ mod tests {
                 .borrow()
                 .iter()
                 .find_map(|event| match event {
-                    TabsEvent::ItemBoundsChanged { tab_id, bounds } if tab_id == "two" => Some(*bounds),
+                    TabsEvent::ItemBoundsChanged { item_id: tab_id, bounds } if tab_id == "two" => Some(*bounds),
                     _ => None,
                 })
                 .expect("second tab bounds");
@@ -438,9 +438,9 @@ mod tests {
                     .borrow()
                     .iter()
                     .filter_map(|event| match event {
-                        TabsEvent::Change { tab_id, .. } => Some(("change", tab_id.to_string())),
-                        TabsEvent::Activate { tab_id, .. } => Some(("activate", tab_id.to_string())),
-                        TabsEvent::Reactivate { tab_id, .. } => Some(("reactivate", tab_id.to_string())),
+                        TabsEvent::SelectionChanged { item_id: tab_id, .. } => Some(("change", tab_id.to_string())),
+                        TabsEvent::Activate { item_id: tab_id, .. } => Some(("activate", tab_id.to_string())),
+                        TabsEvent::Reactivate { item_id: tab_id, .. } => Some(("reactivate", tab_id.to_string())),
                         _ => None,
                     })
                     .collect::<Vec<_>>()
@@ -1043,8 +1043,8 @@ mod tests {
         });
         app.update(|cx| {
             tabs.update(cx, |tabs, cx| {
-                let event = crate::controls::control_group::ControlGroupEvent::Change {
-                    changed_id: "two".into(),
+                let event = crate::controls::control_group::ControlGroupEvent::SelectionChanged {
+                    item_id: "two".into(),
                     selected: true,
                     selected_ids: vec!["two".into()],
                 };

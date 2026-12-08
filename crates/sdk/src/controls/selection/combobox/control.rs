@@ -6,8 +6,8 @@ mod click_tests;
 use crate::style::PartRead;
 use gpui::App;
 use gpui::{
-    Bounds, ClickEvent, Context, Entity, EventEmitter, IntoElement, KeyDownEvent, MouseDownEvent, Pixels, Render,
-    ScrollEvent, SharedString, Subscription, TextRun, Window, font, px,
+    div, prelude::*, Bounds, ClickEvent, Context, Entity, EventEmitter, IntoElement, KeyDownEvent, MouseDownEvent,
+    Pixels, Render, ScrollEvent, SharedString, Subscription, TextRun, Window, font, px,
 };
 
 use crate::infra::popup_placement::PopupSpace;
@@ -31,12 +31,32 @@ use super::text_selection::{self, TextSelectionEvent};
 #[derive(Clone, Debug)]
 #[non_exhaustive]
 pub enum ComboBoxEvent {
-    Change { query: SharedString },
-    Select { item_id: SharedString, label: SharedString },
-    Complete { item_id: SharedString, label: SharedString },
+    /// The pointer moved onto (`hovered`) or off the control.
+    HoverChanged {
+        hovered: bool,
+    },
+    QueryChanged {
+        query: SharedString,
+    },
+    /// The highlight in the open list moved; `None` when nothing is highlighted or the list closes.
+    ActiveItemChanged {
+        item_id: Option<SharedString>,
+    },
+    Select {
+        item_id: SharedString,
+        label: SharedString,
+    },
+    Complete {
+        item_id: SharedString,
+        label: SharedString,
+    },
     Clear,
-    FocusChanged { focused: bool },
-    OpenChanged { open: bool },
+    FocusChanged {
+        focused: bool,
+    },
+    OpenChanged {
+        open: bool,
+    },
     Dismiss,
 }
 
@@ -55,6 +75,7 @@ pub struct ComboBoxControl {
     open_popup_on_next_focus: bool,
     presence: OverlayPresence,
     _subscriptions: Vec<Subscription>,
+    reported_highlight: Option<SharedString>,
 }
 
 impl EventEmitter<ComboBoxEvent> for ComboBoxControl {}
@@ -94,13 +115,17 @@ impl ComboBoxControl {
         popup_surface.set_scrolling_enabled(model.scrolling);
 
         let subscriptions = vec![
+            cx.observe_self(Self::report_highlight),
             cx.subscribe(&textfield, |this, _, event: &crate::controls::textfield::TextFieldEvent, cx| {
+                if let crate::controls::textfield::TextFieldEvent::HoverChanged { hovered } = event {
+                    cx.emit(ComboBoxEvent::HoverChanged { hovered: *hovered });
+                }
                 if let Some(event) = text_selection::map_event(event) {
                     this.handle_text_selection_event(event, cx);
                 }
             }),
             cx.subscribe(&popup_surface.scrollbar(), |this, _, event: &ScrollbarEvent, cx| {
-                if let ScrollbarEvent::Change { value } = event {
+                if let ScrollbarEvent::ValueChanged { value } = event {
                     this.popup_surface.set_vertical_offset(*value, cx);
                     cx.notify();
                 }
@@ -121,6 +146,7 @@ impl ComboBoxControl {
             open_popup_on_next_focus: false,
             presence: OverlayPresence::with_motion(false, motion_enabled, motion.presence.clone()),
             _subscriptions: subscriptions,
+            reported_highlight: None,
         }
     }
 
@@ -135,7 +161,7 @@ impl ComboBoxControl {
                 self.behavior.set_query(value.clone(), &self.model.items);
                 self.last_event = SharedString::from("change");
                 self.emit_open_changed_if_needed(was_open, false, cx);
-                cx.emit(ComboBoxEvent::Change { query: value.into() });
+                cx.emit(ComboBoxEvent::QueryChanged { query: value.into() });
                 cx.notify();
             }
             TextSelectionEvent::Submit { value } => {
@@ -571,6 +597,15 @@ impl ComboBoxControl {
         cx.notify();
     }
 
+    /// The highlight moves from many places, all of which redraw, so it is reported from here.
+    fn report_highlight(&mut self, cx: &mut Context<Self>) {
+        let item_id = self.behavior.highlighted_id(&self.model.items);
+        if self.reported_highlight != item_id {
+            self.reported_highlight = item_id.clone();
+            cx.emit(ComboBoxEvent::ActiveItemChanged { item_id });
+        }
+    }
+
     fn sync_popup_highlight_visibility(&self, cx: &mut Context<Self>) {
         if !self.behavior.state.open {
             return;
@@ -798,7 +833,19 @@ impl Render for ComboBoxControl {
             presence: self.presence.clone(),
         };
 
-        self.model.template.render(render_model, handlers, window, cx)
+        let root = self.model.template.render(render_model, handlers, window, cx);
+        // Escape closes an open list before the text field can take it as "clear".
+        div()
+            .when(self.model.full_width, |root| root.w_full())
+            .flex()
+            .flex_col()
+            .capture_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
+                if this.behavior.state.open && event.keystroke.key == "escape" {
+                    this.handle_key_down(event, window, cx);
+                }
+            }))
+            .child(root)
+            .into_any_element()
     }
 }
 

@@ -167,7 +167,7 @@ impl SlidePanelSurface {
         .spawn(cx);
         let target = host.clone();
         cx.subscribe(&edge_picker, move |_: &mut ControlSide, _, event: &ControlGroupEvent, cx| {
-            if let ControlGroupEvent::Change { selected_ids, .. } = event
+            if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event
                 && let Some(id) = selected_ids.first()
             {
                 let edge = if id.as_ref() == BOTTOM {
@@ -190,7 +190,7 @@ impl SlidePanelSurface {
             .soft()
             .size(xgpui_luma_look_radix::ButtonSize::One)
             .content(|_, _| div().child("Replay"))
-            .on_click(cx, move |_: &mut ControlSide, cx| target.update(cx, |host, cx| host.replay(cx)))
+            .on_activate(cx, move |_: &mut ControlSide, cx| target.update(cx, |host, cx| host.replay(cx)))
             .spawn(cx);
         Box::new(Self { host, edge_picker, replay })
     }

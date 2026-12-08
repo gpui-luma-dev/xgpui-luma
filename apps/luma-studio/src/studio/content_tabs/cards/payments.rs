@@ -88,7 +88,7 @@ impl PaymentsPanel {
 
         for (id, checkbox) in row_checkboxes.iter().enumerate() {
             checkbox.clone().on_event(cx, move |panel, event, cx| {
-                if matches!(event, CheckboxEvent::Change { .. }) {
+                if matches!(event, CheckboxEvent::ValueChanged { .. }) {
                     panel.toggle_row_selection(id, cx);
                 }
             });
@@ -98,7 +98,7 @@ impl PaymentsPanel {
             .look(look.as_ref())
             .outline()
             .label("Previous")
-            .on_click(cx, |panel, cx| {
+            .on_activate(cx, |panel, cx| {
                 panel.table.update(cx, |list, cx| list.prev_page(cx));
             })
             .size(size)
@@ -107,7 +107,7 @@ impl PaymentsPanel {
             .look(look.as_ref())
             .outline()
             .label("Next")
-            .on_click(cx, |panel, cx| {
+            .on_activate(cx, |panel, cx| {
                 panel.table.update(cx, |list, cx| list.next_page(cx));
             })
             .size(size)

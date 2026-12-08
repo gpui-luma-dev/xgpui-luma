@@ -89,7 +89,7 @@ impl<T: Clone + Send + Sync + 'static> TreeViewControl<T> {
             cx.emit(TreeViewEvent::SelectionChanged { selected_ids: self.selected_ids.clone() });
         }
         if active_before != self.active_node_id {
-            cx.emit(TreeViewEvent::ActiveNodeChanged { node_id: self.active_node_id.clone() });
+            cx.emit(TreeViewEvent::ActiveItemChanged { item_id: self.active_node_id.clone() });
         }
         cx.notify();
     }

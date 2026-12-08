@@ -204,8 +204,8 @@ fn autocomplete_demo_items() -> Vec<SelectionItem> {
 
 fn format_autocomplete_event(event: &AutocompleteEvent) -> String {
     match event {
-        AutocompleteEvent::Change { query } => {
-            format!("AutocompleteEvent::Change {{ query: \"{query}\" }}")
+        AutocompleteEvent::QueryChanged { query } => {
+            format!("AutocompleteEvent::QueryChanged {{ query: \"{query}\" }}")
         }
         AutocompleteEvent::Select { item_id, label } => {
             format!("AutocompleteEvent::Select {{ item_id: \"{item_id}\", label: \"{label}\" }}")
@@ -221,6 +221,6 @@ fn format_autocomplete_event(event: &AutocompleteEvent) -> String {
         AutocompleteEvent::FocusChanged { focused } => {
             format!("AutocompleteEvent::FocusChanged {{ focused: {focused} }}")
         }
-        _ => "AutocompleteEvent::(unknown)".to_string(),
+        other => format!("{other:?}"),
     }
 }

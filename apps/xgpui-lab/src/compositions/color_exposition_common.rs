@@ -79,27 +79,21 @@ pub(super) fn slider_labeled_row_compact_sized(
 
 pub(super) fn format_color_field_event(event: &ColorFieldEvent) -> Option<String> {
     match event {
-        ColorFieldEvent::Change(hsv) => Some(format!(
-            "ColorFieldEvent::Change(Hsv {{ h: {:.1}, s: {:.3}, v: {:.3}, a: {:.3} }})",
+        ColorFieldEvent::ValueChanged(hsv) => Some(format!(
+            "ColorFieldEvent::ValueChanged(Hsv {{ h: {:.1}, s: {:.3}, v: {:.3}, a: {:.3} }})",
             hsv.h, hsv.s, hsv.v, hsv.a
         )),
-        ColorFieldEvent::Release(hsv) => Some(format!(
-            "ColorFieldEvent::Release(Hsv {{ h: {:.1}, s: {:.3}, v: {:.3}, a: {:.3} }})",
+        ColorFieldEvent::Commit(hsv) => Some(format!(
+            "ColorFieldEvent::Commit(Hsv {{ h: {:.1}, s: {:.3}, v: {:.3}, a: {:.3} }})",
             hsv.h, hsv.s, hsv.v, hsv.a
         )),
-        ColorFieldEvent::DragStart { hsv } => Some(format!(
-            "ColorFieldEvent::DragStart {{ hsv: Hsv {{ h: {:.1}, s: {:.3}, v: {:.3} }} }}",
+        ColorFieldEvent::DragStarted { hsv } => Some(format!(
+            "ColorFieldEvent::DragStarted {{ hsv: Hsv {{ h: {:.1}, s: {:.3}, v: {:.3} }} }}",
             hsv.h, hsv.s, hsv.v
         )),
-        ColorFieldEvent::DragEnd { hsv } => Some(format!(
-            "ColorFieldEvent::DragEnd {{ hsv: Hsv {{ h: {:.1}, s: {:.3}, v: {:.3} }} }}",
-            hsv.h, hsv.s, hsv.v
-        )),
+        ColorFieldEvent::DragEnded => Some("ColorFieldEvent::DragEnded".to_string()),
         ColorFieldEvent::HoverChanged { hovered } => {
             Some(format!("ColorFieldEvent::HoverChanged {{ hovered: {hovered} }}"))
-        }
-        ColorFieldEvent::EnabledChanged { enabled } => {
-            Some(format!("ColorFieldEvent::EnabledChanged {{ enabled: {enabled} }}"))
         }
         _ => None,
     }
@@ -107,15 +101,12 @@ pub(super) fn format_color_field_event(event: &ColorFieldEvent) -> Option<String
 
 pub(super) fn format_slider_event(source: &str, event: &SliderEvent) -> Option<String> {
     match event {
-        SliderEvent::Change { value, .. } => Some(format!("SliderEvent::Change - {source} ({value:.3})")),
-        SliderEvent::Release { value, .. } => Some(format!("SliderEvent::Release - {source} ({value:.3})")),
-        SliderEvent::DragStart { .. } => Some(format!("SliderEvent::DragStart - {source}")),
-        SliderEvent::DragEnd { value, .. } => Some(format!("SliderEvent::DragEnd - {source} ({value:.3})")),
+        SliderEvent::ValueChanged { value, .. } => Some(format!("SliderEvent::ValueChanged - {source} ({value:.3})")),
+        SliderEvent::Commit { value, .. } => Some(format!("SliderEvent::Commit - {source} ({value:.3})")),
+        SliderEvent::DragStarted { .. } => Some(format!("SliderEvent::DragStarted - {source}")),
+        SliderEvent::DragEnded { .. } => Some(format!("SliderEvent::DragEnded - {source}")),
         SliderEvent::FocusChanged { focused } => Some(format!("SliderEvent::FocusChanged {{ focused: {focused} }}")),
         SliderEvent::HoverChanged { hovered } => Some(format!("SliderEvent::HoverChanged {{ hovered: {hovered} }}")),
-        SliderEvent::EnabledChanged { enabled } => {
-            Some(format!("SliderEvent::EnabledChanged {{ enabled: {enabled} }}"))
-        }
         _ => None,
     }
 }

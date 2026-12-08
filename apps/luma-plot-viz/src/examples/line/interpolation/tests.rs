@@ -108,7 +108,7 @@ fn replay_restarts_sdk_motion_without_changing_observations_or_interpolation(cx:
         assert_eq!(plot.motion.progress(), 1.0);
         assert!(!plot.motion.is_animating());
     });
-    replay.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+    replay.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.run_until_parked();
     plot.read_with(cx, |plot, _| {
         assert_eq!(plot.motion.progress(), 0.0);
@@ -118,7 +118,7 @@ fn replay_restarts_sdk_motion_without_changing_observations_or_interpolation(cx:
         assert!(plot.data.series()[0].samples()[6].y.is_nan());
     });
     plot.update(cx, |plot, _| plot.motion.snap_to(0.6));
-    replay.update(cx, |_, cx| cx.emit(ButtonEvent::Click));
+    replay.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.run_until_parked();
     plot.read_with(cx, |plot, _| {
         assert_eq!(plot.motion.progress(), 0.0);

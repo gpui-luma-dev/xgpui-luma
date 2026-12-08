@@ -48,7 +48,7 @@ fn scrubbing_pauses_and_the_stops_jump_to_their_phase() {
     lab.update(cx, |lab, _| assert!((lab.phase - 0.72).abs() < 1e-12 && !lab.playing));
     for (index, (_, phase)) in controls::STAGES.iter().enumerate() {
         let button = cx.update(|_, cx| lab.read(cx).controls.stages[index].clone());
-        button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
+        button.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Activate));
         cx.run_until_parked();
         lab.update(cx, |lab, _| assert_eq!((lab.phase, lab.playing), (*phase, false), "stop {index}"));
     }
@@ -141,7 +141,7 @@ fn the_pan_and_zoom_input_moves_the_view() {
     });
     lab.update(cx, |lab, _| assert!(lab.view.zoom() > 1.4, "pinch zooms in: {}", lab.view.zoom()));
     let reset = cx.update(|_, cx| lab.read(cx).controls.reset_view.clone());
-    reset.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Click));
+    reset.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Activate));
     lab.update(cx, |lab, _| assert!(!lab.view.is_moved()));
 }
 

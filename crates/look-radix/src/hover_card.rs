@@ -192,11 +192,13 @@ impl HoverCardBuilder {
                                 this.leave(cx);
                             }
                         }
-                        ButtonEvent::Click => this.open(cx),
+                        ButtonEvent::Activate => this.open(cx),
                         _ => {}
                     }),
                     cx.subscribe(&popup, |_, _, event: &PopoverButtonEvent, cx| {
-                        let PopoverButtonEvent::OpenChanged { open } = event;
+                        let PopoverButtonEvent::OpenChanged { open } = event else {
+                            return;
+                        };
                         cx.emit(HoverCardEvent::OpenChanged { open: *open });
                     }),
                 ];

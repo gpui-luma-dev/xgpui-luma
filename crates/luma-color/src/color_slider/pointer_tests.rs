@@ -110,9 +110,9 @@ fn track_press_drags_immediately_and_releases_outside() {
         cx.run_until_parked();
         assert_value(cx, 1.0);
         let events = log.borrow();
-        assert_eq!(events.iter().filter(|event| matches!(event, SliderEvent::DragStart { .. })).count(), 1);
-        assert_eq!(events.iter().filter(|event| matches!(event, SliderEvent::Release { .. })).count(), 1);
-        assert_eq!(events.iter().filter(|event| matches!(event, SliderEvent::DragEnd { .. })).count(), 1);
+        assert_eq!(events.iter().filter(|event| matches!(event, SliderEvent::DragStarted { .. })).count(), 1);
+        assert_eq!(events.iter().filter(|event| matches!(event, SliderEvent::Commit { .. })).count(), 1);
+        assert_eq!(events.iter().filter(|event| matches!(event, SliderEvent::DragEnded { .. })).count(), 1);
     }
 }
 
