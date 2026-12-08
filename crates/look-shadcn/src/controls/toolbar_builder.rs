@@ -128,10 +128,6 @@ impl Toolbar {
         self.focus_strategy(ControlGroupFocusStrategy::RovingItemFocus)
     }
 
-    pub fn sequential_focus(self) -> Self {
-        self.focus_strategy(ControlGroupFocusStrategy::ActiveDescendant)
-    }
-
     pub fn with_template_modifier<F>(mut self, modifier: F) -> Self
     where
         F: Fn(Stateful<Div>, &ToolbarRenderModel<'_>) -> Stateful<Div> + Send + Sync + 'static,
