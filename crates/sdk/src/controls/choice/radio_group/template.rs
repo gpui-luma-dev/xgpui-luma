@@ -203,14 +203,19 @@ where
         .into_iter()
         .map(|mut row| {
             if model.layout == ControlGroupLayout::Horizontal {
-                row = row.flex_1().h_full();
+                row = row.flex_1();
+                // A custom element keeps its own height: in a row of unset height, filling it is no height at all.
+                if model.item_element_template.is_none() {
+                    row = row.h_full();
+                }
             }
             row.into_any_element()
         })
         .collect()
 }
 
-/// A group's items drawn as choices (see [`render_choice_option`]), each with the group's handlers.
+/// A group's items drawn as choices (see [`render_choice_option`]), or by the group's item element template when
+/// it has one, each with the group's handlers.
 /// The rows carry no layout of their own: the caller's container lays them out.
 pub fn render_choice_rows<T, D>(
     model: &ControlGroupRenderModel<'_, T>,
@@ -228,8 +233,11 @@ where
     let mut rows = Vec::with_capacity(model.items.len());
 
     for (item, item_handlers) in model.items.iter().zip(handlers.into_item_handlers()) {
-        let mut row = render_choice_option(item, model.item_template, button_template, data, geometry, window, cx)
-            .control_group_item_handlers(item_handlers);
+        let row = match model.item_element_template {
+            Some(element_template) => element_template(item, model.item_template, window, cx),
+            None => render_choice_option(item, model.item_template, button_template, data, geometry, window, cx),
+        };
+        let mut row = row.control_group_item_handlers(item_handlers);
 
         if item.enabled {
             row = row.cursor_pointer();

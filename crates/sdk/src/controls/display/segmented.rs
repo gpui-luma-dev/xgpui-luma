@@ -69,7 +69,8 @@ pub fn segment_border(resolved: &crate::style::lss::Resolved, state: SegmentStat
 ///
 /// Selection, keyboard and focus stay the control group's; this only draws. Colors and geometry
 /// come from `styled` (`segmented.lss`, so a look supplies only that file), and each item's content
-/// from the group's item template, or its label when there is none. Use it as a radio group's
+/// from the group's item template, or its label when there is none. A group with an item element
+/// template draws each segment with that instead, at an equal share of the track. Use it as a radio group's
 /// template (`radio_group::horizontal(..).single_required().template(segmented_template(..))`).
 pub fn segmented_template<T: ControlGroupItemLike + 'static>(styled: StyledSegmented) -> ControlGroupTemplate<T> {
     std::sync::Arc::new(move |model, handlers, window, cx| {
@@ -78,6 +79,12 @@ pub fn segmented_template<T: ControlGroupItemLike + 'static>(styled: StyledSegme
             .iter()
             .zip(handlers.into_item_handlers())
             .map(|(item, handlers)| {
+                if let Some(element_template) = model.item_element_template {
+                    return element_template(item, model.item_template, window, cx)
+                        .flex_1()
+                        .when(item.enabled, |segment| segment.cursor_pointer())
+                        .control_group_item_handlers(handlers);
+                }
                 let state = SegmentState {
                     selected: item.selected,
                     hovered: item.state.hovered,
@@ -190,6 +197,46 @@ mod tests {
         let at_a = quads_filled_with(cx, selected_fill);
         assert_eq!(at_a.len(), 1, "still one segment is selected");
         assert!(at_a[0] < at_b[0], "the selected fill moved from the second segment to the first");
+    }
+
+    /// The group templates that draw their own items still hand an item to a custom element template, and the
+    /// element it returns takes the group's input (#409).
+    #[test]
+    fn segmented_and_radio_row_templates_honor_an_item_element_template() {
+        use crate::controls::control_group::{ControlGroupItemElementTemplate, ControlGroupTemplate};
+        use crate::controls::radio_button::default_radio_button_template;
+        use crate::controls::radio_group::{RadioGroupLayout, radio_group_buttons_template};
+
+        let templates: [(&str, ControlGroupTemplate<ControlGroupItem>); 2] = [
+            ("segmented", segmented_template(StyledSegmented::sdk())),
+            (
+                "radio rows",
+                radio_group_buttons_template(default_radio_button_template(), RadioGroupLayout::Horizontal),
+            ),
+        ];
+        for (name, template) in templates {
+            let element: ControlGroupItemElementTemplate<ControlGroupItem> = std::sync::Arc::new(|item, _, _, _| {
+                let id = item.item.id().clone();
+                div().id(id.clone()).debug_selector(move || format!("custom-{id}")).size(px(20.))
+            });
+            let mut app = TestAppContext::single();
+            let (host, cx) = app.add_window_view(|_, cx| {
+                Host(
+                    radio_group::horizontal("custom")
+                        .single_required()
+                        .items([ControlGroupItem::new("a"), ControlGroupItem::new("b")])
+                        .selected("a")
+                        .item_element_template(element)
+                        .template(template)
+                        .spawn(cx),
+                )
+            });
+            cx.run_until_parked();
+            let at = cx.debug_bounds("custom-b").unwrap_or_else(|| panic!("{name} draws the custom element")).center();
+            cx.simulate_click(at, Default::default());
+            cx.run_until_parked();
+            host.update(cx, |host, cx| assert_eq!(host.0.read(cx).selected_id(cx).as_deref(), Some("b"), "{name}"));
+        }
     }
 
     /// Content that notes the text color around it when drawn.
