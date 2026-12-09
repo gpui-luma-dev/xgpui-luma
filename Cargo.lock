@@ -7724,9 +7724,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-gpu-interop"
-version = "0.5.0"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c5440148d67da3d1653d608651f9f6f676f0132208292b97ebeb1fcb539faa8d"
+checksum = "4ff61bdf7b6dc3472fe73bb0448381b326bc2aaf581891391a2a82a3082d89d3"
 dependencies = [
  "anyhow",
  "ash",
