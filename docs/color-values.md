@@ -26,11 +26,11 @@ lightness/chroma/hue-degrees/alpha. Tags are `srgb`, `linear-srgb`, `display-p3`
 and `oklch`. This format preserves extended-range source values. CSS source formatting is a
 separate API; neither persistence path performs gamut mapping.
 
-Stylesheet palette and shadow defaults use readable `"hsla(h, s%, l%, a)"`
-strings; their shared build/runtime loader converts these into source colors.
+The SDK's palette and shadows are written in `theme/palette.lss`; see the
+[style language](style-language-design.md) for its color forms.
 The bundled SDK UI palette is monochrome; authored look/application colors and
 wide-gamut source persistence remain supported. Chart palettes can be maintained
-independently of UI tokens. See [stylesheet authoring](shared-stylesheet.md).
+independently of UI tokens.
 
 ## Preview bridge
 
