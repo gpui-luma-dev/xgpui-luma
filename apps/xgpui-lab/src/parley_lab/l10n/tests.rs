@@ -206,3 +206,84 @@ fn a_value_and_its_unit_flip_under_right_to_left_unless_isolated() {
         "an LTR isolate keeps \"536.6 us\": {isolated_number} vs {isolated_unit}"
     );
 }
+
+/// Labels drawn as plain text, each also shaped as a flat line the way the SDK sizes tabs and menus.
+struct WidthProbe {
+    labels: Vec<&'static str>,
+    layouts: Rc<RefCell<Vec<TextLayout>>>,
+    shaped: Rc<RefCell<Vec<f32>>>,
+}
+
+impl Render for WidthProbe {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let style = window.text_style();
+        let font_size = style.font_size.to_pixels(window.rem_size());
+        let (mut layouts, mut shaped) = (self.layouts.borrow_mut(), self.shaped.borrow_mut());
+        layouts.clear();
+        shaped.clear();
+        div().flex().flex_col().items_start().children(self.labels.iter().map(|label| {
+            let run = gpui::TextRun {
+                len: label.len(),
+                font: style.font(),
+                color: gpui::transparent_black(),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            shaped.push(window.text_system().shape_line((*label).into(), font_size, &[run], None).width().as_f32());
+            let styled = StyledText::new(*label);
+            layouts.push(styled.layout().clone());
+            div().child(styled)
+        }))
+    }
+}
+
+/// luma#220: the SDK sizes tabs and the autocomplete menu from `shape_line` widths, while the labels themselves
+/// are plain text that Parley lays out. Parley's paragraph width is rounded up to a whole pixel, so a box sized to
+/// the shaped width is up to a pixel narrower than its label. The same holds for English, so it is not
+/// direction-specific.
+#[cfg(feature = "test-support")]
+#[test]
+fn shape_line_widths_match_the_text_parley_paints() {
+    let mut labels: Vec<&'static str> = vec![
+        "Release \u{5d3}\u{5d5}\u{5d7} Public Beta",
+        "Mixed \u{5e9}\u{5dc}\u{5d5}\u{5dd} \u{5e2}\u{5d5}\u{5dc}\u{5dd} 2026",
+        "536.6 us",
+        "caf\u{e9} \u{1f44d}\u{1f3fd} \u{1f1ee}\u{1f1f9} done",
+    ];
+    for locale in LOCALES {
+        labels.push(locale.title);
+        labels.extend(locale.rows.iter().map(|(label, _)| *label));
+        labels.extend(locale.buttons);
+    }
+    let backend = crate::parley_lab::application_text_system().unwrap();
+    let mut app = TestAppContext::build_with_text_system(TestDispatcher::new(0), None, backend.clone());
+    app.update(|cx| xgpui_parley::install_text_layout(backend, cx));
+    let (layouts, shaped) = (Rc::new(RefCell::new(Vec::new())), Rc::new(RefCell::new(Vec::new())));
+    let probe = WidthProbe { labels: labels.clone(), layouts: layouts.clone(), shaped: shaped.clone() };
+    let (_, cx) = app.add_window_view(|_, _| probe);
+    cx.simulate_resize(size(px(1600.), px(2400.)));
+    cx.run_until_parked();
+    let (layouts, shaped) = (layouts.borrow(), shaped.borrow());
+    let mut differing = Vec::new();
+    for ((label, layout), shaped) in labels.iter().zip(layouts.iter()).zip(shaped.iter()) {
+        let painted = f32::from(layout.bounds().size.width);
+        // Never narrower than the shaped line, and at most a pixel wider: the width rounded up.
+        if painted < shaped - 0.01 || painted > shaped + 1.0 + 0.01 {
+            differing.push(format!("{label:?}: painted {painted:.2}px, shaped {shaped:.2}px"));
+        }
+    }
+    assert!(
+        differing.is_empty(),
+        "{} of {} labels outside the rounding:\n{}",
+        differing.len(),
+        labels.len(),
+        differing.join("\n")
+    );
+    // The rounding is real: some labels are wider painted than shaped, so a box sized from `shape_line` is too narrow.
+    let wider = layouts
+        .iter()
+        .zip(shaped.iter())
+        .filter(|(layout, shaped)| f32::from(layout.bounds().size.width) > **shaped + 0.05);
+    assert!(wider.count() > labels.len() / 2, "painted widths are rounded up");
+}
