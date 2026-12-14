@@ -69,9 +69,18 @@ fn start() -> ParagraphPosition {
 struct TypesetInstalled;
 impl gpui::Global for TypesetInstalled {}
 
-/// Typeset must share the application's backend: FontIds belong to that instance.
+/// Typeset alone, without Parley's plain-text layout, for tests that compare the two. Typeset must share
+/// the application's backend: FontIds belong to that instance.
+#[cfg(test)]
 pub(crate) fn install_typeset(backend: Arc<xgpui_parley::ParleyTextSystem>, cx: &mut gpui::App) {
     xgpui_parley::typeset::install(backend, cx);
+    cx.set_global(TypesetInstalled);
+}
+
+/// The app-wide Parley setup (luma#220): GPUI's own plain text (`div().child(label)`, `StyledText`, truncation)
+/// is laid out by Parley as well, and `typeset()` is installed as by [`install_typeset`].
+pub(crate) fn install_parley_text(backend: Arc<xgpui_parley::ParleyTextSystem>, cx: &mut gpui::App) {
+    xgpui_parley::typeset::install_text_layout(backend, cx);
     cx.set_global(TypesetInstalled);
 }
 

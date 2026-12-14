@@ -1,10 +1,10 @@
-use gpui::{TestAppContext, TestDispatcher, VisualTestContext, point, size};
+use gpui::{TestAppContext, TestDispatcher, VisualTestContext, size};
 
 use super::*;
 
 /// The page's findings on the lab's Parley backend. `provider` lays plain text out with Parley's
-/// paragraphs (`install_text_layout`), as the lab will after luma#220; without it plain text uses
-/// GPUI's flat lines, as the lab does today. The provider is installed only in this test's app.
+/// paragraphs (`install_text_layout`), as the lab does under `--text-system=parley` since luma#220; without it plain
+/// text uses GPUI's flat lines. The provider is installed only in this test's app.
 fn findings(provider: bool) -> Vec<Finding> {
     let backend = crate::parley_lab::application_text_system().expect("the lab's Parley backend");
     let mut cx = TestAppContext::build_with_text_system(TestDispatcher::new(0), None, backend.clone());
@@ -19,7 +19,10 @@ fn findings(provider: bool) -> Vec<Finding> {
     let window = cx.open_window(size(px(1300.), px(3000.)), |_, cx| L10nLab::new(crate::theme::default_look(), cx));
     let lab = window.root(&mut cx).unwrap();
     let mut visual = VisualTestContext::from_window(window.into(), &cx);
-    visual.draw(point(px(0.), px(0.)), size(px(1300.), px(3000.)), |_, _| div().size_full().child(lab.clone()));
+    // The normal frame path: `VisualTestContext::draw` cannot paint the joined toggle group's deferred
+    // focus outline.
+    visual.simulate_resize(size(px(1300.), px(3000.)));
+    visual.run_until_parked();
     visual.update(|window, cx| {
         lab.update(cx, |lab, _| {
             lab.audit(window);
@@ -106,4 +109,43 @@ fn the_page_renders_every_locale_and_reports_its_findings() {
         assert!(lab.parley_shaping);
         assert!(has(&lab.findings, "th", Problem::BadBreak), "the page reports what GPUI's lines do to Thai");
     });
+}
+
+/// The page's selector sets the app-wide base direction of plain text (`set_text_layout_direction`), so
+/// the English heading starts at the right edge under right to left, and leaving the page resets it.
+#[cfg(feature = "test-support")]
+#[test]
+fn the_direction_selector_flips_plain_text_and_resets_on_leave() {
+    let backend = crate::parley_lab::application_text_system().unwrap();
+    let mut app = TestAppContext::build_with_text_system(TestDispatcher::new(0), None, backend.clone());
+    app.update(|cx| {
+        xgpui_luma::init(cx).unwrap();
+        xgpui_parley::install_text_layout(backend, cx);
+    });
+    let (lab, cx) = app.add_window_view(|_, cx| L10nLab::new(crate::theme::default_look(), cx));
+    lab.update(cx, |lab, cx| lab.enter("Localization QA", cx));
+    cx.simulate_resize(size(px(1300.), px(3000.)));
+    cx.run_until_parked();
+    // Where the first character of the English heading is drawn.
+    let heading_x = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let lab = lab.read(cx);
+            let heading = lab.checked.iter().find(|checked| checked.locale == "en").expect("the English heading");
+            f32::from(heading.layout.position_for_index(0).expect("the heading is laid out").x)
+        })
+    };
+    let auto = heading_x(cx);
+
+    // Right to left: the heading's first character moves to the right edge of its line.
+    let rtl = DIRECTIONS.iter().position(|(label, _)| *label == "Right to left").unwrap();
+    let group = lab.read_with(cx, |lab, _| lab.direction_choice.clone());
+    cx.update(|_, cx| crate::lab_controls::choose(&group, rtl, cx));
+    cx.run_until_parked();
+    assert!(heading_x(cx) > auto + 50., "right to left puts the first character at the right");
+
+    // Leaving the page restores Auto, in the app and in the selector.
+    lab.update(cx, |lab, cx| lab.leave(cx));
+    cx.run_until_parked();
+    assert_eq!(heading_x(cx), auto);
+    cx.update(|_, cx| assert_eq!(group.read(cx).selected_ids(), ["0"]));
 }
