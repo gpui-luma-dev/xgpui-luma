@@ -152,6 +152,17 @@ pub(crate) fn text(look: &Look, role: TextRole, content: impl Into<SharedString>
     role.apply(look, div()).child(content.into())
 }
 
+/// A readout value as one left-to-right unit. Numbers, units and identifiers keep their order ("536.6 us", not
+/// "us 536.6") when the app's base direction is right to left (luma#220). An empty value stays empty.
+pub(crate) fn ltr_isolate(value: impl Into<SharedString>) -> SharedString {
+    let value: SharedString = value.into();
+    if value.is_empty() {
+        value
+    } else {
+        format!("\u{2066}{value}\u{2069}").into()
+    }
+}
+
 /// Key/value pairs: keys in `Label` (UI, muted), values in `Value` (mono). An empty key shows the value alone.
 pub(crate) fn readout<K: Into<SharedString>, V: Into<SharedString>>(
     look: &Look,
@@ -164,7 +175,7 @@ pub(crate) fn readout<K: Into<SharedString>, V: Into<SharedString>>(
             .items_baseline()
             .gap_1()
             .children((!key.is_empty()).then(|| text(look, TextRole::Label, key)))
-            .child(text(look, TextRole::Value, value))
+            .child(text(look, TextRole::Value, ltr_isolate(value)))
     }))
 }
 
@@ -182,4 +193,21 @@ pub(crate) fn value_field_overrides(look: &Look) -> xgpui_luma::style::lss::Over
             Prop::<std::sync::Arc<str>>::new("font_family"),
             std::sync::Arc::<str>::from(family.as_ref()),
         )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ltr_isolate;
+
+    #[test]
+    fn readout_values_are_one_left_to_right_unit() {
+        for (value, expected) in [
+            ("536.6 us", "\u{2066}536.6 us\u{2069}"),
+            ("2.00×", "\u{2066}2.00×\u{2069}"),
+            ("", ""),
+            ("שלום", "\u{2066}שלום\u{2069}"),
+        ] {
+            assert_eq!(ltr_isolate(value), expected);
+        }
+    }
 }

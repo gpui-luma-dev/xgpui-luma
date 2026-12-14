@@ -1,4 +1,7 @@
-use gpui::{TestAppContext, TestDispatcher, VisualTestContext, size};
+use std::{cell::RefCell, rc::Rc};
+
+use gpui::{StyledText, TestAppContext, TestDispatcher, TextLayout, VisualTestContext, size};
+use xgpui_parley::{BaseDir, TextLayoutDirection};
 
 use super::*;
 
@@ -148,4 +151,58 @@ fn the_direction_selector_flips_plain_text_and_resets_on_leave() {
     cx.run_until_parked();
     assert_eq!(heading_x(cx), auto);
     cx.update(|_, cx| assert_eq!(group.read(cx).selected_ids(), ["0"]));
+}
+
+/// A value and its unit as plain text, drawn on its own line.
+struct ValueProbe {
+    texts: Vec<&'static str>,
+    layouts: Rc<RefCell<Vec<TextLayout>>>,
+}
+
+impl Render for ValueProbe {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let mut layouts = self.layouts.borrow_mut();
+        layouts.clear();
+        div().w(px(400.)).flex().flex_col().children(self.texts.iter().map(|text| {
+            let styled = StyledText::new(*text);
+            layouts.push(styled.layout().clone());
+            div().child(styled)
+        }))
+    }
+}
+
+/// Where the glyph at `byte` of `text` is drawn, from the left edge of its line.
+fn glyph_x(layouts: &[TextLayout], line: usize, byte: usize) -> f32 {
+    f32::from(layouts[line].position_for_index(byte).expect("laid out").x)
+}
+
+/// luma#220: a value with a unit ("536.6 us") in a right-to-left UI. Without an isolate the unit moves left of
+/// the number ("us 536.6"); an LTR isolate (U+2066 ... U+2069) keeps the number first.
+#[cfg(feature = "test-support")]
+#[test]
+fn a_value_and_its_unit_flip_under_right_to_left_unless_isolated() {
+    const PLAIN: &str = "536.6 us";
+    const ISOLATED: &str = "\u{2066}536.6 us\u{2069}";
+    let backend = crate::parley_lab::application_text_system().unwrap();
+    let mut app = TestAppContext::build_with_text_system(TestDispatcher::new(0), None, backend.clone());
+    app.update(|cx| {
+        xgpui_parley::install_text_layout(backend, cx);
+        xgpui_parley::set_text_layout_direction(TextLayoutDirection::Fixed(BaseDir::Rtl), cx);
+    });
+    let layouts = Rc::new(RefCell::new(Vec::new()));
+    let (_, cx) = app.add_window_view(|_, _| ValueProbe { texts: vec![PLAIN, ISOLATED], layouts: layouts.clone() });
+    cx.simulate_resize(size(px(500.), px(200.)));
+    cx.run_until_parked();
+    let layouts = layouts.borrow();
+    // "5" starts the number and "u" starts the unit; the isolate adds three bytes before the number.
+    let (plain_number, plain_unit) = (glyph_x(&layouts, 0, 0), glyph_x(&layouts, 0, 6));
+    assert!(
+        plain_unit < plain_number,
+        "plain text reads \"us 536.6\" under right to left: {plain_unit} vs {plain_number}"
+    );
+    let (isolated_number, isolated_unit) = (glyph_x(&layouts, 1, 3), glyph_x(&layouts, 1, 9));
+    assert!(
+        isolated_number < isolated_unit,
+        "an LTR isolate keeps \"536.6 us\": {isolated_number} vs {isolated_unit}"
+    );
 }
