@@ -240,4 +240,32 @@ mod tests {
         cx.run_until_parked();
         assert!(cx.debug_bounds("workshop-surface-matrix-cell-0-0").is_some(), "matrix cells draw fields");
     }
+
+    #[test]
+    fn the_direction_picker_sets_the_apps_layout_direction() {
+        use xgpui_luma::infra::popup_placement::{LayoutDirection, layout_direction};
+        let mut app = TestAppContext::single();
+        let (page, cx) = open_surface(&mut app, "textfield");
+        let side = cx.update(|_, cx| page.read(cx).side());
+        let picker = cx.update(|_, cx| side.read(cx).direction_picker());
+        cx.update(|_, cx| assert_eq!(layout_direction(cx), LayoutDirection::LeftToRight));
+
+        // RTL: the SDK's layout direction, which popups follow, turns right to left; LTR turns it back.
+        let choose = |id: &'static str, cx: &mut gpui::App| {
+            picker.update(cx, |group, cx| {
+                group.set_selected_ids([id], cx);
+                cx.emit(xgpui_luma::controls::control_group::ControlGroupEvent::SelectionChanged {
+                    item_id: id.into(),
+                    selected: true,
+                    selected_ids: vec![id.into()],
+                });
+            });
+        };
+        cx.update(|_, cx| choose("rtl", cx));
+        cx.run_until_parked();
+        cx.update(|_, cx| assert_eq!(layout_direction(cx), LayoutDirection::RightToLeft));
+        cx.update(|_, cx| choose("ltr", cx));
+        cx.run_until_parked();
+        cx.update(|_, cx| assert_eq!(layout_direction(cx), LayoutDirection::LeftToRight));
+    }
 }

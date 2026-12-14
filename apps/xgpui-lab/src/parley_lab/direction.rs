@@ -24,13 +24,17 @@ pub(crate) fn text_direction(direction: UiDirection) -> TextLayoutDirection {
     }
 }
 
-/// Make `locale` the UI's direction: the SDK's layout direction and Parley's plain-text base direction, then
+/// Make `direction` the UI's direction: the SDK's layout direction and Parley's plain-text base direction, then
 /// refresh every window.
-pub(crate) fn apply_locale(locale: &Locale, cx: &mut App) {
-    let direction = ui_direction(locale);
+pub(crate) fn apply_direction(direction: UiDirection, cx: &mut App) {
     set_layout_direction(direction, cx);
     set_text_layout_direction(text_direction(direction), cx);
     cx.refresh_windows();
+}
+
+/// [`apply_direction`] for a locale's direction.
+pub(crate) fn apply_locale(locale: &Locale, cx: &mut App) {
+    apply_direction(ui_direction(locale), cx);
 }
 
 /// [`apply_locale`] for a BCP 47 tag; a tag that does not parse leaves the direction unchanged.

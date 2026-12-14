@@ -509,6 +509,8 @@ pub(super) struct ControlSide {
     work_mode: WorkMode,
     /// Radix toggle group: Test · Design.
     work_mode_picker: ControlGroup<ControlGroupItem>,
+    /// The app's layout direction (`parley_lab::direction`), to see which controls mirror. App-wide, not per page.
+    direction_picker: ControlGroup<ControlGroupItem>,
     /// The interaction states the key uses (e.g. hover, pressed, disabled), picked in `interaction`.
     interaction_states: Vec<StateId>,
     /// Radix toggle group: none, or any of `interaction_states`.
@@ -638,6 +640,38 @@ impl ControlSide {
             }
         })
         .detach();
+        let direction_picker = crate::lab_controls::toggle_group(
+            look.as_ref(),
+            "workshop-surface-direction",
+            xgpui_luma_look_radix::RadixSize::One,
+        )
+        .horizontal()
+        .single_required()
+        .items([ControlGroupItem::new("ltr").label("LTR"), ControlGroupItem::new("rtl").label("RTL")])
+        .selected_ids([
+            if xgpui_luma::infra::popup_placement::layout_direction(cx)
+                == xgpui_luma::infra::popup_placement::LayoutDirection::RightToLeft
+            {
+                "rtl"
+            } else {
+                "ltr"
+            },
+        ])
+        .spawn(cx);
+        cx.subscribe(&direction_picker, |_: &mut Self, _, event: &ControlGroupEvent, cx| {
+            if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event
+                && let Some(id) = selected_ids.first()
+            {
+                use xgpui_luma::infra::popup_placement::LayoutDirection;
+                let direction = if id.as_ref() == "rtl" {
+                    LayoutDirection::RightToLeft
+                } else {
+                    LayoutDirection::LeftToRight
+                };
+                crate::parley_lab::direction::apply_direction(direction, cx);
+            }
+        })
+        .detach();
         let key_states: Vec<StateId> = states.iter().map(|s| s.state).collect();
         let mut interaction_states: Vec<StateId> = config
             .exclusive_states()
@@ -759,6 +793,7 @@ impl ControlSide {
             states,
             work_mode: WorkMode::Test,
             work_mode_picker,
+            direction_picker,
             interaction_states,
             interaction,
             reset,
@@ -1043,7 +1078,7 @@ impl ControlSide {
         })
     }
 
-    /// The stage toolbar, as tall as the inspector's tab row: Test · Design, the zoom (Control stage
+    /// The stage toolbar, as tall as the inspector's tab row: Test · Design, LTR · RTL, the zoom (Control stage
     /// only) and the stage tabs.
     fn tab_row(&self) -> AnyElement {
         let chrome = self.look.chrome();
@@ -1062,6 +1097,12 @@ impl ControlSide {
                     .debug_selector(|| "workshop-surface-work-mode".into())
                     .self_center()
                     .child(self.work_mode_picker.clone()),
+            )
+            .child(
+                div()
+                    .debug_selector(|| "workshop-surface-direction".into())
+                    .self_center()
+                    .child(self.direction_picker.clone()),
             )
             .child(
                 div()
@@ -1537,6 +1578,12 @@ impl ControlSide {
     #[cfg(all(test, feature = "test-support"))]
     pub(super) fn choose_work_mode(&mut self, mode: WorkMode, cx: &mut Context<Self>) {
         self.set_work_mode(mode, cx);
+    }
+
+    /// The LTR / RTL picker, for tests.
+    #[cfg(all(test, feature = "test-support"))]
+    pub(super) fn direction_picker(&self) -> ControlGroup<ControlGroupItem> {
+        self.direction_picker.clone()
     }
 
     /// Test or Design, for tests.
