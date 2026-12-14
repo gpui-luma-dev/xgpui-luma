@@ -1,5 +1,6 @@
 //! The xgpui text-lab corpus, diagnostics and editable paragraphs in the unified shell.
 mod samples;
+pub(crate) mod direction;
 mod timings;
 mod paragraph;
 pub(crate) mod paragraph_api;

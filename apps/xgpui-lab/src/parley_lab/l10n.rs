@@ -10,7 +10,7 @@
 //! The panels are the specimen: plain GPUI text in a hand-built settings screen, laid out by
 //! whatever the lab's plain text uses: Parley's paragraphs under `--text-system=parley`
 //! (`install_text_layout`, luma#220), the platform's lines otherwise. Under Parley the page also
-//! sets the app-wide base direction of plain text (`set_text_layout_direction`).
+//! picks the UI language, which sets the app's layout direction and plain-text base direction (`direction`).
 #[path = "l10n/locales.rs"]
 mod locales;
 
@@ -29,20 +29,11 @@ use lucide_svg_static::Icon;
 use unicode_segmentation::UnicodeSegmentation;
 use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupEvent, ControlGroupItem};
 use xgpui_luma_look_radix::Look;
-use xgpui_parley::{BaseDir, TextLayoutDirection};
 
 pub(crate) use locales::{LOCALES, Locale};
 
 use crate::mini_app::MiniApp;
 use crate::screen::{Hero, LabCard, LabScreen};
-
-/// The app-wide base direction of plain text, as the page's selector offers it.
-const DIRECTIONS: [(&str, TextLayoutDirection); 4] = [
-    ("Auto", TextLayoutDirection::Auto),
-    ("Left to right", TextLayoutDirection::Fixed(BaseDir::Ltr)),
-    ("Right to left", TextLayoutDirection::Fixed(BaseDir::Rtl)),
-    ("Auto, else right to left", TextLayoutDirection::AutoOr(BaseDir::Rtl)),
-];
 
 /// A problem with one text element's layout.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -140,29 +131,28 @@ pub(crate) struct L10nLab {
     panels: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
     findings: Vec<Finding>,
     audited: bool,
-    /// The base-direction selector; it changes the whole app's plain text, so `leave` resets it.
-    direction_choice: ControlGroup<ControlGroupItem>,
+    /// The UI language selector; it sets the whole app's direction, so `leave` resets it.
+    language_choice: ControlGroup<ControlGroupItem>,
 }
 
 impl L10nLab {
     pub(crate) fn new(look: Arc<Look>, cx: &mut Context<Self>) -> Self {
-        let direction_choice = crate::lab_controls::toggle_group(&look, "l10n-direction", look.size())
+        let language_choice = crate::lab_controls::toggle_group(&look, "l10n-language", look.size())
             .horizontal()
             .single_required()
             .items(
-                DIRECTIONS
-                    .map(|(label, _)| label)
+                LOCALES
                     .iter()
                     .enumerate()
-                    .map(|(index, label)| ControlGroupItem::new(index.to_string()).label(*label)),
+                    .map(|(index, locale)| ControlGroupItem::new(index.to_string()).label(locale.name)),
             )
             .selected_ids([0.to_string()])
             .spawn(cx);
-        cx.subscribe(&direction_choice, |this: &mut Self, _, event: &ControlGroupEvent, cx| {
+        cx.subscribe(&language_choice, |this: &mut Self, _, event: &ControlGroupEvent, cx| {
             if let ControlGroupEvent::SelectionChanged { selected_ids, .. } = event
                 && let Some(index) = selected_ids.first().and_then(|id| id.parse::<usize>().ok())
             {
-                this.set_direction(index, cx);
+                this.set_language(index, cx);
             }
         })
         .detach();
@@ -173,14 +163,14 @@ impl L10nLab {
             panels: Rc::default(),
             findings: Vec::new(),
             audited: false,
-            direction_choice,
+            language_choice,
         }
     }
 
-    /// Set the app's base direction for plain text and check the new layout. Only Parley's text layout
-    /// honours it; the platform's lines ignore it.
-    fn set_direction(&mut self, index: usize, cx: &mut Context<Self>) {
-        xgpui_parley::set_text_layout_direction(DIRECTIONS[index].1, cx);
+    /// Make the locale at `index` the UI language, which sets the app's layout and plain-text base directions, and
+    /// check the new layout. Only Parley's text layout honours the text direction.
+    fn set_language(&mut self, index: usize, cx: &mut Context<Self>) {
+        super::direction::apply_tag(LOCALES[index].tag, cx);
         self.audited = false;
         cx.notify();
     }
@@ -419,8 +409,8 @@ impl MiniApp for L10nLab {
 
     fn leave(&mut self, cx: &mut Context<Self>) {
         // The setting is app-wide, so it must not outlive the page.
-        xgpui_parley::set_text_layout_direction(TextLayoutDirection::Auto, cx);
-        self.direction_choice.update(cx, |group, cx| group.set_selected_ids([0.to_string()], cx));
+        super::direction::apply_tag(LOCALES[0].tag, cx);
+        self.language_choice.update(cx, |group, cx| group.set_selected_ids([0.to_string()], cx));
     }
 
     fn ready_for_capture(&self, _cx: &gpui::App) -> bool {
@@ -452,7 +442,7 @@ impl Render for L10nLab {
             .gap_3()
             .child(crate::screen::labeled_control(
                 &self.look,
-                div().flex().items_center().gap_2().child("Base direction").child(self.direction_choice.clone()),
+                div().flex().items_center().gap_2().child("UI language").child(self.language_choice.clone()),
             ))
             .child(hero);
         LabScreen::new("parley-l10n", self.look.clone())
@@ -469,7 +459,7 @@ impl Render for L10nLab {
                 ]),
             ])
             .note(NOTE)
-            .credits("Base direction sets plain text for the whole app and needs the Parley text layout (--text-system=parley); it resets when you leave the page. Thai, Khmer, Japanese and Devanagari use the system's fonts where it has them.")
+            .credits("UI language sets the whole app\u{2019}s layout direction and, under the Parley text layout (--text-system=parley), the base direction of plain text; it resets to English when you leave the page. Thai, Khmer, Japanese and Devanagari use the system's fonts where it has them.")
     }
 }
 

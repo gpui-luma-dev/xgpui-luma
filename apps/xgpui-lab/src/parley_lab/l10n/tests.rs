@@ -1,6 +1,10 @@
+#[cfg(feature = "test-support")]
 use std::{cell::RefCell, rc::Rc};
 
-use gpui::{StyledText, TestAppContext, TestDispatcher, TextLayout, VisualTestContext, size};
+#[cfg(feature = "test-support")]
+use gpui::{StyledText, TextLayout};
+use gpui::{TestAppContext, TestDispatcher, VisualTestContext, size};
+#[cfg(feature = "test-support")]
 use xgpui_parley::{BaseDir, TextLayoutDirection};
 
 use super::*;
@@ -114,11 +118,12 @@ fn the_page_renders_every_locale_and_reports_its_findings() {
     });
 }
 
-/// The page's selector sets the app-wide base direction of plain text (`set_text_layout_direction`), so
-/// the English heading starts at the right edge under right to left, and leaving the page resets it.
+/// The page's UI language sets the app's direction: an Arabic UI gives the SDK a right-to-left layout direction and plain
+/// text a right-to-left base, so the English heading starts at the right edge; leaving the page resets both.
 #[cfg(feature = "test-support")]
 #[test]
-fn the_direction_selector_flips_plain_text_and_resets_on_leave() {
+fn the_ui_language_sets_the_apps_direction_and_resets_on_leave() {
+    use xgpui_luma::infra::popup_placement::{LayoutDirection, layout_direction};
     let backend = crate::parley_lab::application_text_system().unwrap();
     let mut app = TestAppContext::build_with_text_system(TestDispatcher::new(0), None, backend.clone());
     app.update(|cx| {
@@ -137,28 +142,33 @@ fn the_direction_selector_flips_plain_text_and_resets_on_leave() {
             f32::from(heading.layout.position_for_index(0).expect("the heading is laid out").x)
         })
     };
-    let auto = heading_x(cx);
+    let english = heading_x(cx);
+    cx.update(|_, cx| assert_eq!(layout_direction(cx), LayoutDirection::LeftToRight));
 
-    // Right to left: the heading's first character moves to the right edge of its line.
-    let rtl = DIRECTIONS.iter().position(|(label, _)| *label == "Right to left").unwrap();
-    let group = lab.read_with(cx, |lab, _| lab.direction_choice.clone());
-    cx.update(|_, cx| crate::lab_controls::choose(&group, rtl, cx));
+    // An Arabic UI: right-to-left layout direction, and the heading's first character at the right.
+    let arabic = LOCALES.iter().position(|locale| locale.tag == "ar").unwrap();
+    let group = lab.read_with(cx, |lab, _| lab.language_choice.clone());
+    cx.update(|_, cx| crate::lab_controls::choose(&group, arabic, cx));
     cx.run_until_parked();
-    assert!(heading_x(cx) > auto + 50., "right to left puts the first character at the right");
+    cx.update(|_, cx| assert_eq!(layout_direction(cx), LayoutDirection::RightToLeft));
+    assert!(heading_x(cx) > english + 50., "a right-to-left UI puts the first character at the right");
 
-    // Leaving the page restores Auto, in the app and in the selector.
+    // Leaving the page restores English, in the app and in the selector.
     lab.update(cx, |lab, cx| lab.leave(cx));
     cx.run_until_parked();
-    assert_eq!(heading_x(cx), auto);
+    cx.update(|_, cx| assert_eq!(layout_direction(cx), LayoutDirection::LeftToRight));
+    assert_eq!(heading_x(cx), english);
     cx.update(|_, cx| assert_eq!(group.read(cx).selected_ids(), ["0"]));
 }
 
+#[cfg(feature = "test-support")]
 /// A value and its unit as plain text, drawn on its own line.
 struct ValueProbe {
     texts: Vec<&'static str>,
     layouts: Rc<RefCell<Vec<TextLayout>>>,
 }
 
+#[cfg(feature = "test-support")]
 impl Render for ValueProbe {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let mut layouts = self.layouts.borrow_mut();
@@ -171,6 +181,7 @@ impl Render for ValueProbe {
     }
 }
 
+#[cfg(feature = "test-support")]
 /// Where the glyph at `byte` of `text` is drawn, from the left edge of its line.
 fn glyph_x(layouts: &[TextLayout], line: usize, byte: usize) -> f32 {
     f32::from(layouts[line].position_for_index(byte).expect("laid out").x)
@@ -207,6 +218,7 @@ fn a_value_and_its_unit_flip_under_right_to_left_unless_isolated() {
     );
 }
 
+#[cfg(feature = "test-support")]
 /// Labels drawn as plain text, each also shaped as a flat line the way the SDK sizes tabs and menus.
 struct WidthProbe {
     labels: Vec<&'static str>,
@@ -214,6 +226,7 @@ struct WidthProbe {
     shaped: Rc<RefCell<Vec<f32>>>,
 }
 
+#[cfg(feature = "test-support")]
 impl Render for WidthProbe {
     fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let style = window.text_style();
