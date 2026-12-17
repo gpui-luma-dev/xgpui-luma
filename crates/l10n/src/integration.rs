@@ -61,19 +61,3 @@ impl L10nExt for App {
         self.locale().map_or(LayoutDirection::Ltr, Locale::direction)
     }
 }
-
-#[cfg(feature = "sdk")]
-impl From<Message<'_>> for xgpui_luma::prelude::UiText {
-    fn from(message: Message<'_>) -> Self {
-        // Fluent arguments may borrow the caller's strings. A control outlives that call.
-        let mut args = FluentArgs::new();
-        for (name, value) in message.args.iter() {
-            args.set(name.to_owned(), value.into_owned());
-        }
-        let message = Message::new(message.id, message.attribute, args);
-        Self::localized(move |cx| match cx.try_global::<Localizer>() {
-            Some(localizer) => localizer.format_ref(&message).into(),
-            None => message.attribute.map_or_else(|| message.id.into(), |attr| format!("{}.{attr}", message.id).into()),
-        })
-    }
-}

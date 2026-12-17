@@ -41,7 +41,6 @@ enum Destination {
     Workshop,
     /// Custom Control Examples: its own rail destination, with its own sidebar of pages.
     CustomControls,
-    Localization,
 }
 
 /// Every mini app the shell hosts, in navigation order. Adding a mini app is one line here; its
@@ -160,7 +159,6 @@ pub struct XgpuiLabApp {
     custom_controls: Option<Entity<crate::custom_controls::Page>>,
     /// The Custom Control Examples page being shown, shared with its sidebar rows.
     custom_selected: Arc<std::sync::atomic::AtomicUsize>,
-    localization: Option<Entity<crate::localization::CheckboxLabels>>,
     sidebar_hidden: bool,
     rail_navigation: Entity<xgpui_luma::controls::sidebar::SidebarControl>,
     focus_scope: FocusHandle,
@@ -267,18 +265,6 @@ impl XgpuiLabApp {
             crate::custom_controls::sidebar_rows(&nav_look, &custom_selected, cx, |this: &mut Self, index, cx| {
                 this.select_custom_page(index, cx)
             });
-        let localization_sidebar = {
-            use xgpui_luma::controls::sidebar::*;
-            let menu = SidebarMenuBuilder::new("localization-pages")
-                .item(SidebarMenuItemBuilder::new("checkbox-labels", "Checkbox Labels"));
-            xgpui_luma_look_radix::sidebar_builder(&nav_look, "localization-sidebar")
-                .selected_id("checkbox-labels")
-                .sidebar(
-                    SidebarBuilder::new("localization-panel")
-                        .content(SidebarContentBuilder::new().group(SidebarGroupBuilder::new().menu(menu))),
-                )
-                .spawn(cx)
-        };
         let workshop_sidebars = Rc::new(RefCell::new(WorkshopSidebars::default()));
         let panel_sidebars = workshop_sidebars.clone();
         let content: Rc<RefCell<gpui::AnyView>> = Rc::new(RefCell::new(cx.new(|_| Blank).into()));
@@ -312,16 +298,6 @@ impl XgpuiLabApp {
                         .child(div().flex().flex_col().gap_1().children(panel_sidebars.borrow().other.clone()))
                         .child(explorer_heading("LUMA COLOR CONTROLS", &sidebar_look))
                         .child(div().flex().flex_col().gap_1().children(panel_sidebars.borrow().color.clone()))
-                        .into_any_element();
-                }
-                if sidebar_destination.get() == Destination::Localization {
-                    return div()
-                        .size_full()
-                        .p(px(8.))
-                        .flex()
-                        .flex_col()
-                        .child(explorer_heading("LOCALIZATION", &sidebar_look))
-                        .child(div().flex_1().min_h_0().child(localization_sidebar.clone()))
                         .into_any_element();
                 }
                 if sidebar_destination.get() == Destination::CustomControls {
@@ -382,7 +358,6 @@ impl XgpuiLabApp {
             workshop: None,
             workshop_sidebars,
             custom_controls: None,
-            localization: None,
             custom_selected,
             sidebar_hidden: false,
             rail_navigation,
@@ -407,9 +382,6 @@ impl XgpuiLabApp {
             active_page: "gradients",
         };
         this.activate(start.workspace, start.page, cx);
-        if launch.localization {
-            this.switch_destination(Destination::Localization, cx);
-        }
         if let Some(id) = launch.workshop {
             this.switch_destination(Destination::Workshop, cx);
             let workshop = this.workshop(cx);
@@ -474,11 +446,6 @@ impl XgpuiLabApp {
                     page.update(cx, |page, cx| page.leave(cx));
                 }
             }
-            Destination::Localization => {
-                if let Some(page) = &self.localization {
-                    page.update(cx, |page, cx| page.leave(cx));
-                }
-            }
             Destination::Workshop => {}
         }
     }
@@ -511,17 +478,6 @@ impl XgpuiLabApp {
         }
         match destination {
             Destination::Explorer => self.activate(self.active, self.active_page, cx),
-            Destination::Localization => {
-                self.leave_destination(cx);
-                self.destination.set(destination);
-                let page = self.localization.get_or_insert_with(|| {
-                    cx.new(|cx| crate::localization::CheckboxLabels::new(self.look.clone(), cx))
-                });
-                *self.content.borrow_mut() = page.clone().into();
-                self.rail_navigation.update(cx, |rail, cx| rail.set_selected_id("localization", cx));
-                self.panels.update(cx, |_, cx| cx.notify());
-                cx.notify();
-            }
             Destination::CustomControls => {
                 self.leave_destination(cx);
                 self.destination.set(destination);
@@ -590,7 +546,6 @@ fn spawn_rail(
         ("home", "Lab Explorer", Icon::House),
         ("control-workshop", "Control Workshop", Icon::PanelsTopLeft),
         ("custom-controls", "Custom Control Examples", Icon::SlidersHorizontal),
-        ("localization", "Localization", Icon::Languages),
         ("history", "History", Icon::Clock),
         ("library", "Library", Icon::BookOpen),
         ("gallery", "Gallery", Icon::Image),
@@ -605,7 +560,6 @@ fn spawn_rail(
             "home" => app.switch_destination(Destination::Explorer, cx),
             "control-workshop" => app.switch_destination(Destination::Workshop, cx),
             "custom-controls" => app.switch_destination(Destination::CustomControls, cx),
-            "localization" => app.switch_destination(Destination::Localization, cx),
             _ => {}
         })
         .presentation(SidebarPresentation::Icons)
@@ -761,31 +715,6 @@ mod tests {
         cx.simulate_keystrokes("up enter");
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(view.read(cx).destination.get(), Destination::Explorer));
-    }
-
-    #[test]
-    fn localization_rail_retains_its_checkbox_page_and_returns_to_explorer() {
-        use xgpui_luma::controls::sidebar::SidebarEvent;
-        let mut app = TestAppContext::single();
-        app.update(|cx| xgpui_luma::init(cx).unwrap());
-        let (view, cx) = app.add_window_view(|window, cx| XgpuiLabApp::new(window, cx));
-        let (rail, home) = cx.update(|_, cx| {
-            let shell = view.read(cx);
-            assert!(shell.localization.is_none());
-            (shell.rail_navigation.clone(), shell.content.borrow().entity_id())
-        });
-        let mut first = None;
-        for id in ["localization", "home", "localization"] {
-            rail.update(cx, |_, cx| cx.emit(SidebarEvent::Activate { item_id: id.into() }));
-            cx.run_until_parked();
-            assert_eq!(cx.debug_bounds("checkbox-labels-hero").is_some(), id == "localization");
-            cx.update(|_, cx| {
-                let shell = view.read(cx);
-                let page = shell.localization.as_ref().unwrap().entity_id();
-                assert_eq!(*first.get_or_insert(page), page);
-                assert_eq!(shell.content.borrow().entity_id(), if id == "home" { home } else { page });
-            });
-        }
     }
 
     #[test]

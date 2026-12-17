@@ -41,11 +41,6 @@ checkbox {
     :checked:high_contrast:disabled { foreground = gray[8] }
   }
 
-  part description {
-    foreground := radix.role.muted_foreground
-    opacity = 1
-  }
-
   part label {
     foreground := radix.role.foreground
     font_size   = 14

@@ -18,8 +18,6 @@ use crate::controls::button_family::ButtonFamilyRole;
 use crate::controls::button::{Button, ButtonBuilder, ButtonContentContext, ButtonEvent, ButtonTemplate};
 use crate::infra::presenter::{ControlPresenter, HasPresenter};
 use crate::infra::icon::SelectionStatusIcons;
-use crate::infra::label::{ControlLabel, Label, UiText};
-use crate::infra::popup_placement::LayoutDirection;
 
 pub type Checkbox = Entity<CheckboxControl>;
 
@@ -114,7 +112,6 @@ impl CheckboxControl {
         button_builder.model.data = CheckboxData { checked, progress, icons: button_builder.model.data.icons.clone() };
         let button = button_builder.spawn(cx);
         button.update(cx, |button, _| {
-            button.control_label = Some(Box::new(builder.label));
             let host = crate::infra::attachments::AttachmentTarget::attachments_mut(button);
             host.set_accessible_role(gpui::Role::CheckBox);
             host.set_checked(checked);
@@ -177,24 +174,6 @@ impl CheckboxControl {
     pub fn set_enabled(&mut self, enabled: bool, cx: &mut Context<Self>) {
         self.button.update(cx, |button, cx| button.set_enabled(enabled, cx));
         cx.notify();
-    }
-
-    /// Override label layout direction without changing paragraph shaping or application globals.
-    pub fn set_direction(&mut self, direction: Option<LayoutDirection>, cx: &mut Context<Self>) {
-        self.button.update(cx, |button, cx| {
-            button.control_label.get_or_insert_default().direction = direction;
-            cx.notify();
-        });
-    }
-
-    /// Replace the visible label without changing the checked value, focus or subscriptions.
-    pub fn set_label(&mut self, label: impl Into<Label>, cx: &mut Context<Self>) {
-        self.button.update(cx, |button, cx| {
-            // Release a replaced custom presenter's captures immediately.
-            button.model.content = Arc::new(|_, _| div().into_any_element());
-            button.control_label.get_or_insert_default().visible = Some(label.into());
-            cx.notify();
-        });
     }
 
     pub fn set_presenter(
@@ -266,7 +245,6 @@ impl IntoElement for CheckboxControl {
 /// `xgpui_luma_look_shadcn::Checkbox::new(...)`) rather than constructing this type
 /// directly or styling [`ButtonBuilder<CheckboxData>`] as a switch.
 pub struct CheckboxBuilder {
-    label: ControlLabel,
     callbacks: CheckboxCallbacks,
     button: ButtonBuilder<CheckboxData>,
     motion_enabled: bool,
@@ -276,31 +254,6 @@ pub struct CheckboxBuilder {
 }
 
 impl CheckboxBuilder {
-    /// Set the visible label. The last call to `label` or `content` wins.
-    pub fn label(mut self, label: impl Into<Label>) -> Self {
-        self.button = self.button.content(|_, _| div());
-        self.label.visible = Some(label.into());
-        self
-    }
-
-    /// Override the accessible name, including for indicator-only and custom content.
-    pub fn accessible_name(mut self, text: impl Into<UiText>) -> Self {
-        self.label.name = Some(text.into());
-        self
-    }
-
-    /// Override the supporting text and tooltip for assistive technology.
-    pub fn accessible_description(mut self, text: impl Into<UiText>) -> Self {
-        self.label.description = Some(text.into());
-        self
-    }
-
-    /// Override the app's layout direction. Pass `None` to follow the app again.
-    pub fn direction(mut self, direction: Option<LayoutDirection>) -> Self {
-        self.label.direction = direction;
-        self
-    }
-
     /// Animate check changes with `transition` instead of the template's `transition` (`.lss`).
     pub fn transition(mut self, transition: Transition) -> Self {
         self.transition = Some(transition);
@@ -423,24 +376,14 @@ impl CheckboxBuilder {
 
 impl HasPresenter<ButtonContentContext<CheckboxData>> for CheckboxBuilder {
     fn set_presenter(&mut self, content: ControlPresenter<ButtonContentContext<CheckboxData>>) {
-        self.label.visible = None;
         self.button.set_presenter(content);
-    }
-
-    fn label(self, text: impl Into<SharedString>) -> Self {
-        CheckboxBuilder::label(self, text)
     }
 }
 
 pub fn new(id: impl Into<SharedString>) -> CheckboxBuilder {
     CheckboxBuilder {
         callbacks: CheckboxCallbacks::default(),
-        label: ControlLabel::default(),
-        // A control id is not user-facing copy.
-        button: ButtonBuilder::new(id)
-            .typed(CheckboxData::default())
-            .content(|_, _| div())
-            .template(default_checkbox_template()),
+        button: ButtonBuilder::new(id).typed(CheckboxData::default()).template(default_checkbox_template()),
         motion_enabled: true,
         transition: None,
         icons_explicit: false,

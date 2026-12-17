@@ -22,8 +22,6 @@ pub struct Button<D = ()> {
     /// press, so neither ends the other.
     key_held: Option<SharedString>,
     attachments: AttachmentHost,
-    // Only labeled choices need retained text. Keep other buttons small.
-    pub(crate) control_label: Option<Box<crate::infra::label::ControlLabel>>,
     pub(super) callback_subscriptions: Vec<Subscription>,
     focus_subscriptions: crate::infra::focus_report::FocusSubscriptions,
 }
@@ -51,7 +49,6 @@ impl<D: Clone + 'static> Button<D> {
         observe_theme_revision(cx, |_, cx| cx.notify()).detach();
         Self {
             model: builder.model,
-            control_label: None,
             attachments: AttachmentHost::with_accessible_role(gpui::Role::Button),
             command: CommandCore::new_with_tab_stop(enabled, tab_stop, cx),
             key_held: None,
@@ -61,9 +58,6 @@ impl<D: Clone + 'static> Button<D> {
     }
 
     pub fn set_presenter(&mut self, content: ControlPresenter<ButtonContentContext<D>>, cx: &mut Context<Self>) {
-        if let Some(control) = &mut self.control_label {
-            control.visible = None;
-        }
         self.model.content = content;
         cx.notify();
     }
@@ -73,7 +67,8 @@ impl<D: Clone + 'static> Button<D> {
         D: Default + 'static,
     {
         let label = label.into();
-        self.set_presenter(Arc::new(move |_, _| div().child(label.clone()).into_any_element()), cx);
+        self.model.content = Arc::new(move |_, _| div().child(label.clone()).into_any_element());
+        cx.notify();
     }
 
     pub fn set_template(&mut self, template: Arc<dyn super::template::ButtonTemplate<D>>, cx: &mut Context<Self>) {
@@ -131,37 +126,6 @@ impl<D: Clone + 'static> Button<D> {
             switch_thumb_content: self.model.switch_thumb_content.clone(),
             overrides: self.model.overrides.clone(),
         }
-    }
-
-    pub(crate) fn render_face(&self, window: &mut Window, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
-        let mut model = self.render_model(window);
-        let control = self.control_label.as_deref();
-        let label =
-            control.and_then(|control| control.visible.as_ref().map(|label| label.resolve(control.direction, cx)));
-        let root = if let Some(label) = &label {
-            // Legacy templates still call model.content. Only resolved text crosses this boundary.
-            let content = label.clone();
-            model.content = Arc::new(move |_, _| content.block(div(), 0.).into_any_element());
-            self.model.template.render_labeled(&model, label, window, cx)
-        } else {
-            self.model.template.render(&model, window, cx)
-        };
-        let mut root = self.attachments.render(root, self.command.attachment_state(self.model.enabled, window), cx);
-        // Explicit semantics take precedence over visible copy, then tooltip help.
-        if let Some(control) = control {
-            if let Some(name) =
-                control.name.as_ref().map(|v| v.resolve(cx)).or_else(|| label.as_ref().map(|v| v.title.clone()))
-            {
-                root = root.aria_label(name);
-            }
-            if let Some(description) =
-                control.description.as_ref().map(|v| v.resolve(cx)).or_else(|| label.and_then(|v| v.description))
-            {
-                root = root.aria_description(description);
-            }
-        }
-
-        root
     }
 
     fn handle_click(&mut self, event: &ClickEvent, _window: &mut Window, cx: &mut Context<Self>) {
@@ -254,10 +218,17 @@ impl<D: Clone + 'static> Render for Button<D> {
         self.focus_subscriptions
             .ensure(&focus_handle, window, cx, Self::handle_focus_in, Self::handle_focus_out);
 
-        let root = self.render_face(window, cx);
+        let model = self.render_model(window);
+
         div()
             .child(
-                root.track_focus(self.command.focus_handle())
+                self.attachments
+                    .render(
+                        self.model.template.render(&model, window, cx),
+                        self.command.attachment_state(self.model.enabled, window),
+                        cx,
+                    )
+                    .track_focus(self.command.focus_handle())
                     .key_context(ControlKeyProfile::Command.context())
                     .on_action(cx.listener(Self::handle_activate_control))
                     .on_key_up(cx.listener(Self::handle_key_up))

@@ -2,7 +2,6 @@
 //!
 //! ```text
 //! xgpui-lab --open "xgpui-media/Image Filters"        start on a page
-//! xgpui-lab --open "Checkbox Labels"                  start in the Localization rail destination
 //! xgpui-lab --open Typography --theme light           unique page names work alone
 //! xgpui-lab --open Typography --hide-nav              start with the navigation panel closed
 //! xgpui-lab --open "Color Spaces" --size 1280x900 --capture out.png [--settle 3000]
@@ -28,8 +27,6 @@ pub(crate) struct LaunchOptions {
     /// `--open "Slider Styles"`: start in the Custom Control Examples destination (this is the page's index), which is not a
     /// mini app and so has no `Route`.
     pub custom_controls: Option<usize>,
-    /// Start in the Localization rail destination.
-    pub localization: bool,
     /// `--activate Vertical`: activate that design's panel at start (Custom Control Examples).
     pub activate: Option<String>,
     /// `--workshop tabs`: start in the Control Workshop on that page (a catalog id, such as `slider`).
@@ -59,7 +56,6 @@ impl Default for LaunchOptions {
         Self {
             route: None,
             custom_controls: None,
-            localization: false,
             activate: None,
             workshop: None,
             theme: None,
@@ -81,11 +77,8 @@ impl LaunchOptions {
     pub(crate) fn parse(args: &[String]) -> Result<Self> {
         let open = value(args, "--open")?;
         let custom_controls = open.and_then(crate::custom_controls::page_index);
-        let localization = open.is_some_and(|page| {
-            page.eq_ignore_ascii_case("Checkbox Labels") || page.eq_ignore_ascii_case("Localization/Checkbox Labels")
-        });
         let route = open
-            .filter(|_| custom_controls.is_none() && !localization)
+            .filter(|_| custom_controls.is_none())
             .map(Route::resolve)
             .transpose()
             .map_err(|error| anyhow!(error))?;
@@ -119,10 +112,10 @@ impl LaunchOptions {
             .map(|ms| ms.parse::<u64>().map(Duration::from_millis).context("--settle is milliseconds"))
             .transpose()?
             .unwrap_or(DEFAULT_SETTLE);
-        if capture.is_some() && route.is_none() && custom_controls.is_none() && !localization && workshop.is_none() {
+        if capture.is_some() && route.is_none() && custom_controls.is_none() && workshop.is_none() {
             bail!("--capture needs --open <page> or --workshop <page>");
         }
-        Ok(Self { route, custom_controls, localization, activate, workshop, theme, size, hide_nav, capture, settle })
+        Ok(Self { route, custom_controls, activate, workshop, theme, size, hide_nav, capture, settle })
     }
 }
 
