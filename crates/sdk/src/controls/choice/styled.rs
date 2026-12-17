@@ -17,6 +17,7 @@ use crate::style::lss::{
 
 use crate::controls::button::{ButtonContentFace, ButtonRenderModel, ButtonTemplate, button_content_context};
 use crate::controls::button_family::ButtonFamilyRole;
+use crate::infra::label::ResolvedLabel;
 use crate::infra::focus_adorner::FocusAdorner;
 use crate::infra::shadow_layout::should_paint_shadow;
 use crate::infra::template::{Modifier, TemplateWithModifiers};
@@ -48,6 +49,17 @@ pub trait ChoiceData: Clone + Send + Sync + 'static {
         window: &mut Window,
         cx: &mut App,
     ) -> Stateful<Div>;
+
+    /// Override for choices with structured label layout.
+    fn render_labeled(
+        template: &StyledChoiceTemplate<Self>,
+        model: &ButtonRenderModel<Self>,
+        _label: &ResolvedLabel,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Stateful<Div> {
+        Self::render(template, model, window, cx)
+    }
 }
 
 /// A choice control drawn as an indicator box with a mark inside, a label and a focus ring.
@@ -272,6 +284,16 @@ impl<D: ChoiceData> ButtonTemplate<D> for StyledChoiceTemplate<D> {
     fn render(&self, model: &ButtonRenderModel<D>, window: &mut Window, cx: &mut App) -> Stateful<Div> {
         D::render(self, model, window, cx)
     }
+
+    fn render_labeled(
+        &self,
+        model: &ButtonRenderModel<D>,
+        label: &ResolvedLabel,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Stateful<Div> {
+        D::render_labeled(self, model, label, window, cx)
+    }
 }
 
 /// The transition a choice control animates with toward `on`: the instance's override, else the
@@ -294,6 +316,16 @@ pub(crate) fn choice_transition<D: ChoiceData>(
 pub(crate) fn render_indicator<D: IndicatorChoice>(
     template: &StyledChoiceTemplate<D>,
     model: &ButtonRenderModel<D>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Stateful<Div> {
+    render_indicator_with_label(template, model, None, window, cx)
+}
+
+pub(crate) fn render_indicator_with_label<D: IndicatorChoice>(
+    template: &StyledChoiceTemplate<D>,
+    model: &ButtonRenderModel<D>,
+    label: Option<&ResolvedLabel>,
     window: &mut Window,
     cx: &mut App,
 ) -> Stateful<Div> {
@@ -374,6 +406,36 @@ pub(crate) fn render_indicator<D: IndicatorChoice>(
             control = row(control);
         }
         control = control.child(indicator);
+    } else if let Some(label) = label {
+        let baseline = length(root, "label_baseline_shift");
+        let mut description = div().debug_selector(|| format!("{}-description", model.id));
+        if label.description.is_some() {
+            let part = settled.part(PartId::new("description"));
+            let (color, style, family) = label_style(part);
+            description = description
+                .text_color(color)
+                .text_size(px(style.size))
+                .line_height(px(style.line_height))
+                .font_weight(style.weight)
+                .font_family(family)
+                .opacity(part.opacity());
+        }
+        let block = label.block(description, length(root, "description_gap"));
+        // Align to the first title line even if a translation wraps.
+        let slot = indicator_size + 2.0 * focus_ring_extent;
+        let offset = (typography.line_height - slot) / 2.0;
+        let indicator = div()
+            .debug_selector(|| format!("{}-indicator", model.id))
+            .flex_none()
+            .mt(px(offset.max(0.0)))
+            .child(indicator);
+        let block = block.debug_selector(|| format!("{}-label", model.id)).mt(px(baseline + (-offset).max(0.0)));
+        control = row(control).items_start();
+        control = if label.on_left {
+            control.child(block).child(indicator)
+        } else {
+            control.child(indicator).child(block)
+        };
     } else {
         let content_look = ButtonContentFace {
             background: control_background.unwrap_or_else(transparent),

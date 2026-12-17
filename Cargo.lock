@@ -8203,6 +8203,7 @@ dependencies = [
  "xgpui-gpu-interop",
  "xgpui-luma",
  "xgpui-luma-color",
+ "xgpui-luma-l10n",
  "xgpui-luma-look-radix",
  "xgpui-luma-look-shadcn",
  "xgpui-luma-plot",
@@ -8313,6 +8314,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "xgpui",
+ "xgpui-luma",
 ]
 
 [[package]]

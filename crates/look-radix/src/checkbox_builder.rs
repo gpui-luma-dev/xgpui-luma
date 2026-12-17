@@ -6,6 +6,8 @@ use gpui::{App, Context, SharedString};
 use xgpui_luma::controls::button::{ButtonContentContext, ControlPresenter, HasPresenter};
 use xgpui_luma::controls::checkbox::{CheckboxBuilder, CheckboxData};
 use xgpui_luma::infra::icon::SelectionStatusIcons;
+use xgpui_luma::infra::label::{Label, UiText};
+use xgpui_luma::infra::popup_placement::LayoutDirection;
 
 use crate::button::Paint;
 use crate::button_layout::Radius;
@@ -17,7 +19,7 @@ use crate::tone::Tone;
 pub struct Checkbox {
     transition: Option<xgpui_luma::motion::Transition>,
     callbacks: CheckboxCallbacks,
-    id: SharedString,
+    builder: CheckboxBuilder,
     look: Option<Look>,
     variant: CheckboxVariant,
     paint: Paint,
@@ -31,7 +33,6 @@ pub struct Checkbox {
     indicator_only: bool,
     motion_enabled: bool,
     icons: Option<SelectionStatusIcons>,
-    content: Option<ControlPresenter<ButtonContentContext<CheckboxData>>>,
 }
 
 impl Checkbox {
@@ -88,7 +89,7 @@ impl Checkbox {
     pub fn new(id: impl Into<SharedString>) -> Self {
         Self {
             callbacks: CheckboxCallbacks::default(),
-            id: id.into(),
+            builder: xgpui_luma::controls::checkbox::new(id),
             look: None,
             transition: None,
             variant: CheckboxVariant::default(),
@@ -103,7 +104,6 @@ impl Checkbox {
             indicator_only: false,
             motion_enabled: true,
             icons: None,
-            content: None,
         }
     }
 
@@ -192,6 +192,30 @@ impl Checkbox {
         self
     }
 
+    /// Set a literal, localized message or structured label.
+    pub fn label(mut self, label: impl Into<Label>) -> Self {
+        self.builder = self.builder.label(label);
+        self
+    }
+
+    /// Set an explicit accessible name, including for indicator-only controls.
+    pub fn accessible_name(mut self, text: impl Into<UiText>) -> Self {
+        self.builder = self.builder.accessible_name(text);
+        self
+    }
+
+    /// Override the accessible description.
+    pub fn accessible_description(mut self, text: impl Into<UiText>) -> Self {
+        self.builder = self.builder.accessible_description(text);
+        self
+    }
+
+    /// Override the application's layout direction, or follow it with `None`.
+    pub fn direction(mut self, direction: Option<LayoutDirection>) -> Self {
+        self.builder = self.builder.direction(direction);
+        self
+    }
+
     pub fn indicator_only(mut self) -> Self {
         self.indicator_only = true;
         self
@@ -220,7 +244,8 @@ impl Checkbox {
     fn into_sdk_builder(self, look: Look) -> CheckboxBuilder {
         let look = look.with_size(self.size.control_size());
         let template = checkbox_template_for(&look, self.variant, self.paint, self.size, self.radius);
-        let mut builder = xgpui_luma::controls::checkbox::new(self.id)
+        let mut builder = self
+            .builder
             .stylesheet(&look.stylesheet_snapshot())
             .template(template)
             .with_data(self.checked)
@@ -243,23 +268,23 @@ impl Checkbox {
         if let Some(icons) = self.icons {
             builder = builder.icons(icons);
         }
-        if let Some(content) = self.content {
-            HasPresenter::set_presenter(&mut builder, content);
-        }
         builder
     }
 }
 
 impl HasPresenter<ButtonContentContext<CheckboxData>> for Checkbox {
     fn set_presenter(&mut self, content: ControlPresenter<ButtonContentContext<CheckboxData>>) {
-        self.content = Some(content);
+        self.builder.set_presenter(content);
+    }
+
+    fn label(self, text: impl Into<SharedString>) -> Self {
+        Checkbox::label(self, text)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use xgpui_luma::controls::button::HasPresenter;
     use crate::RadixSize;
 
     #[test]

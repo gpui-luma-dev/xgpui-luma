@@ -19,6 +19,8 @@
 //!
 //! With the `gpui` feature, use `install` to publish the localizer, translate
 //! through `L10nExt`, and switch with `set_locale`.
+//! Enable `sdk` to pass generated messages directly to SDK checkbox labels and descriptions.
+//! The conversion owns argument data and resolves the message using the active locale at render.
 //! Optional formatting features add ICU helpers
 //! on `Locale`; see `formatting`. The `build-support` feature provides resource checks and typed
 //! message constructors generated from the English catalog; see `build_support`.

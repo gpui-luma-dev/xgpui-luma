@@ -27,6 +27,11 @@ checkbox {
     :checked  { foreground = action_foreground(primary) }
   }
 
+  part description {
+    foreground := css.muted_foreground
+    opacity = 1
+  }
+
   part label {
     foreground := css.foreground
     font_size   = shadcn.control_font_size

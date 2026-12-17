@@ -11,6 +11,7 @@ description = "Fluent localization and locale handling for XGPUI-Luma"
 [features]
 default = ["gpui"]
 gpui = ["dep:gpui"]
+sdk = ["gpui", "dep:xgpui-luma"]
 test-support = ["gpui", "gpui/test-support"]
 build-support = ["dep:fluent-syntax"]
 formatting = ["format-numbers", "format-percent", "format-duration", "format-datetime", "format-lists"]
@@ -26,6 +27,7 @@ path = "src/bin/check.rs"
 required-features = ["build-support"]
 
 [dependencies]
+xgpui-luma = { workspace = true, optional = true }
 fluent-bundle = "0.16"
 fluent-syntax = { version = "0.12", optional = true }
 icu_locale = "2.1"

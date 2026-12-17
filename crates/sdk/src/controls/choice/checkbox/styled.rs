@@ -33,6 +33,16 @@ impl ChoiceData for CheckboxData {
     ) -> Stateful<Div> {
         render_indicator(template, model, window, cx)
     }
+
+    fn render_labeled(
+        template: &StyledChoiceTemplate<Self>,
+        model: &ButtonRenderModel<Self>,
+        label: &crate::infra::label::ResolvedLabel,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Stateful<Div> {
+        crate::controls::choice::styled::render_indicator_with_label(template, model, Some(label), window, cx)
+    }
 }
 
 impl IndicatorChoice for CheckboxData {

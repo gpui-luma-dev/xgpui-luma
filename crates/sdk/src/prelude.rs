@@ -1,5 +1,6 @@
 //! Shared types for apps and looks. Family modules remain the source of templates and themes.
 
+pub use crate::infra::label::{Label, UiText};
 pub use crate::infra::icon::{DisclosureIcons, IconSource, SelectionStatusIcons};
 pub use crate::infra::presenter::{ControlPresenter, HasPresenter};
 pub use crate::interaction::{

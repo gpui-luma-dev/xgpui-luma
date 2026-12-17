@@ -16,7 +16,11 @@ test-support = ["xgpui-luma/test-support", "xgpui-luma-color/test-support"]
 # Identifies the distributable build; embedded benchmarks remain available.
 portable-app = []
 
+[build-dependencies]
+xgpui-luma-l10n = { path = "../../crates/l10n", default-features = false, features = ["build-support"] }
+
 [dependencies]
+xgpui-luma-l10n = { path = "../../crates/l10n", features = ["sdk"] }
 futures = "0.3"
 xgpui-shell = "0.9.0"
 clap = { version = "4", features = ["derive"] }
