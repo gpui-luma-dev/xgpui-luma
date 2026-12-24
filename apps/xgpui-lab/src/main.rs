@@ -20,6 +20,7 @@ mod benchmarks;
 mod app_shell;
 #[cfg(target_os = "macos")]
 mod native_appearance;
+mod core_lab;
 mod shell_lab;
 mod compositions;
 mod mini_app;

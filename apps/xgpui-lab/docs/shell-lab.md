@@ -16,11 +16,14 @@ patch or upstream source modification is required.
   directly on Shell Lab. Each starts with its own theme and preview defaults.
   Fixed-size windows disable native resizing; the page reports the actual mode.
   Close test windows with their native controls; no restart or CLI flags are needed.
+
+The **xgpui** folder hosts the platform diagnostics.
+
 - **Desktop Preferences:** current platform appearance, preferences, capabilities,
   decoration mode, window state and device scale. Missing desktop readings are
   shown as “not reported”; preference detection is currently Linux-only.
 - **Cursor Gallery** compares xgpui styles with native system cursors. On Linux,
-  open `--open "xgpui-shell/Cursor Gallery"` in a Wayland or X11 session.
+  open `--open "xgpui/Cursor Gallery"` in a Wayland or X11 session.
   The Linux panel identifies the active backend. Each tile shows a Wayland
   protocol shape, a resolved Xcursor name or an unavailable status. Hover an
   available tile to preview it. Leaving the tile or page restores the window's

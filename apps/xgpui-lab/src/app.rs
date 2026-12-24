@@ -27,6 +27,7 @@ pub(crate) use titlebar::{TestWindow, open_shell, open_shell_test_window};
 /// pages, label and factory live in the `Definition` it declares.
 const REGISTRY: &[&Definition] = &[
     &introduction::APP,
+    &crate::core_lab::APP,
     &crate::canvas_lab::APP,
     &crate::color_lab::APP,
     &crate::curve_lab::APP,
@@ -70,6 +71,13 @@ impl Route {
                 (Some(section.trim()), page.trim())
             }
             _ => (None, spec),
+        };
+        // Preserve bookmarks for the platform pages previously listed under Shell.
+        let section = match section {
+            Some(name) if name.eq_ignore_ascii_case("xgpui-shell") && crate::core_lab::was_shell_page(page) => {
+                Some("xgpui")
+            }
+            other => other,
         };
         let matches: Vec<_> = REGISTRY
             .iter()
@@ -453,7 +461,14 @@ mod tests {
             (crate::gradient_builder::APP.id, "mesh"),
             (crate::canvas_lab::APP.id, "Spatial Canvas"),
             (crate::shell_lab::APP.id, "Shell Lab"),
-            (crate::shell_lab::APP.id, "Desktop Preferences"),
+            (crate::core_lab::APP.id, "Desktop Preferences"),
+            (crate::core_lab::APP.id, "Window & Display"),
+            (crate::core_lab::APP.id, "Input & Gestures"),
+            (crate::core_lab::APP.id, "Cursor Gallery"),
+            (crate::core_lab::APP.id, "Native Views"),
+            (crate::core_lab::APP.id, "Text System"),
+            (crate::core_lab::APP.id, "Custom Painting"),
+            (crate::core_lab::APP.id, "Renderer Diagnostics"),
             (crate::shader::APP.id, "Pastel Waves"),
             (crate::standalone_benchmarks::APP.id, "Quad Benchmark"),
             (crate::standalone_benchmarks::APP.id, "Color Field Benchmark"),
@@ -637,7 +652,8 @@ mod tests {
             assert_eq!(view.read(cx).look_mode(), ThemeMode::Dark);
         });
         let intro = cx.debug_bounds(home).unwrap();
-        let first_lab = cx.debug_bounds("sidebar-row-xgpui-canvas").unwrap();
+        let first_lab = cx.debug_bounds("sidebar-row-xgpui").unwrap();
+        assert!(first_lab.bottom() <= cx.debug_bounds("sidebar-row-xgpui-canvas").unwrap().top());
         let last_lab = cx.debug_bounds("sidebar-row-xgpui-svg").unwrap();
         let demos = cx.debug_bounds("sidebar-row-Color & Gamut").unwrap();
         assert!(intro.bottom() < first_lab.top() && first_lab.bottom() < last_lab.top());
@@ -947,6 +963,12 @@ mod tests {
     #[test]
     fn the_registry_is_well_formed_and_resolves_every_page_to_its_owner() {
         use std::collections::HashSet;
+        for page in ["Desktop Preferences", "Cursor Gallery", "Native Views"] {
+            assert_eq!(
+                Route::resolve(&format!("xgpui-shell/{page}")).unwrap(),
+                Route::resolve(&format!("xgpui/{page}")).unwrap()
+            );
+        }
         let ids: HashSet<_> = REGISTRY.iter().map(|app| app.id).collect();
         let labels: HashSet<_> = REGISTRY.iter().map(|app| app.label.to_ascii_lowercase()).collect();
         assert_eq!((ids.len(), labels.len()), (REGISTRY.len(), REGISTRY.len()), "ids and labels are unique");

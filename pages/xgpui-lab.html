@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="XGPUI Lab: the desktop app that exercises the xgpui extension crates with Luma controls, and how to start it on a page or capture snapshots.">
+<meta name="description" content="XGPUI Lab: the desktop app that exercises the xgpui framework and its extensions with Luma controls, and how to start it on a page or capture snapshots.">
 <title>XGPUI Lab App · Luma SDK</title>
 <script src="theme-init.js"></script>
 <link rel="stylesheet" href="site.css">
@@ -20,7 +20,7 @@
 <main id="main">
 <div class="breadcrumb"><span>Overview</span><span aria-hidden="true">/</span><span>XGPUI Lab App</span></div>
 <h1>XGPUI Lab</h1>
-<p class="intro">A desktop app for testing the xgpui extension crates, with demos, diagnostics and benchmarks, built from Luma controls.</p>
+<p class="intro">A desktop app for testing the xgpui framework and its extensions, with demos, diagnostics and benchmarks, built from Luma controls.</p>
 <div data-image-carousel role="group" aria-roledescription="carousel" aria-label="XGPUI Lab screenshots">
 <div class="image-carousel-track">
 <figure><img src="screenshots/xgpui-lab/1-lab-gradients-freeform.png" width="3624" height="2924" alt="XGPUI Lab: Freeform gradient editor." decoding="async"></figure>
@@ -37,6 +37,7 @@
 <div class="event-table"><table>
 <thead><tr><th scope="col">Explorer folder</th><th scope="col">What to try</th></tr></thead>
 <tbody>
+<tr><th scope="row"><code>xgpui</code></th><td>Inspect window color, desktop preferences, fonts and GPU diagnostics. Try gestures, cursors and custom painting. Native Views opens an AppKit window on macOS.</td></tr>
 <tr><th scope="row"><code>xgpui-canvas</code></th><td>Navigate Spatial Canvas, zoom into Mandelbrot or drag overlapping shapes in Shape Editor.</td></tr>
 <tr><th scope="row"><code>xgpui-color</code></th><td>Compare color spaces, interpolation, gamut mapping, CPU gradients and photos. Builds with White Balance can export ICC v4 profiles.</td></tr>
 <tr><th scope="row"><code>xgpui-curve</code></th><td>Scrub Zeta Mapping, pick a stroke, edit Bézier nodes or bend a Hermite mesh in Mesh Lattice.</td></tr>
@@ -45,7 +46,7 @@
 <tr><th scope="row"><code>xgpui-media</code></th><td>Inspect mipmaps, apply image filters, zoom into tiled images or compare generated Video Frames.</td></tr>
 <tr><th scope="row"><code>xgpui-parley</code></th><td>Explore shaping, wrapping, bidirectional paragraphs, editable text, font fallback and scrolling.</td></tr>
 <tr><th scope="row"><code>xgpui-shader</code></th><td>Compare Gradient Paints and WGSL Paints, edit a mesh or try Grid, Seascape, Pastel Waves, Instancing and Layer Effects.</td></tr>
-<tr><th scope="row"><code>xgpui-shell</code></th><td>Test a custom title bar, inspect desktop preferences and compare cursors. Where available, Native Views opens an AppKit window on macOS.</td></tr>
+<tr><th scope="row"><code>xgpui-shell</code></th><td>Preview title bar controls and test resizable and fixed-size windows.</td></tr>
 <tr><th scope="row"><code>xgpui-svg</code></th><td>Compare fixed and zoom-aware rendering, trim paths and inspect scheduling and cache limits.</td></tr>
 </tbody></table></div>
 <p><strong>XGPUI Demonstrations</strong> groups Color &amp; Gamut, Color Renderers, Compositions, Gradients, Standalone Benchmarks and vgpu Examples. Open Chromaticity &amp; Gamut under Color &amp; Gamut. The two Mesh Lattice pages focus on different tasks. Use Gradients to edit the fill and <code>xgpui-curve</code> to inspect geometry.</p>
@@ -60,6 +61,7 @@
 <section id="open"><h2><span class="number">02</span>Start on a page</h2>
 <p>Use <code>--open</code> to expand a folder and select a page at launch.</p>
 <div class="codebox"><div class="codebar"><span>Shell · launch options</span><button class="copy" aria-label="Copy launch options">Copy</button></div><pre><code>just app-lab --list-pages
+just app-lab --open "xgpui/Renderer Diagnostics"
 just app-lab --open "xgpui-curve/Zeta Mapping"
 just app-lab --open "xgpui-gpu-interop/Interop Boids" --theme light
 just app-lab --open "Color &amp; Gamut/Chromaticity &amp; Gamut" --hide-nav</code></pre></div>

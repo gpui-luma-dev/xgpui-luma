@@ -17,12 +17,7 @@ mod cursor_gallery;
 mod custom_cursors;
 pub(crate) mod native_views;
 
-pub(crate) const PAGES: &[(&str, &str)] = &[
-    ("Shell Lab", "Shell Lab"),
-    ("Desktop Preferences", "Desktop Preferences"),
-    ("Cursor Gallery", "Cursor Gallery"),
-    ("Native Views", "Native Views"),
-];
+pub(crate) const PAGES: &[(&str, &str)] = &[("Shell Lab", "Shell Lab")];
 
 /// Windows caption row heights for new Lab windows: the platform default, or xgpui#463's 48 px.
 const CAPTION_HEIGHTS: [(&str, Option<f32>); 2] = [("Default", None), ("48 px", Some(48.))];
@@ -557,7 +552,7 @@ impl Render for ShellPage {
                 .chain(cursor_gallery::native_panels(&self.look, os, window, cx));
             return panels.fold(
                 LabScreen::new("cursor-gallery", self.look.clone())
-                    .crumb("xgpui-shell", "Cursor Gallery")
+                    .crumb("xgpui", "Cursor Gallery")
                     .title("Cursor Gallery")
                     .lede("Hover a tile to compare custom SVG cursors, built-in xgpui styles and native system cursors.")
                     .section_panel(self.cursors.panel(&self.look, window, cx)),
@@ -568,7 +563,7 @@ impl Render for ShellPage {
         let desktop = self.active_page == "Desktop Preferences";
         let title = if desktop { "Desktop Preferences" } else { "Shell Lab" };
         let screen = LabScreen::new("shell-lab", self.look.clone())
-            .crumb("xgpui-shell", title)
+            .crumb(if desktop { "xgpui" } else { "xgpui-shell" }, title)
             .title(title)
             .lede("Desktop-aware window chrome, preferences and client-frame diagnostics.");
         if desktop {

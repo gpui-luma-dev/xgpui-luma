@@ -12,6 +12,7 @@ Keep the [public overview](../../../pages/xgpui-lab.html) in sync with this guid
 
 ```bash
 just app-lab --list-pages
+just app-lab --open "xgpui/Renderer Diagnostics"
 just app-lab --open "xgpui-curve/Zeta Mapping"
 just app-lab --open "xgpui-gpu-interop/Interop Boids" --theme light
 just app-lab --open "Color & Gamut/Chromaticity & Gamut" --hide-nav
@@ -21,7 +22,7 @@ just app-lab-nativetext --open "xgpui-parley/Text Field"
 - `--list-pages` prints each section name and page ID without opening a window.
   Check your build for `xgpui-color/White Balance` (ICC v4 export),
   `xgpui-shader/Continuous Corners` (smoothing and backdrop blur fallback)
-  and `xgpui-shell/Native Views` (a separate AppKit window on macOS).
+  and `xgpui/Native Views` (a separate AppKit window on macOS).
 - `--open PAGE` accepts the printed route or its English sidebar label. Matching
   ignores case. A unique page name like `Typography` works alone. Qualify
   `Mesh Lattice` as `xgpui-curve/Mesh Lattice` for geometry or
