@@ -98,6 +98,8 @@ struct Diagnostic {
     choice: Option<Choice>,
     selected: usize,
     zoom: f32,
+    pan: Point<Pixels>,
+    drag: Option<Point<Pixels>>,
     hovered: bool,
     last_event: String,
     paint: Option<Arc<Probe>>,
@@ -107,6 +109,13 @@ struct Diagnostic {
 
 impl Diagnostic {
     fn new(page: &'static str, look: Arc<Look>, cx: &mut Context<Self>) -> Self {
+        // Parley registers Inter at startup. The native backend needs the same specimen.
+        if page == TEXT
+            && !crate::parley_lab::paragraph_api::typeset_installed(cx)
+            && let Err(error) = cx.text_system().add_fonts(vec![crate::parley_lab::INTER.into()])
+        {
+            log::warn!("Inter Variable registration failed: {error:#}");
+        }
         let control: Option<(&str, &[&str])> = match page {
             DISPLAY => Some(("Output mode", &["Automatic", "sRGB", "Wide-gamut SDR"])),
             INPUT if cfg!(target_os = "macos") => Some(("Zoom gesture", &["Pinch", "Three-finger drag"])),
@@ -137,11 +146,15 @@ impl Diagnostic {
             choice,
             selected: 0,
             zoom: 1.,
+            pan: Point::default(),
+            drag: None,
             hovered: false,
             last_event: String::new(),
             paint: matches!(page, PAINT | GPU).then(|| {
                 Arc::new(Probe {
-                    color: xgpui_shader::SolidColor::new([0.14, 0.59, 0.86, 1.]).expect("valid sRGB sample"),
+                    // The diagnostic only needs a preparation callback. Keep its pixels transparent.
+                    color: xgpui_shader::SolidColor::new(if page == GPU { [0.; 4] } else { [0.14, 0.59, 0.86, 1.] })
+                        .expect("valid sRGB sample"),
                     backend: Default::default(),
                 })
             }),
@@ -150,8 +163,9 @@ impl Diagnostic {
         }
     }
 
-    fn paint_sample(&self, border: bool, height: Pixels) -> impl IntoElement + use<> {
+    fn paint_sample(&self, border: bool) -> impl IntoElement + use<> {
         let paint = self.paint.as_ref().expect("paint sample").clone();
+        let probe = self.page == GPU;
         canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
@@ -160,16 +174,24 @@ impl Diagnostic {
                         fill(bounds, transparent_black()).corner_radii(px(36.)).border_widths(px(12.)),
                     )
                 } else {
-                    CustomGeometry::RoundedRect { bounds, corner_radii: px(36.).into() }
+                    CustomGeometry::RoundedRect { bounds, corner_radii: px(if probe { 0. } else { 36. }).into() }
                 };
                 window.paint_custom(geometry, paint);
             },
         )
-        .w_full()
-        .h(height)
+        .size_full()
+    }
+
+    fn pan_by(&mut self, delta: Point<Pixels>, source: &str) {
+        // Keep the centre reachable on the smallest pad.
+        self.pan.x = (self.pan.x + delta.x).clamp(px(-120.), px(120.));
+        self.pan.y = (self.pan.y + delta.y).clamp(px(-90.), px(90.));
+        self.last_event = format!("{source}  {:+.1}, {:+.1} px", f32::from(delta.x), f32::from(delta.y));
     }
 
     fn input(&self, screen: LabScreen, cx: &Context<Self>) -> LabScreen {
+        let radius = px(38. * self.zoom);
+        let pan = self.pan;
         let pad = div()
             .id("core-input")
             .debug_selector(|| "core-input".into())
@@ -177,29 +199,73 @@ impl Diagnostic {
             .h(px(216.))
             .rounded_lg()
             .bg(self.look.chrome().panel_background)
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(div().size(px(76. * self.zoom)).rounded_full().bg(rgb(0x3789df)))
+            .child(
+                canvas(
+                    |_, _, _| (),
+                    move |bounds, _, window, _| {
+                        let center = bounds.center() + pan;
+                        let diameter = radius * 2.;
+                        window.paint_quad(
+                            fill(Bounds::new(center - point(radius, radius), size(diameter, diameter)), rgb(0x3789df))
+                                .corner_radii(radius),
+                        );
+                    },
+                )
+                .size_full(),
+            )
+            .overflow_hidden()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                    if event.click_count == 2 {
+                        this.pan = Point::default();
+                        this.zoom = 1.;
+                        this.last_event.clear();
+                        this.drag = None;
+                        cx.notify();
+                    } else {
+                        this.drag = Some(event.position);
+                    }
+                }),
+            )
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
+                if let Some(from) = this.drag.take()
+                    && event.pressed_button == Some(MouseButton::Left)
+                {
+                    this.drag = Some(event.position);
+                    this.pan_by(event.position - from, "Drag");
+                    cx.notify();
+                }
+            }))
+            .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, _| this.drag = None))
+            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, _| this.drag = None))
             .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                 this.hovered = *hovered;
                 cx.notify();
             }))
             .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
                 let delta = event.delta.pixel_delta(px(24.));
-                this.zoom = (this.zoom * (f32::from(delta.y) * 0.01).clamp(-1., 1.).exp()).clamp(0.25, 2.5);
-                this.last_event = format!("Scroll  {:+.1}, {:+.1} px", f32::from(delta.x), f32::from(delta.y));
+                this.pan_by(delta, "Scroll");
                 cx.stop_propagation();
                 cx.notify();
             }))
             .on_pinch(cx.listener(|this, event: &PinchEvent, _, cx| {
                 this.zoom = (this.zoom * (1. + event.delta)).clamp(0.25, 2.5);
-                this.last_event = format!("PinchEvent  {:+.3}", event.delta);
+                let source = if this.selected == 1 {
+                    "Three-finger drag"
+                } else {
+                    "Pinch"
+                };
+                this.last_event = format!("{source} · PinchEvent  {:+.3}", event.delta);
                 cx.stop_propagation();
                 cx.notify();
             }));
         screen
-            .lede("Hover over the pad and scroll or pinch to resize the circle.")
+            .lede(if self.selected == 1 {
+                "Scroll or drag to pan. Slide three fingers up or down to zoom instead of pinching. Double-click to reset."
+            } else {
+                "Scroll or drag to pan. Pinch to zoom. Double-click to reset."
+            })
             .hero(Hero::full(pad))
             .section(properties(
                 &self.look,
@@ -213,6 +279,7 @@ impl Diagnostic {
 
     fn text(&self, screen: LabScreen, window: &Window, cx: &App) -> LabScreen {
         let mut style = window.text_style();
+        style.font_family = "Inter Variable".into();
         style.font_weight = if self.selected == 0 {
             FontWeight::NORMAL
         } else {
@@ -243,7 +310,11 @@ impl Diagnostic {
             &self.look,
             [
                 ("Text backend", backend.to_owned()),
-                ("Font", font.family.to_string()),
+                (
+                    "Font",
+                    system.get_font_for_id(id).map_or_else(|| "Not reported".into(), |face| face.family.to_string()),
+                ),
+                ("Requested weight", style.font_weight.0.to_string()),
                 ("Line width", format!("{:.1} px", f32::from(line.width))),
                 ("Variable Axes", axes),
                 ("Units per em", system.units_per_em(id).to_string()),
@@ -254,7 +325,11 @@ impl Diagnostic {
         );
         screen
             .lede("Compare metrics for the active text backend at 32 px.")
-            .hero(Hero::full(div().font(font).text_size(size).child(sample)))
+            .hero(Hero::full(
+                div()
+                    .flex()
+                    .child(div().debug_selector(|| "core-specimen".into()).font(font).text_size(size).child(sample)),
+            ))
             .section(metrics)
     }
 
@@ -282,9 +357,16 @@ impl Diagnostic {
                 ("Software emulation", specs.is_software_emulated.to_string()),
             ]);
         }
+        let probe_pixel = div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .size(px(1.))
+            .debug_selector(|| "backend-probe".into())
+            .child(self.paint_sample(false));
+        let details = div().relative().child(probe_pixel).child(properties(&self.look, rows));
         screen.lede("Inspect the graphics device reported by this window.")
-            .section(self.paint_sample(false, px(8.)))
-            .section_panel(PanelShell::new("GPU").child(properties(&self.look, rows)))
+            .section_panel(PanelShell::new("GPU").child(details))
             .note("Device loss is logged if the backend reports failed recovery after this page first opens. Drawing may stop before the page updates.")
     }
 }
@@ -293,6 +375,7 @@ impl MiniApp for Diagnostic {
     fn enter(&mut self, _: &'static str, _: &mut Context<Self>) {}
     fn leave(&mut self, _: &mut Context<Self>) {
         self.hovered = false;
+        self.drag = None;
     }
     fn presentation(&self, _: &App) -> Presentation {
         match (self.page, self.selected) {
@@ -332,7 +415,7 @@ impl Render for Diagnostic {
                 let border = self.selected == 1;
                 screen
                     .lede("Switch the geometry passed to Window::paint_custom while keeping the same solid color.")
-                    .hero(Hero::full(self.paint_sample(border, px(180.))))
+                    .hero(Hero::full(div().w_full().h(px(180.)).child(self.paint_sample(border))))
                     .caption(if border {
                         "CustomGeometry::Border"
                     } else {
@@ -347,7 +430,36 @@ impl Render for Diagnostic {
 #[cfg(all(test, feature = "test-support"))]
 mod tests {
     use super::{Diagnostic, INPUT, DISPLAY, Presentation, MiniApp};
-    use gpui::{AppContext, PinchEvent, TestAppContext, TouchPhase};
+    use gpui::{
+        AppContext, MouseButton, PinchEvent, ScrollDelta, ScrollEvent, TestAppContext, TestDispatcher, TouchPhase,
+        point, px,
+    };
+
+    #[test]
+    fn regular_and_bold_change_the_rendered_specimen() {
+        let backend = crate::parley_lab::application_text_system().unwrap();
+        let mut app = TestAppContext::build_with_text_system(TestDispatcher::new(0), None, backend);
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (page, cx) = app.add_window_view(|_, cx| Diagnostic::new(super::TEXT, crate::theme::default_look(), cx));
+        cx.run_until_parked();
+        let regular = cx.debug_bounds("core-specimen").unwrap().size.width;
+        let choice = cx.update(|_, cx| page.read(cx).choice.clone().unwrap());
+        for index in [1, 0] {
+            cx.update(|_, cx| choice.select(index, cx));
+            cx.run_until_parked();
+            let width = cx.debug_bounds("core-specimen").unwrap().size.width;
+            assert_eq!(width == regular, index == 0, "specimen width at weight choice {index}");
+        }
+    }
+
+    #[test]
+    fn backend_probe_submits_one_pixel_without_a_full_width_bar() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (_, cx) = app.add_window_view(|_, cx| Diagnostic::new(super::GPU, crate::theme::default_look(), cx));
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("backend-probe").unwrap().size, gpui::size(px(1.), px(1.)));
+    }
 
     #[test]
     fn gesture_pad_receives_pinch_and_display_choices_request_window_modes() {
@@ -358,6 +470,40 @@ mod tests {
         let position = cx.debug_bounds("core-input").unwrap().center();
         cx.simulate_event(PinchEvent { position, delta: 0.5, modifiers: Default::default(), phase: TouchPhase::Moved });
         cx.update(|_, cx| assert_eq!(input.read(cx).zoom, 1.5));
+        cx.simulate_event(ScrollEvent {
+            position,
+            delta: ScrollDelta::Pixels(point(px(12.), px(-8.))),
+            ..Default::default()
+        });
+        cx.simulate_mouse_down(position, MouseButton::Left, Default::default());
+        let end = position + point(px(20.), px(14.));
+        cx.simulate_mouse_move(end, MouseButton::Left, Default::default());
+        cx.simulate_mouse_up(end, MouseButton::Left, Default::default());
+        cx.update(|_, cx| {
+            let page = input.read(cx);
+            assert_eq!(page.zoom, 1.5);
+            assert_eq!(page.pan, point(px(32.), px(6.)));
+            assert!(page.drag.is_none());
+        });
+        cx.simulate_event(gpui::MouseDownEvent {
+            position,
+            button: MouseButton::Left,
+            click_count: 2,
+            modifiers: Default::default(),
+            first_mouse: false,
+        });
+        cx.simulate_mouse_up(position, MouseButton::Left, Default::default());
+        cx.update(|_, cx| {
+            let page = input.read(cx);
+            assert_eq!((page.zoom, page.pan), (1., Default::default()));
+        });
+        #[cfg(target_os = "macos")]
+        for (index, mode) in [(1, Presentation::THREE_FINGER_ZOOM), (0, Presentation::default())] {
+            let control = cx.update(|_, cx| input.read(cx).choice.clone().unwrap());
+            cx.update(|_, cx| control.select(index, cx));
+            cx.run_until_parked();
+            cx.update(|_, cx| assert_eq!(input.read(cx).presentation(cx), mode));
+        }
         let display = cx.update(|_, cx| cx.new(|cx| Diagnostic::new(DISPLAY, crate::theme::default_look(), cx)));
         for (index, mode) in [(1, Presentation::SDR), (2, Presentation::WIDE_GAMUT), (0, Presentation::default())] {
             let control = cx.update(|_, cx| display.read(cx).choice.clone().unwrap());

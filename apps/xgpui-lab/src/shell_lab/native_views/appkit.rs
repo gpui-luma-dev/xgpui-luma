@@ -12,9 +12,22 @@ use std::ptr::NonNull;
 use crate::language::ui;
 
 fn attach(view: &NSView, window: &mut Window, cx: &mut App) -> Result<NativeView> {
+    view.setWantsLayer(true);
     // SAFETY: The caller owns a newly created, unattached NSView on the main thread.
     // NativeView retains it until the last handle is dropped.
     unsafe { NativeView::new(NonNull::from(view).cast(), window, cx) }
+}
+
+// The Metal opening is rectangular even when AppKit rounds the control.
+// Back the transparent corners locally so the window catch-up color remains
+// independently testable while moving or resizing the native view.
+fn back_corners(view: &NSView, panel: gpui::Hsla) {
+    let gpui::Rgba { r, g, b, .. } = panel.into();
+    let color = NSColor::colorWithSRGBRed_green_blue_alpha(r.into(), g.into(), b.into(), 1.);
+    if let Some(layer) = view.layer() {
+        layer.setBackgroundColor(Some(&color.CGColor()));
+    }
+    view.setNeedsDisplay(true);
 }
 
 pub(super) struct Field {
@@ -23,6 +36,10 @@ pub(super) struct Field {
 }
 
 impl Field {
+    pub fn set_panel_color(&self, panel: gpui::Hsla) {
+        back_corners(&self.field, panel);
+    }
+
     pub fn new(window: &mut Window, cx: &mut App) -> Result<Self> {
         let mtm = MainThreadMarker::new().context("AppKit requires the main thread")?;
         let field = NSTextField::textFieldWithString(&NSString::from_str(""), mtm);
@@ -39,6 +56,10 @@ pub(super) struct Controls {
 }
 
 impl Controls {
+    pub fn set_panel_color(&self, panel: gpui::Hsla) {
+        back_corners(&self.container, panel);
+    }
+
     pub fn new(window: &mut Window, cx: &mut App) -> Result<Self> {
         let mtm = MainThreadMarker::new().context("AppKit requires the main thread")?;
         let frame = |x, y, w, h| NSRect::new(NSPoint::new(x, y), NSSize::new(w, h));

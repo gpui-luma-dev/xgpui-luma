@@ -72,7 +72,12 @@ fn edit_menu(active: bool, cx: &App) {
 }
 
 pub(super) fn open(look: Arc<Look>, cx: &mut App) -> anyhow::Result<()> {
-    if let Some(handle) = cx.windows().iter().find_map(|w| w.downcast::<Diagnostic>()) {
+    if let Some(handle) = cx
+        .windows()
+        .iter()
+        .filter_map(|w| w.downcast::<Diagnostic>())
+        .find(|handle| handle.read(cx).is_ok_and(|lab| Arc::ptr_eq(&lab.look, &look)))
+    {
         return handle.update(cx, |_, window, _| window.activate_window());
     }
     let bounds = Bounds::centered(None, size(px(1100.), px(780.)), cx);
@@ -202,6 +207,24 @@ impl Diagnostic {
             (command, button)
         })
         .to_vec();
+        let handle = window.window_handle();
+        xgpui_luma::theme::observe_theme_revision(cx, move |lab: &mut Self, cx| {
+            let mode = lab.look.mode();
+            lab.apply_background(cx);
+            lab.panels.update(cx, |_, cx| cx.notify());
+            cx.notify();
+            if !cx.is_test() {
+                cx.defer(move |cx| {
+                    let _ = handle.update(cx, |_, window, _| {
+                        if let Err(error) = crate::native_appearance::sync(window, mode) {
+                            log::warn!("could not synchronize native appearance: {error:#}");
+                        }
+                        window.refresh();
+                    });
+                });
+            }
+        })
+        .detach();
         let lab = Self {
             look,
             before,
@@ -333,15 +356,18 @@ impl Diagnostic {
     }
 
     fn apply_background(&self, cx: &mut App) {
+        let panel = self.look.chrome().panel_background;
         let color = match self.background {
-            0 => self.look.chrome().panel_background,
+            0 => panel,
             1 => rgb(0xff00ff).into(),
             _ => Hsla::transparent_black(),
         };
         if let Some(field) = &self.field {
+            field.set_panel_color(panel);
             field.handle.set_background(color, cx);
         }
         if let Some(controls) = &self.controls {
+            controls.set_panel_color(panel);
             controls.handle.set_background(color, cx);
         }
     }
@@ -654,6 +680,26 @@ mod tests {
         lab.read_with(cx, |lab, cx| assert_eq!(lab.focus_ring(cx).len(), 2));
         cx.run_until_parked();
         let pane = cx.debug_bounds("native-right").unwrap();
+        for mode in [xgpui_luma::theme::ThemeMode::Light, xgpui_luma::theme::ThemeMode::Dark] {
+            use xgpui_luma::theme::LumaThemeSyncExt as _;
+            let panel = cx.update(|_, cx| {
+                let look = lab.read(cx).look.clone();
+                look.set_mode(mode);
+                cx.bump_luma_theme_revision();
+                look.chrome().panel_background
+            });
+            cx.run_until_parked();
+            cx.update(|window, _| {
+                let sample = (pane.origin + point(px(4.), px(4.))).scale(window.scale_factor());
+                assert!(
+                    window
+                        .painted_quads()
+                        .iter()
+                        .any(|quad| quad.bounds.contains(&sample) && quad.background.as_solid() == Some(panel)),
+                    "pane follows {mode:?}"
+                );
+            });
+        }
         let start = point(pane.left(), pane.center().y);
         let end = start - point(px(60.), px(0.));
         let old_width = cx.debug_bounds("native-slot").unwrap().size.width;
