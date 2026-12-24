@@ -40,7 +40,7 @@ impl Launcher {
             "Native view compositing requires macOS. This platform cannot embed AppKit controls."
         };
         LabScreen::new("native-views", look.clone())
-            .crumb("xgpui-shell", "Native Views")
+            .crumb("xgpui", "Native Views")
             .title("Native Views")
             .lede("Compare how AppKit and GPUI share keyboard focus, pointer input and drawing in one window.")
             .hero(Hero::full(gpui::div().child(self.open.clone())))
