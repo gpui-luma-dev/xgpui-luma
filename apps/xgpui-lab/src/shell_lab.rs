@@ -458,48 +458,41 @@ impl ShellPage {
 
     fn readings(&self, window: &Window, cx: &App) -> PanelShell {
         let desktop = cx.desktop_preferences();
-        let linux = matches!(cx.platform_info().os, OperatingSystem::Linux | OperatingSystem::FreeBsd);
-        PanelShell::new("Platform preferences — actual readings")
-            .subtitle(if linux {
-                "Linux portal preferences with optional GNOME/KDE fallbacks. Not reported can mean unavailable, unsupported or pending."
-            } else {
-                "Desktop preference detection is currently Linux-only. Missing readings here are not native OS defaults; preview values may be fallbacks."
-            })
-            .child(properties(
-                &self.look,
-                [
-                    ("Platform", format!("{:?}", cx.platform_info())),
-                    ("Appearance", format!("{:?}", window.appearance())),
-                    ("Button layout", format!("{:?}", cx.button_layout())),
-                    ("Accent", detected(desktop.accent_color)),
-                    ("High contrast", detected(desktop.high_contrast)),
-                    ("Reduced motion", detected(desktop.reduced_motion)),
-                    ("Font", detected(desktop.font)),
-                    ("Text scale", detected(desktop.text_scale)),
-                    (
-                        "Titlebar actions",
-                        format!(
-                            "double {} · middle {} · right {}",
-                            detected(desktop.titlebar_double_click),
-                            detected(desktop.titlebar_middle_click),
-                            detected(desktop.titlebar_right_click)
-                        ),
+        PanelShell::new("Platform preferences — actual readings").child(properties(
+            &self.look,
+            [
+                ("Platform", format!("{:?}", cx.platform_info())),
+                ("Appearance", format!("{:?}", window.appearance())),
+                ("Button layout", format!("{:?}", cx.button_layout())),
+                ("Accent", detected(desktop.accent_color)),
+                ("High contrast", detected(desktop.high_contrast)),
+                ("Reduced motion", detected(desktop.reduced_motion)),
+                ("Font", detected(desktop.font)),
+                ("Text scale", detected(desktop.text_scale)),
+                (
+                    "Titlebar actions",
+                    format!(
+                        "double {} · middle {} · right {}",
+                        detected(desktop.titlebar_double_click),
+                        detected(desktop.titlebar_middle_click),
+                        detected(desktop.titlebar_right_click)
                     ),
-                    ("Decorations", format!("{:?}", window.window_decorations())),
-                    (
-                        "Window state",
-                        format!(
-                            "active {} · maximized {} · fullscreen {} · resizable {}",
-                            window.is_window_active(),
-                            window.is_maximized(),
-                            window.is_fullscreen(),
-                            window.is_resizable()
-                        ),
+                ),
+                ("Decorations", format!("{:?}", window.window_decorations())),
+                (
+                    "Window state",
+                    format!(
+                        "active {} · maximized {} · fullscreen {} · resizable {}",
+                        window.is_window_active(),
+                        window.is_maximized(),
+                        window.is_fullscreen(),
+                        window.is_resizable()
                     ),
-                    ("Capabilities", format!("{:?}", window.window_controls())),
-                    ("Device scale", format!("{:.2}×", window.scale_factor())),
-                ],
-            ))
+                ),
+                ("Capabilities", format!("{:?}", window.window_controls())),
+                ("Device scale", format!("{:.2}×", window.scale_factor())),
+            ],
+        ))
     }
 
     fn events(&self) -> PanelShell {
@@ -564,11 +557,17 @@ impl Render for ShellPage {
         let title = if desktop { "Desktop Preferences" } else { "Shell Lab" };
         let screen = LabScreen::new("shell-lab", self.look.clone())
             .crumb(if desktop { "xgpui" } else { "xgpui-shell" }, title)
-            .title(title)
-            .lede("Desktop-aware window chrome, preferences and client-frame diagnostics.");
+            .title(title);
         if desktop {
-            return screen.panels(self.readings(window, cx), self.events());
+            return screen
+            .lede(if matches!(cx.platform_info().os, OperatingSystem::Linux | OperatingSystem::FreeBsd) {
+                "Linux portal preferences with optional GNOME/KDE fallbacks. Not reported can mean unavailable, unsupported or pending."
+            } else {
+                "Desktop preference detection is currently Linux-only. Missing readings here are not native OS defaults; preview values may be fallbacks."
+            })
+            .panels(self.readings(window, cx), self.events());
         }
+        let screen = screen.lede("Desktop-aware window chrome, preferences and client-frame diagnostics.");
         let preview = div()
             .id("shell-client-frame-preview")
             .debug_selector(|| "shell-client-frame-preview".into())

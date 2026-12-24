@@ -281,8 +281,6 @@ impl Diagnostic {
                 ("Driver info", specs.driver_info),
                 ("Software emulation", specs.is_software_emulated.to_string()),
             ]);
-        } else {
-            rows.push(("Device", "Not reported".into()));
         }
         screen.lede("Inspect the graphics device reported by this window.")
             .section(self.paint_sample(false, px(8.)))
