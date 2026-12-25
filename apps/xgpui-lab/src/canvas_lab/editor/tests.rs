@@ -186,6 +186,7 @@ fn the_page_fits_the_scene_and_its_buttons_run_actions() {
     let (toolbar, canvas) =
         (cx.debug_bounds("shape-editor-toolbar").unwrap(), cx.debug_bounds("shape-editor-canvas").unwrap());
     assert!(toolbar.bottom() <= canvas.top(), "the buttons sit above the canvas");
+    assert_eq!(canvas.size.height, px(800.));
     let (cards, overview) =
         (cx.debug_bounds("shape-editor-cards").unwrap(), cx.debug_bounds("shape-editor-overview").unwrap());
     assert!(cards.top() > canvas.bottom(), "the cards row is below the canvas");

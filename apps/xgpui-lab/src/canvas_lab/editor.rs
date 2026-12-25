@@ -23,14 +23,12 @@ use xgpui_curve::{
 use xgpui_luma::controls::button::Button;
 use xgpui_luma_look_radix::{self as radix, Look};
 
-use super::{interaction, palette};
+use super::{interaction, palette, screen::CANVAS_HEIGHT};
 use crate::mini_app::MiniApp;
 use crate::screen::{Hero, LabCard, LabScreen};
 use crate::theme::ColorVizLookExt as _;
 
-/// Height of the canvas, which with the toolbar fits a laptop screen (900 px tall) below the page
-/// header, and of the overview drawn in its card.
-const CANVAS_HEIGHT: f32 = 440.;
+/// Height of the overview drawn in its card.
 const OVERVIEW_HEIGHT: f32 = 72.;
 /// Stroke width of open curves, and how far from it a press still hits, in world units.
 const STROKE_WIDTH: f64 = 8.;
@@ -486,6 +484,7 @@ impl ShapeEditor {
             .relative()
             .w_full()
             .h(px(CANVAS_HEIGHT))
+            .flex_shrink_0()
             .overflow_hidden()
             .border_1()
             .border_color(chrome.border)
