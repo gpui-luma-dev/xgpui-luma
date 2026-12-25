@@ -20,8 +20,6 @@ use crate::{
     language::ui,
 };
 
-pub(super) const CANVAS_HEIGHT: f32 = 500.;
-
 /// Who draws the field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum FreeformEngine {
@@ -388,13 +386,11 @@ impl GradientBuilder {
                     .child(page_kit::setting(&self.look, "Renderer", self.freeform_renderer_selector.clone()))
                     .child(self.point_inspect_button(Self::freeform_inspector, window, cx)),
             );
-        let hero = div()
+        let footer = div()
             .w_full()
             .flex()
             .flex_col()
             .gap_3()
-            .child(toolbar)
-            .child(div().w_full().h(px(CANVAS_HEIGHT)).flex_shrink_0().child(canvas))
             .child(
                 control_row()
                     .justify_between()
@@ -441,7 +437,7 @@ impl GradientBuilder {
             } else {
                 "Drag a point to move it. Click to edit its color or pull its arrow to rotate and stretch the blend."
             })
-            .hero(Hero::full(hero))
+            .hero(Hero::editor_viewport(canvas, toolbar, footer))
             .caption(caption)
             .section(control_row().child(page.benchmarks.clone()));
         if self.freeform_p3 && !page.brush() {
@@ -846,8 +842,11 @@ mod tests {
             let look = crate::theme::default_look();
             look.set_mode(mode);
             let (_view, cx) = open_freeform(&mut app, look);
-            for width in [1280., 720.] {
-                cx.simulate_resize(size(px(width), px(2400.)));
+            for (width, height) in [(1280., 700.), (1280., 1200.), (1280., 2400.), (720., 2400.), (720., 700.)] {
+                cx.simulate_resize(size(px(width), px(height)));
+                cx.run_until_parked();
+                // Apply the square cap measured after the toolbar and footer wrap.
+                cx.update(|window, _| window.refresh());
                 cx.run_until_parked();
                 for slot in SLOTS {
                     let bounds = cx.debug_bounds(slot).unwrap_or_else(|| panic!("{slot}"));
@@ -855,6 +854,11 @@ mod tests {
                 }
                 let canvas = cx.debug_bounds("field-canvas").unwrap();
                 let hero = cx.debug_bounds("gradient-freeform-hero").unwrap();
+                match height {
+                    700. => assert_eq!(canvas.size.height, px(400.)),
+                    2400. => assert_eq!(canvas.size.height, canvas.size.width),
+                    _ => assert!(canvas.size.height > px(400.) && canvas.size.height < canvas.size.width),
+                }
                 assert!((hero.size.width - canvas.size.width).abs() < px(1.));
                 assert!(cx.debug_bounds("freeform-inspector").is_none());
                 assert!(cx.debug_bounds("freeform-point-picker").is_none());

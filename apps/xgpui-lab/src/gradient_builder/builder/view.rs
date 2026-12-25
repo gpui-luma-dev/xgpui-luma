@@ -550,15 +550,10 @@ impl Render for GradientBuilder {
                         });
                     })
                     .child(preview_surface);
-                let (height, selector) = if mesh_page {
-                    (super::mesh_page::CANVAS_HEIGHT, "mesh-canvas")
-                } else {
-                    (super::freeform_page::CANVAS_HEIGHT, "field-canvas")
-                };
+                let selector = if mesh_page { "mesh-canvas" } else { "field-canvas" };
                 let canvas = div()
                     .relative()
-                    .w_full()
-                    .h(px(height))
+                    .size_full()
                     .flex()
                     .debug_selector(move || selector.into())
                     .child(preview)
