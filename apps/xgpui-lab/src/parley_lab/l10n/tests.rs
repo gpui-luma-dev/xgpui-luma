@@ -10,10 +10,9 @@ fn findings(provider: bool) -> Vec<Finding> {
     let mut cx = TestAppContext::build_with_text_system(TestDispatcher::new(0), None, backend.clone());
     cx.update(|cx| {
         xgpui_luma::init(cx).expect("initialize SDK");
+        crate::parley_lab::paragraph_api::install_typeset(backend.clone(), cx);
         if provider {
             xgpui_parley::install_text_layout(backend, cx);
-        } else {
-            crate::parley_lab::paragraph_api::install_typeset(backend, cx);
         }
     });
     let window = cx.open_window(size(px(1300.), px(3000.)), |_, cx| L10nLab::new(crate::theme::default_look(), cx));
@@ -24,6 +23,14 @@ fn findings(provider: bool) -> Vec<Finding> {
         lab.update(cx, |lab, _| {
             lab.audit(window);
             assert!(lab.audited);
+            assert_eq!(
+                lab.text_path(),
+                if provider {
+                    "Parley shaping · Parley paragraphs"
+                } else {
+                    "Parley shaping · GPUI lines"
+                }
+            );
             if provider {
                 assert_eq!(
                     lab.summary(),
@@ -103,7 +110,7 @@ fn the_page_renders_every_locale_and_reports_its_findings() {
     let (lab, cx) = app.add_window_view(|_, cx| L10nLab::new(crate::theme::default_look(), cx));
     lab.update(cx, |lab, cx| lab.enter("Localization QA", cx));
     cx.run_until_parked();
-    for slot in ["parley-l10n-title", "parley-l10n-hero", "parley-l10n-cards", "l10n-panels"] {
+    for slot in ["parley-l10n-title", "parley-l10n-hero", "parley-l10n-cards", "l10n-text-path", "l10n-panels"] {
         assert!(cx.debug_bounds(slot).is_some(), "{slot}");
     }
     for locale in LOCALES {

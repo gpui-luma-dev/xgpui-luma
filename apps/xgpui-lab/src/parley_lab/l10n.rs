@@ -27,7 +27,7 @@ use gpui::{
 };
 use lucide_svg_static::Icon;
 use unicode_segmentation::UnicodeSegmentation;
-use xgpui_luma_look_radix::Look;
+use xgpui_luma_look_radix::{Badge, BadgeVariant, Look};
 
 pub(crate) use locales::{LOCALES, Locale};
 
@@ -146,8 +146,8 @@ struct Checked {
 
 pub(crate) struct L10nLab {
     look: Arc<Look>,
-    /// Whether the lab's plain text is shaped by Parley (it lays out on GPUI's lines either way).
     parley_shaping: bool,
+    parley_layout: bool,
     checked: Vec<Checked>,
     /// Each panel's content box, recorded during prepaint.
     panels: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
@@ -160,6 +160,7 @@ impl L10nLab {
         Self {
             look,
             parley_shaping: super::paragraph_api::typeset_installed(cx),
+            parley_layout: false,
             checked: Vec::new(),
             panels: Rc::default(),
             findings: Vec::new(),
@@ -233,8 +234,12 @@ impl L10nLab {
                 }
             }
         }
+        // As in Line Layout, an empty selection probes whether the specimen
+        // actually used the paragraph provider, independently of font shaping.
+        let parley_layout = self.checked.first().is_some_and(|label| label.layout.selection_for_range(0..0).is_some());
+        let changed = !self.audited || findings != self.findings || self.parley_layout != parley_layout;
+        self.parley_layout = parley_layout;
         self.audited = true;
-        let changed = findings != self.findings;
         self.findings = findings;
         changed
     }
@@ -401,10 +406,14 @@ impl L10nLab {
 
     /// How the lab's plain text is laid out, which is what the page checks.
     fn text_path(&self) -> &'static str {
-        if self.parley_shaping {
-            "Parley paragraphs"
+        if !self.audited {
+            "Checking the first layout…"
+        } else if self.parley_layout {
+            "Parley shaping · Parley paragraphs"
+        } else if self.parley_shaping {
+            "Parley shaping · GPUI lines"
         } else {
-            "GPUI lines on the platform's text system"
+            "Native shaping · GPUI lines"
         }
     }
 }
@@ -442,7 +451,12 @@ impl Render for L10nLab {
         LabScreen::new("parley-l10n", self.look.clone())
             .crumb("xgpui-parley", "Localization QA")
             .title("Localization QA")
-            .lede("One settings screen in eight locales, laid out by the lab's plain text and checked after layout for line breaks ICU forbids, breaks inside character clusters, and lines wider than their box.")
+            .title_actions(
+                div().debug_selector(|| "l10n-text-path".into()).child(
+                    Badge::new(&self.look, crate::language::ui(self.text_path())).variant(BadgeVariant::Soft),
+                ),
+            )
+            .lede("Luma uses one text system for the whole app. Run just app-lab for Parley or just app-lab-nativetext for native text. XGPUI’s standalone Text Lab opens two windows. Only the Parley window lets you switch between GPUI lines and Parley paragraphs.")
             .hero(Hero::full(hero.into_any_element()))
             .caption(if self.audited { self.summary() } else { "Checking the first layout…".to_owned() })
             .cards([
