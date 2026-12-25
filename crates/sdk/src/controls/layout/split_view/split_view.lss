@@ -1,8 +1,20 @@
 // SDK split view. Layer: sdk. Read by `StyledSplitViewTheme` (styled.rs): the separator between sidebar and
-// content, its color under the pointer, and the separator's hit area and collapse cue.
+// content, sidebar motion and pointer activation metrics.
 
 /// A collapsible sidebar beside content.
 split_view {
+  /// Persistent sidebar and temporary preview transitions.
+  expand: motion = timed(260, in_out_cubic)
+  collapse: motion = timed(200, out_cubic)
+  preview_enter: motion = timed(200, out_cubic)
+  preview_exit: motion = timed(160, out_cubic)
+
+  /// Hover delays in milliseconds for the external trigger, pointer exit and closed edge.
+  preview_delay: number = 150
+  dismiss_delay: number = 300
+  edge_delay: number = 300
+  edge_width: length = exact(8)
+
   /// The separator's hit width; the expand cue's inset and position; the collapse cue's inset, radius and
   /// width, resting and under the pointer.
   hitbox_width: length = exact(20)

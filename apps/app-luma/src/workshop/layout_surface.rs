@@ -538,7 +538,7 @@ impl SplitViewSurface {
     pub(super) fn make(look: &Arc<Look>, cx: &mut Context<ControlSide>) -> Box<dyn SurfaceControl> {
         let split = split("workshop-sdk-split-view")
             .preview_mode(SplitViewPreviewMode::Overlay)
-            .edge_trigger(SplitViewEdgeTrigger::Both(std::time::Duration::from_millis(300)), px(12.))
+            .edge_trigger(SplitViewEdgeTrigger::Both)
             .content_min_width(px(64.))
             .spawn(cx);
         let target = split.clone();
@@ -933,6 +933,9 @@ mod tests {
             assert_eq!(content(cx), expected);
             cx.simulate_mouse_move(closed.top_right() - point(px(10.), -px(10.)), None, Default::default());
             cx.run_until_parked();
+            assert!(cx.debug_bounds("workshop-layout-sidebar").is_some());
+            cx.executor().advance_clock(std::time::Duration::from_millis(300));
+            cx.run_until_parked();
             assert!(cx.debug_bounds("workshop-layout-sidebar").is_none());
         }
     }
@@ -1019,8 +1022,13 @@ mod tests {
         cx.simulate_click(handle, Default::default());
         cx.run_until_parked();
         assert!(cx.update(|_, cx| split.read(cx).collapsed()));
-        let handle = separator(cx).center();
-        cx.simulate_click(handle, Default::default());
+        // The workshop's resize grip covers the midpoint of the right edge.
+        let edge = separator(cx);
+        assert_eq!(edge.size.width, px(8.));
+        let grip = cx.debug_bounds("workshop-surface-resize-width").unwrap();
+        let target = point(edge.center().x, grip.top() - px(10.));
+        assert!(edge.contains(&target));
+        cx.simulate_click(target, Default::default());
         cx.run_until_parked();
         assert_eq!(sidebar(cx).size.width, max);
     }

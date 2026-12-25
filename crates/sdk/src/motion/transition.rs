@@ -275,6 +275,10 @@ impl<M> Default for MotionOverrides<M> {
 }
 
 impl<M> MotionOverrides<M> {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
     pub fn push(&mut self, configure: impl Fn(&mut M) + Send + Sync + 'static) {
         self.0.push(Arc::new(configure));
     }

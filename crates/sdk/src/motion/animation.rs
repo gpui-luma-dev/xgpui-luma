@@ -113,6 +113,14 @@ impl VisualTransition {
         }
     }
 
+    /// Choose a direction-specific definition only when starting a new trajectory.
+    pub(crate) fn set_target_with(&mut self, target: f32, definition: &Transition) {
+        if target.is_finite() && self.target != target {
+            self.definition = definition.clone();
+            self.set_target(target);
+        }
+    }
+
     pub fn set_target(&mut self, target: f32) {
         if !target.is_finite() || self.target == target {
             return;

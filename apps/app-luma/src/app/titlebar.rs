@@ -66,9 +66,7 @@ impl Toolbar {
         let toggle = button("shell-toggle-sidebar", look)
             .content(|face, _| xgpui_luma::infra::icon::lucide_icon(Icon::PanelLeft, face.foreground(), 18.))
             .on_hover_changed(cx, |app, hovered, cx| {
-                if hovered {
-                    app.split.update(cx, |split, cx| split.preview(cx));
-                }
+                app.split.update(cx, |split, cx| split.set_preview_trigger_hovered(hovered, cx));
             })
             .on_activate(cx, |app, cx| app.split.update(cx, |split, cx| split.toggle_collapsed(cx)))
             .spawn(cx)

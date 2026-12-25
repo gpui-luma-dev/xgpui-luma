@@ -1,3 +1,4 @@
+use std::time::Duration;
 use crate::language::{text, messages::*};
 use super::*;
 use gpui::TestAppContext;
@@ -69,6 +70,9 @@ fn sidebar_preview_dismisses_on_exit_or_selection_and_can_be_pinned() {
         cx.simulate_mouse_move(outside, None, Default::default());
         cx.simulate_mouse_move(toggle, None, Default::default());
         cx.run_until_parked();
+        assert!(cx.debug_bounds("sidebar-row-shell-settings").is_none());
+        cx.executor().advance_clock(Duration::from_millis(150));
+        cx.run_until_parked();
         assert_eq!(cx.debug_bounds("shell-workspace").unwrap(), closed);
         assert!(cx.debug_bounds("sidebar-row-shell-settings").is_some());
         match action {
@@ -80,6 +84,11 @@ fn sidebar_preview_dismisses_on_exit_or_selection_and_can_be_pinned() {
             _ => {}
         }
         cx.simulate_mouse_move(outside, None, Default::default());
+        cx.run_until_parked();
+        if action == "exit" {
+            assert!(cx.debug_bounds("sidebar-row-shell-settings").is_some());
+        }
+        cx.executor().advance_clock(Duration::from_millis(300));
         cx.run_until_parked();
         assert_eq!(cx.debug_bounds("sidebar-row-shell-settings").is_some(), action == "pin");
     }

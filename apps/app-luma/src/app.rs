@@ -1,11 +1,10 @@
 //! Full-height navigation and workspace with the Chat shell's overlay title bar.
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 use gpui::{AnyView, Context, Entity, FocusHandle, Pixels, Render, Window, div, prelude::*, px};
 use xgpui_luma::controls::split_view::{
     SplitView, SplitViewPosition, SplitViewPreviewMode, SplitViewEdgeTrigger, SplitViewSeparatorVisibility,
 };
 use xgpui_luma::focus::LumaFocusScopeExt;
-use xgpui_luma::motion::{Easing, Transition};
 use xgpui_luma::theme::{LumaThemeSyncExt, ThemeMode};
 use xgpui_luma_color::style::{ColorControlTheme, set_active_color_control_theme};
 
@@ -74,10 +73,9 @@ impl LumaApp {
             .sidebar_width(SIDEBAR_WIDTH)
             .content_min_width(px(380.))
             .preview_mode(SplitViewPreviewMode::Overlay)
-            .edge_trigger(SplitViewEdgeTrigger::Both(Duration::from_millis(300)), px(8.))
+            .edge_trigger(SplitViewEdgeTrigger::Both)
             .separator_visibility(SplitViewSeparatorVisibility::Hover)
             .double_click_collapse(true)
-            .motion(|motion| motion.extent = Transition::timed(Duration::from_millis(260), Easing::InOutCubic))
             .sidebar_with(move |cx| {
                 let Some(app) = shell.upgrade() else { return div() };
                 let app = app.read(cx);

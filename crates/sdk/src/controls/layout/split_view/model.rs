@@ -59,26 +59,23 @@ pub enum SplitViewPreviewMode {
 }
 
 /// Pointer interaction at the closed edge of a preview-enabled split.
-/// Click pins the sidebar. Hover reveals it temporarily after the given dwell.
+/// Click pins the sidebar. Hover reveals it temporarily after the styled dwell.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SplitViewEdgeTrigger {
     #[default]
     Off,
-    Hover(Duration),
+    Hover,
     Click,
-    Both(Duration),
+    Both,
 }
 
 impl SplitViewEdgeTrigger {
-    pub(super) fn delay(self) -> Option<Duration> {
-        match self {
-            Self::Hover(delay) | Self::Both(delay) => Some(delay),
-            _ => None,
-        }
+    pub(super) fn hovers(self) -> bool {
+        matches!(self, Self::Hover | Self::Both)
     }
 
     pub(super) fn clicks(self) -> bool {
-        matches!(self, Self::Click | Self::Both(_))
+        matches!(self, Self::Click | Self::Both)
     }
 }
 
@@ -108,7 +105,10 @@ pub struct SplitViewModel {
     pub(crate) collapsed: bool,
     pub(crate) preview_mode: Option<SplitViewPreviewMode>,
     pub(crate) edge: SplitViewEdgeTrigger,
-    pub(crate) edge_width: Pixels,
+    pub(crate) edge_width: Option<Pixels>,
+    pub(crate) edge_delay: Option<Duration>,
+    pub(crate) preview_delay: Option<Duration>,
+    pub(crate) dismiss_delay: Option<Duration>,
     pub(crate) content_min_width: Pixels,
     pub(crate) double_click: bool,
     pub(crate) motion_enabled: bool,
@@ -261,7 +261,10 @@ impl SplitViewBuilder {
                 collapsed: false,
                 preview_mode: None,
                 edge: SplitViewEdgeTrigger::Off,
-                edge_width: px(0.),
+                edge_width: None,
+                edge_delay: None,
+                preview_delay: None,
+                dismiss_delay: None,
                 content_min_width: px(0.),
                 double_click: false,
                 motion_enabled: true,
@@ -312,10 +315,33 @@ impl SplitViewBuilder {
         self
     }
 
-    /// Set the closed edge target for a preview-enabled split. Zero width disables it.
-    pub fn edge_trigger(mut self, trigger: SplitViewEdgeTrigger, width: Pixels) -> Self {
+    /// Opt into edge activation. Width and hover delay inherit from the split view's style.
+    pub fn edge_trigger(mut self, trigger: SplitViewEdgeTrigger) -> Self {
         self.model.edge = trigger;
-        self.model.edge_width = width.max(px(0.));
+        self
+    }
+
+    /// Override the closed edge target width. Zero disables the target.
+    pub fn edge_width(mut self, width: Pixels) -> Self {
+        self.model.edge_width = Some(width.max(px(0.)));
+        self
+    }
+
+    /// Override the time spent hovering the closed edge before preview.
+    pub fn edge_delay(mut self, delay: Duration) -> Self {
+        self.model.edge_delay = Some(delay);
+        self
+    }
+
+    /// Override the dwell for [external triggers](SplitView::set_preview_trigger_hovered).
+    pub fn preview_delay(mut self, delay: Duration) -> Self {
+        self.model.preview_delay = Some(delay);
+        self
+    }
+
+    /// Override the grace period after leaving the preview with the pointer.
+    pub fn dismiss_delay(mut self, delay: Duration) -> Self {
+        self.model.dismiss_delay = Some(delay);
         self
     }
 

@@ -5,9 +5,8 @@ use xgpui_luma::focus::LumaFocusScopeExt;
 use xgpui_luma::theme::{LumaThemeSyncExt, ThemeMode};
 use xgpui_luma_look_radix::Look;
 use crate::theme::ColorVizLookExt;
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{collections::HashMap, sync::Arc};
 use gpui::Pixels;
-use xgpui_luma::motion::{Easing, Transition};
 use xgpui_luma::controls::sidebar::SidebarControl;
 use xgpui_luma::controls::split_view::{
     SplitView, SplitViewPosition, SplitViewPreviewMode, SplitViewEdgeTrigger, SplitViewSeparatorVisibility,
@@ -192,10 +191,9 @@ impl XgpuiLabApp {
             .sidebar_width(SIDEBAR_WIDTH)
             .content_min_width(px(380.))
             .preview_mode(SplitViewPreviewMode::Overlay)
-            .edge_trigger(SplitViewEdgeTrigger::Both(Duration::from_millis(300)), px(8.))
+            .edge_trigger(SplitViewEdgeTrigger::Both)
             .separator_visibility(SplitViewSeparatorVisibility::Hover)
             .double_click_collapse(true)
-            .motion(|motion| motion.extent = Transition::timed(Duration::from_millis(260), Easing::InOutCubic))
             .sidebar_with(move |cx| {
                 let Some(app) = shell.upgrade() else { return div() };
                 let app = app.read(cx);
@@ -433,6 +431,7 @@ mod tests {
     }
 
     use gpui::{MouseButton, MouseDownEvent, VisualTestContext, point};
+    use std::time::Duration;
 
     fn shell_test_window(app: &TestAppContext) -> (Entity<XgpuiLabApp>, VisualTestContext) {
         shell_test_window_with(app, &crate::launch::LaunchOptions::default())
@@ -678,6 +677,9 @@ mod tests {
             cx.simulate_mouse_move(outside, None, Default::default());
             cx.simulate_mouse_move(toggle, None, Default::default());
             cx.run_until_parked();
+            assert!(cx.debug_bounds("sidebar-row-lab-settings").is_none());
+            cx.executor().advance_clock(Duration::from_millis(150));
+            cx.run_until_parked();
             assert_eq!(cx.debug_bounds("lab-workspace").unwrap(), closed);
             assert!(cx.debug_bounds("sidebar-row-lab-settings").is_some());
             match action {
@@ -689,6 +691,11 @@ mod tests {
                 _ => {}
             }
             cx.simulate_mouse_move(outside, None, Default::default());
+            cx.run_until_parked();
+            if action == "exit" {
+                assert!(cx.debug_bounds("sidebar-row-lab-settings").is_some());
+            }
+            cx.executor().advance_clock(Duration::from_millis(300));
             cx.run_until_parked();
             assert_eq!(cx.debug_bounds("sidebar-row-lab-settings").is_some(), action == "pin");
         }

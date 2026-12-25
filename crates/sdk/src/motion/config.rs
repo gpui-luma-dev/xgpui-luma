@@ -39,6 +39,10 @@ impl<M: Clone> MotionConfig<M> {
         self.frozen = false;
     }
 
+    pub(crate) fn has_edits(&self) -> bool {
+        !self.edits.is_empty()
+    }
+
     pub fn resolve(&self) -> M {
         let mut profile = self.profile.clone();
         self.edits.apply(&mut profile);

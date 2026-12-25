@@ -71,7 +71,10 @@ pub struct SplitView {
     // Visible extent can advance independently of the space reserved for the sidebar.
     reserved: VisualTransition,
     previewing: bool,
-    dwell: Option<gpui::Task<()>>,
+    override_extent: bool,
+    edge_dwell: Option<gpui::Task<()>>,
+    trigger_dwell: Option<gpui::Task<()>>,
+    dismiss_timer: Option<gpui::Task<()>>,
     escape: Option<gpui::Subscription>,
 }
 
@@ -89,9 +92,13 @@ impl SplitView {
 
     pub(crate) fn from_builder(builder: SplitViewBuilder, cx: &mut Context<Self>) -> Self {
         let mut builder = builder;
-        builder.model.motion.freeze();
-        let motion = builder.model.motion.profile().clone();
-        let definition = motion.extent.enabled(builder.model.motion_enabled);
+        // Look factories pass the legacy shared extent even when untouched. Only
+        // an authored look transition or an instance edit supersedes the four LSS roles.
+        let motion = &mut builder.model.motion;
+        let override_extent =
+            motion.has_edits() || !motion.profile().extent.same_definition(&super::SplitViewMotion::default().extent);
+        motion.freeze();
+        let definition = motion.profile().extent.clone();
         let initial_progress = if builder.model.collapsed { 0.0 } else { 1.0 };
         Self {
             model: builder.model,
@@ -103,7 +110,10 @@ impl SplitView {
             reserved: VisualTransition::with_transition(initial_progress, definition.clone()),
             transition: VisualTransition::with_transition(initial_progress, definition),
             previewing: false,
-            dwell: None,
+            override_extent,
+            edge_dwell: None,
+            trigger_dwell: None,
+            dismiss_timer: None,
             escape: None,
         }
     }
@@ -116,7 +126,7 @@ impl SplitView {
     /// Change the side in place, preserving the expanded width and collapse state.
     pub fn set_sidebar_position(&mut self, position: SplitViewPosition, cx: &mut Context<Self>) {
         if self.model.sidebar_position != position {
-            self.dwell = None;
+            self.cancel_preview_timers();
             self.model.sidebar_position = position;
             self.cancel_mirrored_drag(cx);
             cx.notify();
@@ -212,7 +222,7 @@ impl SplitView {
     }
 
     fn change_collapsed(&mut self, collapsed: bool, emit: bool, cx: &mut Context<Self>) {
-        self.dwell = None;
+        self.cancel_preview_timers();
         let changed = self.model.collapsed != collapsed;
         if !changed && !self.previewing {
             return;
@@ -248,9 +258,6 @@ impl SplitView {
         }
 
         self.model.motion_enabled = motion_enabled;
-        let motion = self.model.motion.profile().extent.enabled(motion_enabled);
-        self.transition.set_transition(motion.clone());
-        self.reserved.set_transition(motion);
         self.update_extents();
         cx.notify();
     }
@@ -479,11 +486,7 @@ impl Render for SplitView {
             reserved_width: self.reserved.interpolate_pixels(collapsed_width, width),
             expanded_width: width,
             previewing: self.previewing,
-            edge_width: if self.model.edge == SplitViewEdgeTrigger::Off {
-                px(0.)
-            } else {
-                self.model.edge_width
-            },
+            edge_width: self.edge_width(),
             edge_click: self.model.edge.clicks(),
         });
         let mut root = div().relative().size_full().child(template.render_with_layout(
@@ -494,8 +497,11 @@ impl Render for SplitView {
             window,
             cx,
         ));
-        if layout.is_some() && model.enabled && model.collapsed {
-            root = root.child(self.preview_input(cx));
+        if let Some(layout) = layout
+            && model.enabled
+            && model.collapsed
+        {
+            root = root.child(self.preview_input(layout.edge_width, cx));
         }
         root.into_any_element()
     }
@@ -534,7 +540,9 @@ mod tests {
                         .sidebar_position(side)
                         .sidebar_width(px(260.))
                         .preview_mode(mode)
-                        .edge_trigger(SplitViewEdgeTrigger::Both(dwell), px(8.))
+                        .edge_trigger(SplitViewEdgeTrigger::Both)
+                        .edge_delay(dwell)
+                        .edge_width(px(9.))
                         .sidebar(|| div().size_full().debug_selector(|| "nav".into()))
                         .content(move || {
                             div().size_full().track_focus(&workspace_focus).debug_selector(|| "workspace".into())
@@ -546,7 +554,7 @@ mod tests {
             cx.update(|window, cx| focus.focus(window, cx));
             let closed = cx.debug_bounds("workspace").unwrap();
             let edge = cx.debug_bounds("split-view-separator").unwrap();
-            assert_eq!(edge.size.width, px(8.));
+            assert_eq!(edge.size.width, px(9.));
             assert_eq!(edge.left() == closed.left(), side == SplitViewPosition::Left);
             let outside = closed.center();
             let hover = |cx: &mut gpui::VisualTestContext| {
@@ -588,6 +596,132 @@ mod tests {
             }
             assert_eq!(cx.debug_bounds("workspace").unwrap().size.width, closed.size.width - px(260.));
         }
+    }
+
+    #[test]
+    fn lss_selects_each_extent_and_a_shared_motion_edit_takes_precedence() {
+        use crate::style::{
+            StyleBinding,
+            lss::{Motion, Overrides, PartId, Prop},
+        };
+        use super::super::StyledSplitViewTheme;
+        let app = TestAppContext::single();
+        app.update(|cx| {
+            let split = SplitView::new("styled")
+                .motion_defaults(super::super::SplitViewMotion::default())
+                .preview_mode(SplitViewPreviewMode::Overlay)
+                .spawn(cx);
+            split.update(cx, |split, cx| {
+                let sample = |split: &mut SplitView, duration_ms, middle: f32| {
+                    let channel = &mut split.transition;
+                    channel.elapse_for_test(Duration::from_millis(duration_ms / 2));
+                    assert!(channel.sync());
+                    assert!((channel.progress() - middle).abs() < 0.001);
+                    channel.elapse_for_test(Duration::from_millis(duration_ms));
+                    assert!(!channel.sync());
+                    split.reserved.finish();
+                };
+                split.set_collapsed(true, cx);
+                sample(split, 200, 0.125);
+                split.preview(cx);
+                sample(split, 200, 0.875);
+                split.dismiss_preview(cx);
+                sample(split, 160, 0.125);
+                split.toggle_collapsed(cx);
+                sample(split, 260, 0.5);
+            });
+
+            let legacy = SplitView::new("legacy").collapsed(true).spawn(cx);
+            legacy.update(cx, |split, cx| {
+                split.toggle_collapsed(cx);
+                split.transition.elapse_for_test(Duration::from_millis(200));
+                assert!(!split.transition.sync(), "non-preview hosts keep their existing motion");
+            });
+
+            let overrides = Overrides::new().set(PartId::ROOT, Prop::new("preview_enter"), Motion::Instant).set(
+                PartId::ROOT,
+                Prop::new("edge_width"),
+                17.0_f32,
+            );
+            let themed = || {
+                SplitView::new("override")
+                    .theme(std::sync::Arc::new(StyledSplitViewTheme::new(
+                        StyleBinding::sdk("split_view").with_overrides(&overrides),
+                    )))
+                    .edge_trigger(SplitViewEdgeTrigger::Both)
+                    .collapsed(true)
+                    .preview_mode(SplitViewPreviewMode::Overlay)
+            };
+            themed().spawn(cx).update(cx, |split, cx| {
+                assert_eq!(split.edge_width(), px(17.));
+                split.preview(cx);
+                assert_eq!(split.transition.progress(), 1.);
+            });
+            themed()
+                .edge_width(px(7.))
+                .motion(|m| m.extent = Default::default())
+                .spawn(cx)
+                .update(cx, |split, cx| {
+                    assert_eq!(split.edge_width(), px(7.));
+                    split.preview(cx);
+                    assert!(split.transition.is_animating());
+                });
+        });
+    }
+
+    #[test]
+    fn trigger_dwell_and_dismissal_cancel_on_pointer_return_or_pin() {
+        let mut app = TestAppContext::single();
+        let (view, cx) = app.add_window_view(|_, cx| {
+            SplitView::from_builder(
+                SplitView::new("trigger")
+                    .collapsed(true)
+                    .motion_enabled(false)
+                    .preview_mode(SplitViewPreviewMode::Overlay)
+                    .preview_delay(Duration::from_millis(50))
+                    .dismiss_delay(Duration::from_millis(70))
+                    .content(|| div().size_full().debug_selector(|| "workspace".into())),
+                cx,
+            )
+        });
+        cx.run_until_parked();
+        let outside = cx.debug_bounds("workspace").unwrap().center();
+        let inside = gpui::point(px(20.), outside.y);
+        let advance = |cx: &mut gpui::VisualTestContext, ms, expected| {
+            cx.run_until_parked();
+            cx.executor().advance_clock(Duration::from_millis(ms));
+            cx.run_until_parked();
+            assert_eq!(cx.update(|_, cx| view.read(cx).is_previewing()), expected);
+        };
+        let trigger = |cx: &mut gpui::VisualTestContext, hovered| {
+            cx.update(|_, cx| view.update(cx, |split, cx| split.set_preview_trigger_hovered(hovered, cx)));
+        };
+        trigger(cx, true);
+        advance(cx, 49, false);
+        trigger(cx, false);
+        advance(cx, 70, false);
+        trigger(cx, true);
+        advance(cx, 20, false);
+        cx.simulate_keystrokes("escape");
+        advance(cx, 50, false);
+        trigger(cx, true);
+        advance(cx, 50, true);
+        trigger(cx, false);
+        cx.simulate_mouse_move(outside, None, Default::default());
+        advance(cx, 69, true);
+        cx.simulate_mouse_move(inside, None, Default::default());
+        advance(cx, 70, true);
+        cx.simulate_mouse_move(outside, None, Default::default());
+        advance(cx, 70, false);
+        trigger(cx, true);
+        advance(cx, 10, false);
+        cx.update(|_, cx| {
+            view.update(cx, |split, cx| {
+                split.toggle_collapsed(cx);
+                split.toggle_collapsed(cx);
+            })
+        });
+        advance(cx, 70, false);
     }
 
     #[test]
