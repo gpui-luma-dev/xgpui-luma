@@ -9,8 +9,6 @@ pub(crate) const PAGES: &[&str] = &[
     "Wide Gradients",
     "Gamut Mapping",
     "Overlays",
-    "Benchmarks",
-    "Overlays",
     "Gamut Mapping",
     "Wide Gradients",
     "Wide Color Fills",

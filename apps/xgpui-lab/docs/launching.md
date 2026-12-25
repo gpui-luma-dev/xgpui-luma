@@ -50,7 +50,6 @@ just app-lab-nativetext --open "xgpui-parley/Text Field"
 
 | Where to look | What to measure |
 | --- | --- |
-| `xgpui-gamut/Benchmarks` | Wide-gamut rendering and SDR comparisons |
 | `xgpui-svg/Benchmarks` | SVG parsing and rasterization |
 | Standalone Benchmarks | Quad Composition (`Quad Benchmark`) and Color Field (`Color Field Benchmark`) |
 | Color Renderers | Measurements inside Color Fields and Rings & Arcs |

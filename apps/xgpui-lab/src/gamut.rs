@@ -19,8 +19,6 @@ use xgpui_gamut::{
     color::{LinearRgb, RgbSpace},
 };
 
-use crate::theme::ColorVizLookExt;
-
 struct Sample {
     label: &'static str,
     wide: Arc<WideColor>,
@@ -105,8 +103,6 @@ pub struct GamutPage {
     controls: Vec<(Action, Entity<Button>)>,
     choices: Vec<(Action, crate::lab_controls::Choice)>,
     switches: Vec<(Action, xgpui_luma::controls::switch::Switch)>,
-    benchmarks: Entity<benchmarks::Benchmarks>,
-    last_lab_tab: SharedString,
     paint_errors: std::rc::Rc<std::cell::RefCell<Vec<String>>>,
     _subscriptions: Vec<Subscription>,
 }
@@ -160,12 +156,6 @@ impl GamutPage {
     }
 
     pub fn activate(&mut self, tab: SharedString, cx: &mut Context<Self>) {
-        if tab == "Benchmarks" {
-            let settings = benchmarks::Settings::from_page(self);
-            self.benchmarks.update(cx, |benchmarks, _| benchmarks.settings = settings);
-        } else {
-            self.last_lab_tab = tab.clone();
-        }
         self.active_tab = tab;
         cx.notify();
     }
@@ -250,7 +240,6 @@ impl GamutPage {
                 })
             })
             .collect();
-        let benchmarks = cx.new(|cx| benchmarks::Benchmarks::new(look.clone(), cx));
         let mut page = Self {
             look,
             p3_error,
@@ -270,8 +259,6 @@ impl GamutPage {
             controls,
             choices: Vec::new(),
             switches,
-            benchmarks,
-            last_lab_tab: "Wide Color Fills".into(),
             paint_errors: Default::default(),
             _subscriptions: subscriptions,
         };
@@ -282,9 +269,6 @@ impl GamutPage {
 
 impl Render for GamutPage {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.active_tab == "Benchmarks" {
-            return div().size_full().child(self.benchmarks.clone()).into_any_element();
-        }
         self.paint_errors.borrow_mut().clear();
         self.window_handle = Some(window.window_handle());
         let status = window.color_status();
@@ -469,7 +453,6 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
         ("Hidden Wide-Gamut Symbol", "Hidden Wide-Gamut Symbol"),
         ("Gamut Mapping", "Gamut Mapping"),
         ("Overlays", "Overlays"),
-        ("Benchmarks", "Benchmarks"),
     ],
     warm: None,
     mount: |services, cx| {

@@ -929,12 +929,12 @@ mod tests {
             "xgpui-parley/Benchmarks",
             "xgpui-shader/Benchmarks",
             "xgpui-media/Benchmarks",
+            "xgpui-gamut/Benchmarks",
             "Standalone Benchmarks/Dense Metal Producers",
         ] {
             assert!(Route::resolve(page).is_err(), "{page} still resolves");
         }
         for page in [
-            "xgpui-gamut/Benchmarks",
             "xgpui-svg/Benchmarks",
             "Standalone Benchmarks/Quad Composition",
             "Standalone Benchmarks/Color Field",
