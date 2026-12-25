@@ -62,6 +62,19 @@ pub trait SplitViewEventExt: Sized {
         })
     }
 
+    /// Handle `SplitViewEvent::PreviewChanged` through the existing event stream.
+    fn on_preview_changed<M: 'static>(
+        self,
+        cx: &mut gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::split_view::SplitViewEvent::PreviewChanged { previewing } = event {
+                callback(owner, *previewing, cx);
+            }
+        })
+    }
+
     /// Handle `SplitViewEvent::SeparatorHoverChanged` through the existing event stream.
     fn on_separator_hover_changed<M: 'static>(
         self,
