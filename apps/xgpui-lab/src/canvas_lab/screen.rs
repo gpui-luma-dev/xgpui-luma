@@ -9,8 +9,6 @@ use super::*;
 use crate::lab_controls::{Choice, labels};
 use crate::screen::{Hero, LabCard, LabScreen, labeled_control};
 
-/// Height of the canvas viewport. Wide enough monitors show the hero, caption and controls above the fold.
-pub(super) const CANVAS_HEIGHT: f32 = 560.;
 const SCENE_SIZES: [usize; 2] = [10_000, 100_000];
 const SWEEP_FRAMES: usize = 450;
 
@@ -162,7 +160,7 @@ impl Lab {
         self.sync_controls(cx);
         let look = &self.look;
         let choice = |choice: &Choice| labeled_control(look, choice.clone().into_element());
-        let hero = Hero::full(viewport);
+        let hero = Hero::viewport(viewport, None);
         if self.fractal.enabled {
             return LabScreen::new("mandelbrot", look.clone())
                 .crumb("xgpui-canvas", "Mandelbrot")

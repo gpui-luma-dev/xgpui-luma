@@ -98,12 +98,15 @@ Typography (xgpui-shader) joins `LabScreen` too, which answers open question 1
 - `LabCard::contents(look)` (a card without its surface, for `card_button`) and
   `LabCard::body(element)` (free content between the heading and the values).
 
-Spatial Canvas and Mandelbrot (xgpui-canvas) and the four xgpui-color tabs
+Spatial Canvas, Mandelbrot and Shape Editor (xgpui-canvas) and the four xgpui-color tabs
 (Conversions, Interpolation, Gamut Mapping, CPU Gradients) join `LabScreen` too.
-They add no new `screen/` types beyond `data::OUT_OF_GAMUT`:
 
-- **Canvas pages** use `Hero::full` with a fixed-height, interactive viewport that owns
-  scroll and pinch. The map overlay floats inside the hero with look chrome. The scene and
+- **Canvas pages** use `Hero::viewport(visual, toolbar)`. The visual fills its parent and
+  owns scroll and pinch. It takes spare page height after other slots and the optional toolbar
+  wrap, with a 400 px minimum and a square upper limit when at least 400 px wide. Short windows
+  scroll the page. Shape Editor refits the scene on resize until the user pans, zooms, fits a
+  selection or re-centers. Fit Scene restores automatic fitting.
+  The map overlay floats inside the hero with look chrome. The scene and
   the fractal keep their own dark data colors in both themes (`canvas_lab/palette.rs`),
   because they are the subject, like a photo. Each page has its own navigation entry, so
   the old F page-swap key is gone.

@@ -236,11 +236,12 @@ impl RenderOnce for LabScreen {
 
         let mut content: Vec<Div> = Vec::new();
         // A fixed hero is a centered column: its caption sits under the visual and the control row centers.
+        let responsive = matches!(self.hero, Some(Hero::Viewport { .. }));
         let centered = matches!(self.hero, Some(Hero::Fixed { .. }));
         let mut live = self.caption.map(|text| caption(text, "caption"));
         if let Some(hero) = self.hero {
             let attached = if centered { live.take() } else { None };
-            content.push(slot(hero.render(look, &metrics, attached), "hero"));
+            content.push(slot(hero.render(look, &metrics, attached, window, cx), "hero"));
         }
         content.extend(live);
         if !self.controls.is_empty() || !self.actions.is_empty() {
@@ -281,8 +282,10 @@ impl RenderOnce for LabScreen {
         }));
         content.extend(self.note.map(|text| slot(prose(TextRole::Caption, text), "note")));
         content.extend(self.credits.map(|text| slot(metrics::text(look, TextRole::Fine, text), "credits")));
-        let content = (!content.is_empty())
-            .then(|| slot(div().flex().flex_col().gap(metrics.section_gap), "content").children(content));
+        let content = (!content.is_empty()).then(|| {
+            slot(div().flex().flex_col().gap(metrics.section_gap).when(responsive, |el| el.flex_grow(1.)), "content")
+                .children(content)
+        });
 
         let chrome = look.chrome();
         // The existing page padding accommodates the bar without shifting centered heroes.
@@ -290,6 +293,7 @@ impl RenderOnce for LabScreen {
             .overlay(true)
             .render(
                 container()
+                    .when(responsive, |el| el.min_h(gpui::relative(1.)))
                     .when(self.full_width, |container| container.max_w_full())
                     .children(crumb)
                     .children(header)

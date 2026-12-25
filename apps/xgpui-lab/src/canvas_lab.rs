@@ -348,7 +348,7 @@ impl Lab {
             .id("viewport")
             .relative()
             .w_full()
-            .h(px(screen::CANVAS_HEIGHT))
+            .h_full()
             .flex_shrink_0()
             .overflow_hidden()
             .bg(rgb(palette::STAGE))
@@ -640,7 +640,7 @@ mod luma_tests {
         cx.simulate_resize(size(px(900.), px(600.)));
         cx.run_until_parked();
         let hero = cx.debug_bounds("spatial-canvas-hero").unwrap();
-        assert_eq!(hero.size.height, px(screen::CANVAS_HEIGHT));
+        assert_eq!(hero.size.height, px(400.));
         let zoom = cx.update(|_, cx| page.read(cx).camera.zoom());
         let wheel = |position| ScrollEvent {
             position,
@@ -654,8 +654,22 @@ mod luma_tests {
         cx.simulate_event(wheel(point(px(20.), px(20.))));
         cx.run_until_parked();
         assert!(cx.debug_bounds("spatial-canvas-hero").unwrap().top() < hero.top());
-        page.update(cx, |page, cx| page.activate(true, cx));
-        cx.run_until_parked();
+        for id in ["spatial-canvas-hero", "mandelbrot-hero"] {
+            page.update(cx, |page, cx| page.activate(id == "mandelbrot-hero", cx));
+            let mut heights = Vec::new();
+            for height in [600., 1150., 1350., 2200., 600.] {
+                cx.simulate_resize(size(px(1050.), px(height)));
+                cx.run_until_parked();
+                let bounds = cx.debug_bounds(id).unwrap();
+                heights.push(bounds.size.height);
+                if height == 2200. {
+                    assert_eq!(bounds.size.height, bounds.size.width, "{id}");
+                }
+            }
+            assert_eq!(heights[0], px(400.));
+            assert!(heights[1] > heights[0] && heights[2] > heights[1], "{id} {heights:?}");
+            assert_eq!(heights[4], heights[0]);
+        }
         for slot in [
             "mandelbrot-title",
             "mandelbrot-hero",

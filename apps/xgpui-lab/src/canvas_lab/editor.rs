@@ -28,9 +28,6 @@ use crate::mini_app::MiniApp;
 use crate::screen::{Hero, LabCard, LabScreen};
 use crate::theme::ColorVizLookExt as _;
 
-/// Height of the canvas, which with the toolbar fits a laptop screen (900 px tall) below the page
-/// header, and of the overview drawn in its card.
-const CANVAS_HEIGHT: f32 = 440.;
 const OVERVIEW_HEIGHT: f32 = 72.;
 /// Stroke width of open curves, and how far from it a press still hits, in world units.
 const STROKE_WIDTH: f64 = 8.;
@@ -146,8 +143,8 @@ struct Editor {
     moving: Option<Move>,
     selected: BTreeSet<usize>,
     guides: Vec<AlignmentGuide>,
-    /// Whether the camera has fitted the scene once the canvas had a size.
-    fitted: bool,
+    /// Follow canvas resizes until the user chooses a different view.
+    fit_on_resize: bool,
     /// After re-centering, zoom about the canvas center rather than the pointer.
     centered_zoom: bool,
     overview: Arc<Overview>,
@@ -167,7 +164,7 @@ impl Default for Editor {
             moving: None,
             selected: BTreeSet::new(),
             guides: Vec::new(),
-            fitted: false,
+            fit_on_resize: true,
             centered_zoom: false,
             overview,
             overview_key,
@@ -176,6 +173,20 @@ impl Default for Editor {
 }
 
 impl Editor {
+    fn set_bounds(&mut self, bounds: Bounds<Pixels>) {
+        let resized = self.bounds.size != bounds.size;
+        self.bounds = bounds;
+        if resized
+            && self.fit_on_resize
+            && self.moving.is_none()
+            && !self.pan.is_active()
+            && bounds.size.width > px(0.)
+            && bounds.size.height > px(0.)
+        {
+            self.fit(false);
+        }
+    }
+
     fn viewport(&self) -> WorldPoint {
         WorldPoint::new(f64::from(f32::from(self.bounds.size.width)), f64::from(f32::from(self.bounds.size.height)))
     }
@@ -224,6 +235,7 @@ impl Editor {
                 self.scene.items().iter().enumerate().map(|(i, item)| (i, item.bounds.translated(delta))).collect();
             self.scene.set_bounds_many(updates);
         }
+        self.fit_on_resize = false;
         self.camera.center_on(WorldPoint::new(0., 0.));
         self.centered_zoom = true;
     }
@@ -237,6 +249,7 @@ impl Editor {
             let p = position - self.bounds.origin;
             WorldPoint::new(f64::from(f32::from(p.x)), f64::from(f32::from(p.y)))
         };
+        self.fit_on_resize = false;
         self.camera.zoom_at_with_limits(anchor, viewport, factor, ZOOM_LIMITS.0, ZOOM_LIMITS.1);
     }
 
@@ -253,6 +266,7 @@ impl Editor {
             .map(|(_, item)| item.bounds)
             .reduce(union);
         if let Some(bounds) = bounds {
+            self.fit_on_resize = !selection;
             self.camera
                 .fit_bounds_with_limits(bounds, self.viewport(), FIT_PADDING, ZOOM_LIMITS.0, ZOOM_LIMITS.1);
         }
@@ -320,6 +334,9 @@ impl Editor {
         } else if let Some(delta) =
             self.pan.update(WorldPoint::new(f64::from(f32::from(p.x)), f64::from(f32::from(p.y))))
         {
+            if delta.x != 0. || delta.y != 0. {
+                self.fit_on_resize = false;
+            }
             self.camera.pan_by(delta);
         }
     }
@@ -485,7 +502,7 @@ impl ShapeEditor {
             .debug_selector(|| "shape-editor-canvas".into())
             .relative()
             .w_full()
-            .h(px(CANVAS_HEIGHT))
+            .h_full()
             .overflow_hidden()
             .border_1()
             .border_color(chrome.border)
@@ -545,7 +562,7 @@ impl ShapeEditor {
                         move |bounds, _, cx| {
                             entity.update(cx, |this, cx| {
                                 if this.editor.bounds != bounds {
-                                    this.editor.bounds = bounds;
+                                    this.editor.set_bounds(bounds);
                                     cx.notify();
                                 }
                             });
@@ -647,7 +664,7 @@ impl ShapeEditor {
             .crumb("xgpui-canvas", "Shape Editor")
             .title("Shape Editor")
             .lede("Overlapping rectangles, a path with a real hole, a concave fill and an open curve, picked by their geometry rather than their boxes. Select, group, move with snapping, lock, hide and re-center.")
-            .hero(Hero::full(hero))
+            .hero(Hero::viewport(hero, Some(self.toolbar().into_any_element())))
             .caption(format!(
                 "{:.1}% zoom · {} selected{}",
                 editor.camera.zoom() * 100.,
@@ -691,7 +708,8 @@ impl MiniApp for ShapeEditor {
     }
 
     fn ready_for_capture(&self, _cx: &gpui::App) -> bool {
-        self.editor.fitted
+        let viewport = self.editor.viewport();
+        viewport.x > 0. && viewport.y > 0.
     }
 }
 
@@ -710,13 +728,8 @@ impl Render for ShapeEditor {
                 }
             }));
         }
-        let viewport = self.editor.viewport();
-        if !self.editor.fitted && viewport.x > 0. && viewport.y > 0. {
-            self.editor.fit(false);
-            self.editor.fitted = true;
-        }
         self.editor.refresh_overview();
-        let hero = div().flex().flex_col().gap_3().child(self.toolbar()).child(self.canvas(cx));
+        let hero = self.canvas(cx);
         self.screen(hero)
     }
 }

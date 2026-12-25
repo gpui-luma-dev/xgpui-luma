@@ -1,15 +1,19 @@
 //! The screen's main visualization.
 //!
 //! See `docs/lab-screen-api.md`.
-use gpui::{AnyElement, Div, Hsla, IntoElement, ParentElement, Pixels, SharedString, Styled, div, px};
+use gpui::{App, Window, AnyElement, Div, Hsla, IntoElement, ParentElement, Pixels, SharedString, Styled, div, px};
 use xgpui_luma_look_radix::Look;
 
 use super::{LabMetrics, TextRole, text};
 use crate::theme::ColorVizLookExt;
 
+const VIEWPORT_MIN_HEIGHT: Pixels = px(400.);
+
 pub(crate) enum Hero {
     /// Full content width; the visual owns its height. Color Spaces field.
     Full(AnyElement),
+    /// The drawing surface fills spare page height up to a square, below an optional toolbar.
+    Viewport { visual: AnyElement, toolbar: Option<AnyElement> },
     /// Visual with a legend column to its right; the legend wraps below when narrow. Chromaticity.
     WithLegend { visual: AnyElement, legend: Legend },
     /// Panes side by side, each with its own heading; they wrap below each other when narrow.
@@ -25,6 +29,10 @@ pub(crate) enum Hero {
 impl Hero {
     pub fn full(visual: impl IntoElement) -> Self {
         Self::Full(visual.into_any_element())
+    }
+
+    pub fn viewport(visual: impl IntoElement, toolbar: Option<AnyElement>) -> Self {
+        Self::Viewport { visual: visual.into_any_element(), toolbar }
     }
 
     pub fn with_legend(visual: impl IntoElement, legend: Legend) -> Self {
@@ -55,12 +63,52 @@ impl Hero {
     }
 
     /// `caption` is placed under a fixed visual; the other heroes leave it to the screen.
-    pub(super) fn render(self, look: &Look, metrics: &LabMetrics, caption: Option<Div>) -> Div {
+    pub(super) fn render(
+        self,
+        look: &Look,
+        metrics: &LabMetrics,
+        caption: Option<Div>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Div {
         match self {
             Self::Fixed { visual, max_width } => {
                 div().flex().flex_col().w_full().max_w(max_width).mx_auto().gap_2().child(visual).children(caption)
             }
             Self::Full(visual) => div().flex().flex_col().w_full().flex_shrink_0().child(visual),
+            Self::Viewport { visual, toolbar } => {
+                // Flex distributes spare height after wrapping the surrounding page content.
+                // The cap depends only on width and toolbar height, never on scroll position.
+                let cap = window.use_state(cx, |_, _| metrics.max_width);
+                div()
+                    .w_full()
+                    .flex()
+                    .flex_col()
+                    .gap_3()
+                    .flex_grow(1.)
+                    .flex_shrink_0()
+                    .max_h(*cap.read(cx))
+                    .children(toolbar)
+                    .child(
+                        div()
+                            .relative()
+                            .h(VIEWPORT_MIN_HEIGHT)
+                            .flex_grow(1.)
+                            .flex_shrink_0()
+                            .child(div().absolute().inset_0().child(visual)),
+                    )
+                    .on_children_prepainted(move |bounds, _, cx| {
+                        if let (Some(first), Some(surface)) = (bounds.first(), bounds.last()) {
+                            let height = surface.size.width.max(VIEWPORT_MIN_HEIGHT) + (surface.top() - first.top());
+                            if *cap.read(cx) != height {
+                                cap.update(cx, |cap, cx| {
+                                    *cap = height;
+                                    cx.notify();
+                                });
+                            }
+                        }
+                    })
+            }
             Self::WithLegend { visual, legend } => div()
                 .flex()
                 .flex_wrap()
