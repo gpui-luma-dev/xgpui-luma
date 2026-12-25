@@ -58,6 +58,16 @@ impl Hero {
         Self::Viewport { visual: visual.into_any_element(), toolbar, footer: None, min_height: VIEWPORT_MIN_HEIGHT }
     }
 
+    /// Keep the editing tools above and the swatches and variations below the drawing surface.
+    pub fn editor_viewport(visual: impl IntoElement, toolbar: impl IntoElement, footer: impl IntoElement) -> Self {
+        Self::Viewport {
+            visual: visual.into_any_element(),
+            toolbar: Some(toolbar.into_any_element()),
+            footer: Some(footer.into_any_element()),
+            min_height: VIEWPORT_MIN_HEIGHT,
+        }
+    }
+
     pub fn viewport_with_footer(visual: impl IntoElement, footer: impl IntoElement, min_height: Pixels) -> Self {
         Self::Viewport {
             visual: visual.into_any_element(),

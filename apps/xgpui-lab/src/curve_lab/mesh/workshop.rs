@@ -28,7 +28,6 @@ use picker::Picker;
 const COUNT: usize = ROWS * COLS;
 type Palette = [ColorValue; COUNT];
 type Content = Arc<dyn gpui::CustomContent>;
-const HEIGHT: f32 = 450.;
 const AFTERGLOW: [u32; COUNT] = [
     0x6526df, 0xfc3981, 0xff753b, 0xffe580, 0x2456f7, 0xbe98ff, 0xff5979, 0xffbf8b, 0x102c9f, 0x6029eb, 0xc51cb6,
     0xfa345d,
@@ -617,7 +616,7 @@ impl LatticeWorkshop {
     }
 
     fn canvas(&mut self, frame: Variation, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let stage = div().relative().w_full().h(px(HEIGHT)).flex_shrink_0();
+        let stage = div().relative().size_full();
         let gradient = self.content.clone();
         let space = self.space;
         if self.preview {
@@ -715,7 +714,8 @@ impl LatticeWorkshop {
                     }
                 })
                 .absolute()
-                .top(px((p.y as f32 * HEIGHT) + if p.y < 0.15 { 20. } else { -52. }))
+                .top(relative(p.y as f32))
+                .mt(px(if p.y < 0.15 { 20. } else { -52. }))
                 .when(p.x < 0.18, |v| v.left(relative(p.x as f32)))
                 .when((0.18..=0.82).contains(&p.x), |v| v.left(relative(p.x as f32)).ml(px(-58.)))
                 .when(p.x > 0.82, |v| v.right(relative(1. - p.x as f32)))
@@ -863,12 +863,12 @@ impl Render for LatticeWorkshop {
         let requested = *self.controls.p3.read(cx).data();
         let status = window.color_status();
         self.prepare(&frame, OutputSpace::wide(requested && MeshOutput::available(&status)));
-        let mut hero =
-            div().flex().flex_col().gap_3().w_full().child(self.toolbar()).child(self.canvas(frame, window, cx));
+        let canvas = self.canvas(frame, window, cx);
+        let mut footer = div().flex().flex_col().gap_3().w_full();
         let c = &self.controls;
         let look = &self.look;
         if !playing {
-            hero = hero.child(
+            footer = footer.child(
                 control_row()
                     .gap_1()
                     .children(c.swatches.iter().enumerate().map(|(i, swatch)| {
@@ -891,7 +891,7 @@ impl Render for LatticeWorkshop {
                     ))),
             );
         }
-        hero = hero.child(self.variations(cx));
+        let hero = Hero::editor_viewport(canvas, self.toolbar(), footer.child(self.variations(cx)));
         let bounds = self.bounds.get();
         let gamut = match self.space {
             OutputSpace::DisplayP3 => "Display P3",
@@ -909,8 +909,12 @@ impl Render for LatticeWorkshop {
                     .child(self.playback.toggle.clone())
                     .child(c.preview.button.clone()),
             )
-            .hero(Hero::full(hero))
-            .caption(format!("12 nodes · 3 × 4 · {:.0} × {:.0} · {gamut}", f32::from(bounds.size.width), HEIGHT));
+            .hero(hero)
+            .caption(format!(
+                "12 nodes · 3 × 4 · {:.0} × {:.0} · {gamut}",
+                f32::from(bounds.size.width),
+                f32::from(bounds.size.height)
+            ));
         if requested {
             screen = screen.notice(crate::display_output::clamp_warning(&status));
         }
@@ -1071,6 +1075,17 @@ mod tests {
         app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
         let (lab, cx) = app.add_window_view(|_, cx| LatticeWorkshop::new(crate::theme::default_look(), cx));
         cx.run_until_parked();
+        for height in [700., 2400., 1100.] {
+            cx.simulate_resize(gpui::size(px(1050.), px(height)));
+            cx.run_until_parked();
+            let canvas = cx.debug_bounds("gradient-lattice-canvas").unwrap();
+            assert_eq!(canvas, cx.update(|_, cx| lab.read(cx).bounds.get()));
+            match height {
+                700. => assert_eq!(canvas.size.height, px(400.)),
+                2400. => assert_eq!(canvas.size.height, canvas.size.width),
+                _ => assert!(canvas.size.height > px(400.) && canvas.size.height < canvas.size.width),
+            }
+        }
         let bounds = cx.debug_bounds("gradient-lattice-canvas").unwrap();
         let hero = cx.debug_bounds("gradient-lattice-hero").unwrap();
         assert!(bounds.size.width >= hero.size.width - px(1.));
@@ -1121,6 +1136,7 @@ mod tests {
         cx.run_until_parked();
         assert!(cx.debug_bounds("lattice-picker").is_none());
         let pin = cx.debug_bounds("lattice-pin").expect("dragging a node focuses it");
+        assert!((pin.top() - (end.y - px(52.))).abs() < px(1.));
         cx.simulate_click(pin.center(), Default::default());
         cx.run_until_parked();
         assert!(cx.debug_bounds("lattice-picker").is_some());
