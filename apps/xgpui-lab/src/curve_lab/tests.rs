@@ -1,6 +1,20 @@
 use super::*;
 use gpui::TestAppContext;
 
+pub(super) fn check_curve_viewport(cx: &mut gpui::VisualTestContext, hero: &'static str, canvas: &'static str) {
+    for height in [700., 1300., 2300., 700.] {
+        cx.simulate_resize(gpui::size(px(1050.), px(height)));
+        cx.run_until_parked();
+        let bounds = cx.debug_bounds(canvas).unwrap();
+        assert_eq!(bounds, cx.debug_bounds(hero).unwrap());
+        match height {
+            700. => assert_eq!(bounds.size.height, px(400.)),
+            2300. => assert_eq!(bounds.size.height, bounds.size.width),
+            _ => assert!(bounds.size.height > px(400.) && bounds.size.height < bounds.size.width, "{bounds:?}"),
+        }
+    }
+}
+
 fn lab(app: &mut TestAppContext) -> (gpui::Entity<ZetaLab>, &mut gpui::VisualTestContext) {
     app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
     let (lab, cx) = app.add_window_view(|_, cx| ZetaLab::new(crate::theme::default_look(), cx));

@@ -32,8 +32,6 @@ use crate::lab_controls::{Choice, labels};
 use crate::mini_app::{FirstPaint, MiniApp};
 use crate::screen::{Hero, LabCard, LabScreen, Param, ParametersPanel, TextRole, labeled_control, text};
 
-/// Height of the canvas. Control points live in 0..1 of the canvas, so the spine fills it.
-const CANVAS_HEIGHT: f32 = 560.;
 /// Trim ranges in t.
 const TRIMS: [(f64, f64); 4] = [(0., 1.), (0.2, 0.8), (0., 0.5), (0.35, 1.)];
 /// Kernel radius, and the seam rule's minimum reach, in pixels.
@@ -388,8 +386,7 @@ impl SpineLab {
                 cx.notify();
             }
         }))
-        .w_full()
-        .h(px(CANVAS_HEIGHT))
+        .size_full()
         .overflow_hidden()
         .border_1()
         .border_color(chrome.border)
@@ -397,7 +394,12 @@ impl SpineLab {
         .when_some(cpu, |el, image| el.child(img(ImageSource::Render(image)).absolute().inset_0().size_full()))
         .child(
             canvas(
-                move |bounds, _, _| record.set(bounds),
+                move |bounds, window, _| {
+                    // Readouts and the CPU image use the previous frame's measured size.
+                    if record.replace(bounds).size != bounds.size {
+                        window.request_animation_frame();
+                    }
+                },
                 move |bounds, _, window, _| paint(bounds, points, view, settings, program.as_ref(), hover, window),
             )
             .absolute()
@@ -431,7 +433,7 @@ impl SpineLab {
             .crumb("xgpui-curve", "Spine Inspector")
             .title("Spine Inspector")
             .lede("A quadratic spine and the projection field around it, drawn on the GPU by xgpui-curve's CURVE_SPINE_WGSL or on the CPU in f64, with the seam rule, trimming, the tangent and normal frame and the arrowhead.")
-            .hero(Hero::full(hero))
+            .hero(Hero::viewport(hero, None))
             .caption(match (settings.diff, hover) {
                 (true, _) => format!("Difference view: {DIFF_TILE:.0} px tiles, tolerance {DIFF_TOLERANCE} px"),
                 (false, Some(h)) => format!("Pointer: t {:.3}, s {:.3}, perp {:+.1} px", h.t, h.s, h.distance),
@@ -614,10 +616,6 @@ impl MiniApp for SpineLab {
 impl Render for SpineLab {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let bounds = self.area.get();
-        if bounds.size.width <= px(0.) {
-            // No layout yet: draw once more with real bounds for the readouts and the CPU image.
-            window.request_animation_frame();
-        }
         let ready = self.first_paint.ready(window);
         let program = (ready && self.settings.uses_gpu()).then(|| self.program());
         let cpu = if self.settings.uses_gpu() {
@@ -640,7 +638,7 @@ mod tests {
     use super::*;
 
     fn bounds() -> Bounds<Pixels> {
-        Bounds::new(point(px(20.), px(40.)), size(px(1000.), px(CANVAS_HEIGHT)))
+        Bounds::new(point(px(20.), px(40.)), size(px(1000.), px(560.)))
     }
 
     #[test]
@@ -698,13 +696,17 @@ mod tests {
         for slot in ["spine-title", "spine-hero", "spine-cards", "spine-canvas"] {
             assert!(cx.debug_bounds(slot).is_some(), "{slot}");
         }
-        let (hero, canvas) = (cx.debug_bounds("spine-hero").unwrap(), cx.debug_bounds("spine-canvas").unwrap());
-        assert!(canvas.size.width >= hero.size.width - px(1.), "the canvas spans the hero");
+        super::super::tests::check_curve_viewport(cx, "spine-hero", "spine-canvas");
         lab.update(cx, |lab, cx| {
             lab.settings.gpu = false;
             cx.notify();
         });
         cx.run_until_parked();
-        cx.update(|_, cx| assert!(lab.read(cx).cpu.is_some(), "the CPU renderer draws an image"));
+        cx.simulate_resize(size(px(900.), px(1200.)));
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let lab = lab.read(cx);
+            assert_eq!(lab.cpu.as_ref().expect("CPU image").key.2.size, lab.area.get().size);
+        });
     }
 }
