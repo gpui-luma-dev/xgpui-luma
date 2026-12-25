@@ -169,12 +169,6 @@ impl Render for Workshop {
         } else {
             self.page_look.chrome()
         };
-        let unavailable_reason = match catalog::entry(self.selected) {
-            Some((_, catalog::ComponentCatalogEntry { sample: catalog::SampleSource::Unavailable(reason), .. })) => {
-                Some(*reason)
-            }
-            _ => None,
-        };
         let mut root = div()
             .id("control-workshop-content")
             .relative()
@@ -207,11 +201,7 @@ impl Render for Workshop {
                     .gap_3()
                     .child(div().text_size(px(22.)).child(language::label(entry.title)))
                     .child(div().text_color(gpui::rgb(0x666666)).child(language::label(group.title)))
-                    .child(if let Some(reason) = unavailable_reason {
-                        div().debug_selector(|| "workshop-sdk-unavailable".into()).child(language::label(reason))
-                    } else {
-                        div().child(language::label(msg_wsc_sample_coming_soon))
-                    }),
+                    .child(language::label(msg_wsc_sample_coming_soon)),
             );
         }
         root
@@ -242,12 +232,12 @@ mod tests {
                 "Prototypes"
             ]
         );
-        assert_eq!(all.len(), 53);
+        assert_eq!(all.len(), 52);
         assert_eq!(
             COMPONENT_CATALOG.iter().map(|g| g.entries.len()).collect::<Vec<_>>(),
-            [3, 9, 4, 4, 7, 3, 5, 2, 9, 6, 1]
+            [3, 9, 4, 4, 7, 3, 4, 2, 9, 6, 1]
         );
-        assert_eq!(all.iter().map(|(id, _)| id).collect::<std::collections::HashSet<_>>().len(), 53);
+        assert_eq!(all.iter().map(|(id, _)| id).collect::<std::collections::HashSet<_>>().len(), all.len());
         assert_eq!(
             COMPONENT_CATALOG.iter().map(|g| g.id).collect::<Vec<_>>(),
             [
@@ -293,7 +283,7 @@ mod tests {
             let [controls, other, colors] = navigation();
             assert_eq!(controls[0].0, START_CONTROL);
             assert_eq!(workshop.page_look.mode(), ThemeMode::Light);
-            assert_eq!((controls.len(), other.len(), colors.len()), (45, 1, 7));
+            assert_eq!((controls.len(), other.len(), colors.len()), (44, 1, 7));
         });
         let first = cx.update(|_, cx| view.read(cx).samples[START_CONTROL].view().entity_id());
         for group in COMPONENT_CATALOG {
@@ -303,12 +293,7 @@ mod tests {
                 cx.update(|_, cx| {
                     let workshop = view.read(cx);
                     assert_eq!(workshop.selected, entry.id);
-                    assert_eq!(
-                        workshop.samples.contains_key(entry.id),
-                        !matches!(entry.sample, catalog::SampleSource::Unavailable(_)),
-                        "{} has a sample unless the SDK lacks the control",
-                        entry.id
-                    );
+                    assert!(workshop.samples.contains_key(entry.id), "{} has a sample", entry.id);
                 });
             }
         }
@@ -349,14 +334,15 @@ mod tests {
     }
 
     #[test]
-    fn split_view_inset_explains_the_sdk_limitation() {
+    fn split_view_has_one_working_navigation_entry() {
+        let [controls, _, _] = navigation();
+        let routes: Vec<_> =
+            controls.iter().filter(|(id, _)| id.starts_with("split-view")).map(|(id, _)| *id).collect();
+        assert_eq!(routes, ["split-view-unified"]);
         let mut app = TestAppContext::single();
-        app.update(|cx| xgpui_luma::init(cx).unwrap());
-        let (view, cx) = app.add_window_view(|_, cx| Workshop::new(crate::theme::default_look(), cx));
-        view.update(cx, |v, cx| v.select("split-view-inset", cx));
-        cx.run_until_parked();
-        assert!(cx.debug_bounds("workshop-sdk-unavailable").is_some());
-        cx.update(|_, cx| assert!(!view.read(cx).samples.contains_key("split-view-inset")));
+        let (_, cx) = super::tests_support::open_surface(&mut app, routes[0]);
+        assert!(cx.debug_bounds("workshop-layout-sidebar").is_some());
+        assert!(cx.debug_bounds("workshop-layout-content").is_some());
     }
 }
 

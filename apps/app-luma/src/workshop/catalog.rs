@@ -33,8 +33,6 @@ pub(super) enum SampleSource {
     Surface { control: &'static str, make: surface_control::MakeSurfaceControl },
     /// A hand-built sample.
     Custom(fn(&SampleLooks, &mut Context<Workshop>) -> Sample),
-    /// The SDK has no such control; the reason is shown on the page instead.
-    Unavailable(fn() -> Message<'static>),
 }
 
 impl SampleSource {
@@ -48,7 +46,6 @@ impl SampleSource {
                 })
             }
             Self::Custom(build) => Some(build(looks, cx)),
-            Self::Unavailable(_) => None,
         }
     }
 }
@@ -80,15 +77,6 @@ impl ComponentCatalogEntry {
         build: fn(&SampleLooks, &mut Context<Workshop>) -> Sample,
     ) -> Self {
         Self { id, label, title, sample: SampleSource::Custom(build) }
-    }
-
-    const fn unavailable(
-        id: &'static str,
-        label: &'static str,
-        title: fn() -> Message<'static>,
-        reason: fn() -> Message<'static>,
-    ) -> Self {
-        Self { id, label, title, sample: SampleSource::Unavailable(reason) }
     }
 }
 
@@ -349,16 +337,10 @@ const LAYOUT_ENTRIES: &[ComponentCatalogEntry] = &[
         "resizable_panels",
         layout_surface::ResizablePanelsSurface::make,
     ),
-    ComponentCatalogEntry::unavailable(
-        "split-view-inset",
-        "Split View: Inset",
-        msg_wsc_control_split_view_inset,
-        msg_wsc_split_view_inset_unavailable,
-    ),
     ComponentCatalogEntry::surface(
         "split-view-unified",
-        "Split View: Unified",
-        msg_wsc_control_split_view_unified,
+        "Split View",
+        msg_wsc_control_split_view,
         "split_view",
         layout_surface::SplitViewSurface::make,
     ),
@@ -502,10 +484,6 @@ const PROTOTYPES_ENTRIES: &[ComponentCatalogEntry] = &[ComponentCatalogEntry::cu
 
 /// The localized name of the page a control titles `english` (see `SurfaceControl::title`).
 pub(super) fn title_message(english: &str) -> Option<fn() -> Message<'static>> {
-    // The one page whose title is shorter than its catalog name.
-    if english == "Split View" {
-        return Some(msg_wsc_control_split_view);
-    }
     COMPONENT_CATALOG
         .iter()
         .flat_map(|group| group.entries)

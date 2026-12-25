@@ -233,7 +233,9 @@ split-view-separator = Projects pane
 split-view-preview = Preview
 split-view-overlay = Overlay
 split-view-resize = Resize
-split-view-hint = Click the divider to close, then hover the edge to preview.
+split-view-collapse = Collapse
+split-view-expand = Expand
+split-view-hint = When collapsed, hover the edge to preview.
 
 dock-toolbar = Toolbar
 dock-library = Library

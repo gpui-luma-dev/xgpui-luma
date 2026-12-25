@@ -43,8 +43,6 @@ wsc-control-popup-menu = Popup-Menü
 wsc-control-dock-panel = Andockbereich
 wsc-control-resizable-panels = Größenveränderbare Bereiche
 wsc-control-split-view = Geteilte Ansicht
-wsc-control-split-view-inset = Geteilte Ansicht: eingerückt
-wsc-control-split-view-unified = Geteilte Ansicht: einheitlich
 wsc-control-slide-panel = Ausfahrbereich
 wsc-control-sidebar = Seitenleiste
 wsc-control-tabs-navigation = Registernavigation
@@ -64,7 +62,6 @@ wsc-control-popup-selector = Auswahlliste
 wsc-control-selection-panel = Auswahlbereich
 wsc-control-split-button = Geteilte Schaltfläche
 wsc-control-shadow-button = Schattenschaltfläche
-wsc-split-view-inset-unavailable = Das SDK bietet ein SplitView-Steuerelement ohne Inset-Variante. Seine Standardvorlage wird auf der Seite „Split View: Unified“ gezeigt.
 wsc-sample-coming-soon = Beispiel folgt
 
 # Design surface page

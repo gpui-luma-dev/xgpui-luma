@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use gpui::{AnyElement, AnyView, App, Context, Entity, SharedString, Subscription, Window, div, prelude::*, px};
 use xgpui_luma::{DockPanel, DockSide};
+use xgpui_luma::controls::button::Button;
 use xgpui_luma::controls::dock_splitter::{
     DockSplitter, DockSplitterBuilder, DockSplitterEvent, DockSplitterTheme, StyledDockSplitterTheme,
     ThemedDockSplitterTemplate,
@@ -529,6 +530,7 @@ impl Render for SplitHost {
 pub(super) struct SplitViewSurface {
     split: Entity<SplitView>,
     host: Entity<SplitHost>,
+    toggle: Entity<Button>,
     position: Choice,
     preview: Choice,
     cells: Cells,
@@ -540,6 +542,12 @@ impl SplitViewSurface {
             .preview_mode(SplitViewPreviewMode::Overlay)
             .edge_trigger(SplitViewEdgeTrigger::Both)
             .content_min_width(px(64.))
+            .spawn(cx);
+        let target = split.clone();
+        let toggle = look
+            .button("split-view-toggle")
+            .label(msg_split_view_collapse())
+            .on_activate(cx, move |_, cx| target.update(cx, |split, cx| split.toggle_collapsed(cx)))
             .spawn(cx);
         let target = split.clone();
         let preview = Choice::new(
@@ -583,7 +591,7 @@ impl SplitViewSurface {
             ],
             cx,
         );
-        Box::new(Self { split, host, position, preview, cells: Cells::default() })
+        Box::new(Self { split, host, toggle, position, preview, cells: Cells::default() })
     }
 }
 
@@ -613,6 +621,7 @@ impl SurfaceControl for SplitViewSurface {
 
     fn set_enabled(&self, enabled: bool, cx: &mut App) {
         self.split.update(cx, |split, cx| split.set_enabled(enabled, cx));
+        self.toggle.update(cx, |button, cx| button.set_enabled(enabled, cx));
     }
 
     fn template_states(&self) -> Vec<&'static str> {
@@ -620,7 +629,16 @@ impl SurfaceControl for SplitViewSurface {
     }
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
+        let toggle = self.toggle.clone();
         cx.subscribe(&self.split, move |side: &mut ControlSide, _, event: &SplitViewEvent, cx| {
+            if let SplitViewEvent::CollapsedChanged { collapsed } = event {
+                let action = if *collapsed {
+                    msg_split_view_expand()
+                } else {
+                    msg_split_view_collapse()
+                };
+                toggle.update(cx, |button, cx| button.set_label(action, cx));
+            }
             // Enabling is the page's own doing; width reports arrive every frame.
             if matches!(event, SplitViewEvent::SidebarWidthChanged { .. }) {
                 return;
@@ -654,6 +672,7 @@ impl SurfaceControl for SplitViewSurface {
                 .gap(px(16.))
                 .child(self.position.clone())
                 .child(self.preview.clone())
+                .child(self.toggle.clone())
                 .child(crate::language::label(msg_split_view_hint))
                 .into_any_element(),
         )
@@ -917,9 +936,12 @@ mod tests {
         split.update(cx, |split, cx| split.set_motion_enabled(false, cx));
         let content = |cx: &mut gpui::VisualTestContext| cx.debug_bounds("workshop-layout-content").unwrap();
         let pinned = content(cx);
-        let divider = cx.debug_bounds("split-view-separator").unwrap().center();
-        cx.simulate_click(divider, Default::default());
-        cx.run_until_parked();
+        let toggle = |cx: &mut gpui::VisualTestContext| {
+            let button = cx.debug_bounds("split-view-toggle-face").expect("worksheet toggle");
+            cx.simulate_click(button.center(), Default::default());
+            cx.run_until_parked();
+        };
+        toggle(cx);
         let closed = content(cx);
         assert!(closed.size.width > pinned.size.width);
         for (index, expected) in [(0, closed), (1, pinned)] {
@@ -938,6 +960,17 @@ mod tests {
             cx.run_until_parked();
             assert!(cx.debug_bounds("workshop-layout-sidebar").is_none());
         }
+        toggle(cx);
+        assert_eq!(content(cx), pinned);
+        let side = cx.update(|_, cx| page.read(cx).side());
+        let events = cx.update(|_, cx| side.read(cx).events_text(cx));
+        for collapsed in [true, false] {
+            assert!(events.contains(&format!("CollapsedChanged {{ collapsed: {collapsed} }}")), "{events}");
+        }
+        side.update(cx, |side, cx| side.choose_work_mode(WorkMode::Design, cx));
+        cx.run_until_parked();
+        toggle(cx);
+        assert_eq!(content(cx), pinned);
     }
 
     #[test]

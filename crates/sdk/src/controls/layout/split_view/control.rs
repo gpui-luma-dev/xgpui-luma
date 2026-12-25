@@ -612,23 +612,25 @@ mod tests {
                 .preview_mode(SplitViewPreviewMode::Overlay)
                 .spawn(cx);
             split.update(cx, |split, cx| {
-                let sample = |split: &mut SplitView, duration_ms, middle: f32| {
+                let sample = |split: &mut SplitView, duration_ms, quarter: f32| {
                     let channel = &mut split.transition;
-                    channel.elapse_for_test(Duration::from_millis(duration_ms / 2));
+                    let duration = Duration::from_millis(duration_ms);
+                    // Sampling before halfway distinguishes symmetric easing curves.
+                    channel.elapse_for_test(duration / 4);
                     assert!(channel.sync());
-                    assert!((channel.progress() - middle).abs() < 0.001);
-                    channel.elapse_for_test(Duration::from_millis(duration_ms));
+                    assert!((channel.progress() - quarter).abs() < 0.001);
+                    channel.elapse_for_test(duration);
                     assert!(!channel.sync());
                     split.reserved.finish();
                 };
                 split.set_collapsed(true, cx);
-                sample(split, 200, 0.125);
+                sample(split, 320, 0.875);
                 split.preview(cx);
-                sample(split, 200, 0.875);
+                sample(split, 230, 0.4375);
                 split.dismiss_preview(cx);
-                sample(split, 160, 0.125);
+                sample(split, 260, 0.5625);
                 split.toggle_collapsed(cx);
-                sample(split, 260, 0.5);
+                sample(split, 290, 0.125);
             });
 
             let legacy = SplitView::new("legacy").collapsed(true).spawn(cx);

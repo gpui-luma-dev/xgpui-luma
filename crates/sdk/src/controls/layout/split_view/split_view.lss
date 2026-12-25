@@ -3,11 +3,11 @@
 
 /// A collapsible sidebar beside content.
 split_view {
-  /// Persistent sidebar and temporary preview transitions.
-  expand: motion = timed(260, in_out_cubic)
-  collapse: motion = timed(200, out_cubic)
-  preview_enter: motion = timed(200, out_cubic)
-  preview_exit: motion = timed(160, out_cubic)
+  /// Ease the workspace in and out. Previews ease out after the hover delay.
+  expand: motion = timed(290, in_out_quad)
+  collapse: motion = timed(320, in_out_quad)
+  preview_enter: motion = timed(230, out_quad)
+  preview_exit: motion = timed(260, out_quad)
 
   /// Hover delays in milliseconds for the external trigger, pointer exit and closed edge.
   preview_delay: number = 150

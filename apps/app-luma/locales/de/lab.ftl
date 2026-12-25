@@ -233,7 +233,9 @@ split-view-separator = Projektbereich
 split-view-preview = Vorschau
 split-view-overlay = Überlagern
 split-view-resize = Größe ändern
-split-view-hint = Zum Schließen auf den Trenner klicken, dann für eine Vorschau den Mauszeiger an den Rand bewegen.
+split-view-collapse = Einklappen
+split-view-expand = Ausklappen
+split-view-hint = Für eine Vorschau bei eingeklappter Leiste den Zeiger an den Rand bewegen.
 
 dock-toolbar = Werkzeugleiste
 dock-library = Bibliothek
