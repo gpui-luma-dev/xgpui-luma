@@ -1,12 +1,10 @@
-//! Density profiles: how large the text is and how much room controls take.
-//!
-//! The *Shell* (title bar, rail, navigation, page headers) reads a little larger. The *Studio* (the
-//! workspace screens) keeps small text but condenses controls and spacing. One table per profile
-//! feeds both the Rust readers (`Look::typography`, `Look::metrics`) and the SDK stylesheet layer
-//! (`Profile::lss`), so every SDK control follows without per-control edits.
+//! App Luma density profiles and the user's text and layout scale.
 
-use gpui::FontWeight;
-use xgpui_luma::theme::{ControlMetricTokens, LumaTextStyle, LumaTypography, MetricTokens};
+use std::sync::{RwLock, RwLockReadGuard};
+
+use xgpui_luma::look::SdkLook;
+use xgpui_luma::style::lss::Source;
+use xgpui_luma::theme::{LumaThemeMode, LumaTypography, MetricTokens};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Profile {
@@ -15,45 +13,53 @@ pub(crate) enum Profile {
     Studio,
 }
 
-/// Size, line height and weight.
-type T = (f32, f32, f32);
-
-struct Spec {
-    body: T,
-    label: T,
-    caption: T,
-    code: T,
-    h1: T,
-    h2: T,
-    h3: T,
-    h4: T,
-    /// Control height, padding x, padding y, gap, radius, icon size.
-    control: (f32, f32, f32, f32, f32, f32),
+impl Profile {
+    pub(super) fn source(self) -> Source {
+        match self {
+            Self::Shell => Source::new("shell.lss", include_str!("shell.lss")),
+            Self::Studio => Source::new("studio.lss", include_str!("studio.lss")),
+        }
+    }
 }
 
-const SHELL: Spec = Spec {
-    body: (15.0, 22.0, 400.0),
-    label: (14.0, 20.0, 500.0),
-    caption: (12.0, 16.0, 500.0),
-    code: (13.0, 18.0, 400.0),
-    h1: (44.0, 52.0, 700.0),
-    h2: (30.0, 36.0, 500.0),
-    h3: (18.0, 26.0, 600.0),
-    h4: (16.0, 22.0, 500.0),
-    control: (32.0, 12.0, 6.0, 8.0, 6.0, 18.0),
-};
+/// Keep a typed snapshot for Rust layout code so rendering never has to decode the token tables.
+/// Both profiles share the app's mode. Density is the same in light and dark.
+pub(super) struct ProfileLook {
+    pub sdk: SdkLook,
+    density: RwLock<Density>,
+}
 
-const STUDIO: Spec = Spec {
-    body: (12.5, 17.0, 400.0),
-    label: (12.0, 16.0, 500.0),
-    caption: (10.5, 14.0, 500.0),
-    code: (11.0, 15.0, 400.0),
-    h1: (26.0, 32.0, 700.0),
-    h2: (18.0, 24.0, 600.0),
-    h3: (13.0, 18.0, 600.0),
-    h4: (12.5, 17.0, 500.0),
-    control: (24.0, 8.0, 3.0, 4.0, 4.0, 14.0),
-};
+impl ProfileLook {
+    pub(super) fn new(sdk: SdkLook) -> Self {
+        Self { density: RwLock::new(Density::read(&sdk)), sdk }
+    }
+
+    pub(super) fn refresh(&self) {
+        self.sdk.refresh().unwrap_or_else(|d| panic!("App Luma styles compile and bind:\n{d}"));
+        let density = Density::read(&self.sdk);
+        *self.density.write().unwrap_or_else(|e| e.into_inner()) = density;
+    }
+
+    pub(super) fn density(&self) -> RwLockReadGuard<'_, Density> {
+        self.density.read().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+pub(super) struct Density {
+    pub metrics: MetricTokens,
+    pub typography: LumaTypography,
+    pub spacing_factor: f32,
+}
+
+impl Density {
+    fn read(sdk: &SdkLook) -> Self {
+        let theme = sdk.style_theme();
+        let tokens = LumaThemeMode::from_theme(&theme).unwrap_or_else(|e| panic!("App Luma theme tokens: {e:#}"));
+        let spacing_factor =
+            theme.token("layout.spacing_factor").expect("profile spacing").as_number().expect("numeric spacing");
+        Self { metrics: tokens.metrics, typography: tokens.typography, spacing_factor }
+    }
+}
 
 /// The text-and-layout size the user picked: a multiplier on every profile's type and density.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -80,130 +86,47 @@ impl Scale {
     pub(crate) fn percent(self) -> u32 {
         (self.factor() * 100.0).round() as u32
     }
+
+    /// Round to half a pixel so scaled sizes stay crisp.
+    pub(super) fn length(self, value: f32) -> f32 {
+        (value * self.factor() * 2.0).round() / 2.0
+    }
 }
 
-/// Round to half a pixel so scaled sizes stay crisp.
-fn half(value: f32) -> f32 {
-    (value * 2.0).round() / 2.0
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::theme::Look;
+    use xgpui_luma::theme::ThemeMode;
 
-fn style((size, line_height, weight): T, scale: f32) -> LumaTextStyle {
-    LumaTextStyle { size: half(size * scale), line_height: half(line_height * scale), weight: FontWeight(weight) }
-}
-
-impl Profile {
-    fn spec(self) -> &'static Spec {
-        match self {
-            Self::Shell => &SHELL,
-            Self::Studio => &STUDIO,
+    #[test]
+    fn layout_and_controls_follow_the_same_density_after_settings_change() {
+        let shell = Look::sdk_default();
+        let studio = shell.studio();
+        shell.set_font(Some("Inter".into()));
+        for scale in Scale::ALL {
+            shell.set_ui_scale(scale);
+            for mode in [ThemeMode::Light, ThemeMode::Dark] {
+                shell.set_mode(mode);
+                for (look, height, body, spacing) in [(&shell, 32., 15., 16.), (&studio, 24., 12.5, 11.)] {
+                    let theme = look.style_theme();
+                    let tokens = LumaThemeMode::from_theme(&theme).unwrap();
+                    assert_eq!(look.metrics(), tokens.metrics);
+                    assert_eq!(look.typography(), tokens.typography);
+                    let control = tokens.metrics.control;
+                    assert_eq!(control.height, scale.length(height));
+                    assert_eq!(control.control_height, control.height);
+                    assert_eq!(look.space(20.), scale.length(spacing));
+                    let text = tokens.typography.text;
+                    assert_eq!(text.body.size, scale.length(body));
+                    assert_eq!(text.body.weight.0, 400.);
+                    assert_eq!(text.role.p, text.body);
+                    assert_eq!(text.title, text.role.h3);
+                    assert_eq!(tokens.typography.font.sans.family, "Inter");
+                    let switch = theme.resolve(&theme.key_named("switch", &[], &[]).unwrap());
+                    assert_eq!(switch.root().value("track_width").unwrap().as_number(), Some(40. * scale.factor()));
+                }
+            }
         }
-    }
-
-    /// The SDK typography with this profile's text sizes.
-    pub(crate) fn typography(self, base: &LumaTypography, scale: Scale) -> LumaTypography {
-        let k = scale.factor();
-        let spec = self.spec();
-        let mut typography = base.clone();
-        let text = &mut typography.text;
-        text.body = style(spec.body, k);
-        text.label = style(spec.label, k);
-        text.caption = style(spec.caption, k);
-        text.code = style(spec.code, k);
-        text.title = style(spec.h3, k);
-        text.role.h1 = style(spec.h1, k);
-        text.role.h2 = style(spec.h2, k);
-        text.role.h3 = style(spec.h3, k);
-        text.role.h4 = style(spec.h4, k);
-        text.role.p = style(spec.body, k);
-        typography
-    }
-
-    /// The SDK metrics with this profile's control scale.
-    pub(crate) fn metrics(self, base: MetricTokens, scale: Scale) -> MetricTokens {
-        let (height, padding_x, padding_y, gap, radius, icon_size) = self.scaled_control(scale);
-        MetricTokens {
-            control: ControlMetricTokens {
-                radius,
-                height,
-                control_height: height,
-                padding_x,
-                padding_y,
-                gap,
-                icon_size,
-            },
-            ..base
-        }
-    }
-
-    /// The control scale at `scale`: height, padding, gap, radius and icon size.
-    fn scaled_control(self, scale: Scale) -> (f32, f32, f32, f32, f32, f32) {
-        let k = scale.factor();
-        let (height, padding_x, padding_y, gap, radius, icon_size) = self.spec().control;
-        (
-            half(height * k),
-            half(padding_x * k),
-            half(padding_y * k),
-            half(gap * k),
-            half(radius * k),
-            half(icon_size * k),
-        )
-    }
-
-    /// A literal layout length scaled for this profile and `scale`.
-    pub(crate) fn space(self, value: f32, scale: Scale) -> f32 {
-        let factor = match self {
-            Self::Shell => 0.8,
-            Self::Studio => 0.55,
-        };
-        half(value * factor * scale.factor())
-    }
-
-    /// The profile as a stylesheet layer over the SDK's `tokens.lss`.
-    pub(crate) fn lss(self, scale: Scale) -> String {
-        let spec = self.spec();
-        let k = scale.factor();
-        let text =
-            |(size, line_height, weight): T| format!("text({}, {}, {weight})", half(size * k), half(line_height * k));
-        let (height, padding_x, padding_y, gap, radius, icon_size) = self.scaled_control(scale);
-        format!(
-            "tokens {{
-  metrics {{
-    control {{
-      height         = {height}
-      control_height = {height}
-      padding_x      = {padding_x}
-      padding_y      = {padding_y}
-      gap            = {gap}
-      radius         = {radius}
-      icon_size      = {icon_size}
-    }}
-  }}
-  typography {{
-    text {{
-      body    = {body}
-      label   = {label}
-      caption = {caption}
-      title   = {h3}
-      code    = {code}
-      role {{
-        h1 = {h1}
-        h2 = {h2}
-        h3 = {h3}
-        h4 = {h4}
-        p  = {body}
-      }}
-    }}
-  }}
-}}
-",
-            body = text(spec.body),
-            label = text(spec.label),
-            caption = text(spec.caption),
-            code = text(spec.code),
-            h1 = text(spec.h1),
-            h2 = text(spec.h2),
-            h3 = text(spec.h3),
-            h4 = text(spec.h4),
-        )
     }
 }

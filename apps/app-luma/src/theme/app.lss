@@ -1,0 +1,21 @@
+// Shared by the Shell and Studio. ui(px) applies the user's scale and rounds
+// to the nearest half pixel. ui.scale applies the scale without half-pixel rounding.
+// The SDK aliases control_height to height, h3 to title and p to body.
+
+resizable_panels {
+  divider := palette.border.default
+}
+
+switch {
+  // Keep the SDK switch dimensions in both profiles at 100%.
+  track_width  := 40 * ui.scale
+  track_height := 18 * ui.scale
+  thumb_size   := 14 * ui.scale
+
+  part track {
+    background := gray[4]
+    border     := gray[7]
+    :checked  { background = palette.state.selected.background  border = background }
+    :disabled { background = palette.state.disabled.background  border = palette.border.default }
+  }
+}

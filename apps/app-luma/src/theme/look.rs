@@ -5,10 +5,10 @@
 use std::sync::{Arc, RwLock};
 
 use super::custom::{Colors, Customization};
-use super::profile::{Profile, Scale};
+use super::profile::{Profile, ProfileLook, Scale};
 use gpui::Hsla;
 use xgpui_luma::look::{SdkLook, SdkLookSource};
-use xgpui_luma::style::lss::{Color, FunctionSig, Source, Theme, TokenCx, TokenSource, Value};
+use xgpui_luma::style::lss::{Color, FunctionSig, Kind, Source, Theme, TokenCx, TokenSource, Value};
 use xgpui_luma::theme::{MetricTokens, MotionDefaults, ThemeMode, ThemeTokens};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -45,8 +45,8 @@ struct Custom {
 #[derive(Clone)]
 pub(crate) struct Look {
     /// The SDK looks for the two density profiles; they share the mode.
-    shell: SdkLook,
-    studio: SdkLook,
+    shell: Arc<ProfileLook>,
+    studio: Arc<ProfileLook>,
     profile: Profile,
     state: State,
 }
@@ -84,36 +84,24 @@ struct AppSource {
 
 impl SdkLookSource for AppSource {
     fn layer(&self, mode: ThemeMode) -> Vec<Source> {
-        let scale = self.state.ui_scale();
-        let custom = self.state.custom.read().unwrap_or_else(|e| e.into_inner()).clone();
-        // Switches keep the SDK default size (a 40 x 18 track and 14 thumb, what the Workshop shows) in fixed
-        // lengths, so the Shell and Studio profiles don't shrink them; only the text-size menu scales them.
-        let k = scale.factor();
-        let switch = format!(
-            "switch {{ track_width := {:.1}  track_height := {:.1}  thumb_size := {:.1} }}",
-            40.0 * k,
-            18.0 * k,
-            14.0 * k
-        );
+        let mut files = vec![Source::new("app.lss", include_str!("app.lss")), self.profile.source()];
+        let custom = self.state.custom.read().unwrap_or_else(|e| e.into_inner());
         let dark = mode == ThemeMode::Dark;
         let tokens = if dark { &self.state.dark } else { &self.state.light };
         let chosen = custom.colors[usize::from(dark)];
-        let palette = if chosen.is_default() {
-            String::new()
-        } else {
-            Colors::of(tokens, chosen).lss(dark)
-        };
-        let font = custom
-            .font
-            .as_ref()
-            .map(|family| format!("\ntokens {{ typography {{ font {{ sans = \"{family}\" }} }} }}"))
-            .unwrap_or_default();
-        let source = format!("{APP_LSS}\n{}\n{switch}\n{palette}{font}", self.profile.lss(scale));
-        vec![Source::new("app-look.lss", source)]
+        if !chosen.is_default() {
+            files.push(Source::new("palette-custom.lss", Colors::of(tokens, chosen).lss(dark)));
+        }
+        if let Some(family) = &custom.font {
+            let font = format!("tokens {{ typography {{ font {{ sans = \"{family}\" }} }} }}");
+            files.push(Source::new("font-custom.lss", font));
+        }
+        files
     }
 
     fn tokens(&self) -> Arc<dyn TokenSource> {
         Arc::new(Scales {
+            ui: self.state.ui_scale(),
             light: self.state.colors_for(ThemeMode::Light),
             dark: self.state.colors_for(ThemeMode::Dark),
         })
@@ -140,15 +128,24 @@ impl Look {
         };
         let source = |profile| Arc::new(AppSource { profile, state: state.clone() });
         let shell = SdkLook::with_source(ThemeMode::Light, source(Profile::Shell))
-            .unwrap_or_else(|d| panic!("app-look.lss compiles and binds:\n{d}"));
+            .unwrap_or_else(|d| panic!("App Luma styles compile and bind:\n{d}"));
         let studio = shell
             .variant(source(Profile::Studio))
-            .unwrap_or_else(|d| panic!("app-look.lss compiles and binds:\n{d}"));
-        Self { shell, studio, profile: Profile::Shell, state }
+            .unwrap_or_else(|d| panic!("App Luma styles compile and bind:\n{d}"));
+        Self {
+            shell: Arc::new(ProfileLook::new(shell)),
+            studio: Arc::new(ProfileLook::new(studio)),
+            profile: Profile::Shell,
+            state,
+        }
     }
 
     /// The SDK look for this profile.
     pub(crate) fn sdk(&self) -> &SdkLook {
+        &self.current().sdk
+    }
+
+    fn current(&self) -> &ProfileLook {
         match self.profile {
             Profile::Shell => &self.shell,
             Profile::Studio => &self.studio,
@@ -158,7 +155,7 @@ impl Look {
     /// Rebuild both profiles' themes after the scale or a customization changed.
     fn refresh(&self) {
         for look in [&self.shell, &self.studio] {
-            look.refresh().unwrap_or_else(|d| panic!("app-look.lss compiles and binds:\n{d}"));
+            look.refresh();
         }
     }
 
@@ -168,13 +165,6 @@ impl Look {
 
     pub(crate) fn set_mode(&self, mode: ThemeMode) {
         self.sdk().set_mode(mode);
-    }
-
-    pub(crate) fn tokens(&self) -> &ThemeTokens {
-        match self.mode() {
-            ThemeMode::Light => &self.state.light,
-            ThemeMode::Dark => &self.state.dark,
-        }
     }
 
     /// The colors in use for `mode`: the SDK's own or the ones derived from the user's choices.
@@ -229,7 +219,7 @@ impl Look {
     /// A literal layout length (padding or gap) scaled for this profile: the Studio condenses it,
     /// the Shell tightens it a little. Rounded to half a pixel.
     pub(crate) fn space(&self, value: f32) -> f32 {
-        self.profile.space(value, self.ui_scale())
+        self.ui_scale().length(value * self.current().density().spacing_factor)
     }
 
     /// The text-and-layout size, shared with every clone of this look.
@@ -247,11 +237,11 @@ impl Look {
     }
 
     pub(crate) fn metrics(&self) -> MetricTokens {
-        self.profile.metrics(self.tokens().metrics, self.ui_scale())
+        self.current().density().metrics
     }
 
     pub(crate) fn typography(&self) -> xgpui_luma::theme::LumaTypography {
-        self.profile.typography(&self.tokens().typography, self.ui_scale())
+        self.current().density().typography.clone()
     }
 
     pub(crate) fn motion_defaults(&self) -> MotionDefaults {
@@ -374,17 +364,18 @@ impl Look {
     }
 }
 
-/// `gray[n]`, `accent[n]` and `tone[n]` for app-owned `.lss`, from the SDK palette.
+/// The UI scale and palette steps available to app-owned stylesheets.
 struct Scales {
+    ui: Scale,
     light: Colors,
     dark: Colors,
 }
 impl TokenSource for Scales {
     fn roots(&self) -> &[&str] {
-        &["gray", "accent", "tone"]
+        &["gray", "accent", "tone", "ui"]
     }
-    fn token(&self, _path: &str, _cx: &TokenCx<'_>) -> Option<Value> {
-        None
+    fn token(&self, path: &str, _cx: &TokenCx<'_>) -> Option<Value> {
+        (path == "ui.scale").then(|| Value::Number(self.ui.factor()))
     }
     fn index(&self, root: &str, index: i64, cx: &TokenCx<'_>) -> Option<Value> {
         let step = u8::try_from(index).ok().filter(|n| (1..=12).contains(n))?;
@@ -399,24 +390,14 @@ impl TokenSource for Scales {
         let rgb = Look::scale(colors, family, step).to_rgb();
         Some(Value::Color(Color::srgb(rgb.r, rgb.g, rgb.b, rgb.a)))
     }
-    fn function(&self, _name: &str) -> Option<FunctionSig> {
-        None
+    fn function(&self, name: &str) -> Option<FunctionSig> {
+        (name == "ui").then_some(FunctionSig { min_args: 1, max_args: 1, returns: Kind::Number })
+    }
+
+    fn call(&self, name: &str, args: &[Value], _cx: &TokenCx<'_>) -> Result<Value, String> {
+        match (name, args) {
+            ("ui", [Value::Number(px)]) => Ok(Value::Number(self.ui.length(*px))),
+            _ => Err(format!("expected ui(number), got {name}({args:?})")),
+        }
     }
 }
-
-/// The app's overrides of the SDK's own `.lss`.
-const APP_LSS: &str = "
-resizable_panels {
-  /// Dividers match the app's other 1 px lines.
-  divider := palette.border.default
-}
-switch {
-  /// An off track is a visible, tinted channel in both modes (the SDK's is the input background).
-  part track {
-    background := gray[4]
-    border     := gray[7]
-    :checked  { background = palette.state.selected.background  border = background }
-    :disabled { background = palette.state.disabled.background  border = palette.border.default }
-  }
-}
-";

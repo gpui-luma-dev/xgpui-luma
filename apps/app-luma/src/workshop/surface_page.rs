@@ -2574,13 +2574,21 @@ mod tests {
     }
 
     #[test]
-    fn the_pane_chrome_follows_the_app_light_and_dark() {
+    fn pane_chrome_follows_the_app_while_the_sample_keeps_sdk_density() {
         let mut app = TestAppContext::single();
         let (workshop, pane, cx) = open(&mut app);
         for mode in [xgpui_luma::theme::ThemeMode::Dark, xgpui_luma::theme::ThemeMode::Light] {
             workshop.update(cx, |v, cx| v.sync_theme(mode, cx));
             cx.run_until_parked();
-            assert_eq!(cx.update(|_, cx| pane.read(cx).look_mode()), mode);
+            cx.update(|_, cx| {
+                let pane = pane.read(cx);
+                assert_eq!(pane.look_mode(), mode);
+                let side = pane.side();
+                let side = side.read(cx);
+                let sample = xgpui_luma::theme::MetricTokens::from_theme(&side.bound_theme(), &[]).unwrap();
+                assert_eq!(sample, xgpui_luma::theme::MetricTokens::default());
+                assert_ne!(sample.control.height, side.look.metrics().control.height);
+            });
         }
     }
 

@@ -1,0 +1,33 @@
+// Title bar, rail, navigation and page headers.
+tokens {
+  layout {
+    spacing_factor = 0.8
+  }
+
+  metrics {
+    control {
+      height    = ui(32)
+      padding_x = ui(12)
+      padding_y = ui(6)
+      gap       = ui(8)
+      radius    = ui(6)
+      icon_size = ui(18)
+    }
+  }
+
+  typography {
+    text {
+      body    = text(ui(15), ui(22), 400)
+      label   = text(ui(14), ui(20), 500)
+      caption = text(ui(12), ui(16), 500)
+      title   = text(ui(18), ui(26), 600)
+      code    = text(ui(13), ui(18), 400)
+
+      role {
+        h1 = text(ui(44), ui(52), 700)
+        h2 = text(ui(30), ui(36), 500)
+        h4 = text(ui(16), ui(22), 500)
+      }
+    }
+  }
+}

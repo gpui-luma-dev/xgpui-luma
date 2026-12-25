@@ -1,0 +1,33 @@
+// Compact controls for the Studio workspace.
+tokens {
+  layout {
+    spacing_factor = 0.55
+  }
+
+  metrics {
+    control {
+      height    = ui(24)
+      padding_x = ui(8)
+      padding_y = ui(3)
+      gap       = ui(4)
+      radius    = ui(4)
+      icon_size = ui(14)
+    }
+  }
+
+  typography {
+    text {
+      body    = text(ui(12.5), ui(17), 400)
+      label   = text(ui(12),   ui(16), 500)
+      caption = text(ui(10.5), ui(14), 500)
+      title   = text(ui(13),   ui(18), 600)
+      code    = text(ui(11),   ui(15), 400)
+
+      role {
+        h1 = text(ui(26),   ui(32), 700)
+        h2 = text(ui(18),   ui(24), 600)
+        h4 = text(ui(12.5), ui(17), 500)
+      }
+    }
+  }
+}
