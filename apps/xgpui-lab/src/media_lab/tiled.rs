@@ -16,7 +16,7 @@ pub struct TiledDemo {
     buttons: Vec<Entity<xgpui_luma::controls::button::Button>>,
     blur_choice: crate::lab_controls::Choice,
     render_scale: f64,
-    viewport_width: f64,
+    viewport: [f64; 2],
     pressure_switch: xgpui_luma::controls::switch::Switch,
     quality_switch: xgpui_luma::controls::switch::Switch,
     canvas: TileCanvas,
@@ -131,7 +131,7 @@ impl TiledDemo {
             buttons,
             blur_choice,
             render_scale: 1.,
-            viewport_width: 560.,
+            viewport: [560., 400.],
             pressure_switch,
             quality_switch,
             canvas: Self::make_canvas(0, false),
@@ -184,7 +184,7 @@ impl TiledDemo {
 }
 impl Render for TiledDemo {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut viewport = [self.viewport_width, 380.];
+        let mut viewport = self.viewport;
         if self.blur_index > 0 {
             let side = (1020. / window.scale_factor()
                 - 2. * (16. + 8. / window.scale_factor()) * MAX_LAYER_GROUPS as f32)
@@ -236,12 +236,11 @@ impl Render for TiledDemo {
             .debug_selector(|| "media-tiled-viewport".into())
             .map(|view| {
                 if self.blur_index > 0 {
-                    view.w(px(viewport[0] as f32))
+                    view.w(px(viewport[0] as f32)).h(px(viewport[1] as f32))
                 } else {
-                    view.w_full()
+                    view.size_full()
                 }
             })
-            .h(px(viewport[1] as f32))
             .flex_shrink_0()
             .bg(self.look.chrome().panel_background)
             .overflow_hidden()
@@ -295,13 +294,17 @@ impl Render for TiledDemo {
                 )
                 .size_full(),
             );
+        // Measure the available area outside the bounded blur target.
         let canvas = div()
             .w_full()
+            .when(self.blur_index == 0, |el| el.h_full())
+            .flex()
+            .justify_center()
             .on_prepaint(move |bounds, _, cx| {
                 owner.update(cx, |this, cx| {
-                    let width = f64::from(f32::from(bounds.size.width));
-                    if this.viewport_width != width {
-                        this.viewport_width = width;
+                    let viewport = [f64::from(bounds.size.width.as_f32()), f64::from(bounds.size.height.as_f32())];
+                    if this.viewport != viewport {
+                        this.viewport = viewport;
                         cx.notify();
                     }
                 });
@@ -312,7 +315,11 @@ impl Render for TiledDemo {
             .crumb("xgpui-media", "Tiled Canvas")
             .title("Tiled Canvas")
             .lede("Explore a large image that sharpens as you zoom in and move around.")
-            .hero(Hero::full(canvas))
+            .hero(if self.blur_index == 0 {
+                Hero::viewport(canvas, None)
+            } else {
+                Hero::full(canvas)
+            })
             .caption(format!(
                 "12,000×6,000 · generation {} · {:?} · zoom {:.1}% · mip {} · ready {}/{}",
                 self.generation,
@@ -374,15 +381,24 @@ mod tests {
                 page.paused = true;
                 page
             });
-            for width in [1280., 720.] {
-                cx.simulate_resize(size(px(width), px(1600.)));
+            for (width, height) in [(1280., 700.), (1280., 2400.), (720., 1400.), (720., 2400.)] {
+                cx.simulate_resize(size(px(width), px(height)));
                 cx.run_until_parked();
                 let hero = cx.debug_bounds("media-tiled-hero").unwrap();
                 assert!(hero.size.width <= px(width));
-                assert!(cx.debug_bounds("media-tiled-panels").is_some());
+                let size = hero.size;
+                match height {
+                    700. => assert_eq!(size.height, px(400.)),
+                    2400. => assert_eq!(size.height, size.width),
+                    _ => assert!(size.height >= px(400.) && size.height < size.width),
+                }
                 cx.update(|_, cx| {
-                    assert!((page.read(cx).viewport_width - f64::from(f32::from(hero.size.width))).abs() < 1.)
+                    assert_eq!(
+                        page.read(cx).viewport,
+                        [f64::from(size.width.as_f32()), f64::from(size.height.as_f32())]
+                    )
                 });
+                assert!(cx.debug_bounds("media-tiled-panels").is_some());
             }
             page.update(cx, |page, cx| {
                 page.blur_index = 1;

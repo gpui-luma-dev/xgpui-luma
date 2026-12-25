@@ -19,8 +19,7 @@ const CREDITS: &str = "Frequency field, Alpha edges and Color terrain are synthe
 impl MediaPage {
     pub(super) fn render_image_filters(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         self.sync_switches(cx);
-        let width = self.viewport_width();
-        let height = width * 2. / 3.;
+        let (width, height) = self.comparison_size();
         let scale = self.display_scale(width, height, cx);
         let screen = LabScreen::new("image-filters", self.look.clone())
             .crumb("xgpui-media", "Image Filters")
@@ -68,13 +67,19 @@ impl MediaPage {
     pub(super) fn comparison_hero(&self, width: f32, height: f32, scale: Option<f32>, cx: &mut Context<Self>) -> Hero {
         let downscaled = scale.is_some_and(|scale| scale < 1.);
         let levels = self.image.as_ref().map_or(0, |image| image.mip_count());
-        let atlas = ComparePane::new("GPUI image atlas", self.compare_view(false, width, height, true, cx))
+        let responsive = self.active_tab == "Image Filters";
+        let mut view = |native| self.compare_view(native, width, height, true, cx).when(responsive, |v| v.h_full());
+        let atlas = ComparePane::new("GPUI image atlas", view(false))
             .subtitle("Baseline · single level")
             .when(downscaled, |pane| pane.badge(self.badge("Aliasing", false)));
-        let media = ComparePane::new("Mipmapped media texture", self.compare_view(true, width, height, true, cx))
+        let media = ComparePane::new("Mipmapped media texture", view(true))
             .subtitle(format!("Trilinear · {levels} levels"))
             .when(downscaled, |pane| pane.badge(self.badge("Filtered", true)));
-        Hero::compare(atlas, media)
+        if responsive {
+            Hero::viewport_pair(atlas, media)
+        } else {
+            Hero::compare(atlas, media)
+        }
     }
 
     fn state_line(&self, scale: Option<f32>) -> String {
@@ -206,10 +211,14 @@ impl MediaPage {
         self.choices.iter().find(|(id, _)| *id == action).map(|(_, choice)| choice.clone())
     }
 
-    /// Measured pane width from the last frame, so the image fit follows the window.
-    fn viewport_width(&self) -> f32 {
-        let measured = f32::from(self.bounds[0].size.width);
-        if measured > 1. { measured } else { DEFAULT_WIDTH }
+    /// Both camera views share the first pane's measured fit and pan origin.
+    pub(super) fn comparison_size(&self) -> (f32, f32) {
+        let size = self.bounds[0].size;
+        if size.width.as_f32() > 1. && size.height.as_f32() > 1. {
+            (size.width.as_f32(), size.height.as_f32())
+        } else {
+            (DEFAULT_WIDTH, DEFAULT_WIDTH * 2. / 3.)
+        }
     }
 
     /// Keep the Sweep switch in step with state changed elsewhere (Reset view, drag, reduced motion).

@@ -46,8 +46,6 @@ const COLORS: Colors = [
     [0.10, 0.65, 0.60],
     [0.15, 0.25, 0.45],
 ];
-/// Height of the canvas. The lattice spans the canvas, so it fills it at any width.
-const CANVAS_HEIGHT: f32 = 560.;
 /// Triangles per patch side in the GPU mesh.
 const SUBDIVISIONS: u32 = 32;
 /// How close a press must be to pick a node, and a wire, in pixels.
@@ -378,8 +376,7 @@ impl MeshLab {
             |lab: &mut Self| lab.editor.drag = None,
         )
         .debug_selector(|| "mesh-canvas".into())
-        .w_full()
-        .h(px(CANVAS_HEIGHT))
+        .size_full()
         .overflow_hidden()
         .border_1()
         .border_color(chrome.border)
@@ -422,7 +419,7 @@ impl MeshLab {
             .crumb("xgpui-curve", "Mesh Lattice")
             .title("Mesh Lattice")
             .lede("A Hermite mesh gradient drawn on the GPU under the exact curved edges of its patches. Drag the nodes, or drag a wire to bend it through the pointer.")
-            .hero(Hero::full(hero))
+            .hero(Hero::viewport(hero, None))
             .caption(format!(
                 "{explicit} of {} nodes have explicit tangents · {:.0}% zoom",
                 ROWS * COLS,
@@ -525,7 +522,7 @@ mod tests {
     use gpui::size;
 
     fn bounds() -> Bounds<Pixels> {
-        Bounds::new(point(px(20.), px(40.)), size(px(1000.), px(CANVAS_HEIGHT)))
+        Bounds::new(point(px(20.), px(40.)), size(px(1000.), px(560.)))
     }
 
     fn at(editor: &Editor, p: P) -> Point<Pixels> {
@@ -625,7 +622,6 @@ mod tests {
         for slot in ["mesh-title", "mesh-hero", "mesh-cards", "mesh-canvas"] {
             assert!(cx.debug_bounds(slot).is_some(), "{slot}");
         }
-        let (hero, canvas) = (cx.debug_bounds("mesh-hero").unwrap(), cx.debug_bounds("mesh-canvas").unwrap());
-        assert!(canvas.size.width >= hero.size.width - px(1.), "the canvas spans the hero");
+        super::super::tests::check_curve_viewport(cx, "mesh-hero", "mesh-canvas");
     }
 }

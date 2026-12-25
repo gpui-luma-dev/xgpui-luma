@@ -236,13 +236,16 @@ impl RenderOnce for LabScreen {
 
         let mut content: Vec<Div> = Vec::new();
         // A fixed hero is a centered column: its caption sits under the visual and the control row centers.
-        let centered = matches!(self.hero, Some(Hero::Fixed { .. }));
+        let responsive =
+            matches!(self.hero, Some(Hero::Viewport { .. } | Hero::Photo { .. } | Hero::ViewportPanes(..)));
+        let fixed = matches!(self.hero, Some(Hero::Fixed { .. }));
+        let centered = fixed || matches!(self.hero, Some(Hero::Photo { .. }));
         let mut live = self.caption.map(|text| caption(text, "caption"));
         if let Some(hero) = self.hero {
-            let attached = if centered { live.take() } else { None };
-            content.push(slot(hero.render(look, &metrics, attached), "hero"));
+            let attached = if fixed { live.take() } else { None };
+            content.push(slot(hero.render(look, &metrics, attached, window, cx), "hero"));
         }
-        content.extend(live);
+        content.extend(live.map(|caption| caption.when(centered, |el| el.w_full().max_w(gpui::px(600.)).mx_auto())));
         if !self.controls.is_empty() || !self.actions.is_empty() {
             // Actions stay together at the right end; the spacer pushes them there and lets the row wrap.
             let actions = (!self.actions.is_empty())
@@ -281,8 +284,10 @@ impl RenderOnce for LabScreen {
         }));
         content.extend(self.note.map(|text| slot(prose(TextRole::Caption, text), "note")));
         content.extend(self.credits.map(|text| slot(metrics::text(look, TextRole::Fine, text), "credits")));
-        let content = (!content.is_empty())
-            .then(|| slot(div().flex().flex_col().gap(metrics.section_gap), "content").children(content));
+        let content = (!content.is_empty()).then(|| {
+            slot(div().flex().flex_col().gap(metrics.section_gap).when(responsive, |el| el.flex_grow(1.)), "content")
+                .children(content)
+        });
 
         let chrome = look.chrome();
         // The existing page padding accommodates the bar without shifting centered heroes.
@@ -290,6 +295,7 @@ impl RenderOnce for LabScreen {
             .overlay(true)
             .render(
                 container()
+                    .when(responsive, |el| el.min_h(gpui::relative(1.)))
                     .when(self.full_width, |container| container.max_w_full())
                     .children(crumb)
                     .children(header)

@@ -1,9 +1,8 @@
 //! In-app adaptation of gamut-lab's checks.rs: draw the real lab and read back its scene.
-use crate::language::LabLabel as _;
 use super::*;
 use anyhow::{Context as _, Result, ensure};
 use crate::benchmarks::hidden_window::HiddenWindow;
-use gpui::{AsyncApp, AppContext, Bounds, WindowBounds, WindowOptions, img, size};
+use gpui::{AsyncApp, AppContext, Bounds, WindowBounds, WindowOptions, size};
 use serde_json::{Value, json};
 use std::{
     path::{Path, PathBuf},
@@ -58,7 +57,7 @@ impl Case {
 }
 
 #[derive(Clone)]
-pub(super) struct Settings {
+struct Settings {
     tab: SharedString,
     preset: usize,
     policy: GamutMapping,
@@ -87,23 +86,8 @@ impl Default for Settings {
     }
 }
 impl Settings {
-    pub(super) fn from_page(page: &GamutPage) -> Self {
-        Self {
-            tab: page.last_lab_tab.clone(),
-            preset: page.preset,
-            policy: page.policy,
-            translucent: page.translucent,
-            overlay: page.overlay,
-            half_opacity: page.half_opacity,
-            reverse: page.reverse,
-            background: page.background,
-            route: page.route,
-            wide: page.requested_wide,
-        }
-    }
     fn apply(&self, page: &mut GamutPage, cx: &mut Context<GamutPage>) {
         page.active_tab = self.tab.clone();
-        page.last_lab_tab = self.tab.clone();
         page.preset = self.preset;
         page.policy = self.policy;
         page.translucent = self.translucent;
@@ -231,158 +215,6 @@ fn write_summary(output: &Path, results: &[Value]) -> Result<()> {
     Ok(())
 }
 
-pub(super) struct Benchmarks {
-    look: Arc<Look>,
-    pub settings: Settings,
-    buttons: Vec<Entity<Button>>,
-    reveal: Entity<Button>,
-    busy: bool,
-    status: String,
-    output: Option<PathBuf>,
-    results: Vec<Value>,
-}
-impl Benchmarks {
-    pub fn new(look: Arc<Look>, cx: &mut Context<Self>) -> Self {
-        let buttons = std::iter::once((None, "Run all"))
-            .chain(Case::ALL.map(|case| (Some(case), case.label())))
-            .enumerate()
-            .map(|(index, (case, label))| {
-                radix::Button::new(format!("gamut-benchmark-{index}"))
-                    .look(&look)
-                    .outline()
-                    .lab_label(label)
-                    .on_activate(cx, move |this: &mut Self, cx| this.start(case, cx))
-                    .spawn(cx)
-            })
-            .collect();
-        let reveal = radix::Button::new("gamut-benchmark-reveal")
-            .look(&look)
-            .outline()
-            .lab_label("Reveal results")
-            .on_activate(cx, |this: &mut Self, cx| {
-                if let Some(path) = &this.output {
-                    cx.reveal_path(path);
-                }
-            })
-            .spawn(cx);
-        Self {
-            look,
-            settings: Settings::default(),
-            buttons,
-            reveal,
-            busy: false,
-            status: "Choose a workload. Each run draws five frames using this app’s Gamut renderer and Luma controls."
-                .into(),
-            output: None,
-            results: Vec::new(),
-        }
-    }
-    fn start(&mut self, case: Option<Case>, cx: &mut Context<Self>) {
-        if self.busy {
-            return;
-        }
-        let output = match tempfile::Builder::new().prefix("xgpui-gamut-benchmarks-").tempdir() {
-            Ok(directory) => directory.keep(),
-            Err(error) => {
-                self.status = format!("Cannot create results folder: {error}");
-                cx.notify();
-                return;
-            }
-        };
-        let cases = case.map_or_else(|| Case::ALL.to_vec(), |case| vec![case]);
-        self.busy = true;
-        self.results.clear();
-        self.output = Some(output.clone());
-        self.status = "Running Gamut benchmarks…".into();
-        for button in &self.buttons {
-            button.update(cx, |button, cx| button.set_enabled(false, cx));
-        }
-        let settings = self.settings.clone();
-        let look = self.look.clone();
-        cx.spawn(async move |this, cx| {
-            for case in cases {
-                if this
-                    .update(cx, |this, cx| {
-                        this.status = format!("Running {}…", case.label());
-                        cx.notify();
-                    })
-                    .is_err()
-                {
-                    return;
-                }
-                let result = match capture(case, &settings, look.clone(), cx).await {
-                    Ok(captured) => {
-                        let output = output.clone();
-                        cx.background_spawn(async move { save_capture(captured, &output, case) }).await
-                    }
-                    Err(error) => Err(error),
-                };
-                if this
-                    .update(cx, |this, cx| {
-                        this.results.push(result.unwrap_or_else(
-                            |error| json!({"case": case.id(), "label": case.label(), "error": format!("{error:#}")}),
-                        ));
-                        if let Err(error) = write_summary(&output, &this.results) {
-                            this.status = format!("Cannot save benchmark report: {error:#}");
-                            this.busy = false;
-                            for button in &this.buttons {
-                                button.update(cx, |button, cx| button.set_enabled(true, cx));
-                            }
-                            cx.notify();
-                            return false;
-                        }
-                        cx.notify();
-                        true
-                    })
-                    .ok()
-                    != Some(true)
-                {
-                    return;
-                }
-            }
-            let _ = this.update(cx, |this, cx| {
-                this.busy = false;
-                let failures = this.results.iter().filter(|result| result.get("error").is_some()).count();
-                let fallbacks = this.results.iter().filter(|result| result["outcome"] == "sRGB fallback").count();
-                this.status = format!(
-                    "Finished: {} workloads, {failures} failures, {fallbacks} sRGB fallbacks.",
-                    this.results.len()
-                );
-                for button in &this.buttons {
-                    button.update(cx, |button, cx| button.set_enabled(true, cx));
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-        cx.notify();
-    }
-}
-impl Render for Benchmarks {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let content = div().w_full().p_4().flex().flex_col().gap_4()
-            .text_color(self.look.chrome().body_text)
-            .child(crate::language::display("Gamut benchmarks"))
-            .child(div().flex().flex_wrap().gap_2().children(self.buttons.clone()))
-            .child(crate::language::display("Measures CPU layout/paint and render + readback. PNG encoding and file writes are excluded. These are not GPU execution timings."))
-            .child(crate::language::display("Wide cases use the Overlays scene. Current lab controls captures the last Gamut tab and its settings. PNG previews are clipped sRGB; presentation negotiation is recorded separately."))
-            .child(crate::language::display(self.status.clone()))
-            .when_some(self.output.as_ref(), |root, output| root.child(crate::language::display(format!("Results: {}", output.display()))).child(self.reveal.clone()))
-            .children(self.results.iter().map(|result| {
-                let mut row = div().flex().flex_col().gap_2().child(result["label"].as_str().unwrap_or("Workload").to_owned());
-                if let Some(error) = result["error"].as_str() { return row.child(crate::language::display(format!("Failed: {error}"))); }
-                row = row.child(crate::language::display(format!("{} · requested {} · effective {}", result["outcome"].as_str().unwrap_or("unknown"), result["requested"].as_str().unwrap_or("unknown"), result["effective"].as_str().unwrap_or("unknown"))))
-                    .child(crate::language::display(format!("Warm median: draw {:.3} ms · render + readback {:.3} ms · {} frames", result["warm_draw_median_ms"].as_f64().unwrap_or(0.), result["warm_render_readback_median_ms"].as_f64().unwrap_or(0.), FRAMES)));
-                if let (Some(output), Some(case)) = (&self.output, result["case"].as_str()) {
-                    row = row.child(img(output.join(format!("{case}.png"))).max_w(px(760.)));
-                }
-                row
-            }));
-        crate::screen::scroll_container("gamut-benchmarks", &self.look, window, cx).render(content.into_any_element())
-    }
-}
-
-/// Developer smoke runs use the same embedded workloads and renderer as the Benchmarks tab.
 pub(crate) fn run_cli(args: &[String]) -> Result<()> {
     let case = args
         .iter()
@@ -463,40 +295,22 @@ mod tests {
     }
     #[cfg(feature = "test-support")]
     #[test]
-    fn benchmarks_tab_snapshots_controls_and_failed_readback_closes_its_window() {
+    fn failed_readback_closes_its_window() {
         let mut app = gpui::TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).unwrap());
-        let (page, cx) = app.add_window_view(|_, cx| GamutPage::new(crate::theme::default_look(), None, cx));
-        page.update(cx, |page, cx| {
-            page.preset = 2;
-            page.route = 2;
-            page.overlay = false;
-            page.half_opacity = true;
-            page.activate("Gamut Mapping".into(), cx);
-            page.activate("Benchmarks".into(), cx);
-        });
-        cx.run_until_parked();
+        let (_, cx) = app.add_window_view(|_, cx| GamutPage::new(crate::theme::default_look(), None, cx));
         let before = cx.update(|_, cx| cx.windows().len());
         cx.update(|_, cx| {
-            let settings = page.read(cx).benchmarks.read(cx).settings.clone();
-            assert_eq!(settings.tab.as_ref(), "Gamut Mapping");
-            assert_eq!(settings.preset, 2);
-            assert!(!settings.overlay && settings.half_opacity);
             // The mocked platform has no pixel readback. Failure must still close the hidden window.
             cx.spawn(async move |cx| {
-                assert!(capture(Case::Sdr, &settings, crate::theme::default_look(), cx).await.is_err());
+                assert!(capture(Case::Sdr, &Settings::default(), crate::theme::default_look(), cx).await.is_err());
             })
             .detach();
         });
         cx.run_until_parked();
-        cx.update(|_, cx| {
-            assert_eq!(cx.windows().len(), before);
-            let page = page.read(cx);
-            assert_eq!(page.active_tab.as_ref(), "Benchmarks");
-            assert_eq!(page.route, 2);
-            assert!(!page.overlay && page.half_opacity);
-        });
+        cx.update(|_, cx| assert_eq!(cx.windows().len(), before));
     }
+
     #[test]
     fn reports_keep_failures_and_measurement_samples() {
         assert_eq!(median(&[9., 1., 5., 3.]), 4.);

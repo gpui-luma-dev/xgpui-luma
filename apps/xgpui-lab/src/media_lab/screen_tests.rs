@@ -18,6 +18,7 @@ fn media_screens_render_in_both_themes_and_resize_without_losing_the_camera() {
         for (tab, hero, panels) in [
             ("Images", "media-images-hero", "media-images-panels"),
             ("Textures & Mipmaps", "media-mipmaps-hero", "media-mipmaps-panels"),
+            ("Image Filters", "image-filters-hero", "image-filters-panels"),
             ("Linear Adjustments", "media-linear-hero", "media-linear-panels"),
             ("Float / P3", "media-float-hero", "media-float-panels"),
             ("Resource Limits", "media-resources-hero", "media-resources-panels"),
@@ -30,6 +31,20 @@ fn media_screens_render_in_both_themes_and_resize_without_losing_the_camera() {
                     page.video_stopped = true;
                 }
             });
+            if matches!(tab, "Image Filters" | "Linear Adjustments") {
+                for height in [700., 2300., 700.] {
+                    cx.simulate_resize(size(px(1280.), px(height)));
+                    cx.run_until_parked();
+                    let [a, b] = cx.update(|_, cx| page.read(cx).bounds);
+                    assert_eq!(a.size, b.size);
+                    assert_eq!(a.top(), b.top());
+                    if height == 700. {
+                        assert_eq!(a.size.height, px(400.));
+                    } else {
+                        assert!(a.size.height > px(500.) && a.size.height <= a.size.width, "{tab}: {a:?}");
+                    }
+                }
+            }
             for width in [1280., 720.] {
                 cx.simulate_resize(size(px(width), px(1800.)));
                 cx.run_until_parked();

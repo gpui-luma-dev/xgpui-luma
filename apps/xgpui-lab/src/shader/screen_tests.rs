@@ -261,6 +261,15 @@ fn remaining_shader_screens_render_in_both_themes_and_fit_narrow_windows() {
                 lab.leave(cx);
                 lab.enter(tab, cx);
             });
+            if matches!(tab, "Shader Depot: Grid" | "Shadertoy: Seascape") {
+                let heights = [700., 2400., 700.].map(|height| {
+                    cx.simulate_resize(size(px(1280.), px(height)));
+                    cx.run_until_parked();
+                    cx.debug_bounds(slots[2]).unwrap().size.height
+                });
+                assert!(heights[1] > heights[0], "{tab}: {heights:?}");
+                assert_eq!(heights[0], heights[2]);
+            }
             for width in [1280., 720.] {
                 cx.simulate_resize(size(px(width), px(2200.)));
                 cx.run_until_parked();

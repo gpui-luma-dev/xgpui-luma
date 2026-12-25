@@ -1,6 +1,20 @@
 use super::*;
 use gpui::TestAppContext;
 
+pub(super) fn check_curve_viewport(cx: &mut gpui::VisualTestContext, hero: &'static str, canvas: &'static str) {
+    for height in [700., 1300., 2300., 700.] {
+        cx.simulate_resize(gpui::size(px(1050.), px(height)));
+        cx.run_until_parked();
+        let bounds = cx.debug_bounds(canvas).unwrap();
+        assert_eq!(bounds, cx.debug_bounds(hero).unwrap());
+        match height {
+            700. => assert_eq!(bounds.size.height, px(400.)),
+            2300. => assert_eq!(bounds.size.height, bounds.size.width),
+            _ => assert!(bounds.size.height > px(400.) && bounds.size.height < bounds.size.width, "{bounds:?}"),
+        }
+    }
+}
+
 fn lab(app: &mut TestAppContext) -> (gpui::Entity<ZetaLab>, &mut gpui::VisualTestContext) {
     app.update(|cx| xgpui_luma::init(cx).expect("initialize SDK"));
     let (lab, cx) = app.add_window_view(|_, cx| ZetaLab::new(crate::theme::default_look(), cx));
@@ -85,7 +99,7 @@ fn paused_zeta_review_frames_are_distinct_and_repeatable() -> anyhow::Result<()>
 #[test]
 fn the_page_renders_every_lab_screen_slot_around_the_graph() {
     let mut app = TestAppContext::single();
-    let (_, cx) = lab(&mut app);
+    let (page, cx) = lab(&mut app);
     for slot in [
         "zeta-crumb",
         "zeta-title",
@@ -93,19 +107,47 @@ fn the_page_renders_every_lab_screen_slot_around_the_graph() {
         "zeta-caption",
         "zeta-controls",
         "zeta-cards",
-        "zeta-panel-wide",
-        "zeta-panel-narrow",
+        "zeta-row-0",
+        "zeta-features-row",
         "zeta-note",
-        "zeta-credits",
         "zeta-plot",
         "zeta-source",
     ] {
         assert!(cx.debug_bounds(slot).is_some(), "{slot}");
     }
-    let plot = cx.debug_bounds("zeta-plot").unwrap();
-    assert_eq!(plot.size.height, px(GRAPH_HEIGHT), "the graph is a fixed-height hero");
-    let hero = cx.debug_bounds("zeta-hero").unwrap();
-    assert!(plot.size.width >= hero.size.width - px(1.), "the graph spans the hero");
+    assert!(cx.debug_bounds("zeta-features-body").is_none());
+    for height in [800., 1350., 1800., 3000., 800.] {
+        cx.simulate_resize(gpui::size(px(1050.), px(height)));
+        cx.run_until_parked();
+        let plot = cx.debug_bounds("zeta-plot").unwrap();
+        let hero = cx.debug_bounds("zeta-hero").unwrap();
+        assert_eq!(plot.size.width, hero.size.width);
+        assert!(hero.bottom() > plot.bottom(), "timeline stays under the graph");
+        match height {
+            800. => assert_eq!(plot.size.height, px(400.)),
+            3000. => assert_eq!(plot.size.height, plot.size.width),
+            _ => {
+                assert!(hero.size.height >= px(height * 0.5));
+                assert!(plot.size.height > px(400.) && plot.size.height < plot.size.width, "{plot:?}");
+            }
+        }
+        let settings = cx.debug_bounds("zeta-row-0").unwrap();
+        let features = cx.debug_bounds("zeta-features-row").unwrap();
+        assert!(settings.bottom() < features.top());
+        assert_eq!(settings.size.width, hero.size.width);
+        assert_eq!(features.size.width, hero.size.width);
+    }
+    cx.simulate_resize(gpui::size(px(1050.), px(3000.)));
+    cx.run_until_parked();
+    // Inspect the settled content without waiting for the accordion transition.
+    let features = cx.update(|_, cx| page.read(cx).controls.features.clone());
+    features.update(cx, |accordion, cx| accordion.set_motion_enabled(false, cx));
+    for expanded in [true, false] {
+        let row = cx.debug_bounds("zeta-features-row").unwrap();
+        cx.simulate_click(gpui::point(row.center().x, row.top() + px(16.)), Default::default());
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("zeta-features-body").is_some(), expanded);
+    }
 }
 
 #[test]

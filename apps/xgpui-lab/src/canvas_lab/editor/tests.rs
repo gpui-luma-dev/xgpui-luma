@@ -4,12 +4,9 @@ use super::*;
 
 /// An editor on a 1000 × 560 canvas, fitted to its scene as the page is on first render.
 fn editor() -> Editor {
-    let mut editor = Editor {
-        bounds: Bounds::new(point(px(20.), px(40.)), size(px(1000.), px(CANVAS_HEIGHT))),
-        ..Editor::default()
-    };
+    let mut editor =
+        Editor { bounds: Bounds::new(point(px(20.), px(40.)), size(px(1000.), px(560.))), ..Editor::default() };
     editor.fit(false);
-    editor.fitted = true;
     editor
 }
 
@@ -148,6 +145,29 @@ fn fit_selection_frames_it_and_recenter_keeps_the_drawing_together() {
 }
 
 #[test]
+fn a_pan_survives_resize_until_fit_scene_is_requested() {
+    let mut editor = editor();
+    let start = editor.bounds.origin + point(px(2.), px(2.));
+    let end = start + point(px(50.), px(38.));
+    editor.down(start, false);
+    editor.movement(end, false);
+    editor.up(end, false);
+    let center = editor.camera.center();
+    let zoom = editor.camera.zoom();
+    let mut bounds = editor.bounds;
+    bounds.size.height = px(400.);
+    editor.set_bounds(bounds);
+    assert_eq!(editor.camera.center(), center);
+    assert_eq!(editor.camera.zoom(), zoom);
+
+    editor.run(Action::FitScene);
+    let fitted = editor.camera.zoom();
+    bounds.size.height = px(800.);
+    editor.set_bounds(bounds);
+    assert!(editor.camera.zoom() > fitted);
+}
+
+#[test]
 fn every_key_maps_to_its_action() {
     for (key, action) in [
         ("f", Action::FitScene),
@@ -182,7 +202,7 @@ fn the_page_fits_the_scene_and_its_buttons_run_actions() {
     ] {
         assert!(cx.debug_bounds(slot).is_some(), "{slot}");
     }
-    cx.update(|_, cx| assert!(lab.read(cx).editor.fitted, "the first render with a size fits the scene"));
+    cx.update(|_, cx| assert!(lab.read(cx).ready_for_capture(cx), "the first render with a size fits the scene"));
     let (toolbar, canvas) =
         (cx.debug_bounds("shape-editor-toolbar").unwrap(), cx.debug_bounds("shape-editor-canvas").unwrap());
     assert!(toolbar.bottom() <= canvas.top(), "the buttons sit above the canvas");
@@ -190,6 +210,34 @@ fn the_page_fits_the_scene_and_its_buttons_run_actions() {
         (cx.debug_bounds("shape-editor-cards").unwrap(), cx.debug_bounds("shape-editor-overview").unwrap());
     assert!(cards.top() > canvas.bottom(), "the cards row is below the canvas");
     assert!(cards.contains(&overview.center()), "the overview is a card in that row");
+    let mut last_zoom = 0.;
+    let mut last_height = px(0.);
+    for height in [800., 1150., 1350., 2200.] {
+        cx.simulate_resize(size(px(1050.), px(height)));
+        cx.run_until_parked();
+        let canvas = cx.debug_bounds("shape-editor-canvas").unwrap();
+        let zoom = cx.update(|_, cx| lab.read(cx).editor.camera.zoom());
+        if height == 800. {
+            assert_eq!(canvas.size.height, px(400.));
+        } else if height == 2200. {
+            assert_eq!(canvas.size.height, canvas.size.width);
+        } else {
+            assert!(canvas.size.height > last_height);
+            if height == 1150. {
+                assert!(zoom > last_zoom, "resize should refit an untouched scene");
+            }
+        }
+        last_height = canvas.size.height;
+        last_zoom = zoom;
+    }
+    let manual = lab.update(cx, |lab, cx| {
+        lab.editor.zoom(lab.editor.bounds.center(), 1.5);
+        cx.notify();
+        lab.editor.camera.zoom()
+    });
+    cx.simulate_resize(size(px(900.), px(800.)));
+    cx.run_until_parked();
+    cx.update(|_, cx| assert_eq!(lab.read(cx).editor.camera.zoom(), manual));
     let hide = cx.update(|_, cx| lab.read(cx).buttons[4].clone());
     lab.update(cx, |lab, _| lab.editor.selected = BTreeSet::from([4]));
     hide.update(cx, |_, cx| cx.emit(xgpui_luma::controls::button::ButtonEvent::Activate));

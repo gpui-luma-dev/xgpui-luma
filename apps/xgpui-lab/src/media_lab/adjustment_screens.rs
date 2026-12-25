@@ -27,11 +27,9 @@ impl MediaPage {
                 "Compare an original image with changes to its brightness, contrast, saturation and edges.",
             )
         };
-        let measured = f32::from(self.bounds[0].size.width);
-        let width = if measured > 1. { measured } else { 560. };
-        let height = width * 2. / 3.;
+        let (width, height) = self.comparison_size();
         let (hero, caption, notice) = if float {
-            self.float_hero(window, width, height, cx)
+            self.float_hero(window, width, width * 2. / 3., cx)
         } else {
             let scale = self.display_scale(width, height, cx).unwrap_or(0.);
             let name = self
@@ -39,10 +37,10 @@ impl MediaPage {
                 .as_ref()
                 .map_or("Generating test images…", |fixtures| fixtures.samples[self.selected].name.as_str());
             (
-                Hero::compare(
-                    ComparePane::new("Original", self.compare_view(false, width, height, true, cx))
+                Hero::viewport_pair(
+                    ComparePane::new("Original", self.compare_view(false, width, height, true, cx).h_full())
                         .subtitle("Retained media source"),
-                    ComparePane::new("Adjusted", self.compare_view(true, width, height, true, cx))
+                    ComparePane::new("Adjusted", self.compare_view(true, width, height, true, cx).h_full())
                         .subtitle("Linear sRGB"),
                 ),
                 format!("{name} · shown at {scale:.2}× · exposure {:+.2} EV", self.exposure()),

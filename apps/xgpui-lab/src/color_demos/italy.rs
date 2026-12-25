@@ -218,7 +218,7 @@ impl Render for ItalyLab {
         }
         let mut photo = div()
             .debug_selector(|| "italy-selected-photo".into())
-            .w_full()
+            .h_full()
             .aspect_ratio(1.5)
             .flex_shrink_0()
             .bg(chrome.panel_background);
@@ -258,7 +258,7 @@ impl Render for ItalyLab {
             .crumb("xgpui-color", "Italy Photo Comparison")
             .title("Italy Photo Comparison")
             .lede("Compare native Display P3 and sRGB with the same photograph.")
-            .hero(Hero::fixed(photo, px(600.)))
+            .hero(Hero::photo(photo, 1.5))
             .caption(state)
             .control(labeled_control(&self.look, self.presentation.clone().into_element()))
             .notice(fallback)
@@ -305,16 +305,17 @@ mod tests {
             let look = crate::theme::default_look();
             look.set_mode(mode);
             let (_view, cx) = app.add_window_view(|_, cx| ItalyLab::new(look, cx));
-            for width in [1000., 420.] {
-                cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(1400.)));
+            for (width, height) in [(1000., 850.), (1000., 1400.), (420., 1400.), (1000., 850.)] {
+                cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(height)));
                 cx.run_until_parked();
                 let photo = cx.debug_bounds("italy-selected-photo").unwrap();
                 assert!((photo.size.width.as_f32() / photo.size.height.as_f32() - 1.5).abs() < 0.01);
-                // A fixed hero keeps its caption in the centered photo column.
+                // Keep the caption within the centered photo column.
                 let caption = cx.debug_bounds("italy-lab-caption").unwrap();
                 assert!(caption.left() >= photo.left() && caption.right() <= photo.right());
                 assert!(caption.top() >= photo.bottom());
-                assert!(photo.size.width <= gpui::px(600.));
+                let expected = if height == 850. { 600. } else { width - 48. };
+                assert!((photo.size.width.as_f32() - expected).abs() < 1.);
                 assert!((photo.center().x.as_f32() - width / 2.).abs() < 1.);
                 let previews = ["italy-thumb-image-0", "italy-thumb-image-1", "italy-thumb-image-2"]
                     .map(|id| cx.debug_bounds(id).unwrap());
