@@ -43,8 +43,6 @@ wsc-control-popup-menu = Menu déroulant
 wsc-control-dock-panel = Panneau ancrable
 wsc-control-resizable-panels = Panneaux redimensionnables
 wsc-control-split-view = Vue fractionnée
-wsc-control-split-view-inset = Vue fractionnée : en retrait
-wsc-control-split-view-unified = Vue fractionnée : unifiée
 wsc-control-slide-panel = Panneau coulissant
 wsc-control-sidebar = Barre latérale
 wsc-control-tabs-navigation = Navigation par onglets
@@ -64,7 +62,6 @@ wsc-control-popup-selector = Sélecteur
 wsc-control-selection-panel = Panneau de sélection
 wsc-control-split-button = Bouton divisé
 wsc-control-shadow-button = Bouton à ombre
-wsc-split-view-inset-unavailable = Le SDK fournit un seul contrôle SplitView sans variante en retrait. Son modèle par défaut est présenté sur l’écran Split View: Unified.
 wsc-sample-coming-soon = Exemple à venir
 
 # Design surface page

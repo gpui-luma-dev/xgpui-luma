@@ -5,13 +5,11 @@ use xgpui_luma::focus::LumaFocusScopeExt;
 use xgpui_luma::theme::{LumaThemeSyncExt, ThemeMode};
 use xgpui_luma_look_radix::Look;
 use crate::theme::ColorVizLookExt;
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{collections::HashMap, sync::Arc};
 use gpui::Pixels;
-use xgpui_luma::motion::{Easing, Transition};
 use xgpui_luma::controls::sidebar::SidebarControl;
-use xgpui_luma::controls::resizable_panels::{
-    PanelHideMode, ResizablePanelSpec, ResizablePanels, ResizablePanelsEvent, ResizeCollapseBehavior,
-    ResizeCollapseDirection, ResizeCollapseMode, ResizeHandleVisibility,
+use xgpui_luma::controls::split_view::{
+    SplitView, SplitViewPosition, SplitViewPreviewMode, SplitViewEdgeTrigger, SplitViewSeparatorVisibility,
 };
 use crate::mini_app::{ColorOverride, Definition, Group, Mounted, Presentation, Services, Workspace};
 #[cfg(all(test, feature = "test-support"))]
@@ -126,10 +124,7 @@ pub struct XgpuiLabApp {
     look: Arc<Look>,
     toolbar: titlebar::Toolbar,
     sidebar: Entity<SidebarControl>,
-    panels: Entity<ResizablePanels>,
-    sidebar_width: Pixels,
-    expanded_width: Pixels,
-    preview: bool,
+    split: Entity<SplitView>,
     /// Settings has no mini app.
     active: Option<Route>,
     pub(crate) settings: Option<Entity<crate::settings::SettingsScreen>>,
@@ -143,7 +138,6 @@ pub struct XgpuiLabApp {
     three_finger_zoom: bool,
     hide_titlebar: bool,
     presentation_pending: bool,
-    hide_nav_pending: bool,
 }
 
 impl XgpuiLabApp {
@@ -169,7 +163,7 @@ impl XgpuiLabApp {
             focus_scope,
             toolbar: titlebar::Toolbar::new(&look, cx),
             sidebar: navigation::sidebar(&look, start, cx),
-            panels: Self::panels(&look, cx),
+            split: Self::split(&look, hide_nav, cx),
             look,
             mounted: HashMap::new(),
             p3_error,
@@ -180,99 +174,48 @@ impl XgpuiLabApp {
             three_finger_zoom: false,
             hide_titlebar: false,
             presentation_pending: false,
-            hide_nav_pending: hide_nav,
-            sidebar_width: SIDEBAR_WIDTH,
-            expanded_width: SIDEBAR_WIDTH,
-            preview: false,
         };
         this.activate(start.workspace, start.page, cx);
         this
     }
 
-    fn panels(look: &Look, cx: &mut Context<Self>) -> Entity<ResizablePanels> {
+    fn split(look: &Look, hide_nav: bool, cx: &mut Context<Self>) -> Entity<SplitView> {
         let shell = cx.weak_entity();
-        let navigation = ResizablePanelSpec::new_render_with(move |cx| {
-            // Slide the rows with the seam instead of reflowing them during collapse.
-            let Some(app) = shell.upgrade() else { return div() };
-            let app = app.read(cx);
-            let width = app.expanded_width;
-            div().relative().size_full().bg(app.look.chrome().panel_background).child(
+        let content = cx.weak_entity();
+        xgpui_luma_look_radix::split_view_builder(&look.with_size(xgpui_luma_look_radix::RadixSize::One), "lab-panels")
+            .collapsed(hide_nav)
+            .separator_aria_label(crate::language::ui("Toggle sidebar"))
+            .sidebar_position(SplitViewPosition::Left)
+            .sidebar_min_width(px(220.))
+            .sidebar_max_width(px(480.))
+            .sidebar_width(SIDEBAR_WIDTH)
+            .content_min_width(px(380.))
+            .preview_mode(SplitViewPreviewMode::Overlay)
+            .edge_trigger(SplitViewEdgeTrigger::Both)
+            .separator_visibility(SplitViewSeparatorVisibility::Hover)
+            .double_click_collapse(true)
+            .sidebar_with(move |cx| {
+                let Some(app) = shell.upgrade() else { return div() };
+                let app = app.read(cx);
                 div()
-                    .absolute()
-                    .top_0()
-                    .right_0()
                     .size_full()
-                    .when(!cx.has_active_drag(), |row| row.min_w(width))
+                    .bg(app.look.chrome().panel_background)
                     .pt(app.toolbar.inset())
                     .px_2()
                     .pb_2()
-                    .child(app.sidebar.clone()),
-            )
-        })
-        .size(SIDEBAR_WIDTH)
-        .min(px(220.))
-        .max(px(480.));
-        let shell = cx.weak_entity();
-        let workspace = ResizablePanelSpec::new_render_with(move |cx| {
-            let Some(shell) = shell.upgrade() else { return div() };
-            let app = shell.read(cx);
-            let workspace = div().debug_selector(|| "lab-workspace".into()).size_full().pt(app.toolbar.inset());
-            if let Some(page) = app.active_app() {
-                workspace.child(page.view())
-            } else {
-                workspace.children(app.settings.clone())
-            }
-        })
-        .min(px(380.));
-        xgpui_luma_look_radix::resizable_panels_builder(
-            &look.with_size(xgpui_luma_look_radix::RadixSize::One),
-            "lab-panels",
-        )
-        .layout_direction(xgpui_luma::infra::popup_placement::LayoutDirection::LeftToRight)
-        .show_border(false)
-        .motion(|motion| motion.extent = Transition::timed(Duration::from_millis(260), Easing::InOutCubic))
-        .handle_visibility(ResizeHandleVisibility::Hover)
-        .double_click_collapse(Some(ResizeCollapseBehavior::new(
-            ResizeCollapseMode::Completely,
-            ResizeCollapseDirection::Left,
-        )))
-        .panels([navigation, workspace])
-        .on_event(cx, |app, event, cx| {
-            match event {
-                ResizablePanelsEvent::SizesChanged { sizes_px } => {
-                    app.sidebar_width = px(sizes_px[0]);
-                    if std::mem::take(&mut app.hide_nav_pending) {
-                        app.panels.update(cx, |panels, cx| panels.hide_panel(0, PanelHideMode::Completely, cx));
-                    }
+                    .child(app.sidebar.clone())
+            })
+            .content_with(move |cx| {
+                let Some(shell) = content.upgrade() else { return div() };
+                let app = shell.read(cx);
+                let workspace = div().debug_selector(|| "lab-workspace".into()).size_full().pt(app.toolbar.inset());
+                if let Some(page) = app.active_app() {
+                    workspace.child(page.view())
+                } else {
+                    workspace.children(app.settings.clone())
                 }
-                ResizablePanelsEvent::ResizeEnded { sizes_px } if sizes_px[0] > 0. => {
-                    app.expanded_width = px(sizes_px[0])
-                }
-                ResizablePanelsEvent::ResizeEnded { .. } => app.preview = false,
-                _ => return,
-            }
-            cx.notify();
-        })
-        .spawn(cx)
-    }
-
-    fn preview_sidebar(&mut self, cx: &mut Context<Self>) {
-        if self.sidebar_width == px(0.) {
-            self.preview = true;
-            self.panels.update(cx, |panels, cx| panels.show_panel(0, cx));
-        }
-    }
-
-    fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
-        if !std::mem::take(&mut self.preview) {
-            self.panels.update(cx, |panels, cx| panels.toggle_panel_hidden(0, PanelHideMode::Completely, cx));
-        }
-    }
-
-    fn dismiss_preview(&mut self, cx: &mut Context<Self>) {
-        if std::mem::take(&mut self.preview) {
-            self.panels.update(cx, |panels, cx| panels.hide_panel(0, PanelHideMode::Completely, cx));
-        }
+            })
+            .spawn(cx)
     }
 
     fn active_app(&self) -> Option<&dyn Mounted> {
@@ -310,8 +253,7 @@ impl XgpuiLabApp {
                 && let Ok(intro) = app.view().downcast::<introduction::Introduction>()
             {
                 cx.subscribe(&intro, |shell, _, event: &introduction::RevealExtension, cx| {
-                    shell.preview = false;
-                    shell.panels.update(cx, |panels, cx| panels.show_panel(0, cx));
+                    shell.split.update(cx, |split, cx| split.set_collapsed(false, cx));
                     shell.sidebar.update(cx, |sidebar, cx| sidebar.reveal_branch(event.0, cx));
                 })
                 .detach();
@@ -340,12 +282,12 @@ impl XgpuiLabApp {
         let template = navigation::sidebar_template(&self.look, self.ui_scale);
         self.sidebar.update(cx, |sidebar, cx| sidebar.set_panel_template(template, cx));
         cx.bump_luma_theme_revision();
-        self.panels.update(cx, |_, cx| cx.notify());
+        self.split.update(cx, |_, cx| cx.notify());
         cx.notify();
     }
 
     fn show(&mut self, route: Option<Route>, cx: &mut Context<Self>) {
-        self.dismiss_preview(cx);
+        self.split.update(cx, |split, cx| split.dismiss_preview(cx));
         self.leave_active_demo(cx);
         self.active = route;
         if let Some(Route { workspace, page }) = route {
@@ -354,7 +296,7 @@ impl XgpuiLabApp {
             let app = cx.weak_entity();
             self.settings = Some(cx.new(|cx| crate::settings::SettingsScreen::new(self.look.clone(), app, cx)));
         }
-        self.panels.update(cx, |_, cx| cx.notify());
+        self.split.update(cx, |_, cx| cx.notify());
         cx.notify();
     }
 }
@@ -404,23 +346,13 @@ impl Render for XgpuiLabApp {
         };
         div()
             .id("lab-shell")
-            .on_hover(_cx.listener(|app, hovered: &bool, _, cx| {
-                if !hovered {
-                    app.dismiss_preview(cx);
-                }
-            }))
-            .on_mouse_move(_cx.listener(|app, event: &gpui::MouseMoveEvent, _, cx| {
-                if event.position.x >= app.expanded_width {
-                    app.dismiss_preview(cx);
-                }
-            }))
             .luma_focus_scope(&self.focus_scope)
             .size_full()
             .relative()
             .font_family(self.look.typography().font.sans.family)
             .text_color(chrome.body_text)
             .bg(chrome.content_background)
-            .child(self.panels.clone())
+            .child(self.split.clone())
             .when_some(title, |root, title| {
                 root.child(div().absolute().top_0().left_0().w_full().h(titlebar::HEIGHT).child(title))
             })
@@ -499,6 +431,7 @@ mod tests {
     }
 
     use gpui::{MouseButton, MouseDownEvent, VisualTestContext, point};
+    use std::time::Duration;
 
     fn shell_test_window(app: &TestAppContext) -> (Entity<XgpuiLabApp>, VisualTestContext) {
         shell_test_window_with(app, &crate::launch::LaunchOptions::default())
@@ -586,52 +519,38 @@ mod tests {
         cx.simulate_mouse_move(end, MouseButton::Left, Default::default());
         cx.simulate_mouse_up(end, MouseButton::Left, Default::default());
         assert_aligned(cx);
-        let resized_width = cx.update(|_, cx| view.read(cx).sidebar_width);
+        let resized_width = cx.update(|_, cx| view.read(cx).split.read(cx).sidebar_width());
         assert!(resized_width > SIDEBAR_WIDTH, "drag must resize the sidebar");
-        let samples = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
-        let _subscription = cx.update(|_, cx| {
-            let panels = view.read(cx).panels.clone();
-            let samples = samples.clone();
-            cx.subscribe(&panels, move |_, event: &ResizablePanelsEvent, _| {
-                if let ResizablePanelsEvent::SizesChanged { sizes_px } = event {
-                    samples.borrow_mut().push(sizes_px[0]);
-                }
-            })
-        });
         let toggle = cx.debug_bounds("lab-toggle-sidebar").unwrap().center();
-        cx.simulate_click(toggle, Default::default());
-        cx.run_until_parked();
-        assert!(
-            samples.borrow().iter().any(|&width| width > 0.0 && width < resized_width.as_f32()),
-            "collapse must publish intermediate animated widths"
-        );
-        assert_eq!(cx.debug_bounds("lab-workspace").unwrap().left(), px(0.));
-        assert_eq!(cx.debug_bounds("lab-toggle-sidebar").unwrap().center(), toggle);
-        cx.simulate_click(toggle, Default::default());
-        cx.run_until_parked();
-        assert_aligned(cx);
-        assert_eq!(cx.update(|_, cx| view.read(cx).sidebar_width), resized_width);
-
-        let workspace = cx.debug_bounds("lab-workspace").unwrap();
-        let seam = point(workspace.left(), workspace.top() + px(100.0));
-        samples.borrow_mut().clear();
-        cx.simulate_event(MouseDownEvent {
-            position: seam,
-            button: MouseButton::Left,
-            click_count: 2,
-            ..Default::default()
-        });
-        cx.simulate_mouse_up(seam, MouseButton::Left, Default::default());
-        assert!(
-            samples.borrow().iter().any(|&width| width > 0.0 && width < resized_width.as_f32()),
-            "double-click collapse must also animate"
-        );
-        cx.run_until_parked();
-        assert_eq!(cx.debug_bounds("lab-workspace").unwrap().left(), px(0.));
-        cx.simulate_click(toggle, Default::default());
-        cx.run_until_parked();
-        assert_aligned(cx);
-        assert_eq!(cx.update(|_, cx| view.read(cx).sidebar_width), resized_width);
+        let edge = point(px(5.), start.y);
+        for via_button in [true, false] {
+            if via_button {
+                cx.simulate_click(toggle, Default::default());
+            } else {
+                let seam = point(resized_width, start.y);
+                cx.simulate_event(MouseDownEvent {
+                    position: seam,
+                    button: MouseButton::Left,
+                    click_count: 2,
+                    ..Default::default()
+                });
+                cx.simulate_mouse_up(seam, MouseButton::Left, Default::default());
+            }
+            cx.run_until_parked();
+            let closed = cx.debug_bounds("lab-workspace").unwrap();
+            assert_eq!(closed.left(), px(0.));
+            assert_eq!(cx.debug_bounds("lab-toggle-sidebar").unwrap().center(), toggle);
+            cx.simulate_mouse_move(edge, None, Default::default());
+            cx.run_until_parked();
+            cx.executor().advance_clock(Duration::from_millis(310));
+            cx.run_until_parked();
+            assert!(cx.update(|_, cx| view.read(cx).split.read(cx).is_previewing()));
+            assert_eq!(cx.debug_bounds("lab-workspace").unwrap(), closed);
+            cx.simulate_click(edge, Default::default());
+            cx.run_until_parked();
+            assert_aligned(cx);
+            assert_eq!(cx.debug_bounds("lab-workspace").unwrap().left(), resized_width);
+        }
     }
 
     fn click(cx: &mut gpui::VisualTestContext, selector: &'static str) {
@@ -753,18 +672,32 @@ mod tests {
         let outside = cx.debug_bounds("lab-workspace").unwrap().center();
         click(cx, "lab-toggle-sidebar");
         for action in ["exit", "select", "pin"] {
-            assert_eq!(cx.debug_bounds("lab-workspace").unwrap().left(), px(0.));
+            let closed = cx.debug_bounds("lab-workspace").unwrap();
+            assert_eq!(closed.left(), px(0.));
             cx.simulate_mouse_move(outside, None, Default::default());
             cx.simulate_mouse_move(toggle, None, Default::default());
             cx.run_until_parked();
-            assert_eq!(cx.debug_bounds("lab-workspace").unwrap().left(), SIDEBAR_WIDTH);
+            assert!(cx.debug_bounds("sidebar-row-lab-settings").is_none());
+            cx.executor().advance_clock(Duration::from_millis(150));
+            cx.run_until_parked();
+            assert_eq!(cx.debug_bounds("lab-workspace").unwrap(), closed);
+            assert!(cx.debug_bounds("sidebar-row-lab-settings").is_some());
             match action {
-                "select" => click(cx, "sidebar-row-lab-settings"),
+                "select" => {
+                    click(cx, "sidebar-row-lab-settings");
+                    assert!(cx.debug_bounds("sidebar-row-lab-settings").is_none());
+                }
                 "pin" => click(cx, "lab-toggle-sidebar"),
                 _ => {}
             }
             cx.simulate_mouse_move(outside, None, Default::default());
             cx.run_until_parked();
+            if action == "exit" {
+                assert!(cx.debug_bounds("sidebar-row-lab-settings").is_some());
+            }
+            cx.executor().advance_clock(Duration::from_millis(300));
+            cx.run_until_parked();
+            assert_eq!(cx.debug_bounds("sidebar-row-lab-settings").is_some(), action == "pin");
         }
         assert_eq!(cx.debug_bounds("lab-workspace").unwrap().left(), SIDEBAR_WIDTH);
         assert!(cx.debug_bounds("visual-style").is_some());
@@ -849,14 +782,14 @@ mod tests {
         let args = ["xgpui-lab", "--open", "Typography", "--hide-nav"].map(str::to_owned);
         let (view, mut visual) = shell_test_window_with(&app, &crate::launch::LaunchOptions::parse(&args).unwrap());
         let cx = &mut visual;
-        let split = cx.update(|_, cx| view.read(cx).panels.clone());
-        cx.update(|_, cx| assert!(split.read(cx).is_panel_hidden(0), "--hide-nav starts closed"));
+        let split = cx.update(|_, cx| view.read(cx).split.clone());
+        cx.update(|_, cx| assert!(split.read(cx).collapsed(), "--hide-nav starts closed"));
         let toggle = cx.debug_bounds("lab-toggle-sidebar").unwrap().center();
         cx.simulate_click(toggle, Default::default());
         cx.run_until_parked();
         cx.update(|_, cx| {
-            assert!(!split.read(cx).is_panel_hidden(0));
-            assert!((split.read(cx).panel_sizes_px()[0] - f32::from(SIDEBAR_WIDTH)).abs() < 1.);
+            assert!(!split.read(cx).collapsed());
+            assert!((split.read(cx).effective_sidebar_width().as_f32() - f32::from(SIDEBAR_WIDTH)).abs() < 1.);
         });
     }
 
@@ -865,16 +798,16 @@ mod tests {
         let app = TestAppContext::single();
         let (view, mut visual) = shell_test_window(&app);
         let cx = &mut visual;
-        let split = cx.update(|_, cx| view.read(cx).panels.clone());
-        let width = cx.update(|_, cx| split.read(cx).panel_sizes_px()[0]);
+        let split = cx.update(|_, cx| view.read(cx).split.clone());
+        let width = cx.update(|_, cx| split.read(cx).effective_sidebar_width().as_f32());
         for collapsed in [true, false] {
             let toggle = cx.debug_bounds("lab-toggle-sidebar").unwrap().center();
             cx.simulate_click(toggle, Default::default());
             cx.run_until_parked();
             cx.update(|_, cx| {
-                assert_eq!(split.read(cx).is_panel_hidden(0), collapsed);
+                assert_eq!(split.read(cx).collapsed(), collapsed);
                 if !collapsed {
-                    assert!((split.read(cx).panel_sizes_px()[0] - width).abs() < 1.);
+                    assert!((split.read(cx).effective_sidebar_width().as_f32() - width).abs() < 1.);
                 }
                 let shell = view.read(cx);
                 assert_eq!(shell.route(), Route::DEFAULT_START);

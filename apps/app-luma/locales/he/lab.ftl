@@ -230,6 +230,12 @@ slide-panel-resize = שינוי גודל המגירה
 split-view-sidebar = פרויקטים
 split-view-content = תצוגה מקדימה של טיפוגרפיה
 split-view-separator = חלונית הפרויקטים
+split-view-preview = תצוגה מקדימה
+split-view-overlay = שכבת־על
+split-view-resize = שינוי גודל
+split-view-collapse = כיווץ
+split-view-expand = הרחבה
+split-view-hint = לאחר הכיווץ, רחפו מעל הקצה לתצוגה מקדימה.
 
 dock-toolbar = סרגל כלים
 dock-library = ספרייה

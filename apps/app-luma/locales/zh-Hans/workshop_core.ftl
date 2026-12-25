@@ -43,8 +43,6 @@ wsc-control-popup-menu = 弹出菜单
 wsc-control-dock-panel = 停靠面板
 wsc-control-resizable-panels = 可调整大小的面板
 wsc-control-split-view = 分栏视图
-wsc-control-split-view-inset = 分栏视图：内嵌
-wsc-control-split-view-unified = 分栏视图：一体
 wsc-control-slide-panel = 滑出面板
 wsc-control-sidebar = 侧边栏
 wsc-control-tabs-navigation = 标签页导航
@@ -64,7 +62,6 @@ wsc-control-popup-selector = 选择器
 wsc-control-selection-panel = 选择面板
 wsc-control-split-button = 拆分按钮
 wsc-control-shadow-button = 阴影按钮
-wsc-split-view-inset-unavailable = SDK 只提供一个 SplitView 控件，没有 Inset 变体。其默认模板在 Split View: Unified 页面中演示。
 wsc-sample-coming-soon = 示例即将推出
 
 # Design surface page

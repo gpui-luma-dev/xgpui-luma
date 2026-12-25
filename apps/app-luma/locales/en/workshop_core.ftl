@@ -43,8 +43,6 @@ wsc-control-popup-menu = Popup Menu
 wsc-control-dock-panel = Dock Panel
 wsc-control-resizable-panels = Resizable Panels
 wsc-control-split-view = Split View
-wsc-control-split-view-inset = Split View: Inset
-wsc-control-split-view-unified = Split View: Unified
 wsc-control-slide-panel = Slide Panel
 wsc-control-sidebar = Sidebar
 wsc-control-tabs-navigation = Tabs Navigation
@@ -64,7 +62,6 @@ wsc-control-popup-selector = Selector
 wsc-control-selection-panel = Selection Panel
 wsc-control-split-button = Split Button
 wsc-control-shadow-button = Shadow Button
-wsc-split-view-inset-unavailable = The SDK provides one SplitView control with no Inset variant. Its default template is demonstrated on the Split View: Unified screen.
 wsc-sample-coming-soon = Sample coming soon
 
 # Design surface page

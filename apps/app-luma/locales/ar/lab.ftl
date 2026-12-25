@@ -230,6 +230,12 @@ slide-panel-resize = تغيير حجم اللوحة
 split-view-sidebar = المشاريع
 split-view-content = معاينة الخطوط
 split-view-separator = لوحة المشاريع
+split-view-preview = المعاينة
+split-view-overlay = تراكب
+split-view-resize = تغيير الحجم
+split-view-collapse = طيّ
+split-view-expand = توسيع
+split-view-hint = بعد الطيّ، مرّر المؤشر فوق الحافة للمعاينة.
 
 dock-toolbar = شريط الأدوات
 dock-library = المكتبة

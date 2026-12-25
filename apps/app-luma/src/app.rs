@@ -1,12 +1,10 @@
 //! Full-height navigation and workspace with the Chat shell's overlay title bar.
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 use gpui::{AnyView, Context, Entity, FocusHandle, Pixels, Render, Window, div, prelude::*, px};
-use xgpui_luma::controls::resizable_panels::{
-    PanelHideMode, ResizablePanelSpec, ResizablePanels, ResizablePanelsEvent, ResizeCollapseBehavior,
-    ResizeCollapseDirection, ResizeCollapseMode, ResizeHandleVisibility,
+use xgpui_luma::controls::split_view::{
+    SplitView, SplitViewPosition, SplitViewPreviewMode, SplitViewEdgeTrigger, SplitViewSeparatorVisibility,
 };
 use xgpui_luma::focus::LumaFocusScopeExt;
-use xgpui_luma::motion::{Easing, Transition};
 use xgpui_luma::theme::{LumaThemeSyncExt, ThemeMode};
 use xgpui_luma_color::style::{ColorControlTheme, set_active_color_control_theme};
 
@@ -27,10 +25,7 @@ pub(crate) struct LumaApp {
     focus_scope: FocusHandle,
     look: Arc<Look>,
     toolbar: titlebar::Toolbar,
-    panels: Entity<ResizablePanels>,
-    sidebar_width: Pixels,
-    expanded_width: Pixels,
-    preview: bool,
+    split: Entity<SplitView>,
     page: Page,
     content: AnyView,
     workshop: Entity<Workshop>,
@@ -50,15 +45,12 @@ impl LumaApp {
         let toolbar = titlebar::Toolbar::new(&look, window, cx);
         let workshop = cx.new(|cx| Workshop::new(Arc::new(look.studio()), cx));
         workshop.update(cx, |workshop, cx| workshop.sync_theme(look.mode(), cx));
-        let panels = Self::panels(&look, cx);
+        let split = Self::split(&look, cx);
         Self {
             focus_scope,
             look,
             toolbar,
-            panels,
-            sidebar_width: SIDEBAR_WIDTH,
-            expanded_width: SIDEBAR_WIDTH,
-            preview: false,
+            split,
             page: Page::Control(START_CONTROL),
             content: workshop.clone().into(),
             workshop,
@@ -68,82 +60,42 @@ impl LumaApp {
         }
     }
 
-    fn panels(look: &Look, cx: &mut Context<Self>) -> Entity<ResizablePanels> {
+    fn split(look: &Look, cx: &mut Context<Self>) -> Entity<SplitView> {
         let sidebar = navigation::sidebar(look, cx);
         let shell = cx.weak_entity();
-        let navigation = ResizablePanelSpec::new_render_with(move |cx| {
-            // Slide the rows with the seam instead of reflowing them during collapse.
-            let Some(app) = shell.upgrade() else { return div() };
-            let app = app.read(cx);
-            let width = app.expanded_width;
-            div().relative().size_full().bg(app.look.chrome().panel_background).child(
+        let content = cx.weak_entity();
+        SplitView::new("shell-panels")
+            .theme(look.sdk().split_view_theme())
+            .separator_aria_label(crate::language::text(crate::language::messages::msg_titlebar_toggle_sidebar))
+            .sidebar_position(SplitViewPosition::Left)
+            .sidebar_min_width(px(220.))
+            .sidebar_max_width(px(480.))
+            .sidebar_width(SIDEBAR_WIDTH)
+            .content_min_width(px(380.))
+            .preview_mode(SplitViewPreviewMode::Overlay)
+            .edge_trigger(SplitViewEdgeTrigger::Both)
+            .separator_visibility(SplitViewSeparatorVisibility::Hover)
+            .double_click_collapse(true)
+            .sidebar_with(move |cx| {
+                let Some(app) = shell.upgrade() else { return div() };
+                let app = app.read(cx);
                 div()
-                    .absolute()
-                    .top_0()
-                    .right_0()
                     .size_full()
-                    .when(!cx.has_active_drag(), |row| row.min_w(width))
+                    .bg(app.look.chrome().panel_background)
                     .pt(titlebar::HEIGHT)
                     .px_2()
                     .pb_2()
-                    .child(sidebar.clone()),
-            )
-        })
-        .size(SIDEBAR_WIDTH)
-        .min(px(220.))
-        .max(px(480.));
-        let shell = cx.weak_entity();
-        let workspace = ResizablePanelSpec::new_render_with(move |cx| {
-            let view = shell.upgrade().map(|app| app.read(cx).content.clone());
-            div().debug_selector(|| "shell-workspace".into()).size_full().pt(titlebar::HEIGHT).children(view)
-        })
-        .min(px(380.));
-        ResizablePanels::horizontal("shell-panels")
-            .theme(look.resizable_panels_theme())
-            .layout_direction(xgpui_luma::infra::popup_placement::LayoutDirection::LeftToRight)
-            .show_border(false)
-            .motion(|motion| motion.extent = Transition::timed(Duration::from_millis(260), Easing::InOutCubic))
-            .handle_visibility(ResizeHandleVisibility::Hover)
-            .double_click_collapse(Some(ResizeCollapseBehavior::new(
-                ResizeCollapseMode::Completely,
-                ResizeCollapseDirection::Left,
-            )))
-            .panels([navigation, workspace])
-            .on_event(cx, |app, event, cx| {
-                match event {
-                    ResizablePanelsEvent::SizesChanged { sizes_px } => app.sidebar_width = px(sizes_px[0]),
-                    ResizablePanelsEvent::ResizeEnded { sizes_px } if sizes_px[0] > 0. => {
-                        app.expanded_width = px(sizes_px[0])
-                    }
-                    ResizablePanelsEvent::ResizeEnded { .. } => app.preview = false,
-                    _ => return,
-                }
-                cx.notify();
+                    .child(sidebar.clone())
+            })
+            .content_with(move |cx| {
+                let view = content.upgrade().map(|app| app.read(cx).content.clone());
+                div().debug_selector(|| "shell-workspace".into()).size_full().pt(titlebar::HEIGHT).children(view)
             })
             .spawn(cx)
     }
 
-    fn preview_sidebar(&mut self, cx: &mut Context<Self>) {
-        if self.sidebar_width == px(0.) {
-            self.preview = true;
-            self.panels.update(cx, |panels, cx| panels.show_panel(0, cx));
-        }
-    }
-
-    fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
-        if !std::mem::take(&mut self.preview) {
-            self.panels.update(cx, |panels, cx| panels.toggle_panel_hidden(0, PanelHideMode::Completely, cx));
-        }
-    }
-
-    fn dismiss_preview(&mut self, cx: &mut Context<Self>) {
-        if std::mem::take(&mut self.preview) {
-            self.panels.update(cx, |panels, cx| panels.hide_panel(0, PanelHideMode::Completely, cx));
-        }
-    }
-
     fn show(&mut self, page: Page, cx: &mut Context<Self>) {
-        self.dismiss_preview(cx);
+        self.split.update(cx, |split, cx| split.dismiss_preview(cx));
         if self.page == page {
             return;
         }
@@ -173,7 +125,7 @@ impl LumaApp {
             Page::Settings => self.settings(cx).into(),
         };
         self.page = page;
-        self.panels.update(cx, |_, cx| cx.notify());
+        self.split.update(cx, |_, cx| cx.notify());
         cx.notify();
     }
 
@@ -246,23 +198,13 @@ impl Render for LumaApp {
         let title = self.toolbar.render(&self.look, window, cx);
         div()
             .id("luma-shell")
-            .on_hover(cx.listener(|app, hovered: &bool, _, cx| {
-                if !hovered {
-                    app.dismiss_preview(cx);
-                }
-            }))
-            .on_mouse_move(cx.listener(|app, event: &gpui::MouseMoveEvent, _, cx| {
-                if event.position.x >= app.expanded_width {
-                    app.dismiss_preview(cx);
-                }
-            }))
             .luma_focus_scope(&self.focus_scope)
             .size_full()
             .relative()
             .font_family(self.look.font().unwrap_or_else(|| "System UI".into()))
             .text_color(chrome.body_text)
             .bg(chrome.content_background)
-            .child(self.panels.clone())
+            .child(self.split.clone())
             .child(div().absolute().top_0().left_0().w_full().h(titlebar::HEIGHT).child(title))
     }
 }

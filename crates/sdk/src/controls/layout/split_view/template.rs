@@ -10,7 +10,7 @@ use gpui::{
     Window, div, prelude::*, px,
 };
 
-use super::{SplitViewRenderModel, SplitViewSeparatorVisibility, control::SplitViewSeparatorDrag};
+use super::{SplitViewPreviewLayout, SplitViewRenderModel, SplitViewSeparatorVisibility, control::SplitViewSeparatorDrag};
 
 const CENTERED_CUE_OFFSET_FACTOR: f32 = 0.5;
 
@@ -49,6 +49,20 @@ pub trait SplitViewTemplate: Send + Sync {
         window: &mut Window,
         cx: &mut App,
     ) -> Stateful<Div>;
+
+    /// Render with independent visible and reserved sidebar widths for opt-in previews.
+    /// Existing custom templates keep their original layout until they implement this hook.
+    fn render_with_layout(
+        &self,
+        model: &SplitViewRenderModel<'_>,
+        _layout: Option<SplitViewPreviewLayout>,
+        panes: (AnyElement, AnyElement),
+        handlers: SplitViewTemplateHandlers,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Stateful<Div> {
+        self.render(model, panes.0, panes.1, handlers, window, cx)
+    }
 }
 
 impl RenderModel for dyn SplitViewTemplate {
@@ -105,7 +119,19 @@ impl SplitViewTemplate for ModifiedTemplate<dyn SplitViewTemplate> {
         window: &mut Window,
         cx: &mut App,
     ) -> Stateful<Div> {
-        let root = self.base.render(model, sidebar, content, handlers, window, cx);
+        self.render_with_layout(model, None, (sidebar, content), handlers, window, cx)
+    }
+
+    fn render_with_layout(
+        &self,
+        model: &SplitViewRenderModel<'_>,
+        layout: Option<SplitViewPreviewLayout>,
+        panes: (AnyElement, AnyElement),
+        handlers: SplitViewTemplateHandlers,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Stateful<Div> {
+        let root = self.base.render_with_layout(model, layout, panes, handlers, window, cx);
         self.apply(root, model)
     }
 }
@@ -118,8 +144,21 @@ impl SplitViewTemplate for ThemedSplitViewTemplate {
         content: AnyElement,
         handlers: SplitViewTemplateHandlers,
         window: &mut Window,
+        cx: &mut App,
+    ) -> Stateful<Div> {
+        self.render_with_layout(model, None, (sidebar, content), handlers, window, cx)
+    }
+
+    fn render_with_layout(
+        &self,
+        model: &SplitViewRenderModel<'_>,
+        layout: Option<SplitViewPreviewLayout>,
+        panes: (AnyElement, AnyElement),
+        handlers: SplitViewTemplateHandlers,
+        window: &mut Window,
         _cx: &mut App,
     ) -> Stateful<Div> {
+        let (sidebar, content) = panes;
         let SplitViewTemplateHandlers {
             available_width,
             separator_resize,
@@ -147,10 +186,10 @@ impl SplitViewTemplate for ThemedSplitViewTemplate {
         let right = model.sidebar_on_right;
         let cue_left = if !model.collapsed {
             centered_separator_cue_left(cue_width, geometry.hitbox_width)
-        } else if right {
-            geometry.hitbox_width - geometry.expand_cue_left - cue_width
         } else {
-            geometry.expand_cue_left
+            let hit_width = layout.map_or(geometry.hitbox_width, |l| l.edge_width.as_f32());
+            let inset = geometry.expand_cue_left.min((hit_width - cue_width).max(0.));
+            if right { hit_width - inset - cue_width } else { inset }
         };
 
         let mut separator = div()
@@ -162,7 +201,9 @@ impl SplitViewTemplate for ThemedSplitViewTemplate {
                 handle
                     .on_hover(separator_hover)
                     .on_click(separator_click)
-                    .on_mouse_down(MouseButton::Left, separator_mouse_down)
+                    .when(!model.collapsed || layout.is_none_or(|l| l.edge_click), |el| {
+                        el.on_mouse_down(MouseButton::Left, separator_mouse_down)
+                    })
             })
             .child(render_separator_cue(cue_left, cue_width, cue_color, &geometry));
         separator = accessible_separator(separator, model, separator_resize);
@@ -196,27 +237,86 @@ impl SplitViewTemplate for ThemedSplitViewTemplate {
                 });
         }
 
-        let mut row = div().size_full().flex().when(right, |row| row.flex_row_reverse()).child(
-            div()
-                .h_full()
-                .w(model.effective_sidebar_width)
-                .min_w_0()
-                .flex_shrink(1.)
-                .overflow_hidden()
-                .when(model.effective_sidebar_width > px(0.), |pane| pane.child(sidebar)),
-        );
-        let expand_separator = if model.collapsed {
-            Some(separator)
+        // A preview split always mounts its sidebar in the same layer. Only the
+        // spacer changes when a visible overlay is pinned, preserving child state.
+        let (row, floating_sidebar, expand_separator) = if let Some(layout) = layout {
+            let visible = model.effective_sidebar_width;
+            let row = div()
+                .size_full()
+                .flex()
+                .when(right, |row| row.flex_row_reverse())
+                .child(div().flex_none().w(layout.reserved_width))
+                .child(div().h_full().min_w_0().flex_1().overflow_hidden().child(content));
+            let pane = (visible > px(0.)).then(|| {
+                div()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .w(visible)
+                    .overflow_hidden()
+                    .occlude()
+                    .map(|el| if right { el.right_0() } else { el.left_0() })
+                    .child(
+                        div()
+                            .absolute()
+                            .top_0()
+                            .bottom_0()
+                            .w(layout.expanded_width)
+                            .map(|el| if right { el.left_0() } else { el.right_0() })
+                            .child(sidebar),
+                    )
+            });
+            let separator = if model.collapsed {
+                let edge = model.sidebar_collapsed_width.min(model.sidebar_max_width);
+                Some(
+                    separator
+                        .w(layout.edge_width)
+                        .map(|el| if right { el.right(edge) } else { el.left(edge) })
+                        .when(layout.edge_click && model.enabled, |el| el.cursor_pointer().occlude())
+                        .when(!layout.edge_click, |el| el.cursor_default())
+                        .overflow_hidden(),
+                )
+            } else {
+                let seam = (visible - px(geometry.hitbox_width * 0.5)).max(px(0.));
+                Some(
+                    separator
+                        .absolute()
+                        .top_0()
+                        .bottom_0()
+                        .map(|el| if right { el.right(seam) } else { el.left(seam) }),
+                )
+            };
+            (row, pane, separator)
         } else {
-            row = row.child(separator);
-            None
-        };
-        row = row.child(div().h_full().min_w_0().flex_1().overflow_hidden().child(content));
+            let mut row = div().size_full().flex().when(right, |row| row.flex_row_reverse()).child(
+                div()
+                    .h_full()
+                    .w(model.effective_sidebar_width)
+                    .min_w_0()
+                    .flex_shrink(1.)
+                    .overflow_hidden()
+                    .when(model.effective_sidebar_width > px(0.), |pane| pane.child(sidebar)),
+            );
+            let separator = if model.collapsed {
+                Some(separator)
+            } else {
+                row = row.child(separator);
+                None
+            };
+            row = row.child(div().h_full().min_w_0().flex_1().overflow_hidden().child(content));
 
+            (row, None, separator)
+        };
+
+        let gutter = if layout.is_some() {
+            px(0.)
+        } else {
+            px(geometry.hitbox_width)
+        };
         let mut root = div()
             .on_children_prepainted(move |bounds, window, cx| {
                 if let Some(row) = bounds.first() {
-                    let width = (row.size.width - px(geometry.hitbox_width)).max(px(0.));
+                    let width = (row.size.width - gutter).max(px(0.));
                     available_width(&width, window, cx);
                 }
             })
@@ -227,7 +327,8 @@ impl SplitViewTemplate for ThemedSplitViewTemplate {
             .on_mouse_up(MouseButton::Left, mouse_up)
             .on_mouse_up_out(MouseButton::Left, mouse_up_out)
             .on_drag_move(drag_move)
-            .child(row);
+            .child(row)
+            .children(floating_sidebar);
 
         if let Some(expand_separator) = expand_separator {
             root = root.child(expand_separator);

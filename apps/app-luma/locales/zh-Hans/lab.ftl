@@ -230,6 +230,12 @@ slide-panel-resize = 调整抽屉大小
 split-view-sidebar = 项目
 split-view-content = 字体预览
 split-view-separator = 项目窗格
+split-view-preview = 预览
+split-view-overlay = 覆盖
+split-view-resize = 调整大小
+split-view-collapse = 折叠
+split-view-expand = 展开
+split-view-hint = 折叠后，将指针悬停在边缘即可预览。
 
 dock-toolbar = 工具栏
 dock-library = 资料库

@@ -3,6 +3,7 @@ crate::motion_profile!(SplitViewMotion => split_view {
 });
 
 use std::rc::Rc;
+use std::time::Duration;
 use std::sync::Arc;
 
 use crate::infra::label::{ReadingDirection, UiText};
@@ -48,6 +49,51 @@ pub enum SplitViewSeparatorVisibility {
     Hover,
 }
 
+/// How a temporary reveal affects the workspace. Pinning always reserves space.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SplitViewPreviewMode {
+    /// Slide over the workspace without changing its bounds.
+    Overlay,
+    /// Move the workspace edge with the sidebar.
+    Resize,
+}
+
+/// Pointer interaction at the closed edge of a preview-enabled split.
+/// Click pins the sidebar. Hover reveals it temporarily after the styled dwell.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SplitViewEdgeTrigger {
+    #[default]
+    Off,
+    Hover,
+    Click,
+    Both,
+}
+
+impl SplitViewEdgeTrigger {
+    pub(super) fn hovers(self) -> bool {
+        matches!(self, Self::Hover | Self::Both)
+    }
+
+    pub(super) fn clicks(self) -> bool {
+        matches!(self, Self::Click | Self::Both)
+    }
+}
+
+/// Extra layout information for templates supporting transient reveals.
+#[derive(Clone, Copy, Debug)]
+pub struct SplitViewPreviewLayout {
+    /// Space reserved in the row, independent of the sidebar's visible extent.
+    pub reserved_width: Pixels,
+    /// Target content width before clipping by the reveal animation.
+    pub expanded_width: Pixels,
+    /// Width of the closed edge target, zero when disabled.
+    pub edge_width: Pixels,
+    /// Whether the closed edge can be clicked to pin.
+    pub edge_click: bool,
+    /// Whether the sidebar is temporarily visible.
+    pub previewing: bool,
+}
+
 #[derive(Clone)]
 pub struct SplitViewModel {
     pub(crate) motion: crate::motion::MotionConfig<SplitViewMotion>,
@@ -57,6 +103,14 @@ pub struct SplitViewModel {
     pub(crate) sidebar_max_width: Pixels,
     pub(crate) sidebar_collapsed_width: Pixels,
     pub(crate) collapsed: bool,
+    pub(crate) preview_mode: Option<SplitViewPreviewMode>,
+    pub(crate) edge: SplitViewEdgeTrigger,
+    pub(crate) edge_width: Option<Pixels>,
+    pub(crate) edge_delay: Option<Duration>,
+    pub(crate) preview_delay: Option<Duration>,
+    pub(crate) dismiss_delay: Option<Duration>,
+    pub(crate) content_min_width: Pixels,
+    pub(crate) double_click: bool,
     pub(crate) motion_enabled: bool,
     pub(crate) resizable: bool,
     pub(crate) enabled: bool,
@@ -167,6 +221,19 @@ impl SplitViewBuilder {
         })
     }
 
+    /// Handle `SplitViewEvent::PreviewChanged` through the existing event stream.
+    pub fn on_preview_changed<M: 'static>(
+        self,
+        cx: &gpui::Context<M>,
+        callback: impl Fn(&mut M, bool, &mut gpui::Context<M>) + 'static,
+    ) -> Self {
+        self.on_event(cx, move |owner, event, cx| {
+            if let crate::controls::split_view::SplitViewEvent::PreviewChanged { previewing } = event {
+                callback(owner, *previewing, cx);
+            }
+        })
+    }
+
     /// Handle `SplitViewEvent::SeparatorHoverChanged` through the existing event stream.
     pub fn on_separator_hover_changed<M: 'static>(
         self,
@@ -192,6 +259,14 @@ impl SplitViewBuilder {
                 sidebar_max_width: px(crate::theme::stylesheet::SharedGeometry::sdk().split_sidebar_max_width),
                 sidebar_collapsed_width: px(0.0),
                 collapsed: false,
+                preview_mode: None,
+                edge: SplitViewEdgeTrigger::Off,
+                edge_width: None,
+                edge_delay: None,
+                preview_delay: None,
+                dismiss_delay: None,
+                content_min_width: px(0.),
+                double_click: false,
                 motion_enabled: true,
                 resizable: true,
                 enabled: true,
@@ -231,6 +306,54 @@ impl SplitViewBuilder {
 
     pub fn sidebar_collapsed_width(mut self, width: Pixels) -> Self {
         self.model.sidebar_collapsed_width = width.max(px(0.0));
+        self
+    }
+
+    /// Opt into temporary reveals and a divider over the seam that takes no layout space.
+    pub fn preview_mode(mut self, mode: SplitViewPreviewMode) -> Self {
+        self.model.preview_mode = Some(mode);
+        self
+    }
+
+    /// Opt into edge activation. Width and hover delay inherit from the split view's style.
+    pub fn edge_trigger(mut self, trigger: SplitViewEdgeTrigger) -> Self {
+        self.model.edge = trigger;
+        self
+    }
+
+    /// Override the closed edge target width. Zero disables the target.
+    pub fn edge_width(mut self, width: Pixels) -> Self {
+        self.model.edge_width = Some(width.max(px(0.)));
+        self
+    }
+
+    /// Override the time spent hovering the closed edge before preview.
+    pub fn edge_delay(mut self, delay: Duration) -> Self {
+        self.model.edge_delay = Some(delay);
+        self
+    }
+
+    /// Override the dwell for [external triggers](SplitView::set_preview_trigger_hovered).
+    pub fn preview_delay(mut self, delay: Duration) -> Self {
+        self.model.preview_delay = Some(delay);
+        self
+    }
+
+    /// Override the grace period after leaving the preview with the pointer.
+    pub fn dismiss_delay(mut self, delay: Duration) -> Self {
+        self.model.dismiss_delay = Some(delay);
+        self
+    }
+
+    /// Reserve at least this much of the available width for the workspace.
+    pub fn content_min_width(mut self, width: Pixels) -> Self {
+        self.model.content_min_width = width.max(px(0.));
+        self
+    }
+
+    /// Require a mouse double-click to collapse a pinned pane. Keyboard activation is unchanged.
+    pub fn double_click_collapse(mut self, enabled: bool) -> Self {
+        self.model.double_click = enabled;
         self
     }
 

@@ -153,11 +153,9 @@ impl Toolbar {
         let toggle = toolbar_button("lab-toggle-sidebar", look)
             .content(|face, _| xgpui_luma::infra::icon::lucide_icon(Icon::PanelLeft, face.foreground(), 18.))
             .on_hover_changed(cx, |app, hovered, cx| {
-                if hovered {
-                    app.preview_sidebar(cx);
-                }
+                app.split.update(cx, |split, cx| split.set_preview_trigger_hovered(hovered, cx));
             })
-            .on_activate(cx, |app, cx| app.toggle_sidebar(cx))
+            .on_activate(cx, |app, cx| app.split.update(cx, |split, cx| split.toggle_collapsed(cx)))
             .spawn(cx);
         let language = toolbar_button("lab-language", look)
             .content(|face, _| {

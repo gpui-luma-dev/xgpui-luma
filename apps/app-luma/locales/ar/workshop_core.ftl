@@ -43,8 +43,6 @@ wsc-control-popup-menu = قائمة منبثقة
 wsc-control-dock-panel = لوحة الإرساء
 wsc-control-resizable-panels = لوحات قابلة لتغيير الحجم
 wsc-control-split-view = عرض مقسوم
-wsc-control-split-view-inset = عرض مقسوم: مُضمَّن
-wsc-control-split-view-unified = عرض مقسوم: موحّد
 wsc-control-slide-panel = لوحة منزلقة
 wsc-control-sidebar = الشريط الجانبي
 wsc-control-tabs-navigation = التنقل بالتبويبات
@@ -64,7 +62,6 @@ wsc-control-popup-selector = محدد
 wsc-control-selection-panel = لوحة التحديد
 wsc-control-split-button = زر مقسوم
 wsc-control-shadow-button = زر بظل
-wsc-split-view-inset-unavailable = توفّر حزمة SDK عنصر SplitView واحدًا دون النمط Inset. يُعرض قالبه الافتراضي في شاشة «عرض مقسوم: موحّد».
 wsc-sample-coming-soon = المثال قادم قريبًا
 
 # Design surface page

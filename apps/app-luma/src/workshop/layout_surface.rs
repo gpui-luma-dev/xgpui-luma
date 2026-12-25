@@ -10,6 +10,7 @@ use std::sync::Arc;
 
 use gpui::{AnyElement, AnyView, App, Context, Entity, SharedString, Subscription, Window, div, prelude::*, px};
 use xgpui_luma::{DockPanel, DockSide};
+use xgpui_luma::controls::button::Button;
 use xgpui_luma::controls::dock_splitter::{
     DockSplitter, DockSplitterBuilder, DockSplitterEvent, DockSplitterTheme, StyledDockSplitterTheme,
     ThemedDockSplitterTemplate,
@@ -20,7 +21,8 @@ use xgpui_luma::controls::resizable_panels::{
     ResizeCollapseMode,
 };
 use xgpui_luma::controls::split_view::{
-    SplitView, SplitViewBuilder, SplitViewEvent, SplitViewPosition, SplitViewTheme, StyledSplitViewTheme,
+    SplitView, SplitViewBuilder, SplitViewEvent, SplitViewPosition, SplitViewEdgeTrigger, SplitViewPreviewMode,
+    SplitViewTheme, StyledSplitViewTheme,
 };
 use xgpui_luma::style::lss::Theme;
 use xgpui_luma::style::{StyleBinding, ThemeSource};
@@ -528,13 +530,43 @@ impl Render for SplitHost {
 pub(super) struct SplitViewSurface {
     split: Entity<SplitView>,
     host: Entity<SplitHost>,
+    toggle: Entity<Button>,
     position: Choice,
+    preview: Choice,
     cells: Cells,
 }
 
 impl SplitViewSurface {
     pub(super) fn make(look: &Arc<Look>, cx: &mut Context<ControlSide>) -> Box<dyn SurfaceControl> {
-        let split = split("workshop-sdk-split-view").spawn(cx);
+        let split = split("workshop-sdk-split-view")
+            .preview_mode(SplitViewPreviewMode::Overlay)
+            .edge_trigger(SplitViewEdgeTrigger::Both)
+            .content_min_width(px(64.))
+            .spawn(cx);
+        let target = split.clone();
+        let toggle = look
+            .button("split-view-toggle")
+            .label(msg_split_view_collapse())
+            .on_activate(cx, move |_, cx| target.update(cx, |split, cx| split.toggle_collapsed(cx)))
+            .spawn(cx);
+        let target = split.clone();
+        let preview = Choice::new(
+            "split-view-preview",
+            msg_split_view_preview(),
+            look,
+            labels(&["Overlay", "Resize"]),
+            0,
+            cx,
+            move |_, index, cx| {
+                let mode = if index == 0 {
+                    SplitViewPreviewMode::Overlay
+                } else {
+                    SplitViewPreviewMode::Resize
+                };
+                target.update(cx, |split, cx| split.set_preview_mode(mode, cx));
+            },
+        );
+        super::group_surface::localize_options(&preview, &[msg_split_view_overlay, msg_split_view_resize], cx);
         let host = cx.new(|_| SplitHost { split: split.clone() });
         let target = split.clone();
         let position = Choice::new(
@@ -559,7 +591,7 @@ impl SplitViewSurface {
             ],
             cx,
         );
-        Box::new(Self { split, host, position, cells: Cells::default() })
+        Box::new(Self { split, host, toggle, position, preview, cells: Cells::default() })
     }
 }
 
@@ -589,6 +621,7 @@ impl SurfaceControl for SplitViewSurface {
 
     fn set_enabled(&self, enabled: bool, cx: &mut App) {
         self.split.update(cx, |split, cx| split.set_enabled(enabled, cx));
+        self.toggle.update(cx, |button, cx| button.set_enabled(enabled, cx));
     }
 
     fn template_states(&self) -> Vec<&'static str> {
@@ -596,7 +629,16 @@ impl SurfaceControl for SplitViewSurface {
     }
 
     fn subscribe(&self, cx: &mut Context<ControlSide>, on_event: OnSurfaceEvent) -> Subscription {
+        let toggle = self.toggle.clone();
         cx.subscribe(&self.split, move |side: &mut ControlSide, _, event: &SplitViewEvent, cx| {
+            if let SplitViewEvent::CollapsedChanged { collapsed } = event {
+                let action = if *collapsed {
+                    msg_split_view_expand()
+                } else {
+                    msg_split_view_collapse()
+                };
+                toggle.update(cx, |button, cx| button.set_label(action, cx));
+            }
             // Enabling is the page's own doing; width reports arrive every frame.
             if matches!(event, SplitViewEvent::SidebarWidthChanged { .. }) {
                 return;
@@ -622,7 +664,18 @@ impl SurfaceControl for SplitViewSurface {
     }
 
     fn options(&self) -> Option<AnyElement> {
-        Some(div().flex().flex_wrap().items_center().gap(px(16.)).child(self.position.clone()).into_any_element())
+        Some(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap(px(16.))
+                .child(self.position.clone())
+                .child(self.preview.clone())
+                .child(self.toggle.clone())
+                .child(crate::language::label(msg_split_view_hint))
+                .into_any_element(),
+        )
     }
 
     #[cfg(all(test, feature = "test-support"))]
@@ -872,6 +925,55 @@ mod tests {
     }
 
     #[test]
+    fn split_view_workshop_previews_the_same_pane_over_or_beside_content() {
+        let mut app = TestAppContext::single();
+        let (page, cx) = open_surface(&mut app, "split-view-unified");
+        let (split, preview) = cx.update(|_, cx| {
+            let side = page.read(cx).side();
+            let surface = side.read(cx).control_as::<SplitViewSurface>().unwrap();
+            (surface.split.clone(), surface.preview.clone())
+        });
+        split.update(cx, |split, cx| split.set_motion_enabled(false, cx));
+        let content = |cx: &mut gpui::VisualTestContext| cx.debug_bounds("workshop-layout-content").unwrap();
+        let pinned = content(cx);
+        let toggle = |cx: &mut gpui::VisualTestContext| {
+            let button = cx.debug_bounds("split-view-toggle-face").expect("worksheet toggle");
+            cx.simulate_click(button.center(), Default::default());
+            cx.run_until_parked();
+        };
+        toggle(cx);
+        let closed = content(cx);
+        assert!(closed.size.width > pinned.size.width);
+        for (index, expected) in [(0, closed), (1, pinned)] {
+            cx.update(|_, cx| preview.select(index, cx));
+            let edge = cx.debug_bounds("split-view-separator").unwrap().center();
+            cx.simulate_mouse_move(edge, None, Default::default());
+            cx.run_until_parked();
+            cx.executor().advance_clock(std::time::Duration::from_millis(310));
+            cx.run_until_parked();
+            assert!(cx.debug_bounds("workshop-layout-sidebar").is_some());
+            assert_eq!(content(cx), expected);
+            cx.simulate_mouse_move(closed.top_right() - point(px(10.), -px(10.)), None, Default::default());
+            cx.run_until_parked();
+            assert!(cx.debug_bounds("workshop-layout-sidebar").is_some());
+            cx.executor().advance_clock(std::time::Duration::from_millis(300));
+            cx.run_until_parked();
+            assert!(cx.debug_bounds("workshop-layout-sidebar").is_none());
+        }
+        toggle(cx);
+        assert_eq!(content(cx), pinned);
+        let side = cx.update(|_, cx| page.read(cx).side());
+        let events = cx.update(|_, cx| side.read(cx).events_text(cx));
+        for collapsed in [true, false] {
+            assert!(events.contains(&format!("CollapsedChanged {{ collapsed: {collapsed} }}")), "{events}");
+        }
+        side.update(cx, |side, cx| side.choose_work_mode(WorkMode::Design, cx));
+        cx.run_until_parked();
+        toggle(cx);
+        assert_eq!(content(cx), pinned);
+    }
+
+    #[test]
     fn split_view_mirrors_live_keeps_focus_and_resizes_from_either_side() {
         use gpui::Focusable;
         let mut app = TestAppContext::single();
@@ -898,7 +1000,7 @@ mod tests {
             cx.run_until_parked();
         };
         let initial = sidebar(cx);
-        assert!(initial.right() <= separator(cx).left());
+        assert_eq!(initial.right(), separator(cx).center().x);
         cx.simulate_keystrokes("right");
         cx.run_until_parked();
         let expanded = sidebar(cx);
@@ -906,7 +1008,7 @@ mod tests {
         cx.update(|_, cx| crate::language::set_language(1, cx));
         cx.run_until_parked();
         assert_eq!(sidebar(cx).size, expanded.size);
-        assert!(sidebar(cx).left() >= separator(cx).right());
+        assert_eq!(sidebar(cx).left(), separator(cx).center().x);
         assert!(cx.update(|window, _| focus.is_focused(window)));
         cx.simulate_keystrokes("left");
         cx.run_until_parked();
@@ -937,7 +1039,7 @@ mod tests {
             for (lang, right) in [(0, english_right), (1, arabic_right)] {
                 cx.update(|_, cx| crate::language::set_language(lang, cx));
                 cx.run_until_parked();
-                assert_eq!(sidebar(cx).left() > separator(cx).left(), right);
+                assert_eq!(sidebar(cx).center().x > separator(cx).center().x, right);
                 assert_eq!(sidebar(cx).size, resized.size);
             }
         }
@@ -953,8 +1055,13 @@ mod tests {
         cx.simulate_click(handle, Default::default());
         cx.run_until_parked();
         assert!(cx.update(|_, cx| split.read(cx).collapsed()));
-        let handle = separator(cx).center();
-        cx.simulate_click(handle, Default::default());
+        // The workshop's resize grip covers the midpoint of the right edge.
+        let edge = separator(cx);
+        assert_eq!(edge.size.width, px(8.));
+        let grip = cx.debug_bounds("workshop-surface-resize-width").unwrap();
+        let target = point(edge.center().x, grip.top() - px(10.));
+        assert!(edge.contains(&target));
+        cx.simulate_click(target, Default::default());
         cx.run_until_parked();
         assert_eq!(sidebar(cx).size.width, max);
     }

@@ -43,8 +43,6 @@ wsc-control-popup-menu = תפריט קופץ
 wsc-control-dock-panel = לוח עגינה
 wsc-control-resizable-panels = לוחות הניתנים לשינוי גודל
 wsc-control-split-view = תצוגה מפוצלת
-wsc-control-split-view-inset = תצוגה מפוצלת: שקועה
-wsc-control-split-view-unified = תצוגה מפוצלת: מאוחדת
 wsc-control-slide-panel = לוח נשלף
 wsc-control-sidebar = סרגל צד
 wsc-control-tabs-navigation = ניווט בלשוניות
@@ -64,7 +62,6 @@ wsc-control-popup-selector = בורר
 wsc-control-selection-panel = לוח בחירה
 wsc-control-split-button = כפתור מפוצל
 wsc-control-shadow-button = כפתור עם צל
-wsc-split-view-inset-unavailable = ה-SDK מספק פקד SplitView אחד ללא גרסת Inset. אפשר לראות את תבנית ברירת המחדל שלו במסך Split View: Unified.
 wsc-sample-coming-soon = דוגמה תתווסף בקרוב
 
 # Design surface page

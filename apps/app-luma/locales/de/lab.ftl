@@ -230,6 +230,12 @@ slide-panel-resize = Schubladengröße ändern
 split-view-sidebar = Projekte
 split-view-content = Typografievorschau
 split-view-separator = Projektbereich
+split-view-preview = Vorschau
+split-view-overlay = Überlagern
+split-view-resize = Größe ändern
+split-view-collapse = Einklappen
+split-view-expand = Ausklappen
+split-view-hint = Für eine Vorschau bei eingeklappter Leiste den Zeiger an den Rand bewegen.
 
 dock-toolbar = Werkzeugleiste
 dock-library = Bibliothek

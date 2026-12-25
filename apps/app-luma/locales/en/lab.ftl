@@ -230,6 +230,12 @@ slide-panel-resize = Resize drawer
 split-view-sidebar = Projects
 split-view-content = Typography preview
 split-view-separator = Projects pane
+split-view-preview = Preview
+split-view-overlay = Overlay
+split-view-resize = Resize
+split-view-collapse = Collapse
+split-view-expand = Expand
+split-view-hint = When collapsed, hover the edge to preview.
 
 dock-toolbar = Toolbar
 dock-library = Library

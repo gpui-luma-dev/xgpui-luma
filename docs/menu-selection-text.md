@@ -1049,6 +1049,21 @@ the optional accessible name resolve on each render. Changing languages
 keeps the preferred width, collapse state and separator focus. A drag ends
 if the sidebar switches sides.
 
+Use `.preview_mode(SplitViewPreviewMode::Overlay)` for temporary previews over
+the workspace or `Resize` to move its edge. Forward the titlebar button's hover
+changes to `set_preview_trigger_hovered(hovered, cx)` and activation to
+`toggle_collapsed(cx)`. Optionally enable the closed edge with
+`.edge_trigger(SplitViewEdgeTrigger::Both)` for dwell and click, or select
+`Hover` or `Click` alone. Explicit `preview(cx)` and `dismiss_preview(cx)`
+skip the hover delays. A preview keeps `collapsed()` true until pinned.
+
+For preview-enabled hosts, [split_view.lss](../crates/sdk/src/controls/layout/split_view/split_view.lss)
+provides `expand`, `collapse`, `preview_enter` and `preview_exit` transitions.
+The `preview_delay`, `edge_delay` and `dismiss_delay` numbers are milliseconds.
+Override them or `edge_width` in the look, app stylesheet or corresponding
+builder methods. An explicit `.motion` edit to `extent` applies one transition
+to all four actions. Hosts without previews keep their shared extent timing.
+
 Focus the divider and use Left and Right to move it physically. Home and End
 choose the smallest and largest available widths. Enter or Space toggles
 collapse, including on a fixed-width pane. The splitter exposes its expanded

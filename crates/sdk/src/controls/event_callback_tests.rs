@@ -295,6 +295,7 @@ on_resize_started() => [crate::controls::split_view::SplitViewEvent::ResizeStart
 on_sidebar_width_changed(width) => [crate::controls::split_view::SplitViewEvent::SidebarWidthChanged { width: gpui::px(42.0) }],
 on_resize_ended(width) => [crate::controls::split_view::SplitViewEvent::ResizeEnded { width: gpui::px(42.0) }],
 on_collapsed_changed(collapsed) => [crate::controls::split_view::SplitViewEvent::CollapsedChanged { collapsed: true }],
+on_preview_changed(previewing) => [crate::controls::split_view::SplitViewEvent::PreviewChanged { previewing: true }],
 on_separator_hover_changed(hovered) => [crate::controls::split_view::SplitViewEvent::SeparatorHoverChanged { hovered: true }],
 ]);
 
