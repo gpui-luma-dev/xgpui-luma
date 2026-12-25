@@ -112,3 +112,24 @@ fn the_bundled_fonts_resolve_by_the_families_the_pages_name() {
         }
     });
 }
+
+#[test]
+fn bitmap_strikes_keep_three_dark_fields_in_both_themes() {
+    use xgpui_luma::theme::ThemeMode;
+
+    let mut app = parley_app();
+    let (lab, cx) = parley_lab(&mut app);
+    cx.simulate_resize(gpui::size(px(1000.), px(1200.)));
+    for mode in [ThemeMode::Light, ThemeMode::Dark] {
+        lab.update(cx, |lab, cx| {
+            lab.look.set_mode(mode);
+            lab.enter("Bitmap Strikes", cx);
+        });
+        cx.run_until_parked();
+        cx.update(|window, _| {
+            let plates = window.painted_quads();
+            let dark = gpui::Background::from(gpui::rgb(0x111827));
+            assert_eq!(plates.iter().filter(|q| q.background == dark).count(), 3, "{mode:?}");
+        });
+    }
+}

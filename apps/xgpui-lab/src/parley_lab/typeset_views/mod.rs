@@ -112,7 +112,12 @@ impl TypesetViewsLab {
                 .p(px(PLATE_PADDING))
                 .border_1()
                 .border_color(chrome.border)
-                .bg(chrome.panel_background)
+                // Cozette's fixed white, peach and mint samples need the same dark field in both themes.
+                .bg(if self.page == "Bitmap Strikes" {
+                    gpui::rgb(0x111827).into()
+                } else {
+                    chrome.panel_background
+                })
                 .text_color(chrome.body_text)
                 .font(sample_font())
                 .child(sample),
