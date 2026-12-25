@@ -31,8 +31,8 @@ fn update_measurement(state: &gpui::Entity<Pixels>, value: Pixels, cx: &mut App)
 pub(crate) enum Hero {
     /// Full content width; the visual owns its height.
     Full(AnyElement),
-    /// The drawing surface fills spare page height up to a square, below an optional toolbar.
-    Viewport { visual: AnyElement, toolbar: Option<AnyElement> },
+    /// The drawing surface fills spare page height up to a square, with optional controls above or below.
+    Viewport { visual: AnyElement, toolbar: Option<AnyElement>, footer: Option<AnyElement>, min_height: Pixels },
     /// Centered image which grows to the available width without stretching.
     Photo { visual: AnyElement, aspect: f32 },
     /// Two equally sized plots, stacked when the page is narrow.
@@ -55,7 +55,16 @@ impl Hero {
     }
 
     pub fn viewport(visual: impl IntoElement, toolbar: Option<AnyElement>) -> Self {
-        Self::Viewport { visual: visual.into_any_element(), toolbar }
+        Self::Viewport { visual: visual.into_any_element(), toolbar, footer: None, min_height: VIEWPORT_MIN_HEIGHT }
+    }
+
+    pub fn viewport_with_footer(visual: impl IntoElement, footer: impl IntoElement, min_height: Pixels) -> Self {
+        Self::Viewport {
+            visual: visual.into_any_element(),
+            toolbar: None,
+            footer: Some(footer.into_any_element()),
+            min_height,
+        }
     }
 
     pub fn photo(visual: impl IntoElement, aspect: f32) -> Self {
@@ -107,9 +116,10 @@ impl Hero {
                 div().flex().flex_col().w_full().max_w(max_width).mx_auto().gap_2().child(visual).children(caption)
             }
             Self::Full(visual) => div().flex().flex_col().w_full().flex_shrink_0().child(visual),
-            Self::Viewport { visual, toolbar } => {
+            Self::Viewport { visual, toolbar, footer, min_height } => {
                 // Flex distributes spare height after wrapping the surrounding page content.
-                // The cap depends only on width and toolbar height, never on scroll position.
+                // The cap depends only on width and control height, never on scroll position.
+                let surface_index = usize::from(toolbar.is_some());
                 let cap = window.use_state(cx, |_, _| metrics.max_width);
                 div()
                     .w_full()
@@ -118,12 +128,17 @@ impl Hero {
                     .gap_3()
                     .flex_grow(1.)
                     .flex_shrink_0()
+                    .min_h(min_height.min(*cap.read(cx)))
                     .max_h(*cap.read(cx))
                     .children(toolbar)
                     .child(viewport_surface(visual))
+                    .children(footer)
                     .on_children_prepainted(move |bounds, _, cx| {
-                        if let (Some(first), Some(surface)) = (bounds.first(), bounds.last()) {
-                            let height = surface.size.width.max(VIEWPORT_MIN_HEIGHT) + (surface.top() - first.top());
+                        if let (Some(first), Some(surface), Some(last)) =
+                            (bounds.first(), bounds.get(surface_index), bounds.last())
+                        {
+                            let controls = (surface.top() - first.top()) + (last.bottom() - surface.bottom());
+                            let height = surface.size.width.max(VIEWPORT_MIN_HEIGHT) + controls;
                             update_measurement(&cap, height, cx);
                         }
                     })

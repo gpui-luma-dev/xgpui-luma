@@ -2,14 +2,14 @@
 use crate::language::LabLabel as _;
 use gpui::{Context, Entity, IntoElement, div, prelude::*, px};
 use lucide_svg_static::Icon;
+use xgpui_luma::controls::accordion::{AccordionContent, AccordionControl, AccordionItem, AccordionTrigger};
 use xgpui_luma::controls::{button::Button, slider::Slider, switch::Switch};
 use xgpui_luma_look_radix::{self as radix, Badge, BadgeVariant, Look};
 
 use super::{FIT_TOLERANCE, TRACE_MAX, TRACE_STEPS, ZetaLab, fit_status, zeta::Trace};
 use crate::lab_controls::{Choice, labels};
 use crate::screen::{
-    FormRow, Hero, LabCard, LabScreen, PanelShell, Param, ParametersPanel, TextRole, form_group, form_groups,
-    labeled_control, text,
+    FormRow, Hero, LabCard, LabScreen, Param, ParametersPanel, TextRole, form_group, form_groups, labeled_control, text,
 };
 
 const SOURCE_WIDTHS: [f32; 4] = [0.75, 1., 2., 3.];
@@ -48,6 +48,7 @@ const FEATURES: [(&str, &str); 6] = [
 /// The page's controls. Each one's look and callback are declared together in `Controls::new`.
 pub(super) struct Controls {
     play: Entity<Button>,
+    pub(super) features: Entity<AccordionControl>,
     pub(super) stages: Vec<Entity<Button>>,
     timeline: Slider,
     sigma: Slider,
@@ -68,6 +69,16 @@ pub(super) struct Controls {
 
 impl Controls {
     pub(super) fn new(look: &Look, cx: &mut Context<ZetaLab>) -> Self {
+        let lab = cx.entity().downgrade();
+        let features = radix::accordion_builder(look, "zeta-features")
+            .item(AccordionItem::new(
+                "curves",
+                AccordionTrigger::new(crate::language::ui("Why this shows off curves")),
+                AccordionContent::custom(move |_, cx| {
+                    lab.upgrade().map_or_else(|| div().into_any_element(), |lab| lab.read(cx).features_body())
+                }),
+            ))
+            .spawn(cx);
         let play = button(look, cx, "play", "Pause", ZetaLab::toggle_playback);
         let stages = STAGES
             .iter()
@@ -164,6 +175,7 @@ impl Controls {
             .spawn(cx);
         Self {
             play,
+            features,
             stages,
             timeline,
             sigma,
@@ -243,7 +255,7 @@ impl ZetaLab {
         trace: &Trace,
         t: f64,
         s: f64,
-        _cx: &mut Context<Self>,
+        window: &gpui::Window,
     ) -> LabScreen {
         let look = &self.look;
         let choice = |choice: &Choice| labeled_control(look, choice.clone().into_element());
@@ -252,7 +264,9 @@ impl ZetaLab {
         let geometry = (self.phase >= 0.5).then(|| trace.fitted.measured.geometry_at(s)).flatten();
         let curvature = geometry.as_ref().and_then(|g| g.curvature);
         let met = diagnostics.tolerance_met;
-        let hero = Hero::full(div().flex().flex_col().gap_3().child(plot).child(self.transport()));
+        // The two full-width reference panels can take a screen by themselves.
+        // Reserve half the window for the interactive graph and its timeline.
+        let hero = Hero::viewport_with_footer(plot, self.transport(), window.viewport_size().height * 0.5);
         LabScreen::new("zeta", look.clone())
             .crumb("xgpui-curve", "Zeta Mapping")
             .title("Zeta Mapping")
@@ -308,9 +322,11 @@ impl ZetaLab {
                         ("radius", curvature.map_or("—".into(), |k| format!("{:.3}", 1. / k.abs()))),
                     ]),
             ])
-            .panels(self.settings_panel(), self.features_panel())
+            .section(
+                crate::screen::panel_rows("zeta", look, vec![vec![self.settings_panel().into()]])
+                    .child(div().debug_selector(|| "zeta-features-row".into()).child(self.controls.features.clone())),
+            )
             .note(NOTE)
-            .credits(CREDITS)
     }
 
     fn settings_panel(&self) -> ParametersPanel {
@@ -353,19 +369,27 @@ impl ZetaLab {
             ]))
     }
 
-    fn features_panel(&self) -> PanelShell {
+    fn features_body(&self) -> gpui::AnyElement {
         let look = &self.look;
-        FEATURES.iter().fold(
-            PanelShell::new("Why this shows off curves")
-                .subtitle("xgpui-curve turns mathematical samples into curves you can measure, animate and inspect."),
-            |panel, (name, body)| {
-                panel.child(div().flex().flex_col().child(text(look, TextRole::Detail, *name)).child(text(
+        div()
+            .debug_selector(|| "zeta-features-body".into())
+            .flex()
+            .flex_col()
+            .gap_3()
+            .child(text(
+                look,
+                TextRole::Caption,
+                "xgpui-curve turns mathematical samples into curves you can measure, animate and inspect.",
+            ))
+            .children(FEATURES.iter().map(|(name, body)| {
+                div().flex().flex_col().child(text(look, TextRole::Detail, *name)).child(text(
                     look,
                     TextRole::Caption,
                     *body,
-                )))
-            },
-        )
+                ))
+            }))
+            .child(text(look, TextRole::Fine, CREDITS))
+            .into_any_element()
     }
 }
 

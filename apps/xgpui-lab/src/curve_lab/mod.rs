@@ -52,8 +52,6 @@ use draw::{Area, area};
 use graph::{Frame, Inset};
 use zeta::{FIT_TOLERANCE, TRACE_MAX, TRACE_STEPS, Trace, Wire, grid, trace_t};
 
-/// Height of the graph. Wide monitors show the graph, its caption and the controls above the fold.
-const GRAPH_HEIGHT: f32 = 560.;
 /// Seconds for the grid to deform, and for the trace to draw.
 const GRID_SECONDS: f64 = 20.;
 const TRACE_SECONDS: f64 = 60.;
@@ -353,7 +351,7 @@ impl Render for ZetaLab {
         let inset = Inset { sigma, t, phase: self.phase, source_width: self.source_width, mono: frame.mono.clone() };
         self.sync_controls(cx);
         let plot = self.graph_element(frame, inset, cx);
-        self.screen(plot, &trace, t, s, cx).into_any_element()
+        self.screen(plot, &trace, t, s, window).into_any_element()
     }
 }
 
@@ -420,8 +418,7 @@ impl ZetaLab {
             .id("zeta-plot")
             .debug_selector(|| "zeta-plot".into())
             .relative()
-            .w_full()
-            .h(px(GRAPH_HEIGHT))
+            .size_full()
             .flex_shrink_0()
             .overflow_hidden()
             .border_1()
