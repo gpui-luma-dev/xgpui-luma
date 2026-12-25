@@ -2,6 +2,7 @@
 //! text element checked after layout. Ported from `xgpui-ext-lab`'s text lab (`l10n.rs`).
 //!
 //! Checks, per text element:
+//! - emergency wrap (informational): a row label breaks inside a segment too wide to fit;
 //! - bad break: a line break that isn't a line-break opportunity according to ICU's
 //!   complex-script line breaker (UAX #14 plus dictionaries for Thai, Khmer, Lao and Burmese);
 //! - split cluster: a line break inside a grapheme cluster;
@@ -15,7 +16,7 @@ mod locales;
 
 use std::{
     cell::RefCell,
-    collections::{HashMap, HashSet},
+    collections::{BTreeSet, HashMap, HashSet},
     fmt,
     rc::Rc,
     sync::Arc,
@@ -26,24 +27,32 @@ use gpui::{
 };
 use lucide_svg_static::Icon;
 use unicode_segmentation::UnicodeSegmentation;
-use xgpui_luma_look_radix::Look;
+use xgpui_luma_look_radix::{Badge, BadgeVariant, Look};
 
 pub(crate) use locales::{LOCALES, Locale};
 
 use crate::mini_app::MiniApp;
 use crate::screen::{Hero, LabCard, LabScreen};
 
-/// A problem with one text element's layout.
+/// Layout findings. Emergency wraps are informational.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub(crate) enum Problem {
+    EmergencyWrap,
     BadBreak,
     SplitCluster,
     Overflow,
 }
 
+impl Problem {
+    pub(crate) fn is_error(self) -> bool {
+        self != Self::EmergencyWrap
+    }
+}
+
 impl fmt::Display for Problem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            Problem::EmergencyWrap => "emergency wrap",
             Problem::BadBreak => "bad break",
             Problem::SplitCluster => "split cluster",
             Problem::Overflow => "overflow",
@@ -59,15 +68,15 @@ pub(crate) struct Finding {
     pub detail: String,
 }
 
-/// Line breaks in `wrapped` (lines joined by `\n`) that aren't allowed in `text`, as (problem,
-/// byte offset in `text`). Returns nothing when the lines don't rebuild `text`, as for truncated
-/// text.
-pub(crate) fn check_breaks(text: &str, wrapped: &str) -> Vec<(Problem, usize)> {
+/// Line breaks in `wrapped` (lines joined by `\n`) that aren't allowed in
+/// `text`, as (problem, byte offset in `text`). Returns nothing when the lines
+/// don't rebuild `text`, as for truncated text.
+pub(crate) fn check_breaks(text: &str, wrapped: &str, needs_wrap: impl Fn(&str) -> bool) -> Vec<(Problem, usize)> {
     let lines: Vec<&str> = wrapped.split('\n').collect();
     if lines.len() < 2 || lines.concat() != text {
         return Vec::new();
     }
-    let allowed: HashSet<usize> =
+    let allowed: BTreeSet<usize> =
         icu_segmenter::LineSegmenter::new_dictionary(Default::default()).segment_str(text).collect();
     let clusters: HashSet<usize> = text.grapheme_indices(true).map(|(ix, _)| ix).collect();
     let mut offset = 0;
@@ -77,7 +86,16 @@ pub(crate) fn check_breaks(text: &str, wrapped: &str) -> Vec<(Problem, usize)> {
         if !clusters.contains(&offset) {
             problems.push((Problem::SplitCluster, offset));
         } else if !allowed.contains(&offset) {
-            problems.push((Problem::BadBreak, offset));
+            // ICU includes 0 and the end of the text. Only excuse a break
+            // when the entire unbreakable segment cannot fit on a fresh line.
+            let start = *allowed.range(..offset).next_back().unwrap();
+            let end = *allowed.range(offset..).next().unwrap();
+            let kind = if needs_wrap(text[start..end].trim_end()) {
+                Problem::EmergencyWrap
+            } else {
+                Problem::BadBreak
+            };
+            problems.push((kind, offset));
         }
     }
     problems
@@ -107,7 +125,14 @@ const PROBLEM: u32 = 0xdc2626;
 const PROBLEM_TEXT: u32 = 0xb91c1c;
 const PROBLEM_RULE: u32 = 0xfecaca;
 
-const NOTE: &str = "Bad break: a line break where ICU's line breaker allows none. Split cluster: a break inside a character cluster. Overflow: a line wider than its box. The translations are samples for testing layout, not reviewed by native speakers.";
+const NOTE: &str = "Amber marks an emergency wrap when a word cannot fit its row. Red marks other breaks outside ICU boundaries, split character clusters and text that overflows its box.";
+
+#[derive(Clone, Copy, PartialEq)]
+enum Wrap {
+    Truncate,
+    Normal,
+    Anywhere,
+}
 
 /// One text element drawn this frame, kept for the audit.
 struct Checked {
@@ -116,14 +141,13 @@ struct Checked {
     text: &'static str,
     layout: TextLayout,
     font_size: Pixels,
-    /// Wrapping text gets break checks; one-line text only the overflow check.
-    wraps: bool,
+    wrap: Wrap,
 }
 
 pub(crate) struct L10nLab {
     look: Arc<Look>,
-    /// Whether the lab's plain text is shaped by Parley (it lays out on GPUI's lines either way).
     parley_shaping: bool,
+    parley_layout: bool,
     checked: Vec<Checked>,
     /// Each panel's content box, recorded during prepaint.
     panels: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
@@ -136,6 +160,7 @@ impl L10nLab {
         Self {
             look,
             parley_shaping: super::paragraph_api::typeset_installed(cx),
+            parley_layout: false,
             checked: Vec::new(),
             panels: Rc::default(),
             findings: Vec::new(),
@@ -148,8 +173,25 @@ impl L10nLab {
         let mut findings = Vec::new();
         for checked in &self.checked {
             let wrapped = checked.layout.wrapped_text();
-            if checked.wraps {
-                for (problem, offset) in check_breaks(checked.text, &wrapped) {
+            let bounds = checked.layout.bounds();
+            let width = bounds.size.width;
+            let mut style = window.text_style();
+            style.font_family = FONT.into();
+            let measure = |line: &str| {
+                window
+                    .text_system()
+                    .shape_line(
+                        SharedString::from(line.to_owned()),
+                        checked.font_size,
+                        &[style.to_run(line.len())],
+                        None,
+                    )
+                    .width
+            };
+            if checked.wrap != Wrap::Truncate {
+                for (problem, offset) in check_breaks(checked.text, &wrapped, |segment| {
+                    checked.wrap == Wrap::Anywhere && measure(segment) > width
+                }) {
                     findings.push(Finding {
                         locale: checked.locale,
                         element: checked.element,
@@ -158,9 +200,8 @@ impl L10nLab {
                     });
                 }
             }
-            // Text that grows past its panel, such as a word wider than the panel, overlaps
-            // whatever is beside it.
-            let bounds = checked.layout.bounds();
+            // Text that grows past its panel, such as a word wider than the
+            // panel, overlaps whatever is beside it.
             if let Some(panel) = self.panels.borrow().get(checked.locale) {
                 let past = (bounds.right() - panel.right()).max(panel.left() - bounds.left());
                 if past > px(1.) {
@@ -172,21 +213,13 @@ impl L10nLab {
                     });
                 }
             }
-            let width = bounds.size.width;
-            let mut style = window.text_style();
-            style.font_family = FONT.into();
             for (ix, line) in wrapped.split('\n').enumerate() {
                 let line = line.trim_end();
                 if line.is_empty() {
                     continue;
                 }
-                let shaped = window.text_system().shape_line(
-                    SharedString::from(line.to_owned()),
-                    checked.font_size,
-                    &[style.to_run(line.len())],
-                    None,
-                );
-                if shaped.width > width + px(1.) {
+                let advance = measure(line);
+                if advance > width + px(1.) {
                     findings.push(Finding {
                         locale: checked.locale,
                         element: checked.element,
@@ -194,15 +227,19 @@ impl L10nLab {
                         detail: format!(
                             "line {} is {:.0}px in a {:.0}px box",
                             ix + 1,
-                            f32::from(shaped.width),
+                            f32::from(advance),
                             f32::from(width)
                         ),
                     });
                 }
             }
         }
+        // As in Line Layout, an empty selection probes whether the specimen
+        // actually used the paragraph provider, independently of font shaping.
+        let parley_layout = self.checked.first().is_some_and(|label| label.layout.selection_for_range(0..0).is_some());
+        let changed = !self.audited || findings != self.findings || self.parley_layout != parley_layout;
+        self.parley_layout = parley_layout;
         self.audited = true;
-        let changed = findings != self.findings;
         self.findings = findings;
         changed
     }
@@ -214,11 +251,11 @@ impl L10nLab {
         element: &'static str,
         text: &'static str,
         font_size: Pixels,
-        wraps: bool,
+        wrap: Wrap,
     ) -> StyledText {
         let styled = StyledText::new(text);
         self.checked
-            .push(Checked { locale, element, text, layout: styled.layout().clone(), font_size, wraps });
+            .push(Checked { locale, element, text, layout: styled.layout().clone(), font_size, wrap });
         styled
     }
 
@@ -233,16 +270,16 @@ impl L10nLab {
                 row.flex_row()
             }
         };
-        let problems: Vec<Finding> = self.findings.iter().filter(|finding| finding.locale == tag).cloned().collect();
+        let findings: Vec<Finding> = self.findings.iter().filter(|finding| finding.locale == tag).cloned().collect();
         let mut body = div().flex().flex_col().gap_2().child(div().text_size(px(18.)).child(self.text(
             tag,
             ELEMENTS[0],
             locale.title,
             px(18.),
-            true,
+            Wrap::Normal,
         )));
         for (ix, (label, value)) in locale.rows.iter().enumerate() {
-            let label = self.text(tag, ELEMENTS[1 + ix], label, px(14.), true);
+            let label = self.text(tag, ELEMENTS[1 + ix], label, px(14.), Wrap::Anywhere);
             body = body.child(
                 row()
                     .items_start()
@@ -256,11 +293,11 @@ impl L10nLab {
             ELEMENTS[4],
             locale.description,
             px(13.),
-            true,
+            Wrap::Normal,
         )));
         let mut buttons = row();
         for (ix, label) in locale.buttons.iter().enumerate() {
-            let label = self.text(tag, ELEMENTS[5 + ix], label, px(14.), false);
+            let label = self.text(tag, ELEMENTS[5 + ix], label, px(14.), Wrap::Truncate);
             let primary = ix == 1;
             buttons = buttons.child(
                 div()
@@ -280,10 +317,11 @@ impl L10nLab {
                 ELEMENTS[7],
                 locale.path,
                 px(12.),
-                false,
+                Wrap::Truncate,
             )),
         );
-        let ok = problems.is_empty();
+        let errors = findings.iter().filter(|f| f.problem.is_error()).count();
+        let ok = errors == 0;
         let panels = self.panels.clone();
         let mut panel = div()
             .debug_selector(move || format!("l10n-panel-{tag}"))
@@ -313,14 +351,14 @@ impl L10nLab {
                     .text_size(px(11.))
                     .text_color(rgb(PANEL_MUTED))
                     .child(crate::language::display(format!("{tag} · {}", locale.name)))
-                    .child(match problems.len() {
+                    .child(match errors {
                         0 => "no problems".to_owned(),
                         1 => "1 problem".to_owned(),
                         n => format!("{n} problems"),
                     }),
             )
             .child(body);
-        if !ok {
+        if !findings.is_empty() {
             panel = panel.child(
                 div()
                     .flex()
@@ -328,14 +366,20 @@ impl L10nLab {
                     .gap_1()
                     .pt_2()
                     .border_t_1()
-                    .border_color(rgb(PROBLEM_RULE))
+                    .border_color(rgb(if ok { 0xfcd34d } else { PROBLEM_RULE }))
                     .text_size(px(11.))
-                    .text_color(rgb(PROBLEM_TEXT))
-                    .children(
-                        problems
-                            .into_iter()
-                            .map(|finding| format!("{} · {}: {}", finding.problem, finding.element, finding.detail)),
-                    ),
+                    .children(findings.into_iter().map(|finding| {
+                        div()
+                            .text_color(rgb(if finding.problem.is_error() {
+                                PROBLEM_TEXT
+                            } else {
+                                0x92400e
+                            }))
+                            .child(crate::language::display(format!(
+                                "{} · {}: {}",
+                                finding.problem, finding.element, finding.detail
+                            )))
+                    })),
             );
         }
         panel
@@ -346,25 +390,30 @@ impl L10nLab {
     }
 
     fn summary(&self) -> String {
-        let mut locales: Vec<&str> = self.findings.iter().map(|finding| finding.locale).collect();
+        let mut locales: Vec<&str> =
+            self.findings.iter().filter(|f| f.problem.is_error()).map(|finding| finding.locale).collect();
         locales.dedup();
         format!(
-            "{} problems in {} of {} locales: {} bad breaks, {} split clusters, {} overflows",
-            self.findings.len(),
+            "{}/{} locales flagged · Bad breaks {} · Split clusters {} · Overflows {} · Emergency wraps {}",
             locales.len(),
             LOCALES.len(),
             self.count(Problem::BadBreak),
             self.count(Problem::SplitCluster),
             self.count(Problem::Overflow),
+            self.count(Problem::EmergencyWrap),
         )
     }
 
     /// How the lab's plain text is laid out, which is what the page checks.
     fn text_path(&self) -> &'static str {
-        if self.parley_shaping {
-            "Parley paragraphs"
+        if !self.audited {
+            "Checking the first layout…"
+        } else if self.parley_layout {
+            "Parley shaping · Parley paragraphs"
+        } else if self.parley_shaping {
+            "Parley shaping · GPUI lines"
         } else {
-            "GPUI lines on the platform's text system"
+            "Native shaping · GPUI lines"
         }
     }
 }
@@ -402,7 +451,12 @@ impl Render for L10nLab {
         LabScreen::new("parley-l10n", self.look.clone())
             .crumb("xgpui-parley", "Localization QA")
             .title("Localization QA")
-            .lede("One settings screen in eight locales, laid out by the lab's plain text and checked after layout for line breaks ICU forbids, breaks inside character clusters, and lines wider than their box.")
+            .title_actions(
+                div().debug_selector(|| "l10n-text-path".into()).child(
+                    Badge::new(&self.look, crate::language::ui(self.text_path())).variant(BadgeVariant::Soft),
+                ),
+            )
+            .lede("Luma uses one text system for the whole app. Run just app-lab for Parley or just app-lab-nativetext for native text. XGPUI’s standalone Text Lab opens two windows. Only the Parley window lets you switch between GPUI lines and Parley paragraphs.")
             .hero(Hero::full(hero.into_any_element()))
             .caption(if self.audited { self.summary() } else { "Checking the first layout…".to_owned() })
             .cards([
@@ -410,10 +464,11 @@ impl Render for L10nLab {
                     ("bad breaks", self.count(Problem::BadBreak).to_string()),
                     ("split clusters", self.count(Problem::SplitCluster).to_string()),
                     ("overflows", self.count(Problem::Overflow).to_string()),
+                    ("emergency wraps", self.count(Problem::EmergencyWrap).to_string()),
                 ]),
             ])
             .note(NOTE)
-            .credits("A word too long for its row breaks inside the word rather than overflow, and is reported as a bad break. Thai, Khmer, Japanese and Devanagari use the system's fonts where it has them.")
+            .credits("The translations are samples for testing layout. Thai, Khmer, Japanese and Devanagari use available system fonts.")
     }
 }
 

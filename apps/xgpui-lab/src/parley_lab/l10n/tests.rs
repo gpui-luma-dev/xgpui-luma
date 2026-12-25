@@ -10,10 +10,9 @@ fn findings(provider: bool) -> Vec<Finding> {
     let mut cx = TestAppContext::build_with_text_system(TestDispatcher::new(0), None, backend.clone());
     cx.update(|cx| {
         xgpui_luma::init(cx).expect("initialize SDK");
+        crate::parley_lab::paragraph_api::install_typeset(backend.clone(), cx);
         if provider {
             xgpui_parley::install_text_layout(backend, cx);
-        } else {
-            crate::parley_lab::paragraph_api::install_typeset(backend, cx);
         }
     });
     let window = cx.open_window(size(px(1300.), px(3000.)), |_, cx| L10nLab::new(crate::theme::default_look(), cx));
@@ -24,6 +23,20 @@ fn findings(provider: bool) -> Vec<Finding> {
         lab.update(cx, |lab, _| {
             lab.audit(window);
             assert!(lab.audited);
+            assert_eq!(
+                lab.text_path(),
+                if provider {
+                    "Parley shaping · Parley paragraphs"
+                } else {
+                    "Parley shaping · GPUI lines"
+                }
+            );
+            if provider {
+                assert_eq!(
+                    lab.summary(),
+                    "0/8 locales flagged · Bad breaks 0 · Split clusters 0 · Overflows 0 · Emergency wraps 1"
+                );
+            }
             lab.findings.clone()
         })
     })
@@ -35,28 +48,28 @@ fn has(findings: &[Finding], locale: &str, problem: Problem) -> bool {
 
 #[test]
 fn check_breaks_follows_icu_line_breaks_and_clusters() {
+    let strict = |text: &str, wrapped: &str| check_breaks(text, wrapped, |_| false);
+    assert_eq!(check_breaks("one two", "on\ne two", |word| word == "one"), [(Problem::EmergencyWrap, 2)]);
+    assert_eq!(check_breaks("one two", "one t\nwo", |word| word == "one"), [(Problem::BadBreak, 5)]);
     // English: a break after a space is allowed; inside a word it isn't.
-    assert!(check_breaks("one two", "one \ntwo").is_empty());
-    assert_eq!(check_breaks("one two", "on\ne two"), [(Problem::BadBreak, 2)]);
-    // Thai: between the words ข้อมูล and ทั้งหมด is allowed; inside the syllable ทั้ง (after ทั้),
-    // as GPUI's flat lines break it, isn't.
+    assert!(strict("one two", "one \ntwo").is_empty());
+    assert_eq!(strict("one two", "on\ne two"), [(Problem::BadBreak, 2)]);
+    // Thai: between the words ข้อมูล and ทั้งหมด is allowed; inside the
+    // syllable ทั้ง (after ทั้), as GPUI's flat lines break it, isn't.
     let thai = "ข้อมูลทั้งหมด";
     let word = "ข้อมูล".len();
-    assert!(check_breaks(thai, &format!("{}\n{}", &thai[..word], &thai[word..])).is_empty());
+    assert!(strict(thai, &format!("{}\n{}", &thai[..word], &thai[word..])).is_empty());
     let inside = word + "ทั้".len();
-    assert_eq!(
-        check_breaks(thai, &format!("{}\n{}", &thai[..inside], &thai[inside..])),
-        [(Problem::BadBreak, inside)]
-    );
+    assert_eq!(strict(thai, &format!("{}\n{}", &thai[..inside], &thai[inside..])), [(Problem::BadBreak, inside)]);
     // A break between a base letter and its vowel sign splits a cluster.
     let khmer = "នៃ";
     let base = "ន".len();
     assert_eq!(
-        check_breaks(khmer, &format!("{}\n{}", &khmer[..base], &khmer[base..])),
+        check_breaks(khmer, &format!("{}\n{}", &khmer[..base], &khmer[base..]), |_| true),
         [(Problem::SplitCluster, base)]
     );
     // Lines that don't rebuild the text (truncation) aren't checked.
-    assert!(check_breaks("one two", "one…").is_empty());
+    assert!(strict("one two", "one…").is_empty());
     assert_eq!(excerpt("one two", 3), "…one |  two…");
 }
 
@@ -66,17 +79,21 @@ fn gpui_lines_break_thai_inside_words() {
     // GPUI's line breaker has no dictionary for Thai.
     assert!(has(&findings, "th", Problem::BadBreak), "{findings:#?}");
     // The German compound gets an emergency break instead of overflowing.
-    assert!(has(&findings, "de", Problem::BadBreak), "{findings:#?}");
+    assert!(has(&findings, "de", Problem::EmergencyWrap), "{findings:#?}");
     assert!(!has(&findings, "de", Problem::Overflow), "{findings:#?}");
 }
 
 #[test]
-fn parley_paragraphs_break_every_locale_at_allowed_points() {
+fn parley_reports_only_the_necessary_emergency_wrap() {
     let findings = findings(true);
+    assert!(!findings.iter().any(|f| f.problem.is_error()), "{findings:#?}");
     // The German compound is too long for its row, so it breaks inside the word
     // (`overflow_wrap_anywhere`) instead of overflowing. Nothing else is reported.
     assert!(
-        matches!(findings.as_slice(), [Finding { locale: "de", problem: Problem::BadBreak, .. }]),
+        matches!(
+            findings.as_slice(),
+            [Finding { locale: "de", element: "row 3", problem: Problem::EmergencyWrap, .. }]
+        ),
         "{findings:#?}"
     );
 }
@@ -93,7 +110,7 @@ fn the_page_renders_every_locale_and_reports_its_findings() {
     let (lab, cx) = app.add_window_view(|_, cx| L10nLab::new(crate::theme::default_look(), cx));
     lab.update(cx, |lab, cx| lab.enter("Localization QA", cx));
     cx.run_until_parked();
-    for slot in ["parley-l10n-title", "parley-l10n-hero", "parley-l10n-cards", "l10n-panels"] {
+    for slot in ["parley-l10n-title", "parley-l10n-hero", "parley-l10n-cards", "l10n-text-path", "l10n-panels"] {
         assert!(cx.debug_bounds(slot).is_some(), "{slot}");
     }
     for locale in LOCALES {
