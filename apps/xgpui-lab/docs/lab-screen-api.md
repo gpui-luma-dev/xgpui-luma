@@ -70,7 +70,7 @@ Italy (step 4) and Shell Lab render through `LabScreen` too. They added:
 
 - `Hero::fixed(visual, max_width)`. The visual is centered at up to `max_width`,
   the screen's caption sits under it in the same column, and the control row
-  centers. Italy's 600 px 3:2 photo uses it.
+  centers. Italy now uses the responsive photo layout below.
 - `LabScreen::section(element)` and `.section_panel(panel)`: full-width sections
   after the panels. Italy's photo cards stay Luma buttons, so they go in a
   section rather than through `LabCard`. Shell Lab's *Recent events* is a section panel.
@@ -110,6 +110,12 @@ Spatial Canvas, Mandelbrot and Shape Editor (xgpui-canvas) and the four xgpui-co
   the fractal keep their own dark data colors in both themes (`canvas_lab/palette.rs`),
   because they are the subject, like a photo. Each page has its own navigation entry, so
   the old F page-swap key is gone.
+- **Responsive color pages** use the spare height after controls and notes wrap.
+  Color Spaces uses the same square-capped viewport as the canvas pages.
+  White Balance uses `Hero::viewport_pair` for two equally sized diagrams that
+  stack when the column becomes narrow. Italy uses `Hero::photo(photo, 1.5)`
+  to grow the centered 600 × 400 source up to the column width, preserving
+  its aspect ratio. Narrow columns scale it down. Thumbnails stay 174 × 116.
 - **Color pages** draw swatches and the CPU-sampled bar at the window's real output
   (`color_lab/display.rs`): linear Display P3 through xgpui-gamut's `WidePainter` when
   the window presents wide-gamut SDR, sRGB previews otherwise. The caption says which.
@@ -426,13 +432,13 @@ fn space_card(&self, space: Space) -> LabCard {
 The current render is about 250 lines, with roughly 170 of them layout. It
 would become about 15 lines of slots plus four small builders.
 
-**Color Spaces**: `Hero::full(self.render_field())`. `render_comparisons`
+**Color Spaces**: `Hero::viewport(self.render_field(), None)`. `render_comparisons`
 becomes four `LabCard`s, and `render_parameters` and `render_preview` become
 `ParametersPanel` and `PreviewPanel`. Its private `card`, `panel` and `caption`
 wrappers are deleted.
 
 **Italy**:
-- `Hero::fixed(photo, 600 × 400)`.
+- `Hero::photo(photo, 1.5)`.
 - Thumbnails become `LabCard::new(name).body(thumbnail).selected(..).on_click(..)`.
   If the card variant can't keep the photo-card geometry from `lab-ui.md`,
   thumbnails go through `.section(..)` instead.

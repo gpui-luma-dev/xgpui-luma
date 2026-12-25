@@ -378,13 +378,12 @@ impl WhiteBalance {
             },
             move |bounds, _, window, cx| diagram::paint(view, close, value.xy, active, bounds, window, cx),
         )
-        .w_full()
-        .h(px(322.))
+        .size_full()
         .flex_shrink_0();
         let chart = div()
             .id(id)
             .debug_selector(move || id.into())
-            .w_full()
+            .size_full()
             .cursor_crosshair()
             .on_mouse_down(
                 MouseButton::Left,
@@ -508,7 +507,7 @@ impl Render for WhiteBalance {
         let screen=LabScreen::new("white-balance",self.look.clone())
             .crumb("xgpui-color","White Balance").title("White Balance")
             .lede("Drag either diagram or adjust temperature and Duv to choose a white point. The swatch approximates the light in sRGB.")
-            .hero(Hero::compare(self.chart(false,cx),self.chart(true,cx)))
+            .hero(Hero::viewport_pair(self.chart(false,cx),self.chart(true,cx)))
             .action(self.daylight.clone());
         self.presets.iter().cloned().fold(screen,LabScreen::control)
             .notice(self.notice())
@@ -576,7 +575,23 @@ mod tests {
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).unwrap());
         let (page, cx) = app.add_window_view(|_, cx| WhiteBalance::new(crate::theme::default_look(), cx));
-        cx.simulate_resize(size(px(1400.), px(1500.)));
+        for (width, height) in [(1400., 800.), (1400., 2000.), (640., 3200.), (1400., 1500.)] {
+            cx.simulate_resize(size(px(width), px(height)));
+            cx.run_until_parked();
+            // Render the next frame with the newly measured column width.
+            cx.update(|window, _| window.refresh());
+            cx.run_until_parked();
+            let [a, b] = ["wb-overview", "wb-close"].map(|id| cx.debug_bounds(id).unwrap());
+            assert_eq!(a.size, b.size);
+            assert_eq!(b.top() > a.bottom(), width < 800.);
+            assert!(a.size.height >= px(400.) && a.size.height <= a.size.width);
+            if height == 800. {
+                assert_eq!(a.size.height, px(400.));
+            }
+            if height >= 2000. {
+                assert!(a.size.height > px(500.), "{width} {height} {a:?} {b:?}");
+            }
+        }
         cx.run_until_parked();
         for (i, view) in [diagram::OVERVIEW, diagram::CLOSE_UP].into_iter().enumerate() {
             let bounds = cx.update(|_, cx| page.read(cx).bounds[i]);

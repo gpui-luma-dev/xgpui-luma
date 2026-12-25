@@ -27,7 +27,7 @@ use crate::theme::ColorVizLookExt;
 
 const CHANNELS: [&str; 3] = ["Red", "Green", "Blue"];
 const INITIAL: [f64; 3] = [0.86, 0.32, 0.58];
-const COLOR_FIELD_HEIGHT: f32 = 450.;
+
 const CHANNEL_GRADIENT_SEGMENTS: usize = 16;
 // Unoptimized CPU rasterization stalls the UI thread; keep it release-only.
 const FIELD_RENDERERS: &[&str] = if cfg!(debug_assertions) {
@@ -485,8 +485,7 @@ impl InteractiveSpaces {
         let field = self.field.clone();
         div()
             .debug_selector(|| "interactive-spaces-field-bounds".into())
-            .w_full()
-            .h(px(COLOR_FIELD_HEIGHT))
+            .size_full()
             .flex_shrink_0()
             .on_prepaint(move |bounds, window, cx| {
                 if let Some(interop) = &interop {
@@ -550,7 +549,7 @@ impl Render for InteractiveSpaces {
             .crumb("xgpui-color", "Color Spaces")
             .title("Color Spaces")
             .lede("Explore color models by comparing one selected color in sRGB, Display P3, OKLCH, and Rec2020.")
-            .hero(Hero::full(self.render_field()))
+            .hero(Hero::viewport(self.render_field(), None))
             .caption(format!("{output} · {display} · Hue across · value down · saturation {:.0}%", self.hsv.s * 100.))
             .control(labeled_control(&self.look, self.source_choice.clone().into_element()))
             .control(labeled_control(&self.look, self.renderer_choice.clone().into_element()))
@@ -630,6 +629,11 @@ mod tests {
         app.update(|cx| xgpui_luma::init(cx).unwrap());
         let (page, cx) = app.add_window_view(|_, cx| InteractiveSpaces::new(crate::theme::default_look(), cx));
         cx.run_until_parked();
+        for (height, expected) in [(700., 400.), (2400., 952.), (700., 400.)] {
+            cx.simulate_resize(gpui::size(px(1000.), px(height)));
+            cx.run_until_parked();
+            assert_eq!(cx.debug_bounds("interactive-spaces-field-bounds").unwrap().size.height, px(expected));
+        }
         let input = cx.update(|_, cx| page.read(cx).channels[0].input.clone());
         for (text, expected) in [("0.125", 0.125), ("NaN", 0.125), ("1.2", 0.125), ("", 0.125)] {
             input.update(cx, |input, cx| {
@@ -652,7 +656,7 @@ mod tests {
         });
         let bounds = cx.debug_bounds("interactive-spaces-field-bounds").unwrap();
         assert!(bounds.size.width > px(400.));
-        assert_eq!(bounds.size.height, px(450.));
+        assert!(bounds.size.height >= px(400.));
         cx.simulate_click(
             point(bounds.left() + bounds.size.width * 0.25, bounds.top() + bounds.size.height * 0.25),
             Default::default(),

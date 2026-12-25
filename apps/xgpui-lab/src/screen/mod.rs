@@ -236,14 +236,15 @@ impl RenderOnce for LabScreen {
 
         let mut content: Vec<Div> = Vec::new();
         // A fixed hero is a centered column: its caption sits under the visual and the control row centers.
-        let responsive = matches!(self.hero, Some(Hero::Viewport { .. }));
-        let centered = matches!(self.hero, Some(Hero::Fixed { .. }));
+        let responsive = matches!(self.hero, Some(Hero::Viewport { .. } | Hero::Photo { .. } | Hero::ViewportPair(_)));
+        let fixed = matches!(self.hero, Some(Hero::Fixed { .. }));
+        let centered = fixed || matches!(self.hero, Some(Hero::Photo { .. }));
         let mut live = self.caption.map(|text| caption(text, "caption"));
         if let Some(hero) = self.hero {
-            let attached = if centered { live.take() } else { None };
+            let attached = if fixed { live.take() } else { None };
             content.push(slot(hero.render(look, &metrics, attached, window, cx), "hero"));
         }
-        content.extend(live);
+        content.extend(live.map(|caption| caption.when(centered, |el| el.w_full().max_w(gpui::px(600.)).mx_auto())));
         if !self.controls.is_empty() || !self.actions.is_empty() {
             // Actions stay together at the right end; the spacer pushes them there and lets the row wrap.
             let actions = (!self.actions.is_empty())
