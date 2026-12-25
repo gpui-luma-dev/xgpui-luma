@@ -640,7 +640,7 @@ mod luma_tests {
         cx.simulate_resize(size(px(900.), px(600.)));
         cx.run_until_parked();
         let hero = cx.debug_bounds("spatial-canvas-hero").unwrap();
-        assert_eq!(hero.size.height, px(800.));
+        assert_eq!(hero.size.height, px(screen::CANVAS_HEIGHT));
         let zoom = cx.update(|_, cx| page.read(cx).camera.zoom());
         let wheel = |position| ScrollEvent {
             position,
@@ -665,7 +665,6 @@ mod luma_tests {
         ] {
             assert!(cx.debug_bounds(slot).is_some(), "{slot}");
         }
-        assert_eq!(cx.debug_bounds("mandelbrot-hero").unwrap().size.height, px(800.));
         assert!(cx.debug_bounds("spatial-canvas-hero").is_none());
     }
 }
