@@ -64,18 +64,24 @@ fn sidebar_preview_dismisses_on_exit_or_selection_and_can_be_pinned() {
     let outside = cx.debug_bounds("shell-workspace").unwrap().center();
     click(cx, "shell-toggle-sidebar");
     for action in ["exit", "select", "pin"] {
-        assert_eq!(cx.debug_bounds("shell-workspace").unwrap().left(), px(0.));
+        let closed = cx.debug_bounds("shell-workspace").unwrap();
+        assert_eq!(closed.left(), px(0.));
         cx.simulate_mouse_move(outside, None, Default::default());
         cx.simulate_mouse_move(toggle, None, Default::default());
         cx.run_until_parked();
-        assert_eq!(cx.debug_bounds("shell-workspace").unwrap().left(), SIDEBAR_WIDTH);
+        assert_eq!(cx.debug_bounds("shell-workspace").unwrap(), closed);
+        assert!(cx.debug_bounds("sidebar-row-shell-settings").is_some());
         match action {
-            "select" => click(cx, "sidebar-row-shell-settings"),
+            "select" => {
+                click(cx, "sidebar-row-shell-settings");
+                assert!(cx.debug_bounds("sidebar-row-shell-settings").is_none());
+            }
             "pin" => click(cx, "shell-toggle-sidebar"),
             _ => {}
         }
         cx.simulate_mouse_move(outside, None, Default::default());
         cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("sidebar-row-shell-settings").is_some(), action == "pin");
     }
     assert_eq!(cx.debug_bounds("shell-workspace").unwrap().left(), SIDEBAR_WIDTH);
     assert!(cx.debug_bounds("visual-style").is_some());

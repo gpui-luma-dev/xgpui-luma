@@ -230,6 +230,10 @@ slide-panel-resize = Redimensionner le tiroir
 split-view-sidebar = Projets
 split-view-content = Aperçu typographique
 split-view-separator = Volet des projets
+split-view-preview = Aperçu
+split-view-overlay = Superposer
+split-view-resize = Redimensionner
+split-view-hint = Cliquez sur le séparateur pour fermer le volet, puis survolez le bord pour afficher un aperçu.
 
 dock-toolbar = Barre d’outils
 dock-library = Bibliothèque
