@@ -26,7 +26,7 @@ impl MediaPage {
             .child(super::advanced::checker())
             .on_prepaint(move |bounds, _, cx| {
                 owner.update(cx, |this, cx| {
-                    let resized = this.bounds[index].size.width != bounds.size.width;
+                    let resized = this.bounds[index].size != bounds.size;
                     this.bounds[index] = bounds;
                     if fill && resized {
                         cx.notify();

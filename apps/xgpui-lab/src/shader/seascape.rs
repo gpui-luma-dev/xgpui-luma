@@ -281,18 +281,17 @@ impl SeaPane {
                     }
                 },
             )
-            .w_full()
-            .h(px(400.)),
+            .size_full(),
         )
         .subtitle("Native WGSL loops · 32-byte instance");
         Ok(if self.compare {
-            Hero::compare(
-                ComparePane::new("Shader paint", painted().w_full().h(px(400.)).bg_paint(programs.paint(p)?))
+            Hero::viewport_pair(
+                ComparePane::new("Shader paint", painted().size_full().bg_paint(programs.paint(p)?))
                     .subtitle("Expanded bounded loops"),
                 native,
             )
         } else {
-            Hero::stage(native)
+            Hero::viewport_stage(native)
         })
     }
 }
@@ -389,10 +388,16 @@ mod tests {
             assert_eq!(pane.read(cx).parameters.time, 30.);
             assert!(!pane.read(cx).animated);
         });
+        cx.simulate_resize(gpui::size(px(1280.), px(2400.)));
+        cx.run_until_parked();
+        let single = cx.debug_bounds("shader-seascape-hero").unwrap();
         let compare = cx.update(|_, cx| pane.read(cx).buttons[1].clone());
         compare.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| assert!(pane.read(cx).compare));
+        let pair = cx.debug_bounds("shader-seascape-hero").unwrap();
+        assert_eq!(pair.size.width, single.size.width);
+        assert!(pair.size.height < single.size.height);
         let reset = cx.update(|_, cx| pane.read(cx).buttons[2].clone());
         reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();

@@ -35,8 +35,8 @@ pub(crate) enum Hero {
     Viewport { visual: AnyElement, toolbar: Option<AnyElement>, footer: Option<AnyElement>, min_height: Pixels },
     /// Centered image which grows to the available width without stretching.
     Photo { visual: AnyElement, aspect: f32 },
-    /// Two equally sized plots, stacked when the page is narrow.
-    ViewportPair([ComparePane; 2]),
+    /// One headed viewport or two equal viewports that stack when narrow.
+    ViewportPanes(ComparePane, Option<ComparePane>),
     /// Visual with a legend column to its right; the legend wraps below when narrow. Chromaticity.
     WithLegend { visual: AnyElement, legend: Legend },
     /// Panes side by side, each with its own heading; they wrap below each other when narrow.
@@ -72,7 +72,11 @@ impl Hero {
     }
 
     pub fn viewport_pair(left: ComparePane, right: ComparePane) -> Self {
-        Self::ViewportPair([left, right])
+        Self::ViewportPanes(left, Some(right))
+    }
+
+    pub fn viewport_stage(pane: ComparePane) -> Self {
+        Self::ViewportPanes(pane, None)
     }
 
     pub fn with_legend(visual: impl IntoElement, legend: Legend) -> Self {
@@ -159,12 +163,16 @@ impl Hero {
                         update_measurement(&limit, height, cx);
                     })
             }
-            Self::ViewportPair(panes) => {
+            Self::ViewportPanes(first, second) => {
                 let width = window.use_state(cx, |_, _| metrics.max_width);
                 let available = *width.read(cx);
                 let gap = metrics.section_gap.to_pixels(window.rem_size());
-                let stacked = available < metrics.hero_min_width * 2. + gap;
-                let pane_width = if stacked { available } else { (available - gap) / 2. };
+                let stacked = second.is_some() && available < metrics.hero_min_width * 2. + gap;
+                let pane_width = if stacked || second.is_none() {
+                    available
+                } else {
+                    (available - gap) / 2.
+                };
                 let mut row =
                     div().flex().flex_wrap().content_stretch().w_full().gap(metrics.section_gap).flex_shrink_0();
                 // Leave room for the plot minimum plus its heading and card padding.
@@ -172,8 +180,12 @@ impl Hero {
                     let cap = if stacked { pane_width * 2. + gap } else { pane_width };
                     row = row.flex_grow(1.).max_h(cap);
                 }
-                row.children(panes.map(|pane| pane.render_inner(look, true).flex_1().min_w(metrics.hero_min_width)))
-                    .on_prepaint(move |bounds, _, cx| update_measurement(&width, bounds.size.width, cx))
+                row.children(
+                    std::iter::once(first)
+                        .chain(second)
+                        .map(|pane| pane.render_inner(look, true).flex_1().min_w(metrics.hero_min_width)),
+                )
+                .on_prepaint(move |bounds, _, cx| update_measurement(&width, bounds.size.width, cx))
             }
             Self::WithLegend { visual, legend } => div()
                 .flex()

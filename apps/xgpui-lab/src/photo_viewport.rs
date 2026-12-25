@@ -17,7 +17,7 @@ pub struct PhotoViewport {
     look: Arc<Look>,
     buttons: Vec<Entity<xgpui_luma::controls::button::Button>>,
     wide_switch: xgpui_luma::controls::switch::Switch,
-    viewport_width: f64,
+    viewport: [f64; 2],
     source: Option<Arc<RasterSource>>,
     canvas: Option<TileCanvas>,
     loading: Option<Task<()>>,
@@ -135,7 +135,7 @@ impl PhotoViewport {
             look,
             buttons,
             wide_switch,
-            viewport_width: 560.,
+            viewport: [560., 400.],
             source: None,
             canvas: None,
             loading: None,
@@ -242,8 +242,7 @@ impl PhotoViewport {
 impl Render for PhotoViewport {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.device_scale = window.scale_factor() as f64;
-        let viewport =
-            [self.viewport_width, (f32::from(window.viewport_size().height) - 340.).clamp(180., 560.) as f64];
+        let viewport = self.viewport;
         let mut status = if self.loading.is_some() {
             "Loading photo…".into()
         } else {
@@ -307,17 +306,16 @@ impl Render for PhotoViewport {
         let owner = cx.entity();
         let canvas = div()
             .id("photo-viewport")
-            .w_full()
+            .size_full()
             .on_prepaint(move |bounds, _, cx| {
                 owner.update(cx, |this, cx| {
-                    let width = f64::from(f32::from(bounds.size.width));
-                    if this.viewport_width != width {
-                        this.viewport_width = width;
+                    let viewport = [f64::from(bounds.size.width.as_f32()), f64::from(bounds.size.height.as_f32())];
+                    if this.viewport != viewport {
+                        this.viewport = viewport;
                         cx.notify();
                     }
                 });
             })
-            .h(px(viewport[1] as f32))
             .overflow_hidden()
             .cursor_crosshair()
             .bg(self.look.chrome().panel_background)
@@ -378,7 +376,7 @@ impl Render for PhotoViewport {
             .crumb("xgpui-media", "Photo Viewer")
             .title("Photo Viewer")
             .lede("Explore a photo in detail and adjust its brightness without loading it again.")
-            .hero(Hero::full(canvas))
+            .hero(Hero::viewport(canvas, None))
             .caption(format!("{status} · {output}"))
             .control(self.wide_switch.clone());
         let screen = self.buttons.iter().cloned().fold(screen, LabScreen::action);
@@ -527,11 +525,23 @@ mod screen_tests {
                 photo.recenter();
                 photo
             });
-            for width in [1280., 720.] {
-                cx.simulate_resize(size(px(width), px(1400.)));
+            for (width, height) in [(1280., 700.), (1280., 2400.), (720., 1400.), (720., 2400.)] {
+                cx.simulate_resize(size(px(width), px(height)));
                 cx.run_until_parked();
                 let hero = cx.debug_bounds("media-photo-hero").unwrap();
                 assert!(hero.size.width <= px(width));
+                let size = hero.size;
+                match height {
+                    700. => assert_eq!(size.height, px(400.)),
+                    2400. => assert_eq!(size.height, size.width),
+                    _ => assert!(size.height >= px(400.) && size.height < size.width),
+                }
+                cx.update(|_, cx| {
+                    assert_eq!(
+                        page.read(cx).viewport,
+                        [f64::from(size.width.as_f32()), f64::from(size.height.as_f32())]
+                    )
+                });
                 assert!(cx.debug_bounds("media-photo-panels").is_some());
             }
             let (source, brighter, one_to_one, wide) = cx.update(|_, cx| {

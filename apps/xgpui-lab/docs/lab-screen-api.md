@@ -34,8 +34,14 @@ the other media tabs keep their own views. It added:
 
 - `Hero::compare(ComparePane, ComparePane)`. A pane's title, subtitle and badge
   share one heading line, and the visual sits in a card surface. The comparison
-  viewports fill their pane width (measured on the previous frame) at 3:2.
-  `Hero::compare_all(panes)` lays out three or more panes the same way.
+  viewports in Textures & Mipmaps retain their 3:2 ratio.
+- Image Filters and Linear Adjustments use `Hero::viewport_pair` and fit both
+  images to the same measured width and height. Grid and Seascape use this
+  layout for shader comparisons. Seascape uses `Hero::viewport_stage` for a
+  single preview. Photo Viewer and Tiled Canvas use `Hero::viewport` and
+  measure both dimensions for tile selection. Tiled Canvas keeps a bounded
+  preview while blur is active.
+- `Hero::compare_all(panes)` lays out three or more panes the same way.
   `Hero::compare_pairs(panes)` keeps every pane at the two-pane minimum, so they sit two to a
   row; Color Stop List uses it for four lists that need their full width.
   `ComparePane::without_surface()` leaves out the card surface for a control that draws its own frame.

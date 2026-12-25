@@ -233,9 +233,8 @@ impl GridPane {
         let programs = self.programs.as_ref().map_err(|e| anyhow::anyhow!("{e:#}"))?;
         let paint = programs.paint(p)?;
         let typed = programs.instanced.clone();
-        Ok(Hero::compare(
-            ComparePane::new("Shader paint", painted().w_full().h(px(280.)).bg_paint(paint))
-                .subtitle("Declarative paint"),
+        Ok(Hero::viewport_pair(
+            ComparePane::new("Shader paint", painted().size_full().bg_paint(paint)).subtitle("Declarative paint"),
             ComparePane::new(
                 "Instanced shader",
                 canvas(
@@ -246,8 +245,7 @@ impl GridPane {
                         }
                     },
                 )
-                .w_full()
-                .h(px(280.)),
+                .size_full(),
             )
             .subtitle("Typed main-pass instance"),
         ))

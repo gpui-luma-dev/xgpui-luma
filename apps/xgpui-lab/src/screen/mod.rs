@@ -236,7 +236,8 @@ impl RenderOnce for LabScreen {
 
         let mut content: Vec<Div> = Vec::new();
         // A fixed hero is a centered column: its caption sits under the visual and the control row centers.
-        let responsive = matches!(self.hero, Some(Hero::Viewport { .. } | Hero::Photo { .. } | Hero::ViewportPair(_)));
+        let responsive =
+            matches!(self.hero, Some(Hero::Viewport { .. } | Hero::Photo { .. } | Hero::ViewportPanes(..)));
         let fixed = matches!(self.hero, Some(Hero::Fixed { .. }));
         let centered = fixed || matches!(self.hero, Some(Hero::Photo { .. }));
         let mut live = self.caption.map(|text| caption(text, "caption"));
