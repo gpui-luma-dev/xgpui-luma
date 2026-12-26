@@ -10,7 +10,7 @@ use gpui::{
 };
 
 use super::{
-    NavigationContext, NavigationSource, Navigation, SurfacePreferences,
+    NavigationContext, NavigationSource, Navigation, SurfacePreferences, SurfaceTool,
     gesture::Gesture,
     policy::{Common, Navigator, Tool},
 };
@@ -73,6 +73,33 @@ impl<M, T: Copy> Surface<M, T> {
                 observers: OnceCell::new(),
             }),
         }
+    }
+
+    /// The persistent editor tool, unaffected by temporary panning. Other surfaces return `None`.
+    pub fn tool(&self) -> Option<SurfaceTool> {
+        self.state.editor_tool().map(Cell::get)
+    }
+
+    /// Switch tools, rolling back an unfinished edit on the bound model. Notify the view after switching.
+    /// Re-selecting the current tool or calling this on a non-editor leaves the gesture alone.
+    pub fn set_tool(&self, tool: SurfaceTool, model: &mut M) {
+        if let Some(cancel) = self.change_tool(tool) {
+            cancel(model);
+        }
+    }
+
+    /// Like [`Self::set_tool`] when the model itself owns the surface.
+    pub fn set_tool_on(model: &mut M, surface: fn(&M) -> &Self, tool: SurfaceTool) {
+        if let Some(cancel) = surface(model).change_tool(tool) {
+            cancel(model);
+        }
+    }
+
+    fn change_tool(&self, tool: SurfaceTool) -> Option<fn(&mut M)> {
+        if self.state.editor_tool()?.replace(tool) == tool {
+            return None;
+        }
+        self.state.take_cancel()
     }
 
     /// Apply preferences to subsequent scroll and pinch events without rebinding.
@@ -174,6 +201,13 @@ impl<M: 'static, T: Copy + 'static> State<M, T> {
 }
 
 impl<M, T: Copy> State<M, T> {
+    pub(super) fn editor_tool(&self) -> Option<&Cell<SurfaceTool>> {
+        match &self.tool {
+            Tool::Editor(editor) => Some(&editor.active),
+            _ => None,
+        }
+    }
+
     pub(super) fn apply_navigation(
         &self,
         model: &mut M,
@@ -252,12 +286,15 @@ impl SurfaceExt for Stateful<Div> {
         model: fn(&mut V) -> &mut M,
         cx: &Context<V>,
     ) -> Self {
+        let surface_tool = surface.tool();
         let state = &surface.state;
         let gesture = state.gesture.get();
         let surface = self.when(!state.zoom_only, |div| div.track_focus(&state.focus).surface_scope(cx));
         let surface = match gesture {
             Gesture::Pan { .. } => surface.cursor(CursorStyle::ClosedHand),
-            _ if !state.zoom_only && matches!(state.tool, Tool::Viewer) => surface.cursor(CursorStyle::OpenHand),
+            _ if !state.zoom_only && (matches!(state.tool, Tool::Viewer) || surface_tool == Some(SurfaceTool::Pan)) => {
+                surface.cursor(CursorStyle::OpenHand)
+            }
             _ => surface,
         };
         let layout = Rc::clone(state);

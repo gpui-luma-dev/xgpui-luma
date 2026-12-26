@@ -192,15 +192,17 @@ fn every_key_maps_to_its_action() {
         ("s", Action::FitSelection),
         ("c", Action::Recolor),
         ("l", Action::Lock),
-        ("h", Action::Hide),
-        ("v", Action::ShowAll),
         ("r", Action::RebuildIndex),
         ("0", Action::Recenter),
         ("escape", Action::Cancel),
     ] {
-        assert_eq!(Action::for_key(key), Some(action), "{key}");
+        assert_eq!(Action::for_key(key, Modifiers::default()), Some(action), "{key}");
     }
-    assert_eq!(Action::for_key("x"), None);
+    for (key, action) in [("h", Action::Hide), ("v", Action::ShowAll)] {
+        assert_eq!(Action::for_key(key, Modifiers::shift()), Some(action));
+        assert_eq!(Action::for_key(key, Modifiers::default()), None);
+    }
+    assert_eq!(Action::for_key("x", Modifiers::default()), None);
 }
 
 #[cfg(feature = "test-support")]
@@ -216,6 +218,7 @@ fn editor_routes_click_move_rollback_and_marquee_through_the_surface() {
         let editor = &lab.read(cx).editor;
         (editor.screen(WorldPoint::new(480., 380.)), editor.scene.items()[4].bounds, editor.bounds)
     });
+    cx.update(|_, cx| assert_eq!(lab.read(cx).surface.tool(), Some(SurfaceTool::Select)));
     cx.simulate_click(at, Default::default());
     cx.update(|_, cx| assert_eq!(lab.read(cx).editor.selected, BTreeSet::from([4])));
     let to = at + point(px(32.), px(12.));
@@ -236,6 +239,28 @@ fn editor_routes_click_move_rollback_and_marquee_through_the_surface() {
         cx.simulate_mouse_up(to, Left, Default::default());
     }
     lab.update(cx, |view, cx| view.enter("Shape Editor", cx));
+    cx.simulate_mouse_down(at, Left, Default::default());
+    cx.simulate_mouse_move(to, Left, Default::default());
+    cx.simulate_keystrokes("h");
+    cx.simulate_mouse_up(to, Left, Default::default());
+    cx.run_until_parked();
+    let camera = cx.update(|_, cx| {
+        let view = lab.read(cx);
+        assert_eq!(view.tools.read(cx).selected_id().unwrap(), "pan");
+        assert!(!view.editor.scene.items()[4].data.hidden);
+        assert_eq!(view.editor.scene.items()[4].bounds.min, before.min);
+        view.editor.camera.center()
+    });
+    cx.simulate_mouse_down(at, Left, Default::default());
+    cx.simulate_mouse_up(to, Left, Default::default());
+    cx.update(|_, cx| {
+        let editor = &lab.read(cx).editor;
+        assert_ne!(editor.camera.center(), camera);
+        assert_eq!(editor.scene.items()[4].bounds.min, before.min);
+        assert_eq!(editor.selected, BTreeSet::from([4]));
+    });
+    cx.simulate_keystrokes("v f");
+    cx.run_until_parked();
     let inset = point(px(5.), px(5.));
     cx.simulate_mouse_down(bounds.origin + inset, Left, Default::default());
     cx.simulate_mouse_up(bounds.bottom_right() - inset, Left, Default::default());

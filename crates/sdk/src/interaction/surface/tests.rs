@@ -90,6 +90,39 @@ fn pan_owns_the_press_even_after_space_is_released_and_the_pointer_leaves() {
 }
 
 #[test]
+fn switching_tools_cancels_once_and_pan_bypasses_editor_callbacks() {
+    let mut app = TestAppContext::single();
+    let (view, cx) = app.add_window_view(editor);
+    cx.run_until_parked();
+    let from = point(px(10.), px(10.));
+    let to = point(px(80.), px(60.));
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::none());
+    cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::none());
+    view.update(cx, |probe, _| {
+        probe.surface.set_tool(SurfaceTool::Select, &mut probe.events);
+        assert!(probe.surface.is_active());
+        probe.surface.set_tool(SurfaceTool::Pan, &mut probe.events);
+        assert!(!probe.surface.is_active());
+    });
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::none());
+    cx.simulate_click(from, Modifiers::none());
+    cx.simulate_mouse_down(from, MouseButton::Left, Modifiers::shift());
+    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::shift());
+    view.update(cx, |probe, _| {
+        assert_eq!(probe.surface.tool(), Some(SurfaceTool::Pan));
+        assert_eq!(
+            probe.events,
+            [
+                Action::Move(42, from, false),
+                Action::Drag(to, false),
+                Action::Cancel,
+                Action::Camera(Navigation::Pan(to - from)),
+            ]
+        );
+    });
+}
+
+#[test]
 fn click_is_distinct_from_edit_and_escape_or_blur_cancels_once() {
     let mut app = TestAppContext::single();
     let (view, cx) = app.add_window_view(editor);

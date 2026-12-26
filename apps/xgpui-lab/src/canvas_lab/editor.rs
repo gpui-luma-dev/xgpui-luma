@@ -7,8 +7,8 @@ use crate::language::LabLabel as _;
 use std::{collections::BTreeSet, sync::Arc};
 
 use gpui::{
-    BorderStyle, Bounds, Context, Entity, IntoElement, KeyDownEvent, Pixels, Point, Render, Window, canvas, div, fill,
-    outline, point, prelude::*, px, rgb,
+    BorderStyle, Bounds, Context, Entity, IntoElement, KeyDownEvent, Modifiers, Pixels, Point, Render, Window, canvas,
+    div, fill, outline, point, prelude::*, px, rgb,
 };
 use lucide_svg_static::Icon;
 use xgpui_canvas::{
@@ -20,10 +20,10 @@ use xgpui_curve::{
     gpui_paint,
 };
 use xgpui_luma::controls::button::Button;
-use xgpui_luma::interaction::surface::{EditorSurface, Navigation, SurfaceExt, SurfacePolicy};
+use xgpui_luma::interaction::surface::{EditorSurface, Navigation, SurfaceExt, SurfacePolicy, SurfaceTool};
 use xgpui_luma_look_radix::{self as radix, Look};
 
-use super::{interaction, palette};
+use super::{interaction, palette, tools};
 use crate::mini_app::MiniApp;
 use crate::screen::{Hero, LabCard, LabScreen};
 use crate::theme::ColorVizLookExt as _;
@@ -42,7 +42,7 @@ const RECOLOR: (u32, u32) = (0x58c9dc, 0xd09c45);
 const LOCKED_OPACITY: f32 = 0.4;
 const SELECTION: u32 = 0xffd479;
 
-const NOTE: &str = "Drag a box to select shapes or Shift-click to group them. Drag a shape to move it. Hold Alt or Option to skip snapping. Pan with two fingers, middle drag or Space-drag. Pinch or use the wheel to zoom. Keys: F fit scene, S fit selection, C recolor, L lock, H hide, V show all, R rebuild index, 0 re-center, Esc cancel a move.";
+const NOTE: &str = "Pan (H) lets you drag anywhere. In Select (V), drag a shape to move it or drag empty space to select a group. Shift-click toggles a shape. Shift-drag adds to the selection. Hold Alt or Option to skip snapping. Use two fingers, middle drag or Space-drag to pan. Pinch or use the wheel to zoom. Esc cancels a drag.";
 
 #[derive(Clone)]
 struct Object {
@@ -439,20 +439,28 @@ impl Action {
         (Action::FitSelection, "fit-selection", "Fit selection (S)"),
         (Action::Recolor, "recolor", "Recolor (C)"),
         (Action::Lock, "lock", "Lock (L)"),
-        (Action::Hide, "hide", "Hide (H)"),
-        (Action::ShowAll, "show-all", "Show all (V)"),
+        (Action::Hide, "hide", "Hide (Shift+H)"),
+        (Action::ShowAll, "show-all", "Show all (Shift+V)"),
         (Action::RebuildIndex, "rebuild-index", "Rebuild index (R)"),
         (Action::Recenter, "recenter", "Re-center (0)"),
     ];
 
-    fn for_key(key: &str) -> Option<Self> {
+    fn for_key(key: &str, modifiers: Modifiers) -> Option<Self> {
+        if modifiers == Modifiers::shift() {
+            return match key {
+                "h" => Some(Self::Hide),
+                "v" => Some(Self::ShowAll),
+                _ => None,
+            };
+        }
+        if modifiers != Modifiers::default() {
+            return None;
+        }
         Some(match key {
             "f" => Self::FitScene,
             "s" => Self::FitSelection,
             "c" => Self::Recolor,
             "l" => Self::Lock,
-            "h" => Self::Hide,
-            "v" => Self::ShowAll,
             "r" => Self::RebuildIndex,
             "0" => Self::Recenter,
             "escape" => Self::Cancel,
@@ -466,6 +474,7 @@ pub(crate) struct ShapeEditor {
     editor: Editor,
     grid: GridPainter,
     surface: EditorSurface<Editor, usize>,
+    tools: tools::ToolPicker,
     buttons: Vec<Entity<Button>>,
 }
 
@@ -486,11 +495,13 @@ impl ShapeEditor {
             })
             .collect();
         Self {
-            look,
             editor: Editor::default(),
             grid: GridPainter::new().expect("shape editor grid"),
+            tools: tools::picker(&look, cx, Self::set_tool),
             surface: SurfacePolicy::editor()
+                .initial_tool(SurfaceTool::Select)
                 .background_marquee()
+                .marquee_when(|keys| keys.shift)
                 .hit_test(|editor: &Editor, at| editor.pick(editor.world(at)))
                 .on_navigate(Editor::navigate)
                 .on_select(Editor::select)
@@ -500,8 +511,13 @@ impl ShapeEditor {
                 .on_release(Editor::up)
                 .on_cancel(Editor::cancel)
                 .bind(cx),
+            look,
             buttons,
         }
+    }
+
+    fn set_tool(&mut self, tool: SurfaceTool) {
+        self.surface.set_tool(tool, &mut self.editor);
     }
 
     fn run_action(&mut self, action: Action) {
@@ -536,13 +552,6 @@ impl ShapeEditor {
             .border_color(chrome.border)
             .bg(rgb(palette::STAGE))
             .surface(&self.surface, |view| &mut view.editor, cx)
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                if let Some(action) = Action::for_key(event.keystroke.key.as_str()) {
-                    this.run_action(action);
-                    cx.stop_propagation();
-                    cx.notify();
-                }
-            }))
             .child(
                 SpatialCanvas::new(camera, &self.grid, GridStyle::Lines).size_full().child(
                     canvas(
@@ -681,6 +690,7 @@ impl ShapeEditor {
             .flex_wrap()
             .items_center()
             .gap_2()
+            .child(self.tools.clone())
             .children(self.buttons.iter().cloned())
     }
 }
@@ -703,8 +713,24 @@ impl MiniApp for ShapeEditor {
 impl Render for ShapeEditor {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.editor.refresh_overview();
-        let hero = self.canvas(cx);
-        self.screen(hero)
+        tools::sync(&self.tools, self.surface.tool(), cx);
+        let screen = self.screen(self.canvas(cx));
+        div()
+            .id("shape-editor")
+            .size_full()
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                let key = &event.keystroke;
+                if let Some(tool) = tools::shortcut(event) {
+                    this.set_tool(tool);
+                } else if let Some(action) = Action::for_key(key.key.as_str(), key.modifiers) {
+                    this.run_action(action);
+                } else {
+                    return;
+                }
+                cx.stop_propagation();
+                cx.notify();
+            }))
+            .child(screen)
     }
 }
 

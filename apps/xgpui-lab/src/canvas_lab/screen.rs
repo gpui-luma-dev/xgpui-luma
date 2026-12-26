@@ -12,7 +12,7 @@ use crate::screen::{Hero, LabCard, LabScreen, labeled_control};
 const SCENE_SIZES: [usize; 2] = [10_000, 100_000];
 const SWEEP_FRAMES: usize = 450;
 
-const CANVAS_NOTE: &str = "Pan with two fingers, a background drag, middle drag or Space-drag. Pinch or use the wheel to zoom. Shift-drag selects; drag cards to move them and snap to their neighbors (Alt or Option moves freely); Esc cancels. Keys: G grid · R reset · O overview · B 10k / 100k · M map · T map mode.";
+const CANVAS_NOTE: &str = "Pan (H) lets you drag anywhere. In Select (V), drag a card to move it or drag empty space to select a group. Shift-click toggles a card. Shift-drag adds to the selection. Hold Alt or Option to skip snapping. Use two fingers, middle drag or Space-drag to pan. Pinch or use the wheel to zoom. Esc cancels a drag. G grid · R reset · O overview · B 10k / 100k · M map · T map mode.";
 const CANVAS_CREDITS: &str = "Cards too small for full detail draw as filled proxies, then as 1 px points. The current-view map copies the drawn canvas, which adds capture cost. The sweep records render-callback intervals over 450 frames, not GPU time or displayed FPS; its captures and timing JSON go to a temporary folder.";
 const FRACTAL_NOTE: &str = "Drag or scroll with two fingers to pan. Pinch or use the wheel to zoom up to 10¹⁰×. The shown frame stays whole while its successor renders offscreen; a settled view refines and blends in. Keys: R reset · M preview.";
 const FRACTAL_CREDITS: &str = "The Metal route computes in f32 and is used only up to 64× zoom; deeper views use f64 on the CPU, without perturbation. Colors are a sine palette, linearized and shown in Display P3. The preview copies the drawn frame, which adds capture cost.";
@@ -28,6 +28,7 @@ pub(super) struct Drawn {
 /// The Lab's controls. Each one's look and callback are declared together in `Controls::new`.
 pub(super) struct Controls {
     pub scene: Choice,
+    pub tools: tools::ToolPicker,
     grid: Choice,
     map: Choice,
     renderer: Choice,
@@ -101,7 +102,19 @@ impl Controls {
                 cx.notify();
             })
             .spawn(cx);
-        Self { scene, grid, map, renderer, preview, reset, overview, run, cancel, reveal }
+        Self {
+            tools: tools::picker(look, cx, Lab::set_tool),
+            scene,
+            grid,
+            map,
+            renderer,
+            preview,
+            reset,
+            overview,
+            run,
+            cancel,
+            reveal,
+        }
     }
 }
 
@@ -160,7 +173,15 @@ impl Lab {
         self.sync_controls(cx);
         let look = &self.look;
         let choice = |choice: &Choice| labeled_control(look, choice.clone().into_element());
-        let hero = Hero::viewport(viewport, None);
+        let toolbar = (!self.fractal.enabled).then(|| {
+            tools::sync(&self.controls.tools, self.spatial_input.tool(), cx);
+            div()
+                .debug_selector(|| "canvas-tools".into())
+                .flex()
+                .child(self.controls.tools.clone())
+                .into_any_element()
+        });
+        let hero = Hero::viewport(viewport, toolbar);
         if self.fractal.enabled {
             return LabScreen::new("mandelbrot", look.clone())
                 .crumb("xgpui-canvas", "Mandelbrot")

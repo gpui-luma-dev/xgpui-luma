@@ -1,5 +1,6 @@
+use std::cell::Cell;
 use gpui::{App, Bounds, Modifiers, Pixels, Point};
-use super::{EditorSurface, Navigation, Surface, SurfacePreferences};
+use super::{EditorSurface, Navigation, Surface, SurfacePreferences, SurfaceTool};
 use crate::interaction::ScrollBoundaryPolicy;
 
 type Position = Point<Pixels>;
@@ -49,6 +50,7 @@ pub(super) enum Tool<M, T> {
 /// Editor operations. The boolean on selection and drag start means additive selection.
 /// The boolean on movement and release means free movement without snapping.
 pub struct EditorBindings<M, T> {
+    pub(super) active: Cell<SurfaceTool>,
     pub(super) marquee: bool,
     pub(super) marquee_when: fn(Modifiers) -> bool,
     pub(super) background_click: Option<fn(&mut M, Position)>,
@@ -126,6 +128,7 @@ impl<M> SurfacePolicy<M> {
     /// Drag content to manipulate it. Empty space pans unless marquee is enabled.
     pub fn editor<T: Copy>() -> SurfacePolicy<M, EditorBindings<M, T>> {
         SurfacePolicy::new(EditorBindings {
+            active: Cell::new(SurfaceTool::Select),
             marquee: false,
             marquee_when: |_| false,
             background_click: None,
@@ -166,6 +169,12 @@ impl<M> SurfacePolicy<M> {
 }
 
 impl<M, T: Copy> SurfacePolicy<M, EditorBindings<M, T>> {
+    /// Choose the starting tool. Editors default to [`SurfaceTool::Select`].
+    pub fn initial_tool(mut self, tool: SurfaceTool) -> Self {
+        *self.bindings.active.get_mut() = tool;
+        self
+    }
+
     /// Start a marquee on an empty-space drag instead of panning.
     pub fn background_marquee(mut self) -> Self {
         self.bindings.marquee = true;

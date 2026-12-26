@@ -1,7 +1,7 @@
 //! The initiating button owns the gesture through release. Only the free-movement
 //! modifier is sampled again during an edit.
 use gpui::{App, Modifiers, MouseButton, MouseDownEvent, Pixels, Point};
-use super::{Navigation, NavigationSource, element::State, policy::Tool};
+use super::{Navigation, NavigationSource, SurfaceTool, element::State, policy::Tool};
 
 const DRAG_THRESHOLD: f64 = 2.;
 
@@ -17,7 +17,7 @@ pub(super) enum Gesture<T> {
         origin: Point<Pixels>,
         target: Option<T>,
         additive: bool,
-        pan: bool,
+        marquee: bool,
     },
     Editing,
 }
@@ -38,7 +38,8 @@ impl<M, T: Copy> State<M, T> {
             return false;
         }
         let origin = event.position;
-        if !space
+        let pan_only = space || self.editor_tool().is_some_and(|active| active.get() == SurfaceTool::Pan);
+        if !pan_only
             && event.button == MouseButton::Left
             && event.click_count == 2
             && let Some(double_click) = self.double_click
@@ -49,7 +50,7 @@ impl<M, T: Copy> State<M, T> {
         let pan = Gesture::Pan { button: event.button, previous: origin };
         match event.button {
             MouseButton::Middle => self.gesture.set(pan),
-            MouseButton::Left if space => self.gesture.set(pan),
+            MouseButton::Left if pan_only => self.gesture.set(pan),
             MouseButton::Left => match &self.tool {
                 Tool::Viewer => self.gesture.set(pan),
                 Tool::Drawing(tool) => {
@@ -58,14 +59,11 @@ impl<M, T: Copy> State<M, T> {
                 }
                 Tool::Editor(tool) => {
                     let force_marquee = (tool.marquee_when)(event.modifiers);
-                    let target = if force_marquee {
-                        None
-                    } else {
-                        (tool.pick)(model, origin)
-                    };
-                    let pan = target.is_none() && !tool.marquee && !force_marquee;
+                    // A forced marquee overrides a drag, but a Shift-click still toggles the hit.
+                    let target = (tool.pick)(model, origin);
+                    let marquee = force_marquee || (target.is_none() && tool.marquee);
                     let additive = (tool.additive)(event.modifiers);
-                    self.gesture.set(Gesture::Pending { origin, target, additive, pan });
+                    self.gesture.set(Gesture::Pending { origin, target, additive, marquee });
                 }
             },
             MouseButton::Right => {
@@ -100,7 +98,7 @@ impl<M, T: Copy> State<M, T> {
                 }
                 return;
             }
-            Gesture::Pending { origin, target, additive, pan } => {
+            Gesture::Pending { origin, target, additive, marquee } => {
                 let Tool::Editor(tool) = &self.tool else { return };
                 if (position - origin).magnitude() <= DRAG_THRESHOLD {
                     if release {
@@ -115,7 +113,7 @@ impl<M, T: Copy> State<M, T> {
                     }
                     return;
                 }
-                if pan {
+                if target.is_none() && !marquee {
                     (tool.select)(model, None, additive);
                     self.gesture.set(if release {
                         Gesture::Idle
@@ -127,8 +125,8 @@ impl<M, T: Copy> State<M, T> {
                 }
                 self.gesture.set(Gesture::Editing);
                 match target {
-                    Some(id) => (tool.move_start)(model, id, origin, additive),
-                    None => (tool.marquee_start)(model, origin, additive),
+                    Some(id) if !marquee => (tool.move_start)(model, id, origin, additive),
+                    _ => (tool.marquee_start)(model, origin, additive),
                 }
             }
             Gesture::Editing => {}

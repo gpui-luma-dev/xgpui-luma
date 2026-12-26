@@ -8,8 +8,9 @@ mod overview_map;
 mod palette;
 mod profile;
 mod screen;
+mod tools;
 use interaction::Gesture;
-use xgpui_luma::interaction::surface::{EditorSurface, Navigation, Surface, SurfaceExt, SurfacePolicy};
+use xgpui_luma::interaction::surface::{EditorSurface, Navigation, Surface, SurfaceExt, SurfacePolicy, SurfaceTool};
 
 use gpui::{prelude::*, *};
 use std::{collections::BTreeSet, path::PathBuf, sync::Arc, time::Instant};
@@ -61,6 +62,10 @@ impl Lab {
 }
 
 impl Lab {
+    fn set_tool(&mut self, tool: SurfaceTool) {
+        Surface::set_tool_on(self, |lab| &lab.spatial_input, tool);
+    }
+
     fn reset_view(&mut self) {
         self.cancel_interaction();
         self.camera = Camera2D::default();
@@ -274,6 +279,14 @@ impl Render for Lab {
             .id("canvas-lab")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                if !this.fractal.enabled
+                    && let Some(tool) = tools::shortcut(event)
+                {
+                    this.set_tool(tool);
+                    cx.stop_propagation();
+                    cx.notify();
+                    return;
+                }
                 if event.keystroke.key == "g" {
                     this.grid_style = match this.grid_style {
                         GridStyle::Lines => GridStyle::Dots,
@@ -335,6 +348,7 @@ impl Lab {
         let camera = self.camera;
         let viewport = div()
             .id("viewport")
+            .debug_selector(|| "canvas-viewport".into())
             .relative()
             .w_full()
             .h_full()
@@ -411,6 +425,10 @@ impl Lab {
 
 // Dispatch real GPUI input against the rendered viewport in native smoke mode.
 fn smoke_click(entity: &Entity<Lab>, window: &mut Window, cx: &mut App) {
+    entity.update(cx, |lab, _| {
+        lab.cancel_interaction();
+        lab.set_tool(SurfaceTool::Select);
+    });
     let target = {
         let lab = entity.read(cx);
         let viewport = lab.viewport();
@@ -491,6 +509,8 @@ impl Lab {
             camera: Camera2D::default(),
             bounds: Bounds::default(),
             spatial_input: SurfacePolicy::editor()
+                .initial_tool(SurfaceTool::Pan)
+                .background_marquee()
                 .marquee_when(|keys| keys.shift)
                 .hit_test(|lab: &Self, at| lab.scene.hit_test(lab.world_at(at)).map(|item| item.data))
                 .on_navigate(Self::navigate_cards)
@@ -558,7 +578,7 @@ mod luma_tests {
     }
 
     #[::core::prelude::v1::test]
-    fn spatial_drag_chooses_marquee_move_or_pan_at_press() {
+    fn spatial_pan_protects_cards_and_select_supports_movement_and_additive_selection() {
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).unwrap());
         let (page, cx) = app.add_window_view(|_, cx| Lab::new(crate::theme::default_look(), cx));
@@ -569,6 +589,23 @@ mod luma_tests {
         let background = center + point(px(180.), px(100.));
         let delta = point(px(32.), px(16.));
         let original = cx.update(|_, cx| page.read(cx).scene.items()[5050].bounds.min);
+        let camera = cx.update(|_, cx| page.read(cx).camera.center());
+        cx.simulate_mouse_down(card, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_up(card + delta, MouseButton::Left, Modifiers::none());
+        cx.update(|_, cx| {
+            let lab = page.read(cx);
+            assert_eq!(lab.spatial_input.tool(), Some(SurfaceTool::Pan));
+            assert_ne!(lab.camera.center(), camera);
+            assert_eq!(lab.scene.items()[5050].bounds.min, original);
+            assert!(lab.selected.is_empty());
+        });
+        cx.simulate_keystrokes("r v");
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let lab = page.read(cx);
+            assert_eq!(lab.camera.center(), camera);
+            assert_eq!(lab.controls.tools.read(cx).selected_id().unwrap(), "select");
+        });
         for keys in [Modifiers::shift(), Modifiers::none()] {
             cx.simulate_mouse_down(card, MouseButton::Left, keys);
             cx.simulate_mouse_move(card + delta, MouseButton::Left, Modifiers::alt());
@@ -582,14 +619,26 @@ mod luma_tests {
             cx.simulate_mouse_up(card + delta, MouseButton::Left, Modifiers::none());
             cx.update(|_, cx| assert_eq!(page.read(cx).scene.items()[5050].bounds.min, original));
         }
-        let before = cx.update(|_, cx| page.read(cx).camera.center());
+        let next_card = card + point(px(200.), px(0.));
         cx.simulate_mouse_down(background, MouseButton::Left, Modifiers::none());
-        cx.simulate_mouse_up(background + delta, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_up(next_card, MouseButton::Left, Modifiers::none());
+        cx.update(|_, cx| assert_eq!(page.read(cx).selected, BTreeSet::from([5051])));
+        cx.simulate_mouse_down(background, MouseButton::Left, Modifiers::shift());
+        cx.simulate_mouse_up(card, MouseButton::Left, Modifiers::shift());
+        cx.update(|_, cx| assert_eq!(page.read(cx).selected, BTreeSet::from([5050, 5051])));
+        cx.simulate_click(next_card, Modifiers::shift());
         cx.update(|_, cx| {
             let lab = page.read(cx);
-            assert_ne!(lab.camera.center(), before);
-            assert!(lab.selected.is_empty() && !lab.spatial_input.is_active());
+            assert_eq!(lab.selected, BTreeSet::from([5050]));
+            assert_eq!(lab.camera.center(), camera);
+            assert!(!lab.spatial_input.is_active());
         });
+        let toolbar = cx.debug_bounds("canvas-tools").unwrap();
+        cx.simulate_click(point(toolbar.left() + px(20.), toolbar.center().y), Modifiers::none());
+        cx.run_until_parked();
+        cx.update(|_, cx| assert_eq!(page.read(cx).spatial_input.tool(), Some(SurfaceTool::Pan)));
+        cx.simulate_keystrokes("v");
+        cx.update(|_, cx| assert_eq!(page.read(cx).spatial_input.tool(), Some(SurfaceTool::Select)));
     }
 
     #[::core::prelude::v1::test]
@@ -613,7 +662,10 @@ mod luma_tests {
         cx.simulate_resize(size(px(900.), px(600.)));
         cx.run_until_parked();
         let hero = cx.debug_bounds("spatial-canvas-hero").unwrap();
-        assert_eq!(hero.size.height, px(400.));
+        let viewport = cx.debug_bounds("canvas-viewport").unwrap();
+        let tools = cx.debug_bounds("canvas-tools").unwrap();
+        assert!(tools.bottom() <= viewport.top());
+        assert_eq!(viewport.size.height, px(400.));
         let zoom = cx.update(|_, cx| page.read(cx).camera.zoom());
         let center = cx.update(|_, cx| page.read(cx).camera.center());
         let wheel = |position| ScrollEvent {
@@ -638,7 +690,7 @@ mod luma_tests {
             for height in [600., 1150., 1350., 2200., 600.] {
                 cx.simulate_resize(size(px(1050.), px(height)));
                 cx.run_until_parked();
-                let bounds = cx.debug_bounds(id).unwrap();
+                let bounds = cx.debug_bounds("canvas-viewport").unwrap();
                 heights.push(bounds.size.height);
                 if height == 2200. {
                     assert_eq!(bounds.size.height, bounds.size.width, "{id}");
@@ -658,6 +710,7 @@ mod luma_tests {
             assert!(cx.debug_bounds(slot).is_some(), "{slot}");
         }
         assert!(cx.debug_bounds("spatial-canvas-hero").is_none());
+        assert!(cx.debug_bounds("canvas-tools").is_none());
 
         let (at, center, zoom) = cx.update(|_, cx| {
             let lab = page.read(cx);

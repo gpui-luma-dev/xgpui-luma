@@ -41,6 +41,16 @@ pub use policy::{NavigationContext, NavigationSource, SurfacePolicy, EditorBindi
 /// A bound editor whose hit test returns a stable, copyable object key.
 pub type EditorSurface<M, T> = Surface<M, T>;
 
+/// Primary drag behavior for an editor. Scroll, pinch and temporary pan stay available in either tool.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SurfaceTool {
+    /// Drag anywhere to navigate without changing the selection.
+    Pan,
+    /// Use the editor's hit testing, selection and drag callbacks.
+    #[default]
+    Select,
+}
+
 /// A camera request. Positive pan deltas move the content right and down.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Navigation {

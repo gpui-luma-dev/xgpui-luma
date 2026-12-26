@@ -2,7 +2,7 @@ use super::*;
 use xgpui_canvas::{AlignmentGuide, Axis};
 
 pub(super) enum Gesture {
-    Marquee { start: WorldPoint, current: WorldPoint, prior: BTreeSet<usize> },
+    Marquee { start: WorldPoint, current: WorldPoint, prior: BTreeSet<usize>, additive: bool },
     Move { anchor: WorldPoint, originals: Vec<(usize, WorldBounds)>, group: WorldBounds },
 }
 
@@ -47,21 +47,25 @@ impl Lab {
             .screen_to_world(WorldPoint::new(f32::from(local.x) as f64, f32::from(local.y) as f64), self.viewport())
     }
 
-    pub(super) fn select_card(&mut self, target: Option<usize>, _: bool) {
+    pub(super) fn select_card(&mut self, target: Option<usize>, additive: bool) {
         if let Some(hit) = target {
-            if !self.selected.contains(&hit) {
+            if additive {
+                if !self.selected.remove(&hit) {
+                    self.selected.insert(hit);
+                }
+            } else if !self.selected.contains(&hit) {
                 self.selected.clear();
                 self.selected.insert(hit);
             }
-        } else {
+        } else if !additive {
             self.selected.clear();
         }
     }
 
-    pub(super) fn begin_marquee(&mut self, position: Point<Pixels>, _: bool) {
+    pub(super) fn begin_marquee(&mut self, position: Point<Pixels>, additive: bool) {
         let world = self.world_at(position);
         let prior = std::mem::take(&mut self.selected);
-        self.gesture = Some(Gesture::Marquee { start: world, current: world, prior });
+        self.gesture = Some(Gesture::Marquee { start: world, current: world, prior, additive });
     }
 
     pub(super) fn begin_card_move(&mut self, hit: usize, position: Point<Pixels>, _: bool) {
@@ -74,9 +78,13 @@ impl Lab {
     pub(super) fn update_selection(&mut self, position: Point<Pixels>, disable_snap: bool) {
         let world = self.world_at(position);
         match &mut self.gesture {
-            Some(Gesture::Marquee { start, current, .. }) => {
+            Some(Gesture::Marquee { start, current, prior, additive }) => {
                 *current = world;
-                self.selected = self.scene.query(rectangle(*start, world)).map(|item| item.data).collect();
+                self.selected.clear();
+                if *additive {
+                    self.selected.clone_from(prior);
+                }
+                self.selected.extend(self.scene.query(rectangle(*start, world)).map(|item| item.data));
             }
             Some(Gesture::Move { anchor, originals, group }) => {
                 let mut delta = WorldPoint::new(world.x - anchor.x, world.y - anchor.y);
@@ -189,6 +197,7 @@ pub(super) fn paint_overlay(
 }
 
 pub(super) fn smoke_marquee(entity: &Entity<Lab>, window: &mut Window, cx: &mut App) {
+    entity.update(cx, |lab, _| lab.selected.clear());
     let (a, b, expected) = {
         let lab = entity.read(cx);
         let a = lab.bounds.origin + point(px(40.), px(60.));
