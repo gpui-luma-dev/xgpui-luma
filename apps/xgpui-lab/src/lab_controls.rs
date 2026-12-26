@@ -1,4 +1,5 @@
 //! Labeled, directly selectable lab settings. Numeric IDs stay independent of display labels.
+pub(crate) mod playback;
 use std::{cell::RefCell, rc::Rc};
 use gpui::{prelude::*, Context, Entity, SharedString, div};
 use xgpui_luma::controls::control_group::{ControlGroupBuilder, ControlGroupItemLike};

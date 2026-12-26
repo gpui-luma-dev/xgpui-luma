@@ -19,14 +19,11 @@ pub struct Dab {
 }
 
 /// Saturated P3 patches (row 140..220): red, green, blue, yellow.
-#[cfg(test)]
 pub const PATCHES: [[f32; 3]; 4] = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.], [1., 1., 0.]];
 /// Fractional-alpha discs (row 240..380) composited over the checkerboard.
-#[cfg(test)]
 pub const DISCS: [([f32; 3], f32); 4] =
     [([1., 0., 0.], 0.25), ([0., 0.6, 1.], 0.5), ([1., 1., 1.], 0.75), ([0., 0., 0.], 0.9)];
 
-#[cfg(test)]
 fn checker(x: u32, y: u32) -> f32 {
     if (x / 16 + y / 16).is_multiple_of(2) {
         0.18
@@ -36,7 +33,6 @@ fn checker(x: u32, y: u32) -> f32 {
 }
 
 /// The generated image at pixel (x, y): linear P3, opaque.
-#[cfg(test)]
 pub fn base(x: u32, y: u32) -> [f32; 3] {
     let c = checker(x, y);
     if y < 80 {

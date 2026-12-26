@@ -4,13 +4,12 @@ use crate::gpu_interop::{Page, runtime::Snapshot};
 use crate::screen::{TextRole, panel_surface, properties, text};
 
 impl Page {
-    pub(in crate::gpu_interop) fn workbench_controls(&self) -> Div {
+    pub(in crate::gpu_interop) fn workbench_controls(&self, live: bool) -> Div {
         let mut controls = div()
             .debug_selector(|| "workbench-controls".into())
             .flex()
             .flex_col()
             .gap_3()
-            .child(self.buttons[0].clone())
             .child(text(&self.look, TextRole::Label, "Colour"))
             .child(div().flex().flex_wrap().gap_2().children(self.swatches.iter().cloned()));
         for (label, slider) in [
@@ -30,11 +29,16 @@ impl Page {
                     .child(slider.clone()),
             );
         }
-        controls = controls
+        controls
             .children(self.choices.iter().cloned())
             .child(self.compare_control.clone())
-            .child(self.pause.clone());
-        controls.child(div().flex().flex_wrap().gap_2().children((1..6).map(|index| self.buttons[index].clone())))
+            .when(live, |controls| {
+                controls.child(self.buttons[1].clone()).child(text(
+                    &self.look,
+                    TextRole::Caption,
+                    "Stops the demo, clears strokes and snapshots, and resets exposure.",
+                ))
+            })
     }
 
     pub(in crate::gpu_interop) fn inspection_properties(&self, snapshot: &Snapshot) -> Vec<(&'static str, String)> {

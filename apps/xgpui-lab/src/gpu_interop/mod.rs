@@ -20,6 +20,8 @@ use crate::{
     screen::{ComparePane, Hero, LabScreen, PanelShell, TextRole, text, properties, card_surface},
 };
 mod boids;
+mod player;
+mod poster;
 mod wave;
 mod workbench;
 mod runtime;
@@ -98,7 +100,8 @@ pub(crate) struct Page {
     boids: boids::session::Session,
     error: Option<String>,
     buttons: Vec<Entity<Button>>,
-    pause: Switch,
+    pause: Option<Switch>,
+    player: Option<player::Player>,
     choices: Vec<Choice>,
     sliders: Vec<Slider>,
     color: usize,
@@ -127,9 +130,16 @@ const SWATCHES: [(&str, u32); 6] = [
 impl Page {
     pub fn new(look: Arc<Look>, page: &str, cx: &mut Context<Self>) -> Self {
         let kind = Kind::for_page(page);
+        let dark = look.fork();
+        dark.set_mode(xgpui_luma::theme::ThemeMode::Dark);
+        let player = (kind != Kind::Waves).then(|| player::Player::new(kind, &dark, cx));
         let buttons = [
-            "Start / Restart engine",
-            "Reset",
+            if kind == Kind::Waves {
+                "Start / Restart engine"
+            } else {
+                "Restart engine"
+            },
+            "Reset canvas",
             "Hold snapshot",
             "Release snapshots",
             "Lose device",
@@ -139,15 +149,18 @@ impl Page {
         .into_iter()
         .enumerate()
         .map(|(index, label)| {
-            radix::Button::new(format!("interop-action-{index}"))
-                .look(&look)
-                .outline()
-                .lab_label(label)
+            let button = match index {
+                5 => player::button("interop-fit", &dark).icon(lucide_svg_static::Icon::Scan),
+                6 => player::button("interop-speed-reset", &dark).icon(lucide_svg_static::Icon::RotateCcw),
+                _ => radix::Button::new(format!("interop-action-{index}")).look(&look).outline(),
+            };
+            let button = button
                 .on_activate(cx, move |this: &mut Self, cx| {
                     match index {
                         0 => this.start(cx),
                         1 => {
                             this.settings.exposure = 0.;
+                            this.settings.demo = false;
                             Surface::cancel_on(this, |page| &page.surface);
                             this.send(Command::Reset);
                             this.send_settings();
@@ -167,28 +180,23 @@ impl Page {
                     }
                     cx.notify();
                 })
-                .spawn(cx)
+                .spawn(cx);
+            button.update(cx, |button, cx| button.set_label(crate::language::ui(label), cx));
+            button
         })
         .collect();
-        let pause = radix::Switch::new("interop-pause")
-            .look(&look)
-            .lab_label(if kind == Kind::Workbench {
-                "Demo strokes"
-            } else {
-                "Paused"
-            })
-            .checked(false)
-            .on_value_changed(cx, |this: &mut Self, paused, cx| {
-                if this.kind == Kind::Workbench {
-                    this.settings.demo = paused;
-                } else {
+        let pause = (kind == Kind::Waves).then(|| {
+            radix::Switch::new("interop-pause")
+                .look(&look)
+                .lab_label("Paused")
+                .checked(false)
+                .on_value_changed(cx, |this: &mut Self, paused, cx| {
                     this.settings.paused = paused;
-                }
-                this.send_settings();
-                this.check_boids_pause(cx);
-                cx.notify();
-            })
-            .spawn(cx);
+                    this.send_settings();
+                    cx.notify();
+                })
+                .spawn(cx)
+        });
         let mut choices = Vec::new();
         if kind == Kind::Waves {
             choices.push(Choice::new(
@@ -248,7 +256,7 @@ impl Page {
             ));
             choices.push(Choice::new(
                 "interop-engine-thread",
-                "Engine on",
+                "Simulation thread",
                 &look,
                 labels(&["Own thread", "UI thread"]),
                 0,
@@ -324,7 +332,7 @@ impl Page {
         let sliders = if kind == Kind::Boids {
             vec![
                 radix::Slider::new("interop-speed")
-                    .look(&look)
+                    .look(&dark)
                     .range(-2. ..2.)
                     .value(0.)
                     .step(0.01)
@@ -390,6 +398,7 @@ impl Page {
             error: None,
             buttons,
             pause,
+            player,
             choices,
             sliders,
             color: 0,
@@ -414,6 +423,8 @@ impl Page {
         }
     }
     fn start(&mut self, cx: &mut Context<Self>) {
+        Surface::cancel_on(self, |page| &page.surface);
+        self.show_player(cx);
         if self.kind == Kind::Boids {
             self.start_boids(cx);
             return;
@@ -481,6 +492,7 @@ impl Page {
                             let _ = wake.unbounded_send(());
                         });
                         page.boids.install(engine);
+                        page.show_player(cx);
                         page.boids.apply(&page.settings);
                         page.check_boids_pause(cx);
                         page.updates = Some(cx.spawn(async move |this, cx| {
@@ -499,6 +511,11 @@ impl Page {
     }
     pub fn suspend(&mut self) {
         self.active = false;
+        if let Some(player) = &mut self.player {
+            player.expanded = false;
+            self.error = None;
+            self.boids.error = None;
+        }
         self.boids.release();
         self.updates = None;
         Surface::cancel_on(self, |page| &page.surface);
@@ -744,8 +761,10 @@ impl Render for Page {
             .unwrap_or_else(|| {
                 if self.runtime.is_some() || self.boids.starting.is_some() {
                     "Starting engine…".into()
-                } else {
+                } else if self.kind == Kind::Waves {
                     "Press Start / Restart engine. Navigating away releases its GPU resources.".into()
+                } else {
+                    "Navigating away releases the engine’s GPU resources.".into()
                 }
             });
         let title = self.kind.title();
@@ -755,11 +774,63 @@ impl Render for Page {
             self.kind == Kind::Workbench,
             false,
         );
-        let stage = div()
+        let error = self.error.clone().or(self.boids.error.clone()).or(snapshot.error.clone());
+        let live = error.is_none() && (self.boids.engine.is_some() || self.runtime.is_some());
+        let starting = error.is_none() && (self.boids.starting.is_some() || (live && surface.is_none()));
+        let drawing = div()
             .id("interop-drawing")
-            .when(self.kind == Kind::Boids, |stage| stage.debug_selector(|| "boids-simulation".into()))
             .child(primary)
-            .when(self.kind == Kind::Workbench, |stage| stage.surface(&self.surface, |page| page, cx));
+            .when(self.kind == Kind::Workbench && live, |stage| stage.surface(&self.surface, |page| page, cx));
+        let mut stage = div()
+            .relative()
+            .w_full()
+            .when(self.kind == Kind::Boids, |stage| stage.debug_selector(|| "boids-simulation".into()))
+            .child(drawing);
+        if !live && let Some(player) = &mut self.player {
+            player.expanded = false;
+        }
+        if let Some(player) = &self.player {
+            stage = stage.rounded_md().overflow_hidden().bg(gpui::black());
+            if live {
+                stage = stage
+                    .child(crate::lab_controls::playback::PlaybackVisibility::track(player.activity.clone()))
+                    .child(self.player_bar(player, window, cx));
+                if player.expanded {
+                    let aspect = if self.kind == Kind::Boids {
+                        boids::engine::ASPECT
+                    } else {
+                        1.
+                    };
+                    return div()
+                        .size_full()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(gpui::black())
+                        .on_action(cx.listener(|page, _: &xgpui_luma::focus::EscapeFocus, _, cx| {
+                            if let Some(player) = &mut page.player {
+                                player.expanded = false;
+                            }
+                            page.show_player(cx);
+                            cx.stop_propagation();
+                            cx.notify();
+                        }))
+                        .child(
+                            div()
+                                .h_full()
+                                .aspect_ratio(aspect)
+                                .max_w_full()
+                                .flex()
+                                .flex_col()
+                                .justify_center()
+                                .child(stage),
+                        )
+                        .into_any_element();
+                }
+            } else {
+                stage = stage.child(player.splash(starting, error.is_some()));
+            }
+        }
         let hero = if self.kind == Kind::Boids {
             Hero::stage(ComparePane::new("Flock simulation", div().w(px(1200.)).max_w_full().mx_auto().child(stage)))
         } else if self.kind == Kind::Workbench {
@@ -769,7 +840,7 @@ impl Render for Page {
                     .flex_wrap()
                     .items_start()
                     .gap_6()
-                    .child(div().w(px(640.)).max_w_full().child(card_surface(stage, &self.look)))
+                    .child(div().w(px(640.)).max_w_full().child(card_surface(div().child(stage), &self.look)))
                     .child(
                         div()
                             .flex_1()
@@ -778,9 +849,11 @@ impl Render for Page {
                             .flex()
                             .flex_col()
                             .gap_3()
-                            .child(text(&self.look, TextRole::Caption, "Same revision, second placement"))
-                            .child(self.placement(surface.clone(), self.preview, false, true))
-                            .child(self.workbench_controls())
+                            .child(self.workbench_controls(live))
+                            .when(live, |side| {
+                                side.child(text(&self.look, TextRole::Caption, "Same revision, second placement"))
+                                    .child(self.placement(surface.clone(), self.preview, false, true))
+                            })
                             .child(self.inspection_view(&snapshot)),
                     ),
             )
@@ -824,10 +897,12 @@ impl Render for Page {
             .lede(match self.kind { Kind::Waves => "An independent wgpu device renders waves into a shared surface, composited beside ordinary sRGB controls.", Kind::Boids => "Explore compute capacity, compositor pacing, and UI responsiveness. Increase the flock, compare Own thread with UI thread, then change speed or resize the window under load.", Kind::Workbench => "Drag to paint and right-click to inspect a pixel. Pinch or use the wheel to zoom. Pan with two fingers, middle drag or Space-drag. Enable Compare wide | sRGB to compare the same region inside the interactive canvas." })
             .hero(hero)
             .caption(caption)
-            .notice(self.error.clone().or(self.boids.error.clone()).or(snapshot.error.clone()))
+            .notice(error.clone())
             .credits("Ported from gpui-luma-dev/xgpui apps/xgpui-ext-lab. Boids derives from gfx-rs/wgpu (Apache-2.0 OR MIT). Timings are engine diagnostics, not confirmed displayed FPS.");
-        if self.kind != Kind::Workbench {
+        if self.kind == Kind::Waves {
             screen = screen.action(self.buttons[0].clone());
+        } else {
+            screen = screen.title_actions(self.engine_status(live, starting, error.is_some()));
         }
         if self.kind == Kind::Workbench && self.compare && !self.compare_active {
             screen = screen
@@ -839,11 +914,13 @@ impl Render for Page {
                     .child(properties(&self.look, self.boids.diagnostics(status))),
             );
         } else if self.kind != Kind::Boids {
-            screen = screen.section_panel(PanelShell::new("Engine diagnostics").child(text(
-                &self.look,
-                TextRole::Caption,
-                snapshot.detail,
-            )));
+            let mut diagnostics =
+                PanelShell::new("Engine diagnostics").child(text(&self.look, TextRole::Caption, snapshot.detail));
+            if self.kind == Kind::Workbench && live {
+                diagnostics =
+                    diagnostics.child(div().flex().flex_wrap().gap_2().children(self.buttons[2..5].iter().cloned()));
+            }
+            screen = screen.section_panel(diagnostics);
         }
         if self.kind == Kind::Boids {
             screen = screen.note("Try 100,000 boids on Own thread, then UI thread. UI-thread mode deliberately puts engine recording and GPU waits in the UI frame. Observe-only avoids compositor GPU waits for slow engine steps. Pausing stops GPU work; Restart engine retries after an engine failure. UI timings cover the latest 120 frames after warm-up and are not displayed FPS.");
@@ -852,27 +929,14 @@ impl Render for Page {
             for choice in &self.choices {
                 screen = screen.control(choice.clone());
             }
-            screen = screen.control(self.pause.clone());
-        }
-        if self.kind == Kind::Boids {
-            screen = screen.control(
-                div()
-                    .flex()
-                    .items_end()
-                    .gap_2()
-                    .child(
-                        div()
-                            .w(px(160.))
-                            .child(crate::language::display(format!("Speed {:.2}×", self.settings.speed)))
-                            .child(self.sliders[0].clone()),
-                    )
-                    .child(self.buttons[6].clone()),
-            );
+            if let Some(pause) = &self.pause {
+                screen = screen.control(pause.clone());
+            }
         }
         if self.kind == Kind::Workbench {
             screen = screen.note(format!("Drag to paint · Right-click to inspect 4×4 · Scroll to pan · Ctrl/Cmd-scroll to zoom around the pointer · Zoom {:.2}×.", self.zoom));
         }
-        screen
+        screen.into_any_element()
     }
 }
 
@@ -903,6 +967,9 @@ mod tests {
                 for slot in ["gpu-interop-crumb", "gpu-interop-hero"] {
                     assert!(cx.debug_bounds(slot).is_some(), "{page}: {slot}");
                 }
+                assert_eq!(cx.debug_bounds("interop-start").is_some(), page != "GPU Interop Lab");
+                assert_eq!(cx.debug_bounds("interop-manual").is_some(), page == "GPU Canvas Workbench");
+                assert!(cx.debug_bounds("interop-bar").is_none());
                 if page == "Interop Boids" {
                     let demo = cx.debug_bounds("boids-simulation").unwrap();
                     let enclosing = cx.debug_bounds("gpu-interop-hero").unwrap();
@@ -959,7 +1026,32 @@ mod tests {
             app.add_window_view(|_, cx| Page::new(crate::theme::default_look(), "GPU Canvas Workbench", cx));
         cx.run_until_parked();
         let (runtime, received) = Runtime::recording();
-        view.update(cx, |page, _| page.runtime = Some(runtime));
+        view.update(cx, |page, cx| {
+            page.runtime = Some(runtime);
+            page.show_player(cx);
+        });
+        cx.run_until_parked();
+        let toggle = cx.debug_bounds("interop-toggle").unwrap().center();
+        assert!(cx.debug_bounds("interop-start").is_none());
+        assert!(cx.update(|_, cx| view.read(cx).canvas_bounds.get().contains(&toggle)));
+        for demo in [true, false, true] {
+            cx.simulate_click(toggle, Default::default());
+            cx.run_until_parked();
+            assert!(matches!(received.try_recv(), Ok(Command::Settings(settings)) if settings.demo == demo));
+            assert!(received.try_recv().is_err(), "overlay clicks must not draw");
+        }
+        // The toggle cannot stay pinned after starting the demo, even if the mouse
+        // is still where the button was. Moving anywhere on the preview brings it back.
+        cx.executor().advance_clock(std::time::Duration::from_secs(3));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("interop-bar").is_none());
+        let preview = cx.update(|_, cx| view.read(cx).canvas_bounds.get().center());
+        cx.simulate_mouse_move(preview, None, Default::default());
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("interop-bar").is_some());
+        cx.simulate_mouse_move(point(px(2.), px(2.)), None, Default::default());
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("interop-bar").is_none());
         let sliders = cx.update(|_, cx| view.read(cx).sliders.clone());
         sliders[0].update(cx, |slider, cx| {
             crate::lab_controls::move_thumb(slider, 1., cx);
@@ -1010,7 +1102,9 @@ mod tests {
         let reset = cx.update(|_, cx| view.read(cx).buttons[1].clone());
         reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         assert!(matches!(received.try_recv(), Ok(Command::Reset)));
-        assert!(matches!(received.try_recv(), Ok(Command::Settings(_))));
+        assert!(
+            matches!(received.try_recv(), Ok(Command::Settings(settings)) if !settings.demo && settings.exposure == 0.)
+        );
         cx.update(|_, cx| {
             let page = view.read(cx);
             assert!(!page.surface.is_active());
@@ -1029,7 +1123,27 @@ mod tests {
         let (view, cx) =
             app.add_window_view(|_, cx| Page::new(crate::theme::default_look(), "GPU Canvas Workbench", cx));
         cx.run_until_parked();
+        let (runtime, _received) = Runtime::recording();
+        view.update(cx, |page, cx| {
+            page.runtime = Some(runtime);
+            page.show_player(cx);
+        });
+        cx.run_until_parked();
+        let expand = cx.debug_bounds("interop-expand").unwrap().center();
+        cx.simulate_click(expand, Default::default());
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("gpu-interop-header").is_none());
         let bounds = cx.update(|_, cx| view.read(cx).canvas_bounds.get());
+        assert_eq!(bounds.size.width, bounds.size.height);
+        cx.executor().advance_clock(std::time::Duration::from_secs(3));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("interop-bar").is_none());
+        // This test mounts the page directly. The shell translates Escape into this action.
+        cx.dispatch_action(xgpui_luma::focus::EscapeFocus);
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("gpu-interop-header").is_some());
+        let bounds = cx.update(|_, cx| view.read(cx).canvas_bounds.get());
+        assert_eq!(bounds.size.width, bounds.size.height);
         let at = point(bounds.left() + bounds.size.width / 4., bounds.top() + bounds.size.height / 4.);
         let before = cx.update(|_, cx| view.read(cx).slot_point(at).unwrap());
         cx.simulate_event(ScrollEvent {

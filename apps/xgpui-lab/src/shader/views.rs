@@ -1,10 +1,10 @@
 use super::*;
 use xgpui_shader::{painted, Paint, WindowPaintExt, WindowShaderExt};
-use crate::screen::{ComparePane, Hero, TextRole, text};
+use crate::screen::{TextRole, text};
 
 impl Render for ShaderPage {
-    fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        self.sync_choices(_cx);
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_choices(cx);
         if self.requires_sdr() && window.color_status().effective() != gpui::WindowColorMode::Default {
             return div()
                 .p_4()
@@ -12,27 +12,33 @@ impl Render for ShaderPage {
                 .into_any_element();
         }
         if self.active_tab == "Brushes" {
-            return gallery::gallery(self, _cx).into_any_element();
+            return gallery::gallery(self, cx).into_any_element();
         }
         if self.active_tab == "Layer Effects" {
-            return gallery::layers(self, _cx).into_any_element();
+            return gallery::layers(self, cx).into_any_element();
         }
         let now = Instant::now();
-        if self.animated && _cx.reduce_motion() {
-            self.freeze();
-            self.sync_sliders(_cx);
-            self.sync_fields_except(None, _cx);
+        if self.animated && cx.reduce_motion() {
+            if self.active_tab == "WGSL Paints" {
+                self.animated = false;
+            } else {
+                self.freeze();
+            }
+            self.sync_sliders(cx);
+            self.sync_fields_except(None, cx);
         }
         if self.animated {
             let dt = now.duration_since(self.last_frame).as_secs_f32().min(0.1);
-            if self.mesh_active() {
+            if self.active_tab == "WGSL Paints" {
+                self.player.time += dt * self.player.rate;
+            } else if self.mesh_active() {
                 self.mesh.advance(dt);
                 if self.selected_point == 4 {
                     for (parameter, slider) in &self.sliders {
                         if matches!(parameter, Parameter::X | Parameter::Y) {
                             let value = self.value(*parameter);
-                            slider.update(_cx, |slider, cx| slider.set_value(value, cx));
-                            self.sync_field(*parameter, _cx);
+                            slider.update(cx, |slider, cx| slider.set_value(value, cx));
+                            self.sync_field(*parameter, cx);
                         }
                     }
                 }
@@ -42,7 +48,21 @@ impl Render for ShaderPage {
             window.request_animation_frame();
         }
         self.last_frame = now;
-        self.render_core(_cx).into_any_element()
+        if self.active_tab == "WGSL Paints" {
+            self.player.sync(self.animated, window, cx);
+            if self.player.expanded
+                && let Ok(view) = self.wgsl()
+            {
+                return view
+                    .on_action(cx.listener(|page, _: &xgpui_luma::focus::EscapeFocus, _, cx| {
+                        page.player.expanded = false;
+                        cx.stop_propagation();
+                        cx.notify();
+                    }))
+                    .into_any_element();
+            }
+        }
+        self.render_core(cx).into_any_element()
     }
 }
 
@@ -131,23 +151,29 @@ impl ShaderPage {
         Ok(view.into_any_element())
     }
 
-    pub(super) fn wgsl(&self) -> anyhow::Result<Hero> {
+    pub(super) fn wgsl(&self) -> anyhow::Result<Div> {
         let programs = self.programs.as_ref().map_err(|error| anyhow::anyhow!("{error:#}"))?;
         let wash = programs.wash.paint(
             xgpui_shader::shader_paint::ShaderParameters::new()
-                .float("progress", self.progress + if self.animated { 0.25 * self.time.sin() } else { 0. })
+                .float("progress", self.wash_progress())
                 .vec3("tint", super::palette::WASH_TINT)
                 .float("alpha", self.shader_alpha),
         )?;
         let program = programs.minimal.clone();
-        let phase = self.time * 2.;
+        let phase = self.player.time * 2.;
         let alpha = self.shader_alpha;
-        let viewport =
-            || div().w_full().h(px(240.)).overflow_hidden().opacity(if self.half_opacity { 0.5 } else { 1. });
+        let viewport = || {
+            div()
+                .w_full()
+                .when(self.player.expanded, |view| view.flex_1())
+                .when(!self.player.expanded, |view| view.h(px(240.)))
+                .overflow_hidden()
+                .opacity(if self.half_opacity { 0.5 } else { 1. })
+        };
         let wash = viewport().child(
             painted()
                 .w_full()
-                .h(px(240.))
+                .h_full()
                 .rounded_2xl()
                 .bg_paint(wash)
                 .when(self.clipped, |view| view.ml(px(-120.))),
@@ -167,13 +193,10 @@ impl ShaderPage {
                 },
             )
             .w_full()
-            .h(px(240.))
+            .h_full()
             .when(self.clipped, |view| view.ml(px(-120.))),
         );
-        Ok(Hero::compare(
-            ComparePane::new("Portable wash", wash).subtitle("Reflected WGSL inputs"),
-            ComparePane::new("Typed fragment", typed).subtitle("Minimal shader"),
-        ))
+        Ok(self.comparison(wash, typed))
     }
 
     pub(super) fn instances(&self) -> anyhow::Result<AnyElement> {
