@@ -5,7 +5,33 @@ use gpui::{
 };
 use std::time::{Duration, Instant};
 
-const IDLE: Duration = Duration::from_secs(2);
+use xgpui_luma::motion::{Easing, MotionSample, MotionState, RunningMotion, Transition};
+
+pub(crate) const IDLE: Duration = Duration::from_millis(1500);
+pub(crate) const FADE_IN: Duration = Duration::from_millis(160);
+pub(crate) const FADE_OUT: Duration = Duration::from_millis(280);
+
+/// Sample on the same clock as the idle timer, even when the GPU is idle.
+struct Fade {
+    start: Instant,
+    showing: bool,
+    motion: Box<dyn RunningMotion>,
+}
+
+impl Fade {
+    fn new(start: Instant, showing: bool, from: MotionState) -> Self {
+        let transition = if showing {
+            Transition::timed(FADE_IN, Easing::OutCubic)
+        } else {
+            Transition::timed(FADE_OUT, Easing::InOutQuad)
+        };
+        Self { start, showing, motion: transition.start(from, if showing { 1. } else { 0. }) }
+    }
+
+    fn sample(&self, now: Instant) -> MotionSample {
+        self.motion.sample(now.saturating_duration_since(self.start))
+    }
+}
 
 pub(crate) struct PlaybackVisibility {
     last_move: Instant,
@@ -14,6 +40,7 @@ pub(crate) struct PlaybackVisibility {
     auto_hide: bool,
     pressed: bool,
     idle: Option<Task<()>>,
+    fade: Option<Fade>,
 }
 
 impl PlaybackVisibility {
@@ -25,13 +52,39 @@ impl PlaybackVisibility {
             auto_hide: false,
             pressed: false,
             idle: None,
+            fade: None,
         });
         cx.observe(&activity, |_, _, cx| cx.notify()).detach();
         activity
     }
 
-    pub fn visible(&self) -> bool {
-        self.idle.is_some() || self.pressed
+    fn fade_to(&mut self, showing: bool, now: Instant) {
+        // Continue from the current opacity when pointer movement reverses a fade.
+        let from = match &self.fade {
+            Some(fade) if fade.showing == showing => return,
+            Some(fade) => fade.sample(now).state,
+            None if showing => return,
+            None => MotionState { value: 1., velocity: 0. },
+        };
+        self.fade = Some(Fade::new(now, showing, from));
+    }
+
+    /// Remove fully hidden buttons from hit testing. Keep the bar mounted
+    /// during the transition so it can be used as soon as the pointer returns.
+    pub fn opacity(&self, pinned: bool, window: &mut Window, cx: &App) -> Option<f32> {
+        if pinned || window.last_input_was_keyboard() {
+            return Some(1.);
+        }
+        let Some(fade) = &self.fade else { return Some(1.) };
+        if cx.reduce_motion() {
+            return fade.showing.then_some(1.);
+        }
+        let sample = fade.sample(cx.background_executor().now());
+        if !sample.complete {
+            window.request_animation_frame();
+        }
+        let opacity = sample.state.value;
+        (fade.showing || opacity > 0.).then_some(opacity)
     }
 
     pub fn reveal(&mut self, cx: &mut Context<Self>) {
@@ -39,6 +92,7 @@ impl PlaybackVisibility {
         if self.idle.is_some() {
             return;
         }
+        self.fade_to(true, self.last_move);
         // Extend a single timer instead of spawning a task for every mouse event.
         self.idle = Some(cx.spawn(async move |this, cx| {
             let mut remaining = IDLE;
@@ -48,6 +102,9 @@ impl PlaybackVisibility {
                     let elapsed = cx.background_executor().now().saturating_duration_since(state.last_move);
                     if elapsed >= IDLE {
                         state.idle = None;
+                        if !state.pressed {
+                            state.fade_to(false, state.last_move + IDLE);
+                        }
                         cx.notify();
                     }
                     IDLE.saturating_sub(elapsed)
@@ -63,9 +120,18 @@ impl PlaybackVisibility {
         cx.notify();
     }
 
+    fn reset(&mut self) {
+        self.pointer = None;
+        self.pressed = false;
+        self.idle = None;
+        self.fade = None;
+    }
+
     fn leave(&mut self, cx: &mut Context<Self>) {
         self.pointer = None;
-        if self.idle.take().is_some() {
+        self.idle = None;
+        if !self.pressed && self.fade.as_ref().is_none_or(|fade| fade.showing) {
+            self.fade_to(false, cx.background_executor().now());
             cx.notify();
         }
     }
@@ -106,6 +172,8 @@ impl PlaybackVisibility {
                             if std::mem::take(&mut state.pressed) {
                                 if bounds.contains(&event.position) {
                                     state.reveal(cx);
+                                } else {
+                                    state.leave(cx);
                                 }
                                 cx.notify();
                             }
@@ -117,7 +185,6 @@ impl PlaybackVisibility {
                         activity.update(cx, |state, cx| {
                             state.pressed = false;
                             state.leave(cx);
-                            cx.notify();
                         });
                     }
                 });
@@ -237,11 +304,10 @@ impl Player {
     /// A cached page must reopen in its normal layout, even if the mouse
     /// was down or an expanded preview was open when navigating away.
     pub fn leave(&self, cx: &mut App) {
-        self.activity.update(cx, |state, cx| {
+        self.activity.update(cx, |state, _| {
             state.expanded = false;
-            state.pressed = false;
             state.auto_hide = false;
-            state.leave(cx);
+            state.reset();
         });
     }
 
@@ -377,8 +443,7 @@ impl RenderOnce for PlayerBar {
                 if auto_hide {
                     state.reveal(cx);
                 } else {
-                    state.pressed = false;
-                    state.leave(cx);
+                    state.reset();
                 }
             });
         }
@@ -387,12 +452,12 @@ impl RenderOnce for PlayerBar {
         if p.toggle.read(cx).is_enabled() != self.enabled {
             p.toggle.update(cx, |b, cx| b.set_enabled(self.enabled, cx));
         }
-        let visible = !auto_hide || p.activity.read(cx).visible() || window.last_input_was_keyboard();
-        if !visible {
+        let Some(opacity) = p.activity.read(cx).opacity(!auto_hide, window, cx) else {
             return div().absolute().when(expanded, |stage| stage.track_focus(&p.expand.focus_handle(cx)));
-        }
+        };
         let mut bar = div()
             .debug_selector(|| "animation-player".into())
+            .opacity(opacity)
             .occlude()
             .flex()
             .items_center()
@@ -423,6 +488,17 @@ impl RenderOnce for PlayerBar {
             .justify_center()
             .child(bar)
     }
+}
+
+/// Tests have a virtual clock but no display link. Deliver the requested
+/// frame so assertions see the opacity sampled at the end of the interval.
+#[cfg(all(test, feature = "test-support"))]
+pub(crate) fn advance_frame(cx: &mut gpui::VisualTestContext, elapsed: Duration) {
+    cx.run_until_parked();
+    cx.executor().advance_clock(elapsed);
+    cx.run_until_parked();
+    cx.update(|window, cx| window.simulate_next_frame(cx));
+    cx.run_until_parked();
 }
 
 /// Presentation time for GPU workers. A resize during pause can redraw the

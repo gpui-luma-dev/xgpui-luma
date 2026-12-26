@@ -217,14 +217,15 @@ impl Page {
                 });
             }
         }
-        let visible = player.activity.read(cx).visible() || window.last_input_was_keyboard() || self.settings.paused;
-        if !visible || self.surface.is_active() {
+        let opacity = player.activity.read(cx).opacity(self.settings.paused, window, cx);
+        let Some(opacity) = opacity.filter(|_| !self.surface.is_active()) else {
             // Keep Escape routed to the expanded stage when its buttons are offscreen.
             return div().absolute().when(player.expanded, |stage| stage.track_focus(&player.expand.focus_handle(cx)));
-        }
+        };
         div().absolute().bottom_3().left_3().right_3().flex().justify_center().child(
             div()
                 .id("interop-bar")
+                .opacity(opacity)
                 .debug_selector(|| "interop-bar".into())
                 .occlude()
                 .flex()

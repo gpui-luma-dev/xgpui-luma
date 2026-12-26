@@ -1090,15 +1090,49 @@ mod tests {
         }
         // The toggle cannot stay pinned after starting the demo, even if the mouse
         // is still where the button was. Moving anywhere on the preview brings it back.
-        cx.executor().advance_clock(std::time::Duration::from_secs(3));
-        cx.run_until_parked();
+        use crate::lab_controls::playback::{advance_frame as advance, IDLE, FADE_IN, FADE_OUT};
+        let opacity = |cx: &mut gpui::VisualTestContext| {
+            let bar = cx.debug_bounds("interop-bar")?;
+            cx.update(|window, _| {
+                let bounds = bar.scale(window.scale_factor());
+                window
+                    .painted_quads()
+                    .iter()
+                    .find(|quad| quad.bounds == bounds)
+                    .and_then(|quad| quad.background.as_solid())
+                    .map(|color| color.a)
+            })
+        };
+        let full = opacity(cx).expect("visible playback background");
+        advance(cx, IDLE / 2);
+        assert_eq!(opacity(cx), Some(full));
+        advance(cx, IDLE / 2 + FADE_OUT / 2);
+        let fading = opacity(cx).unwrap();
+        assert!(fading > 0. && fading < full);
+        advance(cx, FADE_OUT);
+        assert_eq!(opacity(cx), None);
         assert!(cx.debug_bounds("interop-bar").is_none());
         let preview = cx.update(|_, cx| view.read(cx).canvas_bounds.get().center());
         cx.simulate_mouse_move(preview, None, Default::default());
         cx.run_until_parked();
+        advance(cx, FADE_IN / 2);
         assert!(cx.debug_bounds("interop-bar").is_some());
+        let revealing = opacity(cx).unwrap();
+        assert!(revealing > 0. && revealing < full);
         cx.simulate_mouse_move(point(px(2.), px(2.)), None, Default::default());
         cx.run_until_parked();
+        assert_eq!(opacity(cx), Some(revealing), "leaving mid-fade preserves the current opacity");
+        advance(cx, FADE_OUT / 2);
+        let leaving = opacity(cx).unwrap();
+        assert!(leaving > 0. && leaving < revealing);
+        cx.simulate_mouse_move(preview, None, Default::default());
+        cx.run_until_parked();
+        assert_eq!(opacity(cx), Some(leaving), "re-entering mid-fade must not flash");
+        advance(cx, FADE_IN);
+        assert_eq!(opacity(cx), Some(full));
+        cx.simulate_mouse_move(point(px(2.), px(2.)), None, Default::default());
+        advance(cx, FADE_OUT);
+        assert_eq!(opacity(cx), None);
         assert!(cx.debug_bounds("interop-bar").is_none());
         let sliders = cx.update(|_, cx| view.read(cx).sliders.clone());
         sliders[0].update(cx, |slider, cx| {
@@ -1183,8 +1217,7 @@ mod tests {
         assert!(cx.debug_bounds("gpu-interop-header").is_none());
         let bounds = cx.update(|_, cx| view.read(cx).canvas_bounds.get());
         assert_eq!(bounds.size.width, bounds.size.height);
-        cx.executor().advance_clock(std::time::Duration::from_secs(3));
-        cx.run_until_parked();
+        crate::lab_controls::playback::advance_frame(cx, std::time::Duration::from_secs(3));
         assert!(cx.debug_bounds("interop-bar").is_none());
         // This test mounts the page directly. The shell translates Escape into this action.
         cx.dispatch_action(xgpui_luma::focus::EscapeFocus);

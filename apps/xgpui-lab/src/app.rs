@@ -844,9 +844,7 @@ mod tests {
         go(&view, "xgpui-shader/Gradients", cx);
         let toggle = cx.debug_bounds("shader-animate").unwrap().center();
         let idle = |cx: &mut VisualTestContext| {
-            cx.run_until_parked();
-            cx.executor().advance_clock(std::time::Duration::from_secs(3));
-            cx.run_until_parked();
+            crate::lab_controls::playback::advance_frame(cx, std::time::Duration::from_secs(3))
         };
         idle(cx);
         assert!(cx.debug_bounds("animation-player").is_some());
