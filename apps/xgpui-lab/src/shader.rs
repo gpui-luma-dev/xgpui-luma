@@ -28,7 +28,8 @@ impl crate::mini_app::MiniApp for ShaderPage {
         self.activate(page.into(), cx);
     }
 
-    fn leave(&mut self, _cx: &mut Context<Self>) {
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.transport.leave(cx);
         self.suspend();
     }
 
@@ -184,6 +185,7 @@ impl Programs {
 }
 
 pub struct ShaderPage {
+    transport: crate::lab_controls::playback::Player,
     look: Arc<Look>,
     gallery_buttons: Vec<(&'static str, Entity<Button>)>,
     gallery_switches: Vec<(&'static str, Switch)>,
@@ -302,6 +304,9 @@ impl ShaderPage {
             }
             Action::Mode => {
                 self.mode = index;
+                if index == 2 {
+                    self.animated = false;
+                }
             }
             Action::Count => {
                 self.count_index = index;
@@ -320,7 +325,6 @@ impl ShaderPage {
             (Action::Remove, "Remove stop"),
             (Action::Reset, "Reset"),
             (Action::ResetTangents, "Reset tangents"),
-            (Action::Animate, "Animate / Pause"),
             (Action::Opacity, "Toggle opacity"),
             (Action::Clip, "Toggle clipping"),
             (Action::Native, "Toggle native coverage"),
@@ -486,6 +490,14 @@ impl ShaderPage {
             layer_blur_full_resolution: false,
             layer_filter_step: 0,
             player: wgsl_player::Player::new(&look, cx),
+            transport: crate::lab_controls::playback::Player::new(
+                "shader-animate",
+                &look,
+                cx,
+                |page: &mut Self, cx| {
+                    page.action(Action::Animate, cx);
+                },
+            ),
             look,
             active_tab: "Gradients".into(),
             effect_index: 1,

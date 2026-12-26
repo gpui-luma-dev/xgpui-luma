@@ -93,6 +93,7 @@ impl Backdrop {
     }
 }
 pub struct SvgPage {
+    transport: crate::lab_controls::playback::Player,
     look: Arc<Look>,
     active_tab: SharedString,
     asset: anyhow::Result<Asset>,
@@ -292,7 +293,6 @@ impl SvgPage {
             (Action::Builtin, "Built-in scene"),
             (Action::Gallery, "Open gallery folder…"),
             (Action::Eager, "Toggle visible / eager"),
-            (Action::Animate, "Animate / Pause paths"),
             (Action::Clip, "Toggle SVG clipping"),
             (Action::Shadow, "Toggle SVG shadow"),
             (Action::Reset, "Reset view"),
@@ -361,6 +361,14 @@ impl SvgPage {
         let mut page = Self {
             bench_table,
             bench_thumbnail,
+            transport: crate::lab_controls::playback::Player::new(
+                "svg-action-Animate",
+                &look,
+                cx,
+                |page: &mut Self, cx| {
+                    page.action(Action::Animate, cx);
+                },
+            ),
             look: look.clone(),
             numbers: Vec::new(),
             switches: Vec::new(),
@@ -451,7 +459,6 @@ impl SvgPage {
         page.switches = [
             (Action::Clip, "Clip artwork", false),
             (Action::Shadow, "Artwork shadow", true),
-            (Action::Animate, "Animate", false),
             (Action::Eager, "Eager loading", false),
         ]
         .into_iter()
@@ -901,7 +908,8 @@ impl crate::mini_app::MiniApp for SvgPage {
         self.activate(page.into(), cx);
     }
 
-    fn leave(&mut self, _cx: &mut Context<Self>) {
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.transport.leave(cx);
         self.suspend();
     }
 }

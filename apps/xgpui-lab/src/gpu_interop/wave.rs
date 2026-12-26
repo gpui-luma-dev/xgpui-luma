@@ -1,6 +1,6 @@
 //! Wave producer ported from xgpui-ext-lab/gpu-interop-lab.
 use anyhow::{Context as _, Result};
-use std::time::Instant;
+use crate::lab_controls::playback::PlaybackClock;
 use xgpui_gpu_interop::{AcquireError, SurfaceDesc, SurfaceFormat, WgpuSurfaceTarget, wgpu};
 #[cfg(target_os = "macos")]
 const BACKEND: (wgpu::Backends, &str) = (wgpu::Backends::METAL, "Metal");
@@ -53,7 +53,7 @@ pub(super) struct WaveEngine {
     bind_group: wgpu::BindGroup,
     target: WgpuSurfaceTarget,
     wide: bool,
-    start: Instant,
+    pub(super) clock: PlaybackClock,
     size: (u32, u32),
     work: u32,
     bands: u32,
@@ -145,7 +145,7 @@ impl WaveEngine {
             bind_group,
             wide: desc.format == SurfaceFormat::Rgba16FloatLinearP3,
             target,
-            start: Instant::now(),
+            clock: PlaybackClock::new(),
             size: (desc.width, desc.height),
             work,
             bands: bands.clamp(1, desc.height),
@@ -172,7 +172,7 @@ impl WaveEngine {
         let texture = self.target.texture(&slot)?;
         let view = texture.create_view(&Default::default());
         let uniforms = [
-            self.start.elapsed().as_secs_f32(),
+            self.clock.seconds(),
             if self.wide { 1. } else { 0. },
             self.size.0 as f32,
             self.size.1 as f32,

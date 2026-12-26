@@ -100,7 +100,8 @@ pub(crate) struct Page {
     boids: boids::session::Session,
     error: Option<String>,
     buttons: Vec<Entity<Button>>,
-    pause: Option<Switch>,
+    waves: Option<crate::lab_controls::playback::Player>,
+    wave_preview: Option<Arc<gpui::RenderImage>>,
     player: Option<player::Player>,
     choices: Vec<Choice>,
     sliders: Vec<Slider>,
@@ -134,11 +135,7 @@ impl Page {
         dark.set_mode(xgpui_luma::theme::ThemeMode::Dark);
         let player = (kind != Kind::Waves).then(|| player::Player::new(kind, &dark, cx));
         let buttons = [
-            if kind == Kind::Waves {
-                "Start / Restart engine"
-            } else {
-                "Restart engine"
-            },
+            "Restart engine",
             "Reset canvas",
             "Hold snapshot",
             "Release snapshots",
@@ -185,17 +182,20 @@ impl Page {
             button
         })
         .collect();
-        let pause = (kind == Kind::Waves).then(|| {
-            radix::Switch::new("interop-pause")
-                .look(&look)
-                .lab_label("Paused")
-                .checked(false)
-                .on_value_changed(cx, |this: &mut Self, paused, cx| {
-                    this.settings.paused = paused;
-                    this.send_settings();
-                    cx.notify();
-                })
-                .spawn(cx)
+        let waves = (kind == Kind::Waves).then(|| {
+            crate::lab_controls::playback::Player::new("waves-engine-play", &look, cx, |page, cx| {
+                if page.runtime.is_none()
+                    || page.error.is_some()
+                    || page.runtime.as_ref().is_some_and(|runtime| runtime.snapshot().error.is_some())
+                {
+                    page.settings.paused = false;
+                    page.start(cx);
+                } else {
+                    page.settings.paused = !page.settings.paused;
+                    page.send_settings();
+                }
+                cx.notify();
+            })
         });
         let mut choices = Vec::new();
         if kind == Kind::Waves {
@@ -397,7 +397,12 @@ impl Page {
             boids: boids::session::Session::default(),
             error: None,
             buttons,
-            pause,
+            waves,
+            wave_preview: if kind == Kind::Waves {
+                poster::preview(kind)
+            } else {
+                None
+            },
             player,
             choices,
             sliders,
@@ -762,7 +767,7 @@ impl Render for Page {
                 if self.runtime.is_some() || self.boids.starting.is_some() {
                     "Starting engine…".into()
                 } else if self.kind == Kind::Waves {
-                    "Press Start / Restart engine. Navigating away releases its GPU resources.".into()
+                    "Start waves to run both previews. Navigating away releases the engine’s GPU resources.".into()
                 } else {
                     "Navigating away releases the engine’s GPU resources.".into()
                 }
@@ -858,16 +863,37 @@ impl Render for Page {
                     ),
             )
         } else {
+            let poster = |pane: gpui::Div| {
+                pane.relative().when(!live, |pane| {
+                    pane.when_some(self.wave_preview.clone(), |pane, image| {
+                        pane.child(gpui::img(image).absolute().inset_0().size_full().opacity(0.65)).child(
+                            div()
+                                .absolute()
+                                .left_3()
+                                .top_3()
+                                .rounded_full()
+                                .bg(gpui::rgba(0x111115cc))
+                                .text_color(gpui::white())
+                                .px_3()
+                                .py_1()
+                                .child(crate::language::display("Preview")),
+                        )
+                    })
+                })
+            };
             Hero::compare(
-                ComparePane::new(format!("Native presentation ({:?})", window.color_status().effective()), stage),
+                ComparePane::new(
+                    format!("Native presentation ({:?})", window.color_status().effective()),
+                    poster(stage),
+                ),
                 ComparePane::new(
                     "sRGB preview",
-                    div().debug_selector(|| "interop-srgb-preview".into()).child(self.placement(
+                    poster(div().debug_selector(|| "interop-srgb-preview".into()).child(self.placement(
                         surface.clone(),
                         true,
                         false,
                         false,
-                    )),
+                    ))),
                 ),
             )
         };
@@ -899,10 +925,11 @@ impl Render for Page {
             .caption(caption)
             .notice(error.clone())
             .credits("Ported from gpui-luma-dev/xgpui apps/xgpui-ext-lab. Boids derives from gfx-rs/wgpu (Apache-2.0 OR MIT). Timings are engine diagnostics, not confirmed displayed FPS.");
-        if self.kind == Kind::Waves {
-            screen = screen.action(self.buttons[0].clone());
-        } else {
-            screen = screen.title_actions(self.engine_status(live, starting, error.is_some()));
+        screen = screen.title_actions(self.engine_status(live, starting, error.is_some()));
+        if let Some(waves) = &self.waves {
+            screen = screen.player(
+                waves.bar(live && !self.settings.paused, if live { "Resume" } else { "Start waves" }).dock(true),
+            );
         }
         if self.kind == Kind::Workbench && self.compare && !self.compare_active {
             screen = screen
@@ -928,9 +955,6 @@ impl Render for Page {
         if self.kind != Kind::Workbench {
             for choice in &self.choices {
                 screen = screen.control(choice.clone());
-            }
-            if let Some(pause) = &self.pause {
-                screen = screen.control(pause.clone());
             }
         }
         if self.kind == Kind::Workbench {
@@ -1240,7 +1264,10 @@ impl crate::mini_app::MiniApp for Page {
         self.activate();
     }
 
-    fn leave(&mut self, _cx: &mut Context<Self>) {
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        if let Some(player) = &self.waves {
+            player.leave(cx);
+        }
         self.suspend();
     }
 }

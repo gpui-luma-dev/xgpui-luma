@@ -98,7 +98,6 @@ impl ShaderPage {
             })
             .collect();
         self.core_switches = [
-            (Action::Animate, "Animate"),
             (Action::Opacity, "50% opacity"),
             (Action::Clip, "Clip preview"),
             (Action::Native, "Native coverage"),
@@ -110,10 +109,6 @@ impl ShaderPage {
                 .checked(false)
                 .on_value_changed(cx, move |this: &mut Self, on, cx| {
                     match action {
-                        Action::Animate => {
-                            this.animated = on;
-                            this.last_frame = std::time::Instant::now();
-                        }
                         Action::Opacity => this.half_opacity = on,
                         Action::Clip => this.clipped = on,
                         Action::Native => this.native = on,
@@ -142,7 +137,6 @@ impl ShaderPage {
     fn sync_core_switches(&self, cx: &mut gpui::App) {
         for (action, switch) in &self.core_switches {
             let value = match action {
-                Action::Animate => self.animated,
                 Action::Opacity => self.half_opacity,
                 Action::Clip => self.clipped,
                 Action::Native => self.native,
@@ -228,9 +222,16 @@ impl ShaderPage {
                 screen = self.core_choices(screen, &[Action::Count]);
             }
         }
+        if gradient || (self.active_tab == "Instancing" && self.mode != 2) {
+            screen = screen.player(
+                self.transport
+                    .bar(self.animated, "Animate")
+                    .dock(self.active_tab == "Gradient Paints")
+                    .enabled(!cx.reduce_motion()),
+            );
+        }
         for (action, switch) in &self.core_switches {
-            if (*action != Action::Animate || self.active_tab != "WGSL Paints")
-                && (*action != Action::Native || gradient)
+            if (*action != Action::Native || gradient)
                 && (*action != Action::Clip || self.active_tab != "Instancing" || self.mode == 2)
             {
                 screen = screen.control(switch.clone());

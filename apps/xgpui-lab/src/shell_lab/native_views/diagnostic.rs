@@ -115,7 +115,6 @@ enum Command {
     Box,
     Corners,
     Background,
-    Motion,
     Wide,
     Default,
     Badge,
@@ -137,6 +136,7 @@ struct Diagnostic {
     rounded: bool,
     background: usize,
     motion: Option<Instant>,
+    transport: crate::lab_controls::playback::Player,
     reserved: usize,
     ordinary: usize,
     badge_hits: usize,
@@ -168,7 +168,7 @@ impl Diagnostic {
                 if keyboard {
                     lab.keyboard(owner.downgrade(), cx)
                 } else {
-                    lab.compositing()
+                    lab.compositing(cx)
                 }
             })
             .min(px(365.))
@@ -183,7 +183,6 @@ impl Diagnostic {
             Command::Box,
             Command::Corners,
             Command::Background,
-            Command::Motion,
             Command::Wide,
             Command::Default,
             Command::Badge,
@@ -226,7 +225,7 @@ impl Diagnostic {
         })
         .detach();
         let lab = Self {
-            look,
+            look: look.clone(),
             before,
             after,
             field: None,
@@ -240,6 +239,10 @@ impl Diagnostic {
             rounded: false,
             background: 0,
             motion: None,
+            transport: crate::lab_controls::playback::Player::new("native-Motion", &look, cx, |lab, cx| {
+                lab.motion = lab.motion.is_none().then(Instant::now);
+                cx.notify();
+            }),
             reserved: 0,
             ordinary: 0,
             badge_hits: 0,
@@ -339,13 +342,6 @@ impl Diagnostic {
                     }
                 }
                 Command::Background => "Cycle background",
-                Command::Motion => {
-                    if self.motion.is_some() {
-                        "Stop motion"
-                    } else {
-                        "Animate box"
-                    }
-                }
                 Command::Wide => "Request wide SDR",
                 Command::Default => "Restore SDR",
                 Command::Badge => "GPUI badge",
@@ -384,7 +380,10 @@ impl Diagnostic {
                 _ => format!("{} · {error:#}", ui("Refused").resolve(cx)),
             };
         }
-        if matches!(command, Command::Field | Command::Box | Command::Visibility | Command::Corners | Command::Motion) {
+        if self.hidden || self.controls.is_none() {
+            self.motion = None;
+        }
+        if matches!(command, Command::Field | Command::Box | Command::Visibility | Command::Corners) {
             self.sync_buttons(cx);
         }
         cx.notify();
@@ -419,13 +418,6 @@ impl Diagnostic {
                 self.rounded = !self.rounded;
                 if let Some(controls) = &self.controls {
                     controls.round(self.rounded);
-                }
-            }
-            Command::Motion => {
-                self.motion = if self.motion.is_some() {
-                    None
-                } else {
-                    Some(Instant::now())
                 }
             }
             Command::Background => {
@@ -564,7 +556,7 @@ impl Diagnostic {
             .when(cx.reduce_motion(), |pane| pane.child(text(&self.look, TextRole::Label, "Reduce Motion is on")))
     }
 
-    fn compositing(&self) -> Div {
+    fn compositing(&self, cx: &App) -> Div {
         let chrome = self.look.chrome();
         let view = self.controls.as_ref().filter(|_| !self.hidden);
         let row = |index: usize| {
@@ -599,9 +591,9 @@ impl Diagnostic {
         self.pane("Clipping and compositing")
             .debug_selector(|| "native-right".into())
             .child(text(&self.look, TextRole::Caption, "Scroll over a GPUI row to clip the box. The native view covers the red layer. The GPUI badge stays above it and takes clicks."))
-            .child(div().id("native-scroll").flex().flex_col().overflow_y_scroll().track_scroll(&self.scroll)
+            .child(self.transport.bar(self.motion.is_some(), "Animate box").stop().editor().dock(true).enabled(view.is_some() && !cx.reduce_motion()).attach(div().child(div().id("native-scroll").flex().flex_col().overflow_y_scroll().track_scroll(&self.scroll)
                 .h(px(278.)).rounded_xl().border_1().border_color(chrome.border)
-                .children((1..4).map(row)).child(specimen).children((4..18).map(row)))
+                .children((1..4).map(row)).child(specimen).children((4..18).map(row)))))
             .child(values)
             .child(readout(&self.look, [("Badge clicks", self.badge_hits.to_string()),
                 ("Catch-up background", ["Panel color","Magenta","None"][self.background].to_owned())]))

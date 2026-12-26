@@ -262,7 +262,8 @@ async fn measure(mut sample: Sample, renderer: usize, space: Space, cx: &mut Asy
 type Results = [Option<Result<Report, String>>; COUNT];
 
 pub(super) struct Benchmarks {
-    buttons: [Entity<Button>; 4],
+    buttons: [Entity<Button>; 3],
+    pub(super) player: crate::lab_controls::playback::Player,
     sweep: Option<motion::Sweep>,
     motion_reports: [[Option<motion::Report>; Model::ALL.len() + radial::Kind::ALL.len()]; 2],
     reports: [[Results; Model::ALL.len() + radial::Kind::ALL.len()]; 2],
@@ -272,7 +273,7 @@ pub(super) struct Benchmarks {
 
 impl Benchmarks {
     pub fn new(look: &Look, cx: &mut Context<FieldDemo>) -> Self {
-        let buttons = ["Run benchmark", "Run all", "Test smoothness", "Cancel"].map(|label| {
+        let buttons = ["Run benchmark", "Run all", "Cancel"].map(|label| {
             radix::Button::new(format!("field-benchmark-{label}"))
                 .look(look)
                 .outline()
@@ -280,8 +281,6 @@ impl Benchmarks {
                 .on_activate(cx, move |page, cx| {
                     if label == "Cancel" {
                         page.benchmarks.cancel(cx);
-                    } else if label == "Test smoothness" {
-                        page.start_sweep(cx);
                     } else {
                         page.benchmarks.start(page.case(), page.space, label == "Run all", cx);
                     }
@@ -290,6 +289,13 @@ impl Benchmarks {
         });
         Self {
             buttons,
+            player: crate::lab_controls::playback::Player::new("field-sweep", look, cx, |page, cx| {
+                if page.benchmarks.sweep.is_some() {
+                    page.benchmarks.cancel(cx);
+                } else {
+                    page.start_sweep(cx);
+                }
+            }),
             sweep: None,
             motion_reports: Default::default(),
             reports: Default::default(),
@@ -377,6 +383,10 @@ impl Benchmarks {
         }
     }
 
+    pub(super) fn sweep_player(&self) -> crate::lab_controls::playback::PlayerBar {
+        self.player.bar(self.sweep.is_some(), "Test smoothness").sweep().enabled(self.running.is_none())
+    }
+
     pub fn panel(&self, model: Case, space: Space, hsv: Hsv, look: &Look) -> Div {
         let results = &self.reports[space as usize][model.index()];
         let mut heading = crate::screen::control_row()
@@ -390,9 +400,9 @@ impl Benchmarks {
             ))
             .child(div().flex_1());
         if self.running.is_some() {
-            heading = heading.child(self.buttons[3].clone());
+            heading = heading.child(self.buttons[2].clone());
         } else {
-            heading = heading.children(self.buttons[..3].iter().cloned());
+            heading = heading.children(self.buttons[..2].iter().cloned());
         }
         let mut panel = panel_surface(look).child(heading);
         if !self.progress.is_empty() {

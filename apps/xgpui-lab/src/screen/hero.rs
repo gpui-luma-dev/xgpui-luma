@@ -122,6 +122,7 @@ impl Hero {
         look: &Look,
         metrics: &LabMetrics,
         caption: Option<Div>,
+        dock_height: Pixels,
         window: &mut Window,
         cx: &mut App,
     ) -> Div {
@@ -134,6 +135,8 @@ impl Hero {
                 // Flex distributes spare height after wrapping the surrounding page content.
                 // The cap depends only on width and control height, never on scroll position.
                 let surface_index = usize::from(toolbar.is_some());
+                // Absolute player layers are not part of the measured toolbar or footer.
+                let last_index = surface_index + usize::from(footer.is_some());
                 let cap = window.use_state(cx, |_, _| metrics.max_width);
                 div()
                     .w_full()
@@ -143,13 +146,13 @@ impl Hero {
                     .flex_grow(1.)
                     .flex_shrink_0()
                     .min_h(min_height.min(*cap.read(cx)))
-                    .max_h(*cap.read(cx))
+                    .max_h(*cap.read(cx) + dock_height)
                     .children(toolbar)
                     .child(viewport_surface(visual))
                     .children(footer)
                     .on_children_prepainted(move |bounds, _, cx| {
                         if let (Some(first), Some(surface), Some(last)) =
-                            (bounds.first(), bounds.get(surface_index), bounds.last())
+                            (bounds.first(), bounds.get(surface_index), bounds.get(last_index))
                         {
                             let controls = (surface.top() - first.top()) + (last.bottom() - surface.bottom());
                             let height = surface.size.width.max(VIEWPORT_MIN_HEIGHT) + controls;
@@ -188,7 +191,7 @@ impl Hero {
                 // Leave room for the plot minimum plus its heading and card padding.
                 if pane_width > VIEWPORT_MIN_HEIGHT + window.rem_size() * 4. {
                     let cap = if stacked { pane_width * 2. + gap } else { pane_width };
-                    row = row.flex_grow(1.).max_h(cap);
+                    row = row.flex_grow(1.).max_h(cap + dock_height);
                 }
                 row.children(
                     std::iter::once(first)

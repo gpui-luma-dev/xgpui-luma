@@ -33,23 +33,16 @@ pub(in crate::gradient_builder::builder) struct Playback {
     pub(super) speed: f32,
     distance: f32,
     pub(super) motion: Choice,
-    pub(super) toggle: Entity<Button>,
+    pub(in crate::gradient_builder::builder) player: crate::lab_controls::playback::Player,
     pub(super) speed_slider: Entity<SliderControl>,
     distance_slider: Entity<SliderControl>,
 }
 
 impl Playback {
     pub(super) fn new(look: &Look, cx: &mut Context<GradientBuilder>) -> Self {
-        let toggle = radix::Button::new("freeform-animate")
-            .look(look)
-            .soft()
-            .lab_label("Animate")
-            .with_template_modifier(|row, _| row.debug_selector(|| "freeform-animate".into()))
-            .on_activate(cx, |lab, cx| {
-                let running = !lab.freeform_page.playback.running();
-                lab.set_freeform_animation(running, cx);
-            })
-            .spawn(cx);
+        let player = crate::lab_controls::playback::Player::new("freeform-animate", look, cx, |lab, cx| {
+            lab.set_freeform_animation(!lab.freeform_page.playback.running(), cx);
+        });
         let motion = Choice::new("freeform-motion", "Motion", look, labels(&MODES), 0, cx, |lab, i, cx| {
             let playback = &mut lab.freeform_page.playback;
             playback.mode = if i == 1 { Mode::Spread } else { Mode::Drift };
@@ -89,7 +82,7 @@ impl Playback {
             speed: DEFAULT_SPEED,
             distance: DEFAULT_DISTANCE,
             motion,
-            toggle,
+            player,
             speed_slider,
             distance_slider,
         }
@@ -163,7 +156,6 @@ impl GradientBuilder {
         let playback = &mut self.freeform_page.playback;
         playback.last = running.then(Instant::now);
         playback.rewind(self.spread_percent);
-        playback.toggle.update(cx, |b, cx| b.set_label(ui(if running { "Stop" } else { "Animate" }), cx));
         self.preview_image_cache = None;
         cx.notify();
     }

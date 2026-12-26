@@ -262,8 +262,6 @@ impl GradientBuilder {
             self.mesh_page.previous = Some(self.mesh_snapshot());
         }
         self.mesh_palette_last_frame = Instant::now();
-        self.mesh_palette_animate_button
-            .update(cx, |b, cx| b.set_label(ui(if self.mesh_palette_animation { "Stop" } else { "Animate" }), cx));
     }
 
     /// Record the active renderer's cost for the matrix.
@@ -337,7 +335,6 @@ impl GradientBuilder {
             .gap_2()
             .child(div().debug_selector(|| "mesh-p3-switch".into()).child(self.mesh_p3_switch.clone()))
             .child(self.mesh_reset_button.clone())
-            .child(self.mesh_palette_animate_button.clone())
             .child(page.editor.preview_controls.button.clone());
         let inspect = self.point_inspect_button(Self::mesh_inspector, window, cx);
         let toolbar = control_row()
@@ -375,7 +372,16 @@ impl GradientBuilder {
             .flex_col()
             .gap_3()
             .child(toolbar)
-            .child(div().w_full().h(px(CANVAS_HEIGHT)).flex_shrink_0().child(canvas))
+            .child(div().w_full().h(px(CANVAS_HEIGHT)).flex_shrink_0().child(canvas).when(
+                !page.editor.preview,
+                |stage| {
+                    self.palette_player
+                        .bar(self.mesh_palette_animation, "Animate palette")
+                        .editor()
+                        .stop()
+                        .attach(stage)
+                },
+            ))
             .child(control_row().justify_between().child(colors).child(self.export_button()))
             .child(self.mesh_variations(cx));
         let caption = self.export_status.clone().unwrap_or_else(|| {

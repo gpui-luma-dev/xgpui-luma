@@ -10,14 +10,22 @@ const IDLE: Duration = Duration::from_secs(2);
 pub(crate) struct PlaybackVisibility {
     last_move: Instant,
     pointer: Option<Point<Pixels>>,
+    expanded: bool,
+    playing: bool,
     pressed: bool,
     idle: Option<Task<()>>,
 }
 
 impl PlaybackVisibility {
     pub fn new<T: 'static>(cx: &mut Context<T>) -> Entity<Self> {
-        let activity =
-            cx.new(|cx| Self { last_move: cx.background_executor().now(), pointer: None, pressed: false, idle: None });
+        let activity = cx.new(|cx| Self {
+            last_move: cx.background_executor().now(),
+            pointer: None,
+            expanded: false,
+            playing: false,
+            pressed: false,
+            idle: None,
+        });
         cx.observe(&activity, |_, _, cx| cx.notify()).detach();
         activity
     }
@@ -117,5 +125,338 @@ impl PlaybackVisibility {
         )
         .absolute()
         .inset_0()
+    }
+}
+
+use crate::language::{display, ui};
+use gpui::{App, Div, Focusable, RenderOnce, Window, div, px, prelude::*};
+use lucide_svg_static::Icon;
+use xgpui_luma::{controls::button::Button, infra::icon::lucide_icon, prelude::HasPresenter, theme::ThemeMode};
+use xgpui_luma_look_radix::{self as radix, Look};
+
+pub(crate) fn button(id: &'static str, dark: &Look) -> radix::Button {
+    radix::Button::new(id)
+        .look(dark)
+        .gray()
+        .high_contrast(true)
+        .ghost()
+        .size(radix::ButtonSize::Three)
+        .radius(radix::Radius::Full)
+}
+
+type Control = Entity<Button<&'static str>>;
+
+fn control<T: 'static>(
+    id: &'static str,
+    dark: &Look,
+    cx: &mut Context<T>,
+    action: impl Fn(&mut T, &mut Context<T>) + 'static,
+) -> Control {
+    button(id, dark)
+        .typed("")
+        .content(|face, _| {
+            let icon = match face.data {
+                "Pause" => Icon::Pause,
+                "Cancel sweep" | "Stop" | "Stop source" | "Stop adjustments" => Icon::Square,
+                "Expand" => Icon::Maximize,
+                "Collapse" => Icon::Minimize,
+                "Restart" | "Replay" => Icon::RotateCcw,
+                _ => Icon::Play,
+            };
+            div()
+                .flex()
+                .items_center()
+                .justify_center()
+                .gap_2()
+                .min_w(px(86.))
+                .child(lucide_icon(icon, face.foreground(), face.icon_size()))
+                .child(display(face.data))
+        })
+        .with_template_modifier(move |row, _| row.debug_selector(move || id.into()))
+        .on_activate(cx, action)
+        .spawn(cx)
+}
+
+fn label(button: &Control, text: &'static str, cx: &mut App) {
+    if *button.read(cx).data() != text {
+        button.update(cx, |button, cx| {
+            button.set_data(text, cx);
+            button.set_aria_label(Some(ui(text)), cx);
+        });
+    }
+}
+
+/// The page owns the clock, motion policy and command semantics. The player
+/// only owns control presentation, focus and the pointer idle timer.
+#[derive(Clone)]
+pub(crate) struct Player {
+    activity: Entity<PlaybackVisibility>,
+    toggle: Control,
+    expand: Control,
+    actions: Vec<(Control, &'static str)>,
+}
+
+impl Player {
+    pub fn new<T: 'static>(
+        id: &'static str,
+        look: &Look,
+        cx: &mut Context<T>,
+        toggle: impl Fn(&mut T, &mut Context<T>) + 'static,
+    ) -> Self {
+        let dark = look.fork();
+        dark.set_mode(ThemeMode::Dark);
+        let activity = PlaybackVisibility::new(cx);
+        let toggle = control(id, &dark, cx, toggle);
+        let state = activity.clone();
+        let expand = control("player-expand", &dark, cx, move |_, cx| {
+            state.update(cx, |state, cx| {
+                state.expanded = !state.expanded;
+                state.reveal(cx);
+                cx.notify();
+            });
+        });
+        Self { activity, toggle, expand, actions: Vec::new() }
+    }
+
+    pub fn action<T: 'static>(
+        mut self,
+        id: &'static str,
+        title: &'static str,
+        look: &Look,
+        cx: &mut Context<T>,
+        action: impl Fn(&mut T, &mut Context<T>) + 'static,
+    ) -> Self {
+        let dark = look.fork();
+        dark.set_mode(ThemeMode::Dark);
+        self.actions.push((control(id, &dark, cx, action), title));
+        self
+    }
+
+    /// A cached page must reopen in its normal layout, even if the mouse
+    /// was down or an expanded preview was open when navigating away.
+    pub fn leave(&self, cx: &mut App) {
+        self.activity.update(cx, |state, cx| {
+            state.expanded = false;
+            state.pressed = false;
+            state.playing = false;
+            state.leave(cx);
+        });
+    }
+
+    #[cfg(all(test, feature = "test-support"))]
+    pub(crate) fn toggle(&self) -> Control {
+        self.toggle.clone()
+    }
+
+    pub fn bar(&self, playing: bool, start: &'static str) -> PlayerBar {
+        PlayerBar {
+            player: self.clone(),
+            playing,
+            start,
+            running: "Pause",
+            placement: Placement::Overlay,
+            expand: true,
+            enabled: true,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Placement {
+    Overlay,
+    Above,
+    Below,
+}
+
+#[derive(IntoElement)]
+pub(crate) struct PlayerBar {
+    player: Player,
+    playing: bool,
+    start: &'static str,
+    running: &'static str,
+    placement: Placement,
+    expand: bool,
+    enabled: bool,
+}
+
+impl PlayerBar {
+    pub fn without_actions(mut self) -> Self {
+        self.player.actions.clear();
+        self
+    }
+
+    pub fn companion(mut self, other: &Player, title: &'static str) -> Self {
+        self.player.actions.push((other.toggle.clone(), title));
+        self
+    }
+    /// Wrapped comparisons can be several screens tall. Keep the shared
+    /// control visible before scrolling through the first row of previews.
+    pub fn above(mut self) -> Self {
+        self.placement = Placement::Above;
+        self
+    }
+
+    pub fn dock(mut self, dock: bool) -> Self {
+        self.placement = if dock { Placement::Below } else { Placement::Overlay };
+        self
+    }
+    /// Measured runs must keep a stable viewport and can only be cancelled.
+    pub fn sweep(mut self) -> Self {
+        self.running = "Cancel sweep";
+        self.expand = false;
+        self.placement = Placement::Below;
+        self
+    }
+
+    pub fn stop(mut self) -> Self {
+        self.running = "Stop";
+        self
+    }
+    pub fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+    /// Editors already have an independent full-window preview command.
+    pub fn editor(mut self) -> Self {
+        self.expand = false;
+        self
+    }
+    pub fn expanded(&self, cx: &App) -> bool {
+        self.expand && self.player.activity.read(cx).expanded
+    }
+    pub fn dock_height(&self) -> Pixels {
+        if self.placement == Placement::Overlay {
+            px(0.)
+        } else {
+            px(72.)
+        }
+    }
+    pub fn attach(self, stage: Div) -> Div {
+        let reserve = self.dock_height();
+        let activity = self.player.activity.clone();
+        stage
+            .relative()
+            .when(self.placement == Placement::Above, |stage| stage.pt(reserve))
+            .when(self.placement == Placement::Below, |stage| stage.pb(reserve))
+            .child(PlaybackVisibility::track(activity))
+            .child(self)
+    }
+    pub fn focus_view(&self, stage: Div, window: &mut Window, cx: &mut App) -> Div {
+        if *self.player.expand.read(cx).data() != "Collapse" {
+            window.focus(&self.player.expand.focus_handle(cx), cx);
+        }
+        let activity = self.player.activity.clone();
+        stage.on_action(move |_: &xgpui_luma::focus::EscapeFocus, _, cx| {
+            activity.update(cx, |state, cx| {
+                state.expanded = false;
+                state.reveal(cx);
+                cx.notify();
+            });
+            cx.stop_propagation();
+        })
+    }
+}
+
+impl RenderOnce for PlayerBar {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        let expanded = self.expanded(cx);
+        let p = self.player;
+        let title = if self.playing { self.running } else { self.start };
+        if p.activity.read(cx).playing != self.playing {
+            p.activity.update(cx, |state, cx| {
+                state.playing = self.playing;
+                if state.playing {
+                    state.reveal(cx);
+                }
+            });
+        }
+        label(&p.toggle, title, cx);
+        label(&p.expand, if expanded { "Collapse" } else { "Expand" }, cx);
+        if p.toggle.read(cx).is_enabled() != self.enabled {
+            p.toggle.update(cx, |b, cx| b.set_enabled(self.enabled, cx));
+        }
+        let visible = !self.playing || p.activity.read(cx).visible() || window.last_input_was_keyboard();
+        if !visible {
+            return div().absolute().when(expanded, |stage| stage.track_focus(&p.expand.focus_handle(cx)));
+        }
+        let mut bar = div()
+            .debug_selector(|| "animation-player".into())
+            .occlude()
+            .flex()
+            .items_center()
+            .justify_center()
+            .flex_wrap()
+            .max_w_full()
+            .gap_1()
+            .p_1()
+            .rounded_3xl()
+            .bg(gpui::rgba(0x222228f2))
+            .border_1()
+            .border_color(gpui::rgba(0xffffff30))
+            .shadow_md()
+            .child(p.toggle);
+        for (button, title) in p.actions {
+            label(&button, title, cx);
+            bar = bar.child(button);
+        }
+        if self.expand {
+            bar = bar.child(div().w(px(1.)).h(px(22.)).bg(gpui::white().opacity(0.35))).child(p.expand);
+        }
+        div()
+            .absolute()
+            .when_else(self.placement == Placement::Above, |d| d.top_3(), |d| d.bottom_3())
+            .left_2()
+            .right_2()
+            .flex()
+            .justify_center()
+            .child(bar)
+    }
+}
+
+/// Presentation time for GPU workers. A resize during pause can redraw the
+/// held pose, and resuming excludes the entire paused interval.
+pub(crate) struct PlaybackClock {
+    origin: Instant,
+    held: Option<Instant>,
+}
+
+impl PlaybackClock {
+    pub fn new() -> Self {
+        Self { origin: Instant::now(), held: None }
+    }
+    pub fn set_paused(&mut self, paused: bool) {
+        self.set_paused_at(paused, Instant::now());
+    }
+    fn set_paused_at(&mut self, paused: bool, now: Instant) {
+        match (self.held, paused) {
+            (None, true) => self.held = Some(now),
+            (Some(at), false) => {
+                self.origin += now - at;
+                self.held = None;
+            }
+            _ => {}
+        }
+    }
+    pub fn paused(&self) -> bool {
+        self.held.is_some()
+    }
+    pub fn seconds(&self) -> f32 {
+        (self.held.unwrap_or_else(Instant::now) - self.origin).as_secs_f32()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pausing_twice_and_resizing_cannot_advance_a_gpu_scene() {
+        let mut clock = PlaybackClock::new();
+        let start = clock.origin;
+        for (second, paused) in [(1, true), (3, true), (5, false), (7, true)] {
+            clock.set_paused_at(paused, start + Duration::from_secs(second));
+            if paused {
+                assert_eq!(clock.seconds(), if second == 7 { 3. } else { 1. });
+            }
+        }
     }
 }

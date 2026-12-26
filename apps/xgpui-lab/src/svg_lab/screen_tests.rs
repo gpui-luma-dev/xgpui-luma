@@ -2,7 +2,7 @@ use super::*;
 use gpui::{TestAppContext, px};
 use xgpui_luma::{
     theme::ThemeMode,
-    controls::{button::ButtonEvent, switch::SwitchEvent, textfield::TextFieldEvent},
+    controls::{button::ButtonEvent, textfield::TextFieldEvent},
 };
 #[test]
 fn four_pages_keep_slots_and_fit_both_themes() {
@@ -105,9 +105,8 @@ fn fields_switches_and_reset_keep_camera_and_path_models_independent() {
     cx.run_until_parked();
     cx.update(|_, cx| assert_eq!(page.read(cx).camera.zoom, 4.));
     page.update(cx, |p, cx| p.activate("Path Effects".into(), cx));
-    let animate =
-        cx.update(|_, cx| page.read(cx).switches.iter().find(|(a, _)| *a == Action::Animate).unwrap().1.clone());
-    animate.update(cx, |_, cx| cx.emit(SwitchEvent::ValueChanged { on: true }));
+    let animate = cx.update(|_, cx| page.read(cx).transport.toggle());
+    animate.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.run_until_parked();
     let trim = cx.update(|_, cx| page.read(cx).numbers[3].field.clone());
     trim.update(cx, |f, cx| {

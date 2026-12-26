@@ -21,15 +21,7 @@ pub(super) struct Player {
     pub activity: Entity<PlaybackVisibility>,
 }
 
-pub(super) fn button(id: &'static str, dark: &Look) -> radix::Button {
-    radix::Button::new(id)
-        .look(dark)
-        .gray()
-        .high_contrast(true)
-        .ghost()
-        .size(radix::ButtonSize::Three)
-        .radius(radix::Radius::Full)
-}
+pub(super) use crate::lab_controls::playback::button;
 
 impl Player {
     pub fn new(kind: Kind, dark: &Look, cx: &mut Context<Page>) -> Self {

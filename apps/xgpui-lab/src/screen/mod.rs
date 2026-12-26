@@ -54,6 +54,7 @@ pub(crate) struct LabScreen {
     lede: Option<SharedString>,
     prose_style: Option<LumaTextStyle>,
     hero: Option<Hero>,
+    player: Option<crate::lab_controls::playback::PlayerBar>,
     caption: Option<SharedString>,
     controls: Vec<AnyElement>,
     actions: Vec<AnyElement>,
@@ -79,6 +80,7 @@ impl LabScreen {
             lede: None,
             prose_style: None,
             hero: None,
+            player: None,
             caption: None,
             controls: Vec::new(),
             actions: Vec::new(),
@@ -130,6 +132,12 @@ impl LabScreen {
 
     pub fn hero(mut self, hero: Hero) -> Self {
         self.hero = Some(hero);
+        self
+    }
+
+    /// Attach playback to the visualization, with an optional dock for synchronized panes.
+    pub fn player(mut self, player: crate::lab_controls::playback::PlayerBar) -> Self {
+        self.player = Some(player);
         self
     }
 
@@ -242,8 +250,33 @@ impl RenderOnce for LabScreen {
         let centered = fixed || matches!(self.hero, Some(Hero::Photo { .. }));
         let mut live = self.caption.map(|text| caption(text, "caption"));
         if let Some(hero) = self.hero {
-            let attached = if fixed { live.take() } else { None };
-            content.push(slot(hero.render(look, &metrics, attached, window, cx), "hero"));
+            let attached = if fixed && self.player.is_none() {
+                live.take()
+            } else {
+                None
+            };
+            let reserve = self.player.as_ref().map_or(gpui::px(0.), |player| player.dock_height());
+            let mut stage = hero.render(look, &metrics, attached, reserve, window, cx);
+            if let Some(player) = self.player {
+                if player.expanded(cx) {
+                    let view = div()
+                        .w_full()
+                        .min_h(gpui::relative(1.))
+                        .flex()
+                        .flex_col()
+                        .justify_center()
+                        .px_4()
+                        .bg(look.chrome().content_background);
+                    let view = player.focus_view(view, window, cx);
+                    return scroll_container("player-expanded", look, window, cx)
+                        .overlay(true)
+                        .render(view.child(player.attach(stage.w_full())).into_any_element())
+                        .bg(look.chrome().content_background)
+                        .into_any_element();
+                }
+                stage = player.attach(stage);
+            }
+            content.push(slot(stage, "hero"));
         }
         content.extend(live.map(|caption| caption.when(centered, |el| el.w_full().max_w(gpui::px(600.)).mx_auto())));
         if !self.controls.is_empty() || !self.actions.is_empty() {
@@ -304,6 +337,7 @@ impl RenderOnce for LabScreen {
             )
             .bg(chrome.content_background)
             .text_color(chrome.body_text)
+            .into_any_element()
     }
 }
 

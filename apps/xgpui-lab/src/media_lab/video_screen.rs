@@ -123,13 +123,26 @@ impl MediaPage {
                 .caption("Native video source unavailable on this platform")
                 .notice(Some("The generated source requires macOS Metal, Windows D3D11 or Linux Vulkan DMA-BUF."));
         }
-        screen = self.screen_switches(screen, &[Action::Animate, Action::Quality]);
-        if self.has_video() && !self.video_stopped {
-            screen = self.screen_switches(screen, &[Action::Pause]);
-            screen = self.screen_actions(screen, &[Action::Stop, Action::Restart, Action::Reset, Action::VideoBurst]);
+        screen = self.screen_switches(screen, &[Action::Quality]);
+        let live = self.has_video() && !self.video_stopped;
+        let mut bar = if live {
+            screen = self.screen_actions(screen, &[Action::Reset, Action::VideoBurst]);
+            self.video_player.bar(!self.video_paused, "Resume")
         } else {
-            screen = self.screen_actions(screen, &[Action::Restart, Action::Reset]);
+            screen = self.screen_actions(screen, &[Action::Reset]);
+            self.video_player.bar(false, "Start video").without_actions()
+        };
+        if !cx.reduce_motion() {
+            bar = bar.companion(
+                &self.adjust_player,
+                if self.animate {
+                    "Stop adjustments"
+                } else {
+                    "Animate adjustments"
+                },
+            );
         }
+        screen = screen.player(bar.dock(true));
         let parameters = [
             Parameter::Opacity,
             Parameter::Radius,

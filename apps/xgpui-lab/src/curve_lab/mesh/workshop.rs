@@ -631,6 +631,8 @@ impl LatticeWorkshop {
             )
             .size_full();
             let surface = div().size_full().debug_selector(|| "lattice-preview-artwork".into()).child(artwork);
+            let surface =
+                self.playback.player.bar(self.playback.running(), "Animate mesh").stop().editor().attach(surface);
             return stage.child(self.controls.preview.overlay(surface, &self.look, window, cx));
         }
         self.controls.preview.restore_focus(window, cx);
@@ -841,7 +843,8 @@ impl MiniApp for LatticeWorkshop {
     }
     fn leave(&mut self, cx: &mut Context<Self>) {
         self.preview = false;
-        self.playback.play(false, cx);
+        self.playback.player.leave(cx);
+        self.playback.play(false);
         self.focus_pin = false;
         self.cancel_drag();
         self.inspecting = false;
@@ -863,7 +866,9 @@ impl Render for LatticeWorkshop {
         let requested = *self.controls.p3.read(cx).data();
         let status = window.color_status();
         self.prepare(&frame, OutputSpace::wide(requested && MeshOutput::available(&status)));
-        let canvas = self.canvas(frame, window, cx);
+        let canvas = self.canvas(frame, window, cx).when(!self.preview, |stage| {
+            self.playback.player.bar(playing, "Animate mesh").stop().editor().attach(stage)
+        });
         let mut footer = div().flex().flex_col().gap_3().w_full();
         let c = &self.controls;
         let look = &self.look;
@@ -906,7 +911,6 @@ impl Render for LatticeWorkshop {
                     .gap_2()
                     .child(div().debug_selector(|| "lattice-p3-switch".into()).child(c.p3.clone()))
                     .child(c.reset.clone())
-                    .child(self.playback.toggle.clone())
                     .child(c.preview.button.clone()),
             )
             .hero(hero)
@@ -984,7 +988,7 @@ mod tests {
             assert_eq!(lab.controls.saturation.read(cx).value(), 0.);
             lab.recall(saved, cx);
             assert_eq!(lab.controls.saturation.read(cx).value(), -100.);
-            lab.playback.play(true, cx);
+            lab.playback.play(true);
         });
         cx.run_until_parked();
         let neutral = cx.debug_bounds("lattice-saturation").unwrap().center();

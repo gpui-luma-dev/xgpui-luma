@@ -77,6 +77,7 @@ pub struct ScrollLab {
     pub(super) lab_actions: Vec<gpui::Entity<xgpui_luma::controls::button::Button>>,
     pub(super) lab_report: Option<String>,
     controls: Vec<gpui::Entity<xgpui_luma::controls::button::Button>>,
+    pub(super) transport: Option<crate::lab_controls::playback::Player>,
     pending_start: bool,
     name: String,
     lines: Vec<SharedString>,
@@ -129,6 +130,16 @@ impl ScrollLab {
     }
 
     pub(super) fn embed(&mut self, cx: &mut Context<Self>) {
+        self.transport =
+            Some(crate::lab_controls::playback::Player::new("scroll-player", &self.look, cx, |lab, cx| {
+                if lab.running {
+                    lab.running = false;
+                    lab.rss_now = rss();
+                } else {
+                    lab.pending_start = true;
+                }
+                cx.notify();
+            }));
         self.comparison = Some(comparison::Comparison::new(&self.look, cx));
     }
 
@@ -148,6 +159,7 @@ impl ScrollLab {
             lab_actions: vec![],
             lab_report: None,
             controls: vec![],
+            transport: None,
             pending_start: false,
             name,
             lines,
@@ -321,7 +333,10 @@ impl Render for ScrollLab {
                     self.weight,
                     if self.running { "Running" } else { "Paused" }
                 ));
-            for control in &self.controls {
+            if let Some(player) = &self.transport {
+                page = page.player(player.bar(self.running, "Run 600 frames").stop());
+            }
+            for control in self.controls.iter().skip(2) {
                 page = page.control(control.clone());
             }
             page = comparison.screen(page, &self.look)

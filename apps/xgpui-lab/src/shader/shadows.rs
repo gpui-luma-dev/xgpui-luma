@@ -142,6 +142,7 @@ impl ShadowDemo {
 }
 
 pub(super) struct ShadowPane {
+    transport: crate::lab_controls::playback::Player,
     look: Arc<Look>,
     sample_look: Arc<Look>,
     shadow: ShadowDemo,
@@ -193,7 +194,7 @@ impl ShadowPane {
                     .spawn(cx)
             })
             .collect();
-        let switches = [("Animate", false), ("Gradient shadow", true), ("Inset", false), ("50% card opacity", false)]
+        let switches = [("Gradient shadow", true), ("Inset", false), ("50% card opacity", false)]
             .into_iter()
             .enumerate()
             .map(|(i, (label, checked))| {
@@ -203,12 +204,8 @@ impl ShadowPane {
                     .checked(checked)
                     .on_value_changed(cx, move |this: &mut Self, on, cx| {
                         match i {
-                            0 => {
-                                this.animated = on;
-                                this.last = Instant::now();
-                            }
-                            1 => this.shadow.gradient = on,
-                            2 => this.shadow.inset = on,
+                            0 => this.shadow.gradient = on,
+                            1 => this.shadow.inset = on,
                             _ => this.shadow.card_dim = on,
                         }
                         cx.notify();
@@ -217,6 +214,16 @@ impl ShadowPane {
             })
             .collect();
         let mut pane = Self {
+            transport: crate::lab_controls::playback::Player::new(
+                "borders-animate",
+                &look,
+                cx,
+                |page: &mut Self, cx| {
+                    page.animated = !page.animated;
+                    page.last = Instant::now();
+                    cx.notify();
+                },
+            ),
             look: look.clone(),
             sample_look: light,
             numbers: Vec::new(),
@@ -277,7 +284,8 @@ impl crate::mini_app::MiniApp for ShadowPane {
     }
 
     /// Stops the animated border; the pane keeps its settings.
-    fn leave(&mut self, _cx: &mut Context<Self>) {
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.transport.leave(cx);
         self.animated = false;
     }
 }
@@ -311,11 +319,7 @@ impl Render for ShadowPane {
         {
             number.observe(value, cx);
         }
-        for (switch, on) in
-            self.switches
-                .iter()
-                .zip([self.animated, self.shadow.gradient, self.shadow.inset, self.shadow.card_dim])
-        {
+        for (switch, on) in self.switches.iter().zip([self.shadow.gradient, self.shadow.inset, self.shadow.card_dim]) {
             if *switch.read(cx).data() != on {
                 switch.update(cx, |switch, cx| switch.set_data(on, cx));
             }
@@ -343,7 +347,7 @@ impl Render for ShadowPane {
                 .lede("Explore moving highlights around an ordinary interactive button.")
                 .hero(Hero::stage(ComparePane::new("Animated border", stage)))
                 .caption(format!("{status} · phase {:.2}", self.generate.read(cx).data()))
-                .control(self.switches[0].clone())
+                .player(self.transport.bar(self.animated,"Animate border").enabled(!cx.reduce_motion()))
                 .panels(motion, interaction)
                 .note("Click near the edge of Generate or press Space while focused. Pause or reduce motion to freeze the highlights.")
                 .credits("Adapted from xgpui shader-examples/shadows.rs. The fixed light reference surface reveals the border signal in both themes. This page does not measure GPU time.")
@@ -363,7 +367,7 @@ impl Render for ShadowPane {
                     if self.shadow.card_dim { "50%" } else { "100%" },
                     self.shadow.clicks
                 ));
-            for switch in self.switches.iter().skip(1) {
+            for switch in &self.switches {
                 screen = screen.control(switch.clone());
             }
             screen.panels(ParametersPanel::new("Shadow parameters").params(self.numbers.iter().map(Number::param)),
@@ -402,7 +406,7 @@ mod tests {
             let button = cx.update(|_, cx| page.read(cx).buttons[index].clone());
             button.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         }
-        let gradient = cx.update(|_, cx| page.read(cx).switches[1].clone());
+        let gradient = cx.update(|_, cx| page.read(cx).switches[0].clone());
         gradient.update(cx, |switch, cx| {
             switch.set_data(false, cx);
             cx.emit(SwitchEvent::ValueChanged { on: false });

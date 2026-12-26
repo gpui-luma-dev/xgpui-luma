@@ -306,11 +306,8 @@ impl GradientBuilder {
         }
     }
 
-    pub(super) fn stop_rotation(&mut self, cx: &mut Context<Self>) {
-        if self.angle_animation {
-            self.angle_animation = false;
-            self.animate_angle_button.update(cx, |b, cx| b.set_label(ui("Animate"), cx));
-        }
+    pub(super) fn stop_rotation(&mut self, _cx: &mut Context<Self>) {
+        self.angle_animation = false;
     }
 
     pub(super) fn dismiss_linear_editor(&mut self, cx: &mut Context<Self>) {
@@ -426,7 +423,6 @@ impl GradientBuilder {
         let title_actions = control_row()
             .gap_2()
             .child(self.linear.reset.clone())
-            .when(angled, |row| row.child(self.animate_angle_button.clone()))
             .child(self.linear.preview_controls.button.clone());
         let hero = div()
             .w_full()
@@ -434,7 +430,18 @@ impl GradientBuilder {
             .flex_col()
             .gap_3()
             .child(self.linear_toolbar(window, cx))
-            .child(div().w_full().h(px(CANVAS_HEIGHT)).flex_shrink_0().flex().flex_col().child(canvas))
+            .child(
+                div()
+                    .w_full()
+                    .h(px(CANVAS_HEIGHT))
+                    .flex_shrink_0()
+                    .flex()
+                    .flex_col()
+                    .child(canvas)
+                    .when(angled && !self.linear.preview, |stage| {
+                        self.angle_player.bar(self.angle_animation, "Animate angle").editor().attach(stage)
+                    }),
+            )
             .capture_key_down(cx.listener(|lab, event: &gpui::KeyDownEvent, window, cx| {
                 if event.keystroke.key == "escape" && (lab.linear.inspecting || lab.selected_stop.is_some()) {
                     lab.release_stop_editor(window, cx);

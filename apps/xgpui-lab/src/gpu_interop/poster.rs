@@ -7,7 +7,17 @@ use tiny_skia::{Paint, PathBuilder, Pixmap, Transform};
 pub(super) fn preview(kind: Kind) -> Option<Arc<RenderImage>> {
     let mut paint = Paint::default();
     let pixels = match kind {
-        Kind::Waves => return None,
+        Kind::Waves => {
+            let mut pixels = Pixmap::new(320, 320)?;
+            for (i, pixel) in pixels.data_mut().chunks_exact_mut(4).enumerate() {
+                let (x, y) = ((i % 320) as f32 / 320., (i / 320) as f32 / 320.);
+                let hue = ((x * 9.).sin() + (y * 7.).sin() + ((x + y) * 5.).sin()) * 0.25;
+                let [r, g, b] = [0., 0.33, 0.67]
+                    .map(|offset| (127.5 * (1. + (std::f32::consts::TAU * (hue + offset)).cos())) as u8);
+                pixel.copy_from_slice(&[b, g, r, 255]);
+            }
+            pixels
+        }
         Kind::Boids => {
             let mut pixels = Pixmap::new(1600, 800)?;
             pixels.fill(tiny_skia::Color::BLACK);

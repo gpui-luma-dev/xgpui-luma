@@ -230,8 +230,8 @@ impl Render for Lab {
                     window.render_to_image().expect("capture canvas frame").save(path).expect("save canvas screenshot");
                 }
                 entity.update(cx, |this, cx| {
-                    if done {
-                        this.profile.as_ref().unwrap().finish(
+                    if done && let Some(profile) = &this.profile {
+                        profile.finish(
                             [f32::from(this.bounds.size.width), f32::from(this.bounds.size.height)],
                             window.scale_factor(),
                         );
@@ -775,7 +775,8 @@ impl crate::mini_app::MiniApp for Lab {
         self.activate(page == "Mandelbrot", cx);
     }
 
-    fn leave(&mut self, _cx: &mut Context<Self>) {
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.controls.sweep.leave(cx);
         self.suspend();
     }
 

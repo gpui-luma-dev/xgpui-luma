@@ -65,6 +65,9 @@ fn core_shader_screens_keep_slot_order_and_fit_both_themes() {
             for width in [1280., 720.] {
                 cx.simulate_resize(size(px(width), px(2200.)));
                 cx.run_until_parked();
+                if tab == "Borders" {
+                    assert!(cx.debug_bounds("borders-animate").is_some());
+                }
                 let bounds = slots.map(|slot| cx.debug_bounds(slot).unwrap_or_else(|| panic!("{tab}: {slot}")));
                 assert!(bounds.windows(2).all(|pair| pair[0].top() < pair[1].top()), "{tab}: fixed slot order");
                 assert!(bounds[2].right() <= px(width), "{tab}: hero fits window");
@@ -92,13 +95,10 @@ fn shader_fields_keep_sorted_stop_selection_and_switches_follow_edits() {
         let page = page.read(cx);
         (
             page.fields.iter().find(|(id, _)| *id == Parameter::Offset).unwrap().1.clone(),
-            page.core_switches.iter().find(|(id, _)| *id == Action::Animate).unwrap().1.clone(),
+            page.transport.toggle(),
         )
     });
-    animate.update(cx, |switch, cx| {
-        switch.set_data(true, cx);
-        cx.emit(SwitchEvent::ValueChanged { on: true });
-    });
+    animate.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.run_until_parked();
     offset.update(cx, |field, cx| {
         field.set_value("0.82", cx);
@@ -111,7 +111,7 @@ fn shader_fields_keep_sorted_stop_selection_and_switches_follow_edits() {
         assert_eq!(settings.selected, 3, "the moved stop remains selected after reordering");
         assert_eq!(settings.stops[3].offset, 0.82);
         assert!(!page.animated);
-        assert!(!*animate.read(cx).data());
+        assert_eq!(*animate.read(cx).data(), "Animate");
         assert_eq!(offset.read(cx).value(), "0.82", "typing is not reformatted before submit");
     });
     for invalid in ["NaN", "-1", "2"] {
@@ -261,7 +261,7 @@ fn remaining_shader_screens_render_in_both_themes_and_fit_narrow_windows() {
                     "shader-borders-header",
                     "shader-borders-hero",
                     "shader-borders-caption",
-                    "shader-borders-controls",
+                    "shader-borders-panels",
                 ],
             ),
         ] {

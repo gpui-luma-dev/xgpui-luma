@@ -479,6 +479,7 @@ impl Render for FieldDemo {
             .title(APP.label)
             .lede(lede)
             .hero(hero)
+            .player(self.benchmarks.sweep_player().above())
             .caption(caption)
             .control(labeled_control(&self.look, picker.clone().into_element()))
             .control(labeled_control(&self.look, self.renderer.clone().into_element()))
@@ -533,6 +534,7 @@ impl MiniApp for FieldDemo {
         }
     }
     fn leave(&mut self, cx: &mut Context<Self>) {
+        self.benchmarks.player.leave(cx);
         self.benchmarks.cancel(cx);
     }
 }

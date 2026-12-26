@@ -93,7 +93,7 @@ fn media_screens_render_in_both_themes_and_resize_without_losing_the_camera() {
 }
 
 #[test]
-fn linear_fields_switches_and_reset_keep_retained_tab_values_in_sync() {
+fn linear_fields_playback_and_reset_keep_retained_tab_values_in_sync() {
     let mut app = TestAppContext::single();
     app.update(|cx| xgpui_luma::init(cx).unwrap());
     let (page, cx) = app.add_window_view(|_, cx| MediaPage::new(crate::theme::default_look(), cx));
@@ -114,12 +114,14 @@ fn linear_fields_switches_and_reset_keep_retained_tab_values_in_sync() {
         page.activate("Images".into(), cx);
         page.activate("Linear Adjustments".into(), cx);
         assert_eq!(page.values[Parameter::Exposure as usize], 1.25);
-        page.action(Action::Animate, cx);
     });
+    let animate = cx.update(|_, cx| page.read(cx).adjust_player.toggle());
+    animate.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.run_until_parked();
     cx.update(|_, cx| {
         let page = page.read(cx);
-        assert!(*page.state_switches.iter().find(|(id, _)| *id == Action::Animate).unwrap().1.read(cx).data());
+        assert!(page.animate);
+        assert_eq!(*animate.read(cx).data(), "Stop");
     });
     let reset = cx.update(|_, cx| page.read(cx).buttons.iter().find(|(id, _)| *id == Action::Reset).unwrap().1.clone());
     reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
@@ -128,7 +130,8 @@ fn linear_fields_switches_and_reset_keep_retained_tab_values_in_sync() {
         let page = page.read(cx);
         assert_eq!(page.values[Parameter::Exposure as usize], 0.);
         assert_eq!(exposure.read(cx).value(), "0.00");
-        assert!(!*page.state_switches.iter().find(|(id, _)| *id == Action::Animate).unwrap().1.read(cx).data());
+        assert!(!page.animate);
+        assert_eq!(*animate.read(cx).data(), "Animate adjustments");
     });
 }
 

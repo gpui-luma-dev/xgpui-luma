@@ -234,7 +234,13 @@ impl Render for GradientBuilder {
                         })
                     });
                 if self.linear.preview {
-                    let overlay = self.linear.preview_controls.overlay(preview_surface, &self.look, window, cx);
+                    let surface = div()
+                        .size_full()
+                        .child(preview_surface)
+                        .when(self.gradient_type != GradientType::Radial, |stage| {
+                            self.angle_player.bar(self.angle_animation, "Animate angle").editor().attach(stage)
+                        });
+                    let overlay = self.linear.preview_controls.overlay(surface, &self.look, window, cx);
                     return self.render_linear_page(overlay, window, cx);
                 }
                 // Compare: native GPUI draws the left half over the chosen renderer.
@@ -377,6 +383,13 @@ impl Render for GradientBuilder {
                             "freeform-preview-artwork".into()
                         }
                     });
+                    let bar = if mesh_page {
+                        self.palette_player.bar(self.mesh_palette_animation, "Animate palette")
+                    } else {
+                        let playback = &self.freeform_page.playback;
+                        playback.player.bar(playback.running(), "Animate field")
+                    };
+                    let artwork = bar.stop().editor().attach(artwork);
                     let overlay = self
                         .point_editor()
                         .preview_controls
