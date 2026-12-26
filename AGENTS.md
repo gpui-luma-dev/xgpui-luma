@@ -114,8 +114,8 @@ Quick fix. Git approval applies to both workflows.
 - Branch subtasks from the epic as `issue-<ISSUE_ID>/<short-task-slug>`. Always
   set the PR base to the epic. Never target `main` directly unless the user
   explicitly says so for that change.
-- Keep diffs small. You may create, push, and update PRs targeting the epic
-  without further approval.
+- Keep diffs small. The PR approval rule below applies even when the base
+  branch is the epic.
 - Worktrees, when the user asks for one, go beside the repository (for example
   `../xgpui-luma-issue-154`), never under `/private`, including `/private/tmp`.
 
@@ -123,9 +123,12 @@ Quick fix. Git approval applies to both workflows.
 
 - When the user explicitly asks for a Quick fix, create a GitHub issue for it,
   branch from current `origin/main` as `issue-<ISSUE_ID>/<short-task-slug>`, and
-  complete the work there. Run the applicable checks, push, and open a PR
-  targeting `main` that links the issue. Skip the epic branch.
-- Wait for the required CI checks on the latest PR commit and report the result.
+  complete the work there. Skip the epic branch. Run the applicable checks
+  and present the changes for review. Only with explicit user approval for
+  this fix's PR, push the branch and open a PR targeting `main` that links
+  the issue.
+- After opening the PR, wait for the required CI checks on the latest commit
+  and report the result.
   If another commit is pushed, wait for its checks before reporting the PR
   ready. Report any required checks that remain failing or blocked.
   Documentation-only changes skip Compile Check by design.
@@ -133,14 +136,21 @@ Quick fix. Git approval applies to both workflows.
 ## Bug fixes
 
 - A bug found while testing work in progress belongs to that work. Fix it on a
-  branch off that work's epic (`issue-<ISSUE_ID>/<fix-slug>`), with the PR
-  targeting the epic, and describe it in that PR or the original issue. Do not
-  open a new issue for it.
+  branch off that work's epic (`issue-<ISSUE_ID>/<fix-slug>`). If the user
+  approves a PR, target the epic. Describe the bug in the approved PR or the
+  original issue. Do not open a new issue for it.
 - Name a standalone fix branch `fix/<short-slug>`. Ask the user which branch it
   targets. Target `main` only when the user says so.
 
 ## Git approval
 
+- **Obtain explicit user approval for each PR before creating or reopening
+  it.** This applies to drafts, epic branches, bug fixes, and Quick fixes.
+  Approval for one PR never carries over to a different task or follow-up.
+- Requests to implement, test, commit, push, or do a Quick fix do not
+  authorize a PR. Without explicit PR approval, show the changed files and
+  verification results, then stop for review. If the user asks to review
+  first, wait for their approval after that review.
 - Do not merge pull requests, close pull requests, or push directly to `main`
   without the user's explicit approval. Never commit directly to `develop`.
 - Requests to publish, deploy, release, or finish work do not by themselves
