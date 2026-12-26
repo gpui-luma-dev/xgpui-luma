@@ -55,7 +55,7 @@ const KNOTS: [(f64, f64); 5] = [(0., 0.05), (0.25, 0.18), (0.5, 0.62), (0.78, 0.
 const KINDS: [&str; 3] = ["Monotone (PCHIP)", "Linear", "Clamped Bézier"];
 const LUT_MODES: [&str; 3] = ["Clamped 0–1", "Unclamped, hold ends", "Unclamped, extrapolate"];
 
-const NOTE: &str = "Drag the knots. Drag the end knots inward (the black and white points) to see the unclamped LUT hold the ends or extrapolate along the end tangents; the orange lines mark 1.0, where a clamped LUT cuts off. Gold dots are a 17-entry LUT at the x each entry samples. Right- or middle-drag, or two-finger scroll, to pan; wheel or pinch to zoom.";
+const NOTE: &str = "Drag the knots. Drag the end knots inward (the black and white points) to see the unclamped LUT hold the ends or extrapolate along the end tangents; the orange lines mark 1.0, where a clamped LUT cuts off. Gold dots are a 17-entry LUT at the x each entry samples. Pan with two fingers, middle drag or Space-drag. Pinch or use the wheel to zoom.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {

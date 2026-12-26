@@ -44,6 +44,7 @@ pub struct Lab {
     map_bounds: Bounds<Pixels>,
     show_minimap: bool,
     focus: FocusHandle,
+    blur: Option<Subscription>,
     space_down: bool,
     camera: Camera2D,
     bounds: Bounds<Pixels>,
@@ -73,6 +74,13 @@ impl Render for Lab {
         if !self.active {
             return div().into_any_element();
         }
+        self.blur.get_or_insert_with(|| {
+            cx.on_blur(&self.focus, window, |lab, _, cx| {
+                lab.space_down = false;
+                lab.cancel_interaction();
+                cx.notify();
+            })
+        });
         let started = Instant::now();
         self.check_mandelbrot(window, cx);
         let smoke_viewport = self.viewport();
@@ -354,32 +362,27 @@ impl Lab {
             .bg(rgb(palette::STAGE))
             .border_1()
             .border_color(self.look.chrome().border)
-            .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
-                this.cancel_interaction();
-                let delta = event.delta.pixel_delta(px(24.));
-                this.zoom_view(event.position, (f64::from(f32::from(delta.y)) * 0.005).clamp(-1., 1.).exp());
-                cx.stop_propagation();
-                cx.notify();
-            }))
-            .on_pinch(cx.listener(|this, event: &PinchEvent, _, cx| {
-                this.cancel_interaction();
-                this.zoom_view(event.position, (1. + f64::from(event.delta)).max(0.01));
-                cx.stop_propagation();
-                cx.notify();
-            }))
+            .map(|surface| {
+                crate::navigation::bind(surface, cx, |this, motion, _| {
+                    this.cancel_interaction();
+                    match motion {
+                        crate::navigation::Motion::Pan(delta) => {
+                            this.camera.pan_by(WorldPoint::new(delta.x.as_f32().into(), delta.y.as_f32().into()))
+                        }
+                        crate::navigation::Motion::Zoom(at, factor) => this.zoom_view(at, factor),
+                    }
+                    true
+                })
+            })
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
                     this.focus.focus(window, cx);
+                    let space = this.space_down || crate::navigation::space_down(window, cx);
                     let hit_card = this.scene.hit_test(this.world_at(event.position)).is_some();
-                    if interaction::primary_drag_pans(
-                        this.fractal.enabled,
-                        this.space_down,
-                        event.modifiers.shift,
-                        hit_card,
-                    ) {
+                    if interaction::primary_drag_pans(this.fractal.enabled, space, event.modifiers.shift, hit_card) {
                         this.cancel_interaction();
-                        if !this.fractal.enabled && !this.space_down && !hit_card {
+                        if !this.fractal.enabled && !space && !hit_card {
                             this.selected.clear();
                         }
                         this.drag.begin(WorldPoint::new(
@@ -558,6 +561,7 @@ impl Lab {
             grid_style: GridStyle::Lines,
             scene,
             focus: cx.focus_handle(),
+            blur: None,
             space_down: false,
             camera: Camera2D::default(),
             bounds: Bounds::default(),
@@ -642,12 +646,17 @@ mod luma_tests {
         let hero = cx.debug_bounds("spatial-canvas-hero").unwrap();
         assert_eq!(hero.size.height, px(400.));
         let zoom = cx.update(|_, cx| page.read(cx).camera.zoom());
+        let center = cx.update(|_, cx| page.read(cx).camera.center());
         let wheel = |position| ScrollEvent {
             position,
             delta: ScrollDelta::Pixels(point(px(0.), px(-40.))),
             ..Default::default()
         };
         cx.simulate_event(wheel(hero.center()));
+        cx.run_until_parked();
+        assert_ne!(cx.update(|_, cx| page.read(cx).camera.center()), center);
+        assert_eq!(cx.update(|_, cx| page.read(cx).camera.zoom()), zoom, "two-finger scrolling pans");
+        cx.simulate_event(ScrollEvent { delta: ScrollDelta::Lines(point(0., -1.)), ..wheel(hero.center()) });
         cx.run_until_parked();
         assert!(cx.update(|_, cx| page.read(cx).camera.zoom()) < zoom);
         assert_eq!(cx.debug_bounds("spatial-canvas-hero").unwrap(), hero);

@@ -117,7 +117,7 @@ impl Lab {
     }
 }
 
-fn rectangle(a: WorldPoint, b: WorldPoint) -> WorldBounds {
+pub(super) fn rectangle(a: WorldPoint, b: WorldPoint) -> WorldBounds {
     WorldBounds { min: WorldPoint::new(a.x.min(b.x), a.y.min(b.y)), max: WorldPoint::new(a.x.max(b.x), a.y.max(b.y)) }
 }
 

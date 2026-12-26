@@ -51,7 +51,7 @@ const MODES: [(&str, NodeMode); 6] = [
     ("Hobby", NodeMode::Auto(AutoSmooth::Hobby)),
 ];
 
-const NOTE: &str = "Drag an anchor, a handle of the selected node, or the curve itself. Double-click the curve to insert a node without changing its shape. Drag empty space, right- or middle-drag, or two-finger scroll to pan; wheel or pinch to zoom.";
+const NOTE: &str = "Drag an anchor, a handle of the selected node, or the curve itself. Double-click the curve to insert a node without changing its shape. Pan by dragging empty space, using Space-drag, dragging with the middle button or scrolling with two fingers. Pinch or use the wheel to zoom.";
 
 fn mode_name(mode: NodeMode) -> &'static str {
     MODES.iter().find(|(_, m)| *m == mode).map_or("Other", |(name, _)| name)

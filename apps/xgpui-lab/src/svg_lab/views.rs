@@ -60,7 +60,7 @@ impl Render for SvgPage {
         let screen = self.screen(actions, parameters, result, window, cx);
         div()
             .on_mouse_move(cx.listener(|this, event: &gpui::MouseMoveEvent, _, cx| {
-                if event.pressed_button != Some(gpui::MouseButton::Left) {
+                if !event.pressed_button.is_some_and(crate::navigation::pan_button) {
                     this.drag_position = None;
                 } else if let Some(previous) = this.drag_position.replace(event.position) {
                     this.camera.pan += event.position - previous;
@@ -72,6 +72,8 @@ impl Render for SvgPage {
             }))
             .on_mouse_up(gpui::MouseButton::Left, cx.listener(|this, _, _, _| this.drag_position = None))
             .on_mouse_up_out(gpui::MouseButton::Left, cx.listener(|this, _, _, _| this.drag_position = None))
+            .on_mouse_up(gpui::MouseButton::Middle, cx.listener(|this, _, _, _| this.drag_position = None))
+            .on_mouse_up_out(gpui::MouseButton::Middle, cx.listener(|this, _, _, _| this.drag_position = None))
             .size_full()
             .child(screen)
     }
@@ -217,10 +219,9 @@ impl SvgPage {
             .flex()
             .flex_col()
             .on_scroll(cx.listener(|this, event: &gpui::ScrollEvent, _, cx| {
-                if event.modifiers.platform {
-                    let delta = f32::from(event.delta.pixel_delta(px(16.)).y);
-                    this.camera.zoom_at(point(px(0.), px(0.)), (-delta * 0.005).exp());
-                    this.copy_camera(cx);
+                if event.modifiers.platform || event.modifiers.control {
+                    let factor = crate::navigation::wheel_factor(event.delta.pixel_delta(px(24.)).y);
+                    this.zoom_at(point(px(0.), px(0.)), factor as f32, cx);
                     cx.stop_propagation();
                     cx.notify();
                 }

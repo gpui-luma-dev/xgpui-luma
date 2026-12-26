@@ -145,14 +145,34 @@ fn fit_selection_frames_it_and_recenter_keeps_the_drawing_together() {
 }
 
 #[test]
+fn background_marquee_selects_visible_unlocked_shapes_and_cancel_restores_selection() {
+    let mut editor = editor();
+    editor.selected.insert(4);
+    editor.scene.data_mut(0).unwrap().locked = true;
+    editor.scene.data_mut(1).unwrap().hidden = true;
+    let start = editor.screen(WorldPoint::new(-100., -100.));
+    let end = editor.screen(WorldPoint::new(1000., 1000.));
+    editor.down(start, false);
+    editor.movement(end, false);
+    assert_eq!(editor.selected, BTreeSet::from([2, 3, 4]));
+    editor.cancel();
+    assert_eq!(editor.selected, BTreeSet::from([4]));
+    editor.down(end, false);
+    editor.up(start, false);
+    assert_eq!(editor.selected, BTreeSet::from([2, 3, 4]));
+}
+
+#[test]
 fn a_pan_survives_resize_until_fit_scene_is_requested() {
     let mut editor = editor();
     let start = editor.bounds.origin + point(px(2.), px(2.));
     let end = start + point(px(50.), px(38.));
-    editor.down(start, false);
+    let before = editor.camera.center();
+    editor.start_pan(start);
     editor.movement(end, false);
     editor.up(end, false);
     let center = editor.camera.center();
+    assert_ne!(center, before);
     let zoom = editor.camera.zoom();
     let mut bounds = editor.bounds;
     bounds.size.height = px(400.);

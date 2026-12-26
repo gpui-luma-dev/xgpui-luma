@@ -100,7 +100,7 @@ impl SvgPage {
                 "svg-scaling",
                 "Scaling",
                 "Compare a magnified texture with an SVG that redraws as you zoom.",
-                "Drag either view to pan both. Wheel or pinch zooms around the pointer; presets zoom around the panel center. Both views share the artwork and camera.",
+                "Drag or scroll with two fingers in either view to pan both. Wheel or pinch zooms around the pointer. Presets zoom around the panel center. Both views share the artwork and camera.",
             ),
             "Path Effects" => (
                 "svg-paths",
@@ -112,7 +112,7 @@ impl SvgPage {
                 "svg-cache",
                 "Scheduling & Cache",
                 "Explore how a gallery shares a limited pool of raster jobs and image memory.",
-                "Scroll to explore; Command-wheel or pinch zooms. Open a folder for real artwork. Outputs remain independent even when documents are shared.",
+                "Scroll to explore. Pinch or scroll with Ctrl or Command to zoom. Open a folder for real artwork. Outputs remain independent even when documents are shared.",
             ),
             _ => (
                 "svg-rendering",

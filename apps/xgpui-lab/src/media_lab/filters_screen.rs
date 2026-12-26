@@ -49,7 +49,7 @@ impl MediaPage {
         div()
             .size_full()
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-                if event.pressed_button != Some(MouseButton::Left) {
+                if !event.pressed_button.is_some_and(crate::navigation::pan_button) {
                     this.drag = None;
                 } else if let Some((anchor, pan)) = this.drag {
                     let delta = event.position - anchor;
@@ -61,6 +61,8 @@ impl MediaPage {
             }))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
+            .on_mouse_up(MouseButton::Middle, cx.listener(|this, _, _, _| this.drag = None))
+            .on_mouse_up_out(MouseButton::Middle, cx.listener(|this, _, _, _| this.drag = None))
             .child(screen)
     }
 

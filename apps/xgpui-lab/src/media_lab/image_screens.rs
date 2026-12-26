@@ -100,7 +100,7 @@ impl MediaPage {
             .notice(self.error.as_ref().map(|error| format!("Media error: {error}")))
             .cards(cards)
             .panels(
-                self.parameter_panel("View parameters", &super::adjustment_screens::VIEW_PARAMETERS).subtitle("Wheel or pinch to zoom; drag to pan."),
+                self.parameter_panel("View parameters", &super::adjustment_screens::VIEW_PARAMETERS).subtitle("Pinch or use the wheel to zoom. Drag or scroll with two fingers to pan."),
                 PanelShell::new(if mipmaps { "Sampling probe" } else { "Image details" }).child(properties(&self.look, details)),
             )
             .note(if mipmaps { "Both panes share the same camera. Sweep zoom crosses mip transitions; the LOD readout estimates the footprint and does not force the GPU's mip selection." } else { "Open a local image or choose a generated sample. Panning and zooming reuse the decoded source; Reset view restores the camera, opacity and corners." })

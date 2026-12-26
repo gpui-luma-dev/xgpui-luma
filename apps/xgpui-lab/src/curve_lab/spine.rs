@@ -53,7 +53,7 @@ const START_FRAME_T: f64 = 0.35;
 const FIELDS: [&str; 3] = ["Signed distance", "(s, perp) texture", "Bent field"];
 const RENDERERS: [&str; 2] = ["GPU (CURVE_SPINE_WGSL)", "CPU f64 (half resolution)"];
 
-const NOTE: &str = "Drag the three control points; drag empty space, right- or middle-drag, or two-finger scroll to pan; wheel or pinch to zoom. The seam rule limits the bend so the spine's reach stays at least the kernel radius. In the difference view grey is the GPU f32 against CPU f64 distance error on a log scale (white at the tolerance), magenta exceeds the tolerance, and amber marks an equidistant tie at the seam.";
+const NOTE: &str = "Drag the three control points. Pan by dragging empty space, using Space-drag, dragging with the middle button or scrolling with two fingers. Pinch or use the wheel to zoom. The seam rule limits the bend so the spine's reach stays at least the kernel radius. In the difference view grey is the GPU f32 against CPU f64 distance error on a log scale (white at the tolerance), magenta exceeds the tolerance, and amber marks an equidistant tie at the seam.";
 
 #[derive(Clone, Copy, Debug, bytemuck::Pod, bytemuck::Zeroable)]
 #[repr(C)]

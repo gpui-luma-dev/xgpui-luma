@@ -33,23 +33,31 @@ impl MediaPage {
                     }
                 });
             })
-            .on_scroll(cx.listener(move |this, event: &ScrollEvent, _, cx| {
-                let delta = f32::from(event.delta.pixel_delta(px(24.)).y);
-                this.zoom_at(event.position - this.bounds[index].center(), (delta * 0.002).clamp(-1., 1.).exp(), cx);
+            .map(|surface| {
+                crate::navigation::bind(surface, cx, move |this, motion, cx| {
+                    match motion {
+                        crate::navigation::Motion::Pan(delta) => {
+                            this.drag = None;
+                            this.sweep = false;
+                            this.values[1] += delta.x.as_f32();
+                            this.values[2] += delta.y.as_f32();
+                            this.sync_camera(cx);
+                        }
+                        crate::navigation::Motion::Zoom(at, factor) => {
+                            this.zoom_at(at - this.bounds[index].center(), factor as f32, cx)
+                        }
+                    }
+                    true
+                })
+            })
+            .on_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                if !crate::navigation::pan_button(event.button) {
+                    return;
+                }
+                this.drag = Some((event.position, [this.values[1], this.values[2]]));
+                this.sweep = false;
                 cx.stop_propagation();
             }))
-            .on_pinch(cx.listener(move |this, event: &PinchEvent, _, cx| {
-                this.zoom_at(event.position - this.bounds[index].center(), (1. + event.delta).max(0.01), cx);
-                cx.stop_propagation();
-            }))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                    this.drag = Some((event.position, [this.values[1], this.values[2]]));
-                    this.sweep = false;
-                    cx.stop_propagation();
-                }),
-            )
     }
     pub(super) fn sync_camera(&self, cx: &mut Context<Self>) {
         for (parameter, slider) in self.sliders.iter().take(3) {

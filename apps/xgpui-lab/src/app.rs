@@ -136,6 +136,7 @@ pub struct XgpuiLabApp {
     color: ColorOverride,
     /// Whether the window is opted into three-finger zoom (see `Presentation::three_finger_zoom`).
     three_finger_zoom: bool,
+    pub(crate) space_down: bool,
     hide_titlebar: bool,
     presentation_pending: bool,
 }
@@ -151,6 +152,10 @@ impl XgpuiLabApp {
         crate::language::install_messages(cx).expect("validated lab messages");
         let p3_error = window.set_color_mode(gpui::WindowColorMode::WideGamutSdr).err().map(|error| error.to_string());
         let focus_scope = cx.focus_handle();
+        // Give surface shortcuts a dispatch path even before the first click.
+        if window.focused(cx).is_none() {
+            focus_scope.focus(window, cx);
+        }
 
         let look = crate::theme::default_look();
         let start = launch.start();
@@ -159,7 +164,14 @@ impl XgpuiLabApp {
             look.set_mode(theme);
         }
         sync_color_control_theme(&look);
+        cx.observe_window_activation(window, |app, _, _| app.space_down = false).detach();
+        cx.on_focus_lost(window, |app, window, cx| {
+            app.space_down = false;
+            app.focus_scope.focus(window, cx);
+        })
+        .detach();
         let mut this = Self {
+            space_down: false,
             focus_scope,
             toolbar: titlebar::Toolbar::new(&look, cx),
             sidebar: navigation::sidebar(&look, start, cx),
@@ -346,6 +358,17 @@ impl Render for XgpuiLabApp {
         };
         div()
             .id("lab-shell")
+            // Observe without consuming Space, so focused controls still receive their keys.
+            .capture_key_down(_cx.listener(|app, event: &gpui::KeyDownEvent, _, _| {
+                if event.keystroke.key == "space" {
+                    app.space_down = true;
+                }
+            }))
+            .capture_key_up(_cx.listener(|app, event: &gpui::KeyUpEvent, _, _| {
+                if event.keystroke.key == "space" {
+                    app.space_down = false;
+                }
+            }))
             .luma_focus_scope(&self.focus_scope)
             .size_full()
             .relative()
@@ -1029,7 +1052,25 @@ mod tests {
     }
 
     #[test]
-    fn three_finger_zoom_is_on_only_while_the_zeta_page_is_shown() {
+    fn holding_space_is_visible_to_surface_handlers_before_the_first_click() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
+        view.update(cx, |shell, cx| shell.activate(crate::curve_lab::APP.id, "Node Editor", cx));
+        cx.run_until_parked();
+        let keystroke = gpui::Keystroke::parse("space").unwrap();
+        cx.simulate_event(gpui::KeyDownEvent {
+            keystroke: keystroke.clone(),
+            is_held: false,
+            prefer_character_input: false,
+        });
+        assert!(cx.update(|window, cx| crate::navigation::space_down(window, cx)));
+        cx.simulate_event(gpui::KeyUpEvent { keystroke });
+        assert!(!cx.update(|window, cx| crate::navigation::space_down(window, cx)));
+    }
+
+    #[test]
+    fn switching_between_zeta_and_other_pages_preserves_native_pinch() {
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).unwrap());
         let (view, cx) = app.add_window_view(XgpuiLabApp::new);
@@ -1038,16 +1079,15 @@ mod tests {
         assert!(!zoom(cx), "a plain start does not opt in");
         let (curve, other) = (crate::curve_lab::APP.id, crate::shader::APP.id);
         // Rapid switching ends in the state of the page that is shown.
-        for (workspace, page, expected) in [
-            (curve, "Zeta Mapping", true),
-            (other, "Typography", false),
-            (curve, "Zeta Mapping", true),
-            (curve, "Zeta Mapping", true),
-            (other, "Pastel Waves", false),
+        for (workspace, page) in [
+            (curve, "Zeta Mapping"),
+            (other, "Typography"),
+            (curve, "Zeta Mapping"),
+            (crate::core_lab::APP.id, "Input & Gestures"),
         ] {
             view.update(cx, |shell, cx| shell.activate(workspace, page, cx));
             cx.run_until_parked();
-            assert_eq!(zoom(cx), expected, "{workspace:?} {page}");
+            assert!(!zoom(cx), "{workspace:?} {page}");
         }
     }
     #[test]

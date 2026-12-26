@@ -57,7 +57,7 @@ const NODE_SLACK: f64 = 0.1;
 const MESH_LIMIT: f64 = 15.5;
 const WIRES: [&str; 2] = ["Curved (exact edges)", "Straight"];
 
-const NOTE: &str = "Drag a node, or drag a wire to bend both of its tangents so the wire follows the pointer. The curved wires are the exact patch edges the GPU mesh gradient renders; straight wires are what an editor without them shows. Drag empty space, right- or middle-drag, or two-finger scroll to pan; wheel or pinch to zoom.";
+const NOTE: &str = "Drag a node, or drag a wire to bend both of its tangents so the wire follows the pointer. The curved wires are the exact patch edges the GPU mesh gradient renders; straight wires are what an editor without them shows. Pan by dragging empty space, using Space-drag, dragging with the middle button or scrolling with two fingers. Pinch or use the wheel to zoom.";
 
 /// The starting lattice: a gently warped 3 × 4 grid.
 fn initial() -> MeshLattice {

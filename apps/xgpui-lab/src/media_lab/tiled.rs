@@ -17,6 +17,7 @@ pub struct TiledDemo {
     blur_choice: crate::lab_controls::Choice,
     render_scale: f64,
     viewport: [f64; 2],
+    midpoint: Point<Pixels>,
     pressure_switch: xgpui_luma::controls::switch::Switch,
     quality_switch: xgpui_luma::controls::switch::Switch,
     canvas: TileCanvas,
@@ -132,6 +133,7 @@ impl TiledDemo {
             blur_choice,
             render_scale: 1.,
             viewport: [560., 400.],
+            midpoint: Point::default(),
             pressure_switch,
             quality_switch,
             canvas: Self::make_canvas(0, false),
@@ -231,8 +233,10 @@ impl Render for TiledDemo {
         }
         let blur = self.blurs[self.blur_index].clone();
         let owner = cx.entity();
+        let inner = cx.entity();
         let canvas = div()
             .id("tiled-viewport")
+            .on_prepaint(move |bounds, _, cx| inner.update(cx, |s, _| s.midpoint = bounds.center()))
             .debug_selector(|| "media-tiled-viewport".into())
             .map(|view| {
                 if self.blur_index > 0 {
@@ -245,28 +249,32 @@ impl Render for TiledDemo {
             .bg(self.look.chrome().panel_background)
             .overflow_hidden()
             .cursor_crosshair()
-            .on_scroll(cx.listener(move |s, event: &ScrollEvent, _, cx| {
-                let delta = f64::from(f32::from(event.delta.pixel_delta(px(24.)).y));
-                s.zoom = (scale * (delta * 0.002).clamp(-1., 1.).exp()).clamp(0.01, 4.);
-                s.complete_ms = None;
+            .map(|surface| {
+                crate::navigation::bind(surface, cx, move |s, motion, _| {
+                    s.drag = None;
+                    crate::navigation::navigate_image(
+                        motion,
+                        &mut s.center,
+                        &mut s.zoom,
+                        scale,
+                        s.midpoint,
+                        (0.01, 4.),
+                    );
+                    s.center[0] = s.center[0].clamp(0., 12000.);
+                    s.center[1] = s.center[1].clamp(0., 6000.);
+                    s.complete_ms = None;
+                    true
+                })
+            })
+            .on_any_mouse_down(cx.listener(|s, event: &MouseDownEvent, _, cx| {
+                if !crate::navigation::pan_button(event.button) {
+                    return;
+                }
+                s.drag = Some((event.position, s.center));
                 cx.stop_propagation();
-                cx.notify();
             }))
-            .on_pinch(cx.listener(move |s, event: &PinchEvent, _, cx| {
-                s.zoom = (scale * f64::from((1. + event.delta).max(0.01))).clamp(0.01, 4.);
-                s.complete_ms = None;
-                cx.stop_propagation();
-                cx.notify();
-            }))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|s, event: &MouseDownEvent, _, cx| {
-                    s.drag = Some((event.position, s.center));
-                    cx.stop_propagation();
-                }),
-            )
             .on_mouse_move(cx.listener(move |s, event: &MouseMoveEvent, _, cx| {
-                if event.pressed_button == Some(MouseButton::Left) {
+                if event.pressed_button.is_some_and(crate::navigation::pan_button) {
                     if let Some((anchor, center)) = s.drag {
                         let delta = event.position - anchor;
                         s.center = [
@@ -282,6 +290,8 @@ impl Render for TiledDemo {
             }))
             .on_mouse_up(MouseButton::Left, cx.listener(|s, _, _, _| s.drag = None))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|s, _, _, _| s.drag = None))
+            .on_mouse_up(MouseButton::Middle, cx.listener(|s, _, _, _| s.drag = None))
+            .on_mouse_up_out(MouseButton::Middle, cx.listener(|s, _, _, _| s.drag = None))
             .child(
                 gpui::canvas(
                     |_, _, _| (),
@@ -353,7 +363,7 @@ impl Render for TiledDemo {
                     ("Failures", stats.failures.to_string()), ("Presentation", if self.paused {"cancelled"} else {"active"}.into()),
                 ])),
             )
-            .note("Drag to pan; wheel or pinch to zoom. The preview stays visible while selected tiles refine. Blur runs once over assembled pages, with transparent pixels outside the viewport; retained blur targets are additional to page budgets.")
+            .note("Drag or scroll with two fingers to pan. Pinch or use the wheel to zoom. The preview stays visible while selected tiles refine. Blur runs once over assembled pages, with transparent pixels outside the viewport; retained blur targets are additional to page budgets.")
             .credits(if cfg!(target_arch="wasm32") {
                 "Generated 72 megapixel source. Browser: one generated page per frame on the host thread. No file decoder or browser worker is measured. Grid boundaries expose seams; real assets need prefiltered pyramid data."
             } else {
@@ -418,6 +428,20 @@ mod tests {
             one_to_one.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
             cx.run_until_parked();
             cx.update(|_, cx| assert_eq!(page.read(cx).render_scale, 1.));
+            let cursor = restored.center() + point(px(32.), px(-16.));
+            let before = cx.update(|_, cx| page.read(cx).center);
+            cx.simulate_event(PinchEvent {
+                position: cursor,
+                delta: 1.,
+                modifiers: Default::default(),
+                phase: TouchPhase::Moved,
+            });
+            cx.run_until_parked();
+            cx.update(|_, cx| {
+                let page = page.read(cx);
+                assert_eq!(page.render_scale, 2.);
+                assert_eq!(page.center, [before[0] + 16., before[1] - 8.]);
+            });
             let fit = cx.update(|_, cx| page.read(cx).buttons[0].clone());
             fit.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
             cx.run_until_parked();

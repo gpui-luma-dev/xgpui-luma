@@ -52,7 +52,7 @@ const FIT_TOLERANCE: f64 = 2.;
 /// SVG path data shown, in characters.
 const SVG_PREVIEW: usize = 200;
 
-const NOTE: &str = "Drag on the drawing canvas to draw; releasing fits the points with Schneider's algorithm and outlines the result as a stroke. Right- or middle-drag, or two-finger scroll, to pan; wheel or pinch to zoom. Hovering a sector hit-tests it analytically, without its path.";
+const NOTE: &str = "Drag on the drawing canvas to draw; releasing fits the points with Schneider's algorithm and outlines the result as a stroke. Pan with two fingers, middle drag or Space-drag. Pinch or use the wheel to zoom. Hovering a sector hit-tests it analytically, without its path.";
 
 /// The scribble shown before anything is drawn.
 fn scribble() -> Vec<P> {

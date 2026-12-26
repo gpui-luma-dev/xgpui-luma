@@ -18,6 +18,7 @@ pub struct PhotoViewport {
     buttons: Vec<Entity<xgpui_luma::controls::button::Button>>,
     wide_switch: xgpui_luma::controls::switch::Switch,
     viewport: [f64; 2],
+    midpoint: Point<Pixels>,
     source: Option<Arc<RasterSource>>,
     canvas: Option<TileCanvas>,
     loading: Option<Task<()>>,
@@ -136,6 +137,7 @@ impl PhotoViewport {
             buttons,
             wide_switch,
             viewport: [560., 400.],
+            midpoint: Point::default(),
             source: None,
             canvas: None,
             loading: None,
@@ -221,6 +223,7 @@ impl PhotoViewport {
         .detach();
     }
     pub fn suspend(&mut self) {
+        self.drag = None;
         self.active = false;
         if let Some(mut canvas) = self.canvas.take() {
             canvas.cancel();
@@ -309,6 +312,7 @@ impl Render for PhotoViewport {
             .size_full()
             .on_prepaint(move |bounds, _, cx| {
                 owner.update(cx, |this, cx| {
+                    this.midpoint = bounds.center();
                     let viewport = [f64::from(bounds.size.width.as_f32()), f64::from(bounds.size.height.as_f32())];
                     if this.viewport != viewport {
                         this.viewport = viewport;
@@ -319,19 +323,28 @@ impl Render for PhotoViewport {
             .overflow_hidden()
             .cursor_crosshair()
             .bg(self.look.chrome().panel_background)
-            .on_scroll(cx.listener(move |this, event: &ScrollEvent, _, cx| {
-                this.zoom = (scale
-                    * (f64::from(f32::from(event.delta.pixel_delta(px(24.)).y)) * 0.002).clamp(-1., 1.).exp())
-                .clamp(0.001, 16.);
-                cx.stop_propagation();
-                cx.notify();
+            .map(|surface| {
+                crate::navigation::bind(surface, cx, move |this, motion, _| {
+                    this.drag = None;
+                    crate::navigation::navigate_image(
+                        motion,
+                        &mut this.center,
+                        &mut this.zoom,
+                        scale,
+                        this.midpoint,
+                        (0.001, 16.),
+                    );
+                    true
+                })
+            })
+            .on_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, _| {
+                if !crate::navigation::pan_button(event.button) {
+                    return;
+                }
+                this.drag = Some((event.position, this.center));
             }))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseDownEvent, _, _| this.drag = Some((event.position, this.center))),
-            )
             .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
-                if event.pressed_button == Some(MouseButton::Left) {
+                if event.pressed_button.is_some_and(crate::navigation::pan_button) {
                     if let Some((anchor, center)) = this.drag {
                         let delta = event.position - anchor;
                         this.center = [
@@ -346,6 +359,8 @@ impl Render for PhotoViewport {
             }))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
             .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
+            .on_mouse_up(MouseButton::Middle, cx.listener(|this, _, _, _| this.drag = None))
+            .on_mouse_up_out(MouseButton::Middle, cx.listener(|this, _, _, _| this.drag = None))
             .child(
                 gpui::canvas(
                     |_, _, _| (),
@@ -398,7 +413,7 @@ impl Render for PhotoViewport {
                     ("Center", format!("{:.0}, {:.0} px", self.center[0], self.center[1])),
                 ])),
             )
-            .note("Drag to pan and wheel to zoom. Fit shows the whole photo; 1:1 maps each source pixel to one physical display pixel. Exposure changes sampling without decoding or uploading the source again.")
+            .note("Drag or scroll with two fingers to pan. Pinch or use the wheel to zoom. Fit shows the whole photo; 1:1 maps each source pixel to one physical display pixel. Exposure changes sampling without decoding or uploading the source again.")
             .credits("Built-in Italy reference photo credited to WebKit (webkit.org/blog-files/color-gamut/), separate from the application code license. Imported 8-bit images use supported RGB matrix/TRC ICC profiles, or sRGB when untagged. Payload statistics do not measure process RSS or driver VRAM.")
     }
 }

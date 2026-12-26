@@ -67,26 +67,28 @@ impl SvgPage {
             .overflow_hidden()
             .cursor_crosshair()
             .on_prepaint(move |bounds, _, cx| owner.update(cx, |this, _| this.panel_bounds[index] = bounds))
-            .on_scroll(cx.listener(move |this, event: &gpui::ScrollEvent, _, cx| {
-                let delta = f32::from(event.delta.pixel_delta(px(24.)).y);
-                this.zoom_at(
-                    event.position - this.panel_bounds[index].center(),
-                    (delta * 0.002).clamp(-2., 2.).exp(),
-                    cx,
-                );
+            .map(|surface| {
+                crate::navigation::bind(surface, cx, move |this, motion, cx| {
+                    match motion {
+                        crate::navigation::Motion::Pan(delta) => {
+                            this.drag_position = None;
+                            this.camera.pan += delta;
+                            this.copy_camera(cx);
+                        }
+                        crate::navigation::Motion::Zoom(at, factor) => {
+                            this.zoom_at(at - this.panel_bounds[index].center(), factor as f32, cx)
+                        }
+                    }
+                    true
+                })
+            })
+            .on_any_mouse_down(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                if !crate::navigation::pan_button(event.button) {
+                    return;
+                }
+                this.drag_position = Some(event.position);
                 cx.stop_propagation();
             }))
-            .on_pinch(cx.listener(move |this, event: &gpui::PinchEvent, _, cx| {
-                this.zoom_at(event.position - this.panel_bounds[index].center(), (1. + event.delta).max(0.01), cx);
-                cx.stop_propagation();
-            }))
-            .on_mouse_down(
-                gpui::MouseButton::Left,
-                cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
-                    this.drag_position = Some(event.position);
-                    cx.stop_propagation();
-                }),
-            )
     }
     pub(super) fn open_svg(&mut self, cx: &mut Context<Self>) {
         self.load_request += 1;

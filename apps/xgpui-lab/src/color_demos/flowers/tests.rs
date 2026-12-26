@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use gpui::{Modifiers, ScrollEvent, TestAppContext, VisualTestContext};
+use gpui::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext};
 
 use super::*;
 

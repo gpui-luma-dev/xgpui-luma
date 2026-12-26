@@ -232,10 +232,10 @@ fn leaving_stops_the_animation_and_it_stays_stopped_on_return() {
 }
 
 #[test]
-fn the_page_asks_the_shell_for_three_finger_zoom() {
+fn zeta_keeps_native_pinch() {
     let mut app = TestAppContext::single();
     let (lab, cx) = lab(&mut app);
-    cx.update(|_, cx| assert!(lab.read(cx).presentation(cx).three_finger_zoom));
+    cx.update(|_, cx| assert!(!lab.read(cx).presentation(cx).three_finger_zoom));
 }
 
 #[test]

@@ -1,6 +1,6 @@
 //! Flowers Photo Comparison: WebKit's ProPhoto RGB photograph through xgpui's named ProPhoto
 //! pipeline into bounded Display P3 or Rec.2020 storage, beside WebKit's own sRGB version. Drag the
-//! wipe on the photo to compare them; pinch or scroll to zoom, drag to pan, click to inspect a
+//! wipe on the photo to compare them; pinch or use the wheel to zoom, drag to pan, click to inspect a
 //! pixel. Adapted from
 //! `xgpui-ext-lab`'s color lab (`chromaticity/flowers.rs`); its verification checks stay there.
 use crate::language::LabLabel as _;
@@ -16,8 +16,8 @@ use std::{
 
 use gpui::{
     Bounds, ContentMask, Context, CustomGeometry, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, PinchEvent, Pixels, Point, Render, ScrollDelta, ScrollEvent, Window, WindowColorMode, canvas, div,
-    fill, outline, point, prelude::*, px, rgb, size,
+    MouseUpEvent, Pixels, Point, Render, Window, WindowColorMode, canvas, div, fill, outline, point, prelude::*, px,
+    rgb, size,
 };
 use lucide_svg_static::Icon;
 use xgpui_luma::{controls::button::Button};
@@ -38,8 +38,6 @@ use crate::theme::ColorVizLookExt as _;
 const PHOTO_MAX_WIDTH: f32 = 1200.;
 /// A press that moves less than this is a click: it selects the pixel instead of panning.
 const CLICK_SLOP: f32 = 3.;
-/// Zoom per scrolled pixel, for a mouse wheel or a modified trackpad scroll.
-const SCROLL_ZOOM: f32 = 0.005;
 /// How close to the wipe divider a press grabs it, in pixels.
 const WIPE_GRAB: f32 = 10.;
 const MARKER: u32 = 0xfacc15;
@@ -369,20 +367,22 @@ impl FlowersLab {
             .border_color(chrome.border)
             .bg(chrome.panel_background)
             .cursor_crosshair()
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|lab, event: &MouseDownEvent, _, cx| {
-                    if event.click_count == 2 {
-                        lab.drag = None;
-                        lab.reset_view();
-                    } else {
-                        lab.press(event.position);
-                    }
-                    cx.notify();
-                }),
-            )
+            .on_any_mouse_down(cx.listener(|lab, event: &MouseDownEvent, window, cx| {
+                if !crate::navigation::pan_button(event.button) {
+                    return;
+                }
+                if event.button == MouseButton::Middle || crate::navigation::space_down(window, cx) {
+                    lab.drag = Some(Drag::Pan { from: event.position, center: lab.settings.center, moved: true });
+                } else if event.click_count == 2 {
+                    lab.drag = None;
+                    lab.reset_view();
+                } else {
+                    lab.press(event.position);
+                }
+                cx.notify();
+            }))
             .on_mouse_move(cx.listener(|lab, event: &MouseMoveEvent, _, cx| {
-                if event.pressed_button != Some(MouseButton::Left) {
+                if !event.pressed_button.is_some_and(crate::navigation::pan_button) {
                     lab.drag = None;
                 } else if lab.drag.is_some() {
                     lab.drag(event.position);
@@ -397,39 +397,32 @@ impl FlowersLab {
                 }),
             )
             .on_mouse_up_out(MouseButton::Left, cx.listener(|lab, _, _, _| lab.drag = None))
-            // A mouse wheel, or a trackpad scroll with Command or Control, zooms around the cursor;
-            // a plain trackpad scroll pans when zoomed in and otherwise scrolls the page.
-            .on_scroll(cx.listener(|lab, event: &ScrollEvent, _, cx| {
-                let modified = event.modifiers.platform || event.modifiers.control;
-                match event.delta {
-                    ScrollDelta::Pixels(delta) if !modified => {
-                        if lab.settings.zoom <= 1. {
-                            return;
+            .on_mouse_up(MouseButton::Middle, cx.listener(|lab, _, _, _| lab.drag = None))
+            .on_mouse_up_out(MouseButton::Middle, cx.listener(|lab, _, _, _| lab.drag = None))
+            .map(|surface| {
+                crate::navigation::bind(surface, cx, |lab, motion, _| {
+                    match motion {
+                        crate::navigation::Motion::Pan(delta) => {
+                            let zoom = lab.settings.zoom;
+                            if zoom <= 1. {
+                                return false;
+                            }
+                            let bounds = lab.photo.get();
+                            let (x, y) = lab.settings.center;
+                            lab.settings.center = model::clamp_center(
+                                zoom,
+                                (
+                                    x - delta.x.as_f32() / (bounds.size.width.as_f32() * zoom),
+                                    y - delta.y.as_f32() / (bounds.size.height.as_f32() * zoom),
+                                ),
+                            );
                         }
-                        let bounds = lab.photo.get();
-                        let zoom = lab.settings.zoom;
-                        let (x, y) = lab.settings.center;
-                        lab.settings.center = model::clamp_center(
-                            zoom,
-                            (
-                                x - f32::from(delta.x) / (f32::from(bounds.size.width) * zoom),
-                                y - f32::from(delta.y) / (f32::from(bounds.size.height) * zoom),
-                            ),
-                        );
+                        crate::navigation::Motion::Zoom(at, factor) => lab.zoom_by(factor as f32, at),
                     }
-                    delta => {
-                        let dy = f32::from(delta.pixel_delta(px(24.)).y);
-                        lab.zoom_by((dy * SCROLL_ZOOM).clamp(-1., 1.).exp(), event.position);
-                    }
-                }
-                cx.stop_propagation();
-                cx.notify();
-            }))
-            .on_pinch(cx.listener(|lab, event: &PinchEvent, _, cx| {
-                lab.zoom_by((1. + event.delta).max(0.01), event.position);
-                cx.stop_propagation();
-                cx.notify();
-            }))
+                    lab.drag = None;
+                    true
+                })
+            })
             .child(
                 canvas(
                     move |bounds, _, _| record.set(bounds),
@@ -646,7 +639,7 @@ impl Render for FlowersLab {
         LabScreen::new("flowers", self.look.clone())
             .crumb("xgpui-color", "Flowers Photo Comparison")
             .title("Flowers Photo Comparison")
-            .lede("A ProPhoto RGB photograph through xgpui's ProPhoto pipeline into Display P3 or Rec.2020 storage, beside WebKit's sRGB version. Drag the yellow wipe to compare; pinch or scroll to zoom, drag to pan, click to inspect a pixel, double-click to reset.")
+            .lede("A ProPhoto RGB photograph through xgpui's ProPhoto pipeline into Display P3 or Rec.2020 storage, beside WebKit's sRGB version. Drag the yellow wipe to compare; pinch or use the wheel to zoom, drag to pan, click to inspect a pixel, double-click to reset.")
             .hero(Hero::fixed(hero, px(PHOTO_MAX_WIDTH)))
             .caption(format!(
                 "Storage {} · {} · {} · zoom {:.1}× · window output {effective:?}",

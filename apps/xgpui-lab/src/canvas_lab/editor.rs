@@ -8,8 +8,8 @@ use std::{collections::BTreeSet, sync::Arc};
 
 use gpui::{
     BorderStyle, Bounds, Context, Entity, FocusHandle, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels, Point, Render, ScrollEvent, Subscription, Window, canvas, div,
-    fill, outline, point, prelude::*, px, rgb,
+    MouseMoveEvent, MouseUpEvent, Pixels, Point, Render, Subscription, Window, canvas, div, fill, outline, point,
+    prelude::*, px, rgb,
 };
 use lucide_svg_static::Icon;
 use xgpui_canvas::{
@@ -42,7 +42,7 @@ const RECOLOR: (u32, u32) = (0x58c9dc, 0xd09c45);
 const LOCKED_OPACITY: f32 = 0.4;
 const SELECTION: u32 = 0xffd479;
 
-const NOTE: &str = "Click to select, Shift-click to group. Drag to move with alignment snapping, or hold Option to move freely. Drag the background to pan; wheel or pinch to zoom. Keys: F fit scene, S fit selection, C recolor, L lock, H hide, V show all, R rebuild index, 0 re-center, Esc cancel a move.";
+const NOTE: &str = "Drag a box to select shapes or Shift-click to group them. Drag a shape to move it. Hold Alt or Option to skip snapping. Pan with two fingers, middle drag or Space-drag. Pinch or use the wheel to zoom. Keys: F fit scene, S fit selection, C recolor, L lock, H hide, V show all, R rebuild index, 0 re-center, Esc cancel a move.";
 
 #[derive(Clone)]
 struct Object {
@@ -133,6 +133,13 @@ fn make_scene() -> Scene<Object> {
     ])
 }
 
+struct Marquee {
+    start: WorldPoint,
+    current: WorldPoint,
+    prior: BTreeSet<usize>,
+    additive: bool,
+}
+
 /// The scene, camera and selection. Free of any window, so it can be tested directly.
 struct Editor {
     scene: Scene<Object>,
@@ -141,12 +148,11 @@ struct Editor {
     bounds: Bounds<Pixels>,
     pan: PanGesture,
     moving: Option<Move>,
+    marquee: Option<Marquee>,
     selected: BTreeSet<usize>,
     guides: Vec<AlignmentGuide>,
     /// Follow canvas resizes until the user chooses a different view.
     fit_on_resize: bool,
-    /// After re-centering, zoom about the canvas center rather than the pointer.
-    centered_zoom: bool,
     overview: Arc<Overview>,
     overview_key: (usize, u64, u64),
 }
@@ -162,10 +168,10 @@ impl Default for Editor {
             bounds: Bounds::default(),
             pan: PanGesture::default(),
             moving: None,
+            marquee: None,
             selected: BTreeSet::new(),
             guides: Vec::new(),
             fit_on_resize: true,
-            centered_zoom: false,
             overview,
             overview_key,
         }
@@ -179,6 +185,7 @@ impl Editor {
         if resized
             && self.fit_on_resize
             && self.moving.is_none()
+            && self.marquee.is_none()
             && !self.pan.is_active()
             && bounds.size.width > px(0.)
             && bounds.size.height > px(0.)
@@ -216,6 +223,9 @@ impl Editor {
 
     /// Put back a move in progress and stop panning.
     fn cancel(&mut self) {
+        if let Some(marquee) = self.marquee.take() {
+            self.selected = marquee.prior;
+        }
         if let Some(moving) = self.moving.take() {
             let restored = self.scene.set_bounds_many(moving.originals);
             debug_assert!(restored, "original bounds are valid");
@@ -237,18 +247,13 @@ impl Editor {
         }
         self.fit_on_resize = false;
         self.camera.center_on(WorldPoint::new(0., 0.));
-        self.centered_zoom = true;
     }
 
     fn zoom(&mut self, position: Point<Pixels>, factor: f64) {
         self.cancel();
         let viewport = self.viewport();
-        let anchor = if self.centered_zoom {
-            WorldPoint::new(viewport.x / 2., viewport.y / 2.)
-        } else {
-            let p = position - self.bounds.origin;
-            WorldPoint::new(f64::from(f32::from(p.x)), f64::from(f32::from(p.y)))
-        };
+        let p = position - self.bounds.origin;
+        let anchor = WorldPoint::new(p.x.as_f32().into(), p.y.as_f32().into());
         self.fit_on_resize = false;
         self.camera.zoom_at_with_limits(anchor, viewport, factor, ZOOM_LIMITS.0, ZOOM_LIMITS.1);
     }
@@ -256,7 +261,6 @@ impl Editor {
     /// Fit the visible scene, or only the selection.
     fn fit(&mut self, selection: bool) {
         self.cancel();
-        self.centered_zoom = false;
         let bounds = self
             .scene
             .items()
@@ -298,18 +302,38 @@ impl Editor {
                 self.moving = Some(Move { anchor: world, originals, group });
             }
         } else {
-            if !shift {
-                self.selected.clear();
+            let prior = std::mem::take(&mut self.selected);
+            if shift {
+                self.selected.clone_from(&prior);
             }
-            self.centered_zoom = false;
-            self.pan.begin(WorldPoint::new(f64::from(f32::from(position.x)), f64::from(f32::from(position.y))));
+            self.marquee = Some(Marquee { start: world, current: world, prior, additive: shift });
         }
+    }
+
+    fn start_pan(&mut self, at: Point<Pixels>) {
+        self.cancel();
+        self.pan.begin(WorldPoint::new(at.x.as_f32().into(), at.y.as_f32().into()));
     }
 
     /// Pointer movement with the button held: move the selection (snapping unless `free`) or pan.
     fn movement(&mut self, p: Point<Pixels>, free: bool) {
-        if let Some(moving) = &self.moving {
-            let world = self.world(p);
+        let world = self.world(p);
+        if let Some(marquee) = &mut self.marquee {
+            marquee.current = world;
+            self.selected.clear();
+            if marquee.additive {
+                self.selected.clone_from(&marquee.prior);
+            }
+            if world != marquee.start {
+                let bounds = interaction::rectangle(marquee.start, world);
+                self.selected.extend(
+                    self.scene
+                        .query_indexed(bounds)
+                        .filter(|(_, item)| !item.data.hidden && !item.data.locked)
+                        .map(|(index, _)| index),
+                );
+            }
+        } else if let Some(moving) = &self.moving {
             let mut delta = WorldPoint::new(world.x - moving.anchor.x, world.y - moving.anchor.y);
             self.guides.clear();
             if !free {
@@ -343,8 +367,9 @@ impl Editor {
 
     /// Release: finish the move where the pointer is.
     fn up(&mut self, p: Point<Pixels>, free: bool) {
-        if self.moving.is_some() {
+        if self.moving.is_some() || self.marquee.is_some() {
             self.movement(p, free);
+            self.marquee = None;
         }
         self.moving = None;
         self.pan.end();
@@ -494,6 +519,7 @@ impl ShapeEditor {
             .filter(|(_, v)| !v.item.data.hidden)
             .map(|(i, v)| (i, v.item.bounds, v.item.data.clone()))
             .collect();
+        let marquee = editor.marquee.as_ref().map(|m| interaction::rectangle(m.start, m.current));
         let selected = editor.selected.clone();
         let guides = editor.guides.clone();
         let entity = cx.entity();
@@ -519,12 +545,24 @@ impl ShapeEditor {
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
                     this.focus.focus(window, cx);
-                    this.editor.down(event.position, event.modifiers.shift);
+                    if crate::navigation::space_down(window, cx) {
+                        this.editor.start_pan(event.position);
+                    } else {
+                        this.editor.down(event.position, event.modifiers.shift);
+                    }
+                    cx.notify();
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Middle,
+                cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                    this.focus.focus(window, cx);
+                    this.editor.start_pan(event.position);
                     cx.notify();
                 }),
             )
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-                if event.pressed_button == Some(MouseButton::Left) {
+                if event.pressed_button.is_some_and(crate::navigation::pan_button) {
                     this.editor.movement(event.position, event.modifiers.alt);
                     cx.notify();
                 } else {
@@ -545,17 +583,23 @@ impl ShapeEditor {
                     cx.notify();
                 }),
             )
-            .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
-                let delta = event.delta.pixel_delta(px(24.));
-                this.editor.zoom(event.position, (f64::from(f32::from(delta.y)) * 0.005).clamp(-1., 1.).exp());
-                cx.stop_propagation();
-                cx.notify();
-            }))
-            .on_pinch(cx.listener(|this, event: &PinchEvent, _, cx| {
-                this.editor.zoom(event.position, (1. + f64::from(event.delta)).max(0.01));
-                cx.stop_propagation();
-                cx.notify();
-            }))
+            .on_mouse_up(MouseButton::Middle, cx.listener(|this, _, _, _| this.editor.pan.end()))
+            .on_mouse_up_out(MouseButton::Middle, cx.listener(|this, _, _, _| this.editor.pan.end()))
+            .map(|surface| {
+                crate::navigation::bind(surface, cx, |this, motion, _| {
+                    match motion {
+                        crate::navigation::Motion::Pan(delta) => {
+                            this.editor.cancel();
+                            this.editor.fit_on_resize = false;
+                            this.editor
+                                .camera
+                                .pan_by(WorldPoint::new(delta.x.as_f32().into(), delta.y.as_f32().into()));
+                        }
+                        crate::navigation::Motion::Zoom(at, factor) => this.editor.zoom(at, factor),
+                    }
+                    true
+                })
+            })
             .child(
                 SpatialCanvas::new(camera, &self.grid, GridStyle::Lines).size_full().child(
                     canvas(
@@ -598,7 +642,7 @@ impl ShapeEditor {
                                     ));
                                 }
                             }
-                            interaction::paint_overlay(window, bounds, camera, None, &guides);
+                            interaction::paint_overlay(window, bounds, camera, marquee, &guides);
                         },
                     )
                     .size_full(),
