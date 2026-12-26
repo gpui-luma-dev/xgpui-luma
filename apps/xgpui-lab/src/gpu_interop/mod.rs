@@ -1023,6 +1023,30 @@ mod tests {
     }
 
     #[test]
+    fn waves_dock_remains_available_after_pointer_exit_and_idle() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (view, cx) = app.add_window_view(|_, cx| Page::new(crate::theme::default_look(), "GPU Interop Lab", cx));
+        let (runtime, _commands) = Runtime::recording();
+        view.update(cx, |page, cx| {
+            page.runtime = Some(runtime);
+            cx.notify();
+        });
+        cx.simulate_resize(size(px(1290.), px(900.)));
+        cx.run_until_parked();
+        let pause = cx.debug_bounds("waves-engine-play").unwrap();
+        assert!(pause.top() >= cx.debug_bounds("interop-srgb-preview").unwrap().bottom());
+        cx.simulate_mouse_move(pause.center(), None, Default::default());
+        cx.simulate_mouse_move(point(px(2.), px(2.)), None, Default::default());
+        cx.executor().advance_clock(std::time::Duration::from_secs(3));
+        cx.run_until_parked();
+        assert_eq!(cx.debug_bounds("waves-engine-play"), Some(pause));
+        cx.simulate_click(pause.center(), Default::default());
+        cx.run_until_parked();
+        cx.update(|_, cx| assert!(view.read(cx).settings.paused));
+    }
+
+    #[test]
     fn controls_forward_particle_and_brush_edits_and_navigation_disconnects_workers() {
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).unwrap());

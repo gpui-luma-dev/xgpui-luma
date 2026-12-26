@@ -636,6 +636,8 @@ mod tests {
         cx.simulate_resize(gpui::size(px(1290.), px(900.)));
         cx.run_until_parked();
         for (running, title) in [(false, "Animate easing"), (true, "Stop")] {
+            cx.executor().advance_clock(std::time::Duration::from_secs(3));
+            cx.run_until_parked();
             let toggle = cx.debug_bounds("functions-animate").unwrap().center();
             assert!(toggle.y < px(900.), "the easing player is in view at {toggle:?}");
             cx.simulate_click(toggle, Default::default());

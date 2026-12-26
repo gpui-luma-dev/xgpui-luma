@@ -433,16 +433,11 @@ fn wgsl_player_holds_both_effects_and_keeps_playback_separate_from_parameters() 
     toggle.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.update(|_, cx| speed.select(4, cx));
     assert!(cx.debug_bounds("wgsl-toggle").unwrap().contains(&play_at));
-    for id in ["wgsl-wash", "wgsl-typed"] {
-        let bounds = cx.debug_bounds(id).unwrap();
-        cx.executor().advance_clock(std::time::Duration::from_secs(3));
-        cx.run_until_parked();
-        assert!(cx.debug_bounds("wgsl-player").is_none());
-        assert_eq!(cx.debug_bounds(id).unwrap(), bounds);
-        cx.simulate_mouse_move(bounds.center(), None, Default::default());
-        cx.run_until_parked();
-        assert!(cx.debug_bounds("wgsl-player").is_some());
-    }
+    let dock = cx.debug_bounds("wgsl-player").unwrap();
+    cx.simulate_mouse_move(gpui::point(px(1.), px(1.)), None, Default::default());
+    cx.executor().advance_clock(std::time::Duration::from_secs(3));
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds("wgsl-player"), Some(dock), "the shared dock stays visible during playback");
     page.update(cx, |page, cx| {
         assert!(page.animated);
         page.player.time = std::f32::consts::FRAC_PI_2;
@@ -515,7 +510,7 @@ fn escape_collapses_wgsl_inside_the_labs_focus_scope() {
     assert!(cx.debug_bounds("wgsl-player").is_some());
     cx.executor().advance_clock(std::time::Duration::from_secs(3));
     cx.run_until_parked();
-    assert!(cx.debug_bounds("wgsl-player").is_none());
+    assert!(cx.debug_bounds("wgsl-player").is_some(), "expanded previews still reserve a dock");
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(cx.debug_bounds("shader-wgsl-header").is_some());

@@ -11,7 +11,7 @@ pub(crate) struct PlaybackVisibility {
     last_move: Instant,
     pointer: Option<Point<Pixels>>,
     expanded: bool,
-    playing: bool,
+    auto_hide: bool,
     pressed: bool,
     idle: Option<Task<()>>,
 }
@@ -22,7 +22,7 @@ impl PlaybackVisibility {
             last_move: cx.background_executor().now(),
             pointer: None,
             expanded: false,
-            playing: false,
+            auto_hide: false,
             pressed: false,
             idle: None,
         });
@@ -211,7 +211,9 @@ impl Player {
         let expand = control("player-expand", &dark, cx, move |_, cx| {
             state.update(cx, |state, cx| {
                 state.expanded = !state.expanded;
-                state.reveal(cx);
+                if state.auto_hide {
+                    state.reveal(cx);
+                }
                 cx.notify();
             });
         });
@@ -238,7 +240,7 @@ impl Player {
         self.activity.update(cx, |state, cx| {
             state.expanded = false;
             state.pressed = false;
-            state.playing = false;
+            state.auto_hide = false;
             state.leave(cx);
         });
     }
@@ -331,14 +333,18 @@ impl PlayerBar {
             px(72.)
         }
     }
+    // Only a running overlay obscures the preview. Docks have dedicated space.
+    fn auto_hide(&self) -> bool {
+        self.playing && self.placement == Placement::Overlay
+    }
+
     pub fn attach(self, stage: Div) -> Div {
         let reserve = self.dock_height();
-        let activity = self.player.activity.clone();
         stage
             .relative()
             .when(self.placement == Placement::Above, |stage| stage.pt(reserve))
             .when(self.placement == Placement::Below, |stage| stage.pb(reserve))
-            .child(PlaybackVisibility::track(activity))
+            .when(self.auto_hide(), |stage| stage.child(PlaybackVisibility::track(self.player.activity.clone())))
             .child(self)
     }
     pub fn focus_view(&self, stage: Div, window: &mut Window, cx: &mut App) -> Div {
@@ -349,7 +355,9 @@ impl PlayerBar {
         stage.on_action(move |_: &xgpui_luma::focus::EscapeFocus, _, cx| {
             activity.update(cx, |state, cx| {
                 state.expanded = false;
-                state.reveal(cx);
+                if state.auto_hide {
+                    state.reveal(cx);
+                }
                 cx.notify();
             });
             cx.stop_propagation();
@@ -360,13 +368,17 @@ impl PlayerBar {
 impl RenderOnce for PlayerBar {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let expanded = self.expanded(cx);
+        let auto_hide = self.auto_hide();
         let p = self.player;
         let title = if self.playing { self.running } else { self.start };
-        if p.activity.read(cx).playing != self.playing {
+        if p.activity.read(cx).auto_hide != auto_hide {
             p.activity.update(cx, |state, cx| {
-                state.playing = self.playing;
-                if state.playing {
+                state.auto_hide = auto_hide;
+                if auto_hide {
                     state.reveal(cx);
+                } else {
+                    state.pressed = false;
+                    state.leave(cx);
                 }
             });
         }
@@ -375,7 +387,7 @@ impl RenderOnce for PlayerBar {
         if p.toggle.read(cx).is_enabled() != self.enabled {
             p.toggle.update(cx, |b, cx| b.set_enabled(self.enabled, cx));
         }
-        let visible = !self.playing || p.activity.read(cx).visible() || window.last_input_was_keyboard();
+        let visible = !auto_hide || p.activity.read(cx).visible() || window.last_input_was_keyboard();
         if !visible {
             return div().absolute().when(expanded, |stage| stage.track_focus(&p.expand.focus_handle(cx)));
         }

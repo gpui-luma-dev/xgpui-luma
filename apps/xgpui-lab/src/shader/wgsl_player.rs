@@ -1,8 +1,7 @@
 //! Shared playback for the two WGSL previews. Keep its phase independent of the
 //! gradient and instancing examples that share this ShaderPage.
 use super::{Parameter, ShaderPage};
-use crate::lab_controls::{Choice, playback::PlaybackVisibility};
-use xgpui_luma::controls::selector::SelectorEvent;
+use crate::lab_controls::Choice;
 use crate::language::{display, ui};
 use crate::screen::{TextRole, panel_surface, text};
 use gpui::{App, Context, Div, Entity, Window, Focusable, div, prelude::*, px};
@@ -14,9 +13,6 @@ use xgpui_luma_look_radix::{self as radix, Look};
 const RATES: [f32; 5] = [0.25, 0.5, 1., 1.5, 2.];
 
 pub(super) struct Player {
-    activity: Entity<PlaybackVisibility>,
-    menu_open: bool,
-    visible: bool,
     pub time: f32,
     pub expanded: bool,
     pub rate: f32,
@@ -29,7 +25,7 @@ pub(super) struct Player {
 
 impl Player {
     pub fn new(look: &Look, cx: &mut Context<ShaderPage>) -> Self {
-        // Keep the floating controls legible on the same charcoal surface in either theme.
+        // Keep the docked controls legible on the same charcoal surface in either theme.
         let dark = look.fork();
         dark.set_mode(ThemeMode::Dark);
         let button = |id: &'static str| {
@@ -58,7 +54,6 @@ impl Player {
             .on_activate(cx, |page, cx| {
                 page.animated = !page.animated;
                 page.last_frame = Instant::now();
-                page.player.activity.update(cx, PlaybackVisibility::reveal);
                 cx.notify();
             })
             .spawn(cx);
@@ -68,7 +63,6 @@ impl Player {
                 page.player.time = 0.;
                 page.animated = true;
                 page.last_frame = Instant::now();
-                page.player.activity.update(cx, PlaybackVisibility::reveal);
                 cx.notify();
             })
             .spawn(cx);
@@ -85,14 +79,6 @@ impl Player {
                 cx.notify();
             },
         );
-        cx.subscribe(&speed.selector, |page, _, event: &SelectorEvent, cx| {
-            if let SelectorEvent::OpenChanged { open } = event {
-                page.player.menu_open = *open;
-                page.player.activity.update(cx, PlaybackVisibility::reveal);
-                cx.notify();
-            }
-        })
-        .detach();
         let expand = button("wgsl-expand")
             .typed("")
             .content(|face, _| {
@@ -111,7 +97,6 @@ impl Player {
             .with_template_modifier(|row, _| row.debug_selector(|| "wgsl-expand".into()))
             .on_activate(cx, |page, cx| {
                 page.player.expanded = !page.player.expanded;
-                page.player.activity.update(cx, PlaybackVisibility::reveal);
                 cx.notify();
             })
             .spawn(cx);
@@ -128,24 +113,10 @@ impl Player {
             })
             .spawn(cx);
         reset.update(cx, |button, cx| button.set_label(ui("Reset parameters"), cx));
-        Self {
-            activity: PlaybackVisibility::new(cx),
-            menu_open: false,
-            visible: true,
-            time: 0.,
-            expanded: false,
-            rate: 1.,
-            speed,
-            toggle,
-            restart,
-            expand,
-            reset,
-        }
+        Self { time: 0., expanded: false, rate: 1., speed, toggle, restart, expand, reset }
     }
 
-    pub fn sync(&mut self, playing: bool, window: &mut Window, cx: &mut App) {
-        self.visible =
-            !playing || self.menu_open || self.activity.read(cx).visible() || window.last_input_was_keyboard();
+    pub fn sync(&self, playing: bool, window: &mut Window, cx: &mut App) {
         let reduced = cx.reduce_motion();
         let play = if playing {
             "Pause"
@@ -225,17 +196,7 @@ impl ShaderPage {
         panel_surface(&self.look)
             .w_full()
             .when(player.expanded, |panel| panel.h_full())
-            .relative()
             .child(previews)
-            // Reserve the dock's layout so hiding it cannot resize either shader.
-            .child(
-                div()
-                    .flex()
-                    .justify_center()
-                    .flex_shrink_0()
-                    .when(!player.visible, |dock| dock.invisible())
-                    .child(bar),
-            )
-            .when(self.animated, |panel| panel.child(PlaybackVisibility::track(player.activity.clone())))
+            .child(div().flex().justify_center().flex_shrink_0().child(bar))
     }
 }
