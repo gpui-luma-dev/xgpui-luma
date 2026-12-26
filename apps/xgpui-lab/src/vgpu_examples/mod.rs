@@ -995,7 +995,7 @@ impl Page {
                 }
                 cx.notify();
             })
-            .action("vgpu-restart", "Restart", &look, cx, |page, cx| {
+            .action("vgpu-restart", "Restart", lucide_svg_static::Icon::RotateCcw, cx, |page, cx| {
                 page.paused = false;
                 page.stop();
                 page.start(cx);

@@ -256,12 +256,18 @@ impl ZetaLab {
         // The two full-width reference panels can take a screen by themselves.
         // Reserve half the window for the interactive graph and its timeline.
         let hero = Hero::viewport_with_footer(plot, self.transport(), window.viewport_size().height * 0.5);
+        let playing = self.playing && !reduce_motion;
+        let player = if self.phase >= 1. {
+            self.controls.play.bar(playing, "Replay").start_icon(Icon::RotateCcw)
+        } else {
+            self.controls.play.bar(playing, "Play")
+        };
         LabScreen::new("zeta", look.clone())
             .crumb("xgpui-curve", "Zeta Mapping")
             .title("Zeta Mapping")
             .lede("Watch a straight grid deform into ζ(z), then follow the critical line ζ(½ + it) as a fitted Bézier curve you can scrub, measure and inspect.")
             .hero(hero)
-            .player(self.controls.play.bar(self.playing && !reduce_motion, if self.phase >= 1. { "Replay" } else { "Play" }).enabled(!reduce_motion).dock(true))
+            .player(player.enabled(!reduce_motion).dock(true))
             .caption(format!(
                 "ζ({:.3} + it) · t = {t:.1} / {TRACE_MAX:.0} · {} zeros detected along this source line · {:.0}% zoom",
                 self.sigma,

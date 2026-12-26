@@ -1,32 +1,28 @@
-//! Local spike for the two interop pages with a single interactive stage.
+//! Engine launch choices and commands for the Boids and Workbench stages.
 use super::{Kind, Page, poster};
 use crate::{
-    lab_controls::playback::PlaybackVisibility,
+    lab_controls::playback::{Player, PlayerBar, PlayerStyle},
     language::{display, ui},
     screen::{TextRole, text},
 };
-use gpui::{Context, Div, Entity, Focusable, RenderImage, Window, div, img, prelude::*, px};
+use gpui::{Context, Div, Entity, RenderImage, div, img, prelude::*, px};
 use lucide_svg_static::Icon;
 use std::sync::Arc;
-use xgpui_luma::{controls::button::Button, infra::icon::lucide_icon, prelude::HasPresenter};
-use xgpui_luma_look_radix::{self as radix, Look};
+use xgpui_luma::controls::button::Button;
+use xgpui_luma_look_radix as radix;
 
-pub(super) struct Player {
+pub(super) struct StageControls {
     poster: Option<Arc<RenderImage>>,
     start: Entity<Button>,
     manual: Option<Entity<Button>>,
-    toggle: Entity<Button<&'static str>>,
-    expand: Entity<Button<&'static str>>,
-    pub expanded: bool,
-    pub activity: Entity<PlaybackVisibility>,
+    pub control: Player,
 }
 
-pub(super) use crate::lab_controls::playback::button;
-
-impl Player {
-    pub fn new(kind: Kind, dark: &Look, cx: &mut Context<Page>) -> Self {
+impl StageControls {
+    pub fn new(kind: Kind, style: &PlayerStyle, cx: &mut Context<Page>) -> Self {
         let canvas = kind == Kind::Workbench;
-        let start = button("interop-start", dark)
+        let start = style
+            .button("interop-start")
             .solid()
             .size(radix::ButtonSize::Four)
             .icon(Icon::Play)
@@ -44,7 +40,8 @@ impl Player {
             )
         });
         let manual = canvas.then(|| {
-            let manual = button("interop-manual", dark)
+            let manual = style
+                .button("interop-manual")
                 .outline()
                 .size(radix::ButtonSize::Four)
                 .icon(Icon::Pencil)
@@ -54,25 +51,10 @@ impl Player {
             manual.update(cx, |b, cx| b.set_label(ui("Draw manually"), cx));
             manual
         });
-        let toggle = button("interop-toggle", dark)
-            .typed("")
-            .content(move |face, _| {
-                let icon = match face.data {
-                    "Pause" => Icon::Pause,
-                    "Stop demo strokes" => Icon::Square,
-                    _ => Icon::Play,
-                };
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .gap_2()
-                    .min_w(px(if canvas { 158. } else { 86. }))
-                    .child(lucide_icon(icon, face.foreground(), face.icon_size()))
-                    .child(display(face.data))
-            })
-            .with_template_modifier(|row, _| row.debug_selector(|| "interop-toggle".into()))
-            .on_activate(cx, |page: &mut Page, cx| {
+        let control = style
+            .builder("interop-toggle")
+            .toggle_min_width(px(if canvas { 158. } else { 86. }))
+            .on_toggle(cx, |page: &mut Page, cx| {
                 if page.kind == Kind::Boids {
                     page.settings.paused = !page.settings.paused;
                 } else {
@@ -84,39 +66,7 @@ impl Player {
                 cx.notify();
             })
             .spawn(cx);
-        let expand = button("interop-expand", dark)
-            .typed("")
-            .content(|face, _| {
-                let icon = if face.data == "Expand" {
-                    Icon::Maximize
-                } else {
-                    Icon::Minimize
-                };
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(lucide_icon(icon, face.foreground(), face.icon_size()))
-                    .child(display(face.data))
-            })
-            .with_template_modifier(|row, _| row.debug_selector(|| "interop-expand".into()))
-            .on_activate(cx, |page: &mut Page, cx| {
-                if let Some(player) = &mut page.player {
-                    player.expanded = !player.expanded;
-                }
-                page.show_player(cx);
-                cx.notify();
-            })
-            .spawn(cx);
-        Self {
-            poster: poster::preview(kind),
-            start,
-            manual,
-            toggle,
-            expand,
-            expanded: false,
-            activity: PlaybackVisibility::new(cx),
-        }
+        Self { poster: poster::preview(kind), start, manual, control }
     }
 
     pub fn splash(&self, starting: bool, failed: bool) -> Div {
@@ -192,74 +142,38 @@ impl Page {
 
     pub(super) fn show_player(&self, cx: &mut Context<Self>) {
         if let Some(player) = &self.player {
-            player.activity.update(cx, PlaybackVisibility::reveal);
+            player.control.reveal(cx);
         }
     }
 
-    pub(super) fn player_bar(&self, player: &Player, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let boids = self.kind == Kind::Boids;
-        let label = match (boids, self.settings.paused, self.settings.demo) {
-            (true, true, _) => "Resume",
-            (true, false, _) => "Pause",
-            (_, _, true) => "Stop demo strokes",
-            _ => "Start demo strokes",
-        };
-        if player.expanded && *player.expand.read(cx).data() != "Collapse" {
-            window.focus(&player.expand.focus_handle(cx), cx);
+    pub(super) fn player_bar(&self, player: &StageControls) -> PlayerBar {
+        // Manual drawing also runs the engine. Keep the running overlay's
+        // idle behavior while offering to start the demo again.
+        let bar = player
+            .control
+            .bar(!self.settings.paused, "Resume")
+            .debug_selector("interop-bar")
+            .hidden(self.surface.is_active());
+        if self.kind == Kind::Boids {
+            bar.trailing(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_5()
+                    .px_2()
+                    .child(display("Speed"))
+                    .child(div().w(px(142.)).child(self.sliders[0].clone()))
+                    .child(div().w(px(48.)).child(display(format!("{:.2}×", self.settings.speed)))),
+            )
+            .trailing(self.buttons[6].clone())
+        } else {
+            let (label, icon) = if self.settings.demo {
+                ("Stop demo strokes", Icon::Square)
+            } else {
+                ("Start demo strokes", Icon::Play)
+            };
+            bar.running(label, icon).trailing(self.buttons[5].clone())
         }
-        for (button, label) in
-            [(&player.toggle, label), (&player.expand, if player.expanded { "Collapse" } else { "Expand" })]
-        {
-            if *button.read(cx).data() != label {
-                button.update(cx, |b, cx| {
-                    b.set_data(label, cx);
-                    b.set_aria_label(Some(ui(label)), cx);
-                });
-            }
-        }
-        let opacity = player.activity.read(cx).opacity(self.settings.paused, window, cx);
-        let Some(opacity) = opacity.filter(|_| !self.surface.is_active()) else {
-            // Keep Escape routed to the expanded stage when its buttons are offscreen.
-            return div().absolute().when(player.expanded, |stage| stage.track_focus(&player.expand.focus_handle(cx)));
-        };
-        div().absolute().bottom_3().left_3().right_3().flex().justify_center().child(
-            div()
-                .id("interop-bar")
-                .opacity(opacity)
-                .debug_selector(|| "interop-bar".into())
-                .occlude()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .justify_center()
-                .max_w_full()
-                .bg(gpui::rgba(0x222228f2))
-                .text_color(gpui::white())
-                .text_sm()
-                .rounded_3xl()
-                .border_1()
-                .border_color(gpui::rgba(0xffffff30))
-                .shadow_md()
-                .p_1()
-                .gap_1()
-                .child(player.toggle.clone())
-                .when(boids, |bar| {
-                    bar.child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_5()
-                            .px_2()
-                            .child(display("Speed"))
-                            .child(div().w(px(142.)).child(self.sliders[0].clone()))
-                            .child(div().w(px(48.)).child(display(format!("{:.2}×", self.settings.speed)))),
-                    )
-                    .child(self.buttons[6].clone())
-                })
-                .when(!boids, |bar| bar.child(self.buttons[5].clone()))
-                .child(div().w(px(1.)).h(px(22.)).bg(gpui::white().opacity(0.35)))
-                .child(player.expand.clone()),
-        )
     }
 
     pub(super) fn engine_status(&self, live: bool, starting: bool, failed: bool) -> Div {

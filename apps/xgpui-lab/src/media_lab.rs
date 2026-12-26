@@ -420,8 +420,12 @@ impl MediaPage {
                     cx,
                 );
             })
-            .action("media-restart", "Restart", &look, cx, |page, cx| page.action(Action::Restart, cx))
-            .action("media-stop", "Stop source", &look, cx, |page, cx| page.action(Action::Stop, cx)),
+            .action("media-restart", "Restart", lucide_svg_static::Icon::RotateCcw, cx, |page, cx| {
+                page.action(Action::Restart, cx)
+            })
+            .action("media-stop", "Stop source", lucide_svg_static::Icon::Square, cx, |page, cx| {
+                page.action(Action::Stop, cx)
+            }),
             look,
             active_tab: "Images".into(),
             fixtures: None,

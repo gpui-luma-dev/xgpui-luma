@@ -48,19 +48,11 @@ impl Render for ShaderPage {
             window.request_animation_frame();
         }
         self.last_frame = now;
-        if self.active_tab == "WGSL Paints" {
-            self.player.sync(self.animated, window, cx);
-            if self.player.expanded
-                && let Ok(view) = self.wgsl()
-            {
-                return view
-                    .on_action(cx.listener(|page, _: &xgpui_luma::focus::EscapeFocus, _, cx| {
-                        page.player.expanded = false;
-                        cx.stop_propagation();
-                        cx.notify();
-                    }))
-                    .into_any_element();
-            }
+        if self.active_tab == "WGSL Paints"
+            && self.player.control.expanded(cx)
+            && let Ok(view) = self.wgsl(cx)
+        {
+            return self.player.control.focus_view(view, window, cx).into_any_element();
         }
         self.render_core(cx).into_any_element()
     }
@@ -151,7 +143,7 @@ impl ShaderPage {
         Ok(view.into_any_element())
     }
 
-    pub(super) fn wgsl(&self) -> anyhow::Result<Div> {
+    pub(super) fn wgsl(&self, cx: &mut App) -> anyhow::Result<Div> {
         let programs = self.programs.as_ref().map_err(|error| anyhow::anyhow!("{error:#}"))?;
         let wash = programs.wash.paint(
             xgpui_shader::shader_paint::ShaderParameters::new()
@@ -165,8 +157,8 @@ impl ShaderPage {
         let viewport = || {
             div()
                 .w_full()
-                .when(self.player.expanded, |view| view.flex_1())
-                .when(!self.player.expanded, |view| view.h(px(240.)))
+                .when(self.player.control.expanded(cx), |view| view.flex_1())
+                .when(!self.player.control.expanded(cx), |view| view.h(px(240.)))
                 .overflow_hidden()
                 .opacity(if self.half_opacity { 0.5 } else { 1. })
         };
@@ -196,7 +188,7 @@ impl ShaderPage {
             .h_full()
             .when(self.clipped, |view| view.ml(px(-120.))),
         );
-        Ok(self.comparison(wash, typed))
+        Ok(self.comparison(wash, typed, cx))
     }
 
     pub(super) fn instances(&self) -> anyhow::Result<AnyElement> {

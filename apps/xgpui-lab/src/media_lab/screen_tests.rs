@@ -121,7 +121,7 @@ fn linear_fields_playback_and_reset_keep_retained_tab_values_in_sync() {
     cx.update(|_, cx| {
         let page = page.read(cx);
         assert!(page.animate);
-        assert_eq!(*animate.read(cx).data(), "Stop");
+        assert_eq!(animate.read(cx).data().label, "Stop");
     });
     let reset = cx.update(|_, cx| page.read(cx).buttons.iter().find(|(id, _)| *id == Action::Reset).unwrap().1.clone());
     reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
@@ -131,7 +131,7 @@ fn linear_fields_playback_and_reset_keep_retained_tab_values_in_sync() {
         assert_eq!(page.values[Parameter::Exposure as usize], 0.);
         assert_eq!(exposure.read(cx).value(), "0.00");
         assert!(!page.animate);
-        assert_eq!(*animate.read(cx).data(), "Animate adjustments");
+        assert_eq!(animate.read(cx).data().label, "Animate adjustments");
     });
 }
 

@@ -202,7 +202,9 @@ impl TypographyDemo {
                     page.action(Action::Play, cx);
                 },
             )
-            .action("type-restart", "Restart", &look, cx, |page, cx| page.action(Action::Restart, cx)),
+            .action("type-restart", "Restart", lucide_svg_static::Icon::RotateCcw, cx, |page, cx| {
+                page.action(Action::Restart, cx)
+            }),
             look,
             focus_pending: false,
             samples,

@@ -1,63 +1,43 @@
 //! Shared playback for the two WGSL previews. Keep its phase independent of the
 //! gradient and instancing examples that share this ShaderPage.
 use super::{Parameter, ShaderPage};
-use crate::lab_controls::Choice;
-use crate::language::{display, ui};
+use crate::lab_controls::{
+    Choice,
+    playback::{Player, PlayerStyle},
+};
+use crate::language::ui;
 use crate::screen::{TextRole, panel_surface, text};
-use gpui::{App, Context, Div, Entity, Window, Focusable, div, prelude::*, px};
+use gpui::{App, Context, Div, Entity, div, prelude::*, px};
 use lucide_svg_static::Icon;
 use std::time::Instant;
-use xgpui_luma::{controls::button::Button, infra::icon::lucide_icon, prelude::HasPresenter, theme::ThemeMode};
+use xgpui_luma::controls::button::Button;
 use xgpui_luma_look_radix::{self as radix, Look};
 
 const RATES: [f32; 5] = [0.25, 0.5, 1., 1.5, 2.];
 
-pub(super) struct Player {
+pub(super) struct Playback {
     pub time: f32,
-    pub expanded: bool,
+    pub control: Player,
     pub rate: f32,
     pub speed: Choice,
-    pub toggle: Entity<Button<&'static str>>,
     pub restart: Entity<Button>,
-    pub expand: Entity<Button<&'static str>>,
     pub reset: Entity<Button>,
 }
 
-impl Player {
+impl Playback {
     pub fn new(look: &Look, cx: &mut Context<ShaderPage>) -> Self {
-        // Keep the docked controls legible on the same charcoal surface in either theme.
-        let dark = look.fork();
-        dark.set_mode(ThemeMode::Dark);
-        let button = |id: &'static str| {
-            radix::Button::new(id)
-                .look(&dark)
-                .gray()
-                .high_contrast(true)
-                .ghost()
-                .size(radix::ButtonSize::Three)
-                .radius(radix::Radius::Full)
-        };
-        let toggle = button("wgsl-toggle")
-            .typed("")
-            .content(|face, _| {
-                let icon = if face.data == "Pause" { Icon::Pause } else { Icon::Play };
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .min_w(px(120.))
-                    .justify_center()
-                    .child(lucide_icon(icon, face.foreground(), face.icon_size()))
-                    .child(display(face.data))
-            })
-            .with_template_modifier(|row, _| row.debug_selector(|| "wgsl-toggle".into()))
-            .on_activate(cx, |page, cx| {
+        let style = PlayerStyle::new(look);
+        let control = style
+            .builder("wgsl-toggle")
+            .toggle_min_width(px(120.))
+            .on_toggle(cx, |page: &mut ShaderPage, cx| {
                 page.animated = !page.animated;
                 page.last_frame = Instant::now();
                 cx.notify();
             })
             .spawn(cx);
-        let restart = button("wgsl-restart")
+        let restart = style
+            .button("wgsl-restart")
             .icon(Icon::RotateCcw)
             .on_activate(cx, |page, cx| {
                 page.player.time = 0.;
@@ -70,7 +50,7 @@ impl Player {
         let speed = Choice::new(
             "wgsl-rate",
             "Speed",
-            &dark,
+            style.look(),
             RATES.map(|rate| format!("{rate}×")).into(),
             2,
             cx,
@@ -79,27 +59,6 @@ impl Player {
                 cx.notify();
             },
         );
-        let expand = button("wgsl-expand")
-            .typed("")
-            .content(|face, _| {
-                let icon = if face.data == "Expand" {
-                    Icon::Maximize
-                } else {
-                    Icon::Minimize
-                };
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(lucide_icon(icon, face.foreground(), face.icon_size()))
-                    .child(display(face.data))
-            })
-            .with_template_modifier(|row, _| row.debug_selector(|| "wgsl-expand".into()))
-            .on_activate(cx, |page, cx| {
-                page.player.expanded = !page.player.expanded;
-                cx.notify();
-            })
-            .spawn(cx);
         let reset = radix::Button::new("wgsl-reset")
             .look(look)
             .outline()
@@ -113,35 +72,7 @@ impl Player {
             })
             .spawn(cx);
         reset.update(cx, |button, cx| button.set_label(ui("Reset parameters"), cx));
-        Self { time: 0., expanded: false, rate: 1., speed, toggle, restart, expand, reset }
-    }
-
-    pub fn sync(&self, playing: bool, window: &mut Window, cx: &mut App) {
-        let reduced = cx.reduce_motion();
-        let play = if playing {
-            "Pause"
-        } else if self.time > 0. {
-            "Resume"
-        } else {
-            "Animate both"
-        };
-        if self.expanded && *self.expand.read(cx).data() != "Collapse" {
-            window.focus(&self.expand.focus_handle(cx), cx);
-        }
-        for (control, label) in
-            [(&self.toggle, play), (&self.expand, if self.expanded { "Collapse" } else { "Expand" })]
-        {
-            if *control.read(cx).data() != label {
-                control.update(cx, |button, cx| {
-                    button.set_data(label, cx);
-                    button.set_aria_label(Some(ui(label)), cx);
-                });
-            }
-        }
-        if self.toggle.read(cx).is_enabled() == reduced {
-            self.toggle.update(cx, |button, cx| button.set_enabled(!reduced, cx));
-            self.restart.update(cx, |button, cx| button.set_enabled(!reduced, cx));
-        }
+        Self { time: 0., control, rate: 1., speed, restart, reset }
     }
 }
 
@@ -150,8 +81,9 @@ impl ShaderPage {
         self.progress + 0.25 * self.player.time.sin()
     }
 
-    pub(super) fn comparison(&self, wash: Div, typed: Div) -> Div {
+    pub(super) fn comparison(&self, wash: Div, typed: Div, cx: &mut App) -> Div {
         let player = &self.player;
+        let expanded = player.control.expanded(cx);
         let pane = |title, subtitle, surface: Div| {
             div()
                 .flex()
@@ -159,7 +91,7 @@ impl ShaderPage {
                 .gap_1()
                 .flex_1()
                 .min_w_0()
-                .when(!player.expanded, |pane| pane.flex_basis(px(300.)))
+                .when(!expanded, |pane| pane.flex_basis(px(300.)))
                 .child(text(&self.look, TextRole::Name, title))
                 .child(text(&self.look, TextRole::Caption, subtitle))
                 .child(surface.mt_1())
@@ -168,35 +100,27 @@ impl ShaderPage {
             .flex()
             .gap_4()
             .w_full()
-            .when(!player.expanded, |row| row.flex_wrap())
-            .when(player.expanded, |row| row.flex_1().min_h_0())
+            .when(!expanded, |row| row.flex_wrap())
+            .when(expanded, |row| row.flex_1().min_h_0())
             .child(pane("Portable wash", "Reflected WGSL inputs", wash.debug_selector(|| "wgsl-wash".into())))
             .child(pane("Typed fragment", "Minimal shader", typed.debug_selector(|| "wgsl-typed".into())));
         let started = self.animated || player.time > 0.;
-        let bar = div()
-            .debug_selector(|| "wgsl-player".into())
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .justify_center()
-            .gap_1()
-            .max_w_full()
-            .rounded_3xl()
-            .p_1()
-            .bg(gpui::rgb(0x29292e))
-            .shadow_md()
-            // Reveal one control on each side so Pause stays under the pointer.
-            .when(started, |bar| {
-                bar.child(div().flex().items_center().justify_center().w(px(116.)).child(player.speed.selector.clone()))
-            })
-            .child(player.toggle.clone())
-            .when(started, |bar| bar.child(player.restart.clone()))
-            .child(div().h(px(22.)).w(px(1.)).bg(gpui::white().opacity(0.35)))
-            .child(player.expand.clone());
-        panel_surface(&self.look)
-            .w_full()
-            .when(player.expanded, |panel| panel.h_full())
-            .child(previews)
-            .child(div().flex().justify_center().flex_shrink_0().child(bar))
+        let enabled = !cx.reduce_motion();
+        if player.restart.read(cx).is_enabled() != enabled {
+            player.restart.update(cx, |button, cx| button.set_enabled(enabled, cx));
+        }
+        let mut bar = player
+            .control
+            .bar(self.animated, if player.time > 0. { "Resume" } else { "Animate both" })
+            .inline()
+            .enabled(enabled)
+            .debug_selector("wgsl-player");
+        // Balance the rate and restart controls so Pause stays under the pointer.
+        if started {
+            bar = bar
+                .leading(div().flex().items_center().justify_center().w(px(116.)).child(player.speed.selector.clone()))
+                .trailing(player.restart.clone());
+        }
+        panel_surface(&self.look).w_full().when(expanded, |panel| panel.h_full()).child(previews).child(bar)
     }
 }

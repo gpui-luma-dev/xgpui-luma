@@ -133,14 +133,11 @@ impl MediaPage {
             self.video_player.bar(false, "Start video").without_actions()
         };
         if !cx.reduce_motion() {
-            bar = bar.companion(
-                &self.adjust_player,
-                if self.animate {
-                    "Stop adjustments"
-                } else {
-                    "Animate adjustments"
-                },
-            );
+            let adjustments = self
+                .adjust_player
+                .bar(self.animate, "Animate adjustments")
+                .running("Stop adjustments", lucide_svg_static::Icon::Square);
+            bar = bar.trailing(adjustments.into_toggle(cx));
         }
         screen = screen.player(bar.dock(true));
         let parameters = [

@@ -856,10 +856,10 @@ mod tests {
         let pause = cx.debug_bounds("shader-animate").unwrap().center();
         cx.simulate_click(pause, Default::default());
         idle(cx);
-        let expand = cx.debug_bounds("player-expand").unwrap().center();
+        let expand = cx.debug_bounds("shader-animate-expand").unwrap().center();
         cx.simulate_click(expand, Default::default());
         cx.run_until_parked();
-        assert!(cx.debug_bounds("player-expand").is_some());
+        assert!(cx.debug_bounds("shader-animate-expand").is_some());
         assert!(cx.debug_bounds("shader-gradients-title").is_none());
         go(&view, "xgpui-shader/Gradient Paints", cx);
         assert!(cx.debug_bounds("shader-animate").is_some());

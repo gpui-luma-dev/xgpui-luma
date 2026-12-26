@@ -451,7 +451,7 @@ mod tests {
             let page = page.read(cx);
             assert_eq!(page.parameters.time, 12.5);
             assert!(!page.animated);
-            assert_eq!(*animate.read(cx).data(), "Animate ocean");
+            assert_eq!(animate.read(cx).data().label, "Animate ocean");
             assert!(page.compare);
             assert_eq!(page.parameters.detail, 0.);
         });

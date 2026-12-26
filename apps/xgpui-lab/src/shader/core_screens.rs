@@ -178,7 +178,7 @@ impl ShaderPage {
                 "shader-wgsl",
                 "WGSL Paints",
                 "Animate the wash and the fragment shader together to compare their effects.",
-                self.wgsl().map(Hero::full),
+                self.wgsl(cx).map(Hero::full),
             ),
             "Instancing" => (
                 "shader-instancing",

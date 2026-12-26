@@ -111,7 +111,7 @@ fn shader_fields_keep_sorted_stop_selection_and_switches_follow_edits() {
         assert_eq!(settings.selected, 3, "the moved stop remains selected after reordering");
         assert_eq!(settings.stops[3].offset, 0.82);
         assert!(!page.animated);
-        assert_eq!(*animate.read(cx).data(), "Animate");
+        assert_eq!(animate.read(cx).data().label, "Animate");
         assert_eq!(offset.read(cx).value(), "0.82", "typing is not reformatted before submit");
     });
     for invalid in ["NaN", "-1", "2"] {
@@ -173,9 +173,9 @@ fn instancing_choices_and_wgsl_fields_keep_their_source_workloads() {
         cx.emit(TextFieldEvent::ValueChanged { value: "0.25".into() });
     });
     cx.run_until_parked();
-    cx.update(|_, cx| {
-        assert_eq!(page.read(cx).shader_alpha, 0.25);
-        assert!(page.read(cx).wgsl().is_ok());
+    page.update(cx, |page, cx| {
+        assert_eq!(page.shader_alpha, 0.25);
+        assert!(page.wgsl(cx).is_ok());
     });
     page.update(cx, |page, cx| {
         page.activate("Gradients".into(), cx);
@@ -420,15 +420,15 @@ fn wgsl_player_holds_both_effects_and_keeps_playback_separate_from_parameters() 
         page.activate("WGSL Paints".into(), cx);
         let player = &page.player;
         (
-            player.toggle.clone(),
+            player.control.toggle(),
             player.restart.clone(),
             player.speed.clone(),
-            player.expand.clone(),
+            player.control.expand(),
             player.reset.clone(),
         )
     });
     cx.run_until_parked();
-    cx.update(|_, cx| assert_eq!(*toggle.read(cx).data(), "Animate both"));
+    cx.update(|_, cx| assert_eq!(toggle.read(cx).data().label, "Animate both"));
     let play_at = cx.debug_bounds("wgsl-toggle").unwrap().center();
     toggle.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.update(|_, cx| speed.select(4, cx));
@@ -460,7 +460,7 @@ fn wgsl_player_holds_both_effects_and_keeps_playback_separate_from_parameters() 
         assert!(!page.animated);
         assert_eq!(page.wash_progress(), wash);
         assert_eq!(page.player.time, time);
-        assert_eq!(*toggle.read(cx).data(), "Resume");
+        assert_eq!(toggle.read(cx).data().label, "Resume");
     });
     expand.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.run_until_parked();
@@ -470,8 +470,8 @@ fn wgsl_player_holds_both_effects_and_keeps_playback_separate_from_parameters() 
     expand.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.run_until_parked();
     restart.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
-    page.update(cx, |page, _| {
-        assert!(page.animated && !page.player.expanded);
+    page.update(cx, |page, cx| {
+        assert!(page.animated && !page.player.control.expanded(cx));
         assert!(page.player.time < 0.25, "restart rewinds both previews");
         assert_eq!(page.player.rate, 2.);
         assert_eq!((page.progress, page.shader_alpha), (0.1, 0.4));
@@ -503,7 +503,7 @@ fn escape_collapses_wgsl_inside_the_labs_focus_scope() {
     let play = cx.debug_bounds("wgsl-toggle").unwrap().center();
     cx.simulate_click(play, Default::default());
     cx.run_until_parked();
-    let expand = cx.debug_bounds("wgsl-expand").unwrap().center();
+    let expand = cx.debug_bounds("wgsl-toggle-expand").unwrap().center();
     cx.simulate_click(expand, Default::default());
     cx.run_until_parked();
     assert!(cx.debug_bounds("shader-wgsl-header").is_none());

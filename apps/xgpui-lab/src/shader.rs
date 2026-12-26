@@ -30,7 +30,7 @@ impl crate::mini_app::MiniApp for ShaderPage {
 
     fn leave(&mut self, cx: &mut Context<Self>) {
         self.transport.leave(cx);
-        self.suspend();
+        self.suspend(cx);
     }
 
     /// Brushes and Layer Effects capture the frame, which requires SDR.
@@ -220,7 +220,7 @@ pub struct ShaderPage {
     native: bool,
     mode: usize,
     count_index: usize,
-    player: wgsl_player::Player,
+    player: wgsl_player::Playback,
     progress: f32,
     shader_alpha: f32,
 }
@@ -489,7 +489,7 @@ impl ShaderPage {
             layer_blur_step: 0,
             layer_blur_full_resolution: false,
             layer_filter_step: 0,
-            player: wgsl_player::Player::new(&look, cx),
+            player: wgsl_player::Playback::new(&look, cx),
             transport: crate::lab_controls::playback::Player::new(
                 "shader-animate",
                 &look,
@@ -530,7 +530,7 @@ impl ShaderPage {
     }
 
     pub fn activate(&mut self, tab: SharedString, cx: &mut Context<Self>) {
-        self.suspend();
+        self.suspend(cx);
         self.active_tab = tab;
         self.last_frame = Instant::now();
         self.sync_sliders(cx);
@@ -542,9 +542,9 @@ impl ShaderPage {
         matches!(self.active_tab.as_ref(), "Brushes" | "Layer Effects")
     }
 
-    pub fn suspend(&mut self) {
+    fn suspend(&mut self, cx: &mut App) {
         self.animated = false;
-        self.player.expanded = false;
+        self.player.control.leave(cx);
     }
 
     fn gallery_button(&self, id: &'static str, label: impl Into<String>, cx: &mut Context<Self>) -> gpui::AnyElement {

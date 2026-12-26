@@ -16,7 +16,7 @@ use xgpui_luma::{
 use xgpui_luma_look_radix::{self as radix, Look};
 use xgpui_gpu_interop::EngineSurface;
 use crate::{
-    lab_controls::{Choice, labels},
+    lab_controls::{Choice, labels, playback::PlayerStyle},
     screen::{ComparePane, Hero, LabScreen, PanelShell, TextRole, text, properties, card_surface},
 };
 mod boids;
@@ -102,7 +102,7 @@ pub(crate) struct Page {
     buttons: Vec<Entity<Button>>,
     waves: Option<crate::lab_controls::playback::Player>,
     wave_preview: Option<Arc<gpui::RenderImage>>,
-    player: Option<player::Player>,
+    player: Option<player::StageControls>,
     choices: Vec<Choice>,
     sliders: Vec<Slider>,
     color: usize,
@@ -131,9 +131,8 @@ const SWATCHES: [(&str, u32); 6] = [
 impl Page {
     pub fn new(look: Arc<Look>, page: &str, cx: &mut Context<Self>) -> Self {
         let kind = Kind::for_page(page);
-        let dark = look.fork();
-        dark.set_mode(xgpui_luma::theme::ThemeMode::Dark);
-        let player = (kind != Kind::Waves).then(|| player::Player::new(kind, &dark, cx));
+        let style = PlayerStyle::new(&look);
+        let player = (kind != Kind::Waves).then(|| player::StageControls::new(kind, &style, cx));
         let buttons = [
             "Restart engine",
             "Reset canvas",
@@ -147,8 +146,8 @@ impl Page {
         .enumerate()
         .map(|(index, label)| {
             let button = match index {
-                5 => player::button("interop-fit", &dark).icon(lucide_svg_static::Icon::Scan),
-                6 => player::button("interop-speed-reset", &dark).icon(lucide_svg_static::Icon::RotateCcw),
+                5 => style.button("interop-fit").icon(lucide_svg_static::Icon::Scan),
+                6 => style.button("interop-speed-reset").icon(lucide_svg_static::Icon::RotateCcw),
                 _ => radix::Button::new(format!("interop-action-{index}")).look(&look).outline(),
             };
             let button = button
@@ -332,7 +331,7 @@ impl Page {
         let sliders = if kind == Kind::Boids {
             vec![
                 radix::Slider::new("interop-speed")
-                    .look(&dark)
+                    .look(style.look())
                     .range(-2. ..2.)
                     .value(0.)
                     .step(0.01)
@@ -514,10 +513,10 @@ impl Page {
             });
         }));
     }
-    pub fn suspend(&mut self) {
+    fn suspend(&mut self, cx: &mut gpui::App) {
         self.active = false;
-        if let Some(player) = &mut self.player {
-            player.expanded = false;
+        if let Some(player) = &self.player {
+            player.control.leave(cx);
             self.error = None;
             self.boids.error = None;
         }
@@ -791,35 +790,20 @@ impl Render for Page {
             .w_full()
             .when(self.kind == Kind::Boids, |stage| stage.debug_selector(|| "boids-simulation".into()))
             .child(drawing);
-        if !live && let Some(player) = &mut self.player {
-            player.expanded = false;
-        }
         if let Some(player) = &self.player {
             stage = stage.rounded_md().overflow_hidden().bg(gpui::black());
             if live {
-                stage = stage
-                    .child(crate::lab_controls::playback::PlaybackVisibility::track(player.activity.clone()))
-                    .child(self.player_bar(player, window, cx));
-                if player.expanded {
+                stage = self.player_bar(player).attach(stage);
+                if player.control.expanded(cx) {
                     let aspect = if self.kind == Kind::Boids {
                         boids::engine::ASPECT
                     } else {
                         1.
                     };
-                    return div()
-                        .size_full()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .bg(gpui::black())
-                        .on_action(cx.listener(|page, _: &xgpui_luma::focus::EscapeFocus, _, cx| {
-                            if let Some(player) = &mut page.player {
-                                player.expanded = false;
-                            }
-                            page.show_player(cx);
-                            cx.stop_propagation();
-                            cx.notify();
-                        }))
+                    let view = div().size_full().flex().items_center().justify_center().bg(gpui::black());
+                    return player
+                        .control
+                        .focus_view(view, window, cx)
                         .child(
                             div()
                                 .h_full()
@@ -833,6 +817,7 @@ impl Render for Page {
                         .into_any_element();
                 }
             } else {
+                player.control.leave(cx);
                 stage = stage.child(player.splash(starting, error.is_some()));
             }
         }
@@ -1068,7 +1053,7 @@ mod tests {
         let reset_speed = cx.update(|_, cx| boids.read(cx).buttons[6].clone());
         reset_speed.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.update(|_, cx| assert_eq!(boids.read(cx).settings.speed, 1.));
-        boids.update(cx, |page, _| page.suspend());
+        boids.update(cx, |page, cx| page.suspend(cx));
 
         let (view, cx) =
             app.add_window_view(|_, cx| Page::new(crate::theme::default_look(), "GPU Canvas Workbench", cx));
@@ -1090,7 +1075,8 @@ mod tests {
         }
         // The toggle cannot stay pinned after starting the demo, even if the mouse
         // is still where the button was. Moving anywhere on the preview brings it back.
-        use crate::lab_controls::playback::{advance_frame as advance, IDLE, FADE_IN, FADE_OUT};
+        use crate::lab_controls::playback::advance_frame as advance;
+        use crate::lab_controls::playback::{IDLE, FADE_IN, FADE_OUT};
         let opacity = |cx: &mut gpui::VisualTestContext| {
             let bar = cx.debug_bounds("interop-bar")?;
             cx.update(|window, _| {
@@ -1193,7 +1179,7 @@ mod tests {
             assert!(page.last_point.is_none());
         });
         cx.simulate_mouse_up(bounds.center() + point(px(8.), px(8.)), MouseButton::Left, Default::default());
-        view.update(cx, |page, _| page.suspend());
+        view.update(cx, |page, cx| page.suspend(cx));
         assert!(matches!(received.try_recv(), Err(std::sync::mpsc::TryRecvError::Disconnected)));
     }
     #[test]
@@ -1211,7 +1197,7 @@ mod tests {
             page.show_player(cx);
         });
         cx.run_until_parked();
-        let expand = cx.debug_bounds("interop-expand").unwrap().center();
+        let expand = cx.debug_bounds("interop-toggle-expand").unwrap().center();
         cx.simulate_click(expand, Default::default());
         cx.run_until_parked();
         assert!(cx.debug_bounds("gpu-interop-header").is_none());
@@ -1325,7 +1311,7 @@ impl crate::mini_app::MiniApp for Page {
         if let Some(player) = &self.waves {
             player.leave(cx);
         }
-        self.suspend();
+        self.suspend(cx);
     }
 }
 

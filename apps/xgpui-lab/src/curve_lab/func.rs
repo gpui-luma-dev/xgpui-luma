@@ -645,7 +645,7 @@ mod tests {
             cx.update(|_, cx| {
                 let page = lab.read(cx);
                 assert_eq!(page.animate, running);
-                assert_eq!(*page.controls.animate.toggle().read(cx).data(), title);
+                assert_eq!(page.controls.animate.toggle().read(cx).data().label, title);
             });
         }
         let easings = cx.debug_bounds("functions-easings").unwrap();

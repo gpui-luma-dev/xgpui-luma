@@ -198,7 +198,7 @@ impl PastelWaves {
         }
     }
     #[cfg(all(test, feature = "test-support"))]
-    pub(crate) fn play_button(&self) -> Entity<Button<&'static str>> {
+    pub(crate) fn play_button(&self) -> Entity<Button<crate::lab_controls::playback::PlayerFace>> {
         self.transport.toggle()
     }
     #[cfg(all(test, feature = "test-support"))]

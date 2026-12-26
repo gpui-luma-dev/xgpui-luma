@@ -365,7 +365,7 @@ mod tests {
         cx.run_until_parked();
         cx.update(|_, cx| {
             assert_eq!(field.read(cx).value(), "10.0");
-            assert_eq!(*pulse.read(cx).data(), "Stop");
+            assert_eq!(pulse.read(cx).data().label, "Stop");
         });
     }
 }
