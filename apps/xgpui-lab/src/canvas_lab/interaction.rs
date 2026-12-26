@@ -6,22 +6,39 @@ pub(super) enum Gesture {
     Move { anchor: WorldPoint, originals: Vec<(usize, WorldBounds)>, group: WorldBounds },
 }
 
+pub(super) const MANDELBROT_LIMITS: (f64, f64) = (0.01, 1e10);
+const CARD_LIMITS: (f64, f64) = (0.01, 64.);
+
+/// Convert logical window coordinates to the viewport-local coordinates Camera2D expects.
+pub(super) fn apply_navigation(
+    camera: &mut Camera2D,
+    bounds: Bounds<Pixels>,
+    request: Navigation,
+    limits: (f64, f64),
+) -> bool {
+    let before = (camera.center(), camera.zoom());
+    match request {
+        Navigation::Pan(delta) => camera.pan_by(WorldPoint::new(delta.x.as_f32().into(), delta.y.as_f32().into())),
+        Navigation::Zoom { anchor, factor } => {
+            let local = anchor - bounds.origin;
+            let anchor = WorldPoint::new(local.x.as_f32().into(), local.y.as_f32().into());
+            let viewport = WorldPoint::new(bounds.size.width.as_f32().into(), bounds.size.height.as_f32().into());
+            camera.zoom_at_with_limits(anchor, viewport, factor, limits.0, limits.1);
+        }
+    }
+    before != (camera.center(), camera.zoom())
+}
+
 impl Lab {
-    pub(super) fn zoom_view(&mut self, position: Point<Pixels>, factor: f64) {
-        let anchor = position - self.bounds.origin;
-        zoom_camera(
-            &mut self.camera,
-            WorldPoint::new(f32::from(anchor.x) as f64, f32::from(anchor.y) as f64),
-            WorldPoint::new(f32::from(self.bounds.size.width) as f64, f32::from(self.bounds.size.height) as f64),
-            factor,
-            self.fractal.enabled,
-        );
+    pub(super) fn navigate_cards(&mut self, request: Navigation) -> bool {
+        apply_navigation(&mut self.camera, self.bounds, request, CARD_LIMITS)
     }
 
     pub(super) fn cancel_interaction(&mut self) {
+        Surface::cancel_on(self, |lab| &lab.mandelbrot_input);
+        Surface::cancel_on(self, |lab| &lab.spatial_input);
+        Surface::cancel_on(self, |lab| &lab.map_input);
         self.cancel_selection();
-        self.drag.end();
-        self.map_drag = false;
     }
 
     pub(super) fn world_at(&self, position: Point<Pixels>) -> WorldPoint {
@@ -30,24 +47,28 @@ impl Lab {
             .screen_to_world(WorldPoint::new(f32::from(local.x) as f64, f32::from(local.y) as f64), self.viewport())
     }
 
-    pub(super) fn start_selection(&mut self, event: &MouseDownEvent) {
-        self.cancel_selection();
-        let world = self.world_at(event.position);
-        if event.modifiers.shift {
-            let prior = std::mem::take(&mut self.selected);
-            self.gesture = Some(Gesture::Marquee { start: world, current: world, prior });
-        } else if let Some(hit) = self.scene.hit_test(world).map(|item| item.data) {
+    pub(super) fn select_card(&mut self, target: Option<usize>, _: bool) {
+        if let Some(hit) = target {
             if !self.selected.contains(&hit) {
                 self.selected.clear();
                 self.selected.insert(hit);
             }
-            let originals: Vec<_> =
-                self.selected.iter().map(|&index| (index, self.scene.items()[index].bounds)).collect();
-            let group = originals.iter().map(|(_, b)| *b).reduce(union).unwrap();
-            self.gesture = Some(Gesture::Move { anchor: world, originals, group });
         } else {
             self.selected.clear();
         }
+    }
+
+    pub(super) fn begin_marquee(&mut self, position: Point<Pixels>, _: bool) {
+        let world = self.world_at(position);
+        let prior = std::mem::take(&mut self.selected);
+        self.gesture = Some(Gesture::Marquee { start: world, current: world, prior });
+    }
+
+    pub(super) fn begin_card_move(&mut self, hit: usize, position: Point<Pixels>, _: bool) {
+        self.select_card(Some(hit), false);
+        let originals: Vec<_> = self.selected.iter().map(|&index| (index, self.scene.items()[index].bounds)).collect();
+        let group = originals.iter().map(|(_, b)| *b).reduce(union).unwrap();
+        self.gesture = Some(Gesture::Move { anchor: self.world_at(position), originals, group });
     }
 
     pub(super) fn update_selection(&mut self, position: Point<Pixels>, disable_snap: bool) {
@@ -79,8 +100,8 @@ impl Lab {
         }
     }
 
-    pub(super) fn finish_selection(&mut self, event: &MouseUpEvent) {
-        self.update_selection(event.position, event.modifiers.alt);
+    pub(super) fn finish_selection(&mut self, position: Point<Pixels>, free: bool) {
+        self.update_selection(position, free);
         let changed = match &self.gesture {
             Some(Gesture::Move { originals, .. }) => originals.iter().any(|(id, old)| {
                 let current = self.scene.items()[*id].bounds;
@@ -93,7 +114,6 @@ impl Lab {
         }
         self.gesture = None;
         self.snap_guides.clear();
-        self.drag.end();
     }
 
     pub(super) fn cancel_selection(&mut self) {
@@ -307,7 +327,7 @@ pub(super) fn smoke_marquee(entity: &Entity<Lab>, window: &mut Window, cx: &mut 
         cx,
     );
     // Releasing a world drag over the HUD must still commit and clear the gesture.
-    assert!(matches!(entity.read(cx).gesture, Some(Gesture::Move { .. })), "native commit gesture starts");
+    assert!(entity.read(cx).spatial_input.is_active(), "card press owns the pointer");
     let end = entity.read(cx).map_bounds.center();
     let modifiers = Modifiers { alt: true, ..Default::default() };
     window.dispatch_event(
@@ -367,42 +387,22 @@ pub(super) fn smoke_preview(entity: &Entity<Lab>, window: &mut Window, cx: &mut 
     );
 }
 
-// Navigation is shared by card and Mandelbrot views; editing gestures remain
-// specific to cards. Space always permits panning when starting over a card.
-pub(super) fn primary_drag_pans(fractal: bool, space: bool, shift: bool, hit_card: bool) -> bool {
-    fractal || space || (!shift && !hit_card)
-}
-
-fn zoom_camera(camera: &mut Camera2D, anchor: WorldPoint, viewport: WorldPoint, factor: f64, fractal: bool) {
-    camera.zoom_at_with_limits(anchor, viewport, factor, 0.01, if fractal { 1e10 } else { 64. });
-}
-
 #[cfg(test)]
 mod navigation_tests {
     use super::*;
 
     #[::core::prelude::v1::test]
-    fn background_drag_pans_in_both_views_and_card_editing_is_preserved() {
-        for fractal in [false, true] {
-            assert!(primary_drag_pans(fractal, false, false, false));
-            assert!(primary_drag_pans(fractal, true, false, true));
-        }
-        assert!(!primary_drag_pans(false, false, false, true), "drag a card to move it");
-        assert!(!primary_drag_pans(false, false, true, false), "shift-drag empty space to select");
-        assert!(!primary_drag_pans(false, false, true, true), "shift-drag a card to select");
-        assert!(primary_drag_pans(true, false, false, true));
-    }
-
-    #[::core::prelude::v1::test]
     fn zoom_is_pointer_anchored_and_identical_below_the_mode_limits() {
         let viewport = WorldPoint::new(1000., 700.);
         let anchor = WorldPoint::new(120., 230.);
+        let bounds = Bounds::new(point(px(50.), px(30.)), size(px(1000.), px(700.)));
+        let zoom = |factor| Navigation::Zoom { anchor: bounds.origin + point(px(120.), px(230.)), factor };
         let mut cards = Camera2D::default();
         let mut fractal = cards;
         let before = cards.screen_to_world(anchor, viewport);
         for factor in [1.2, 0.8, 1.1] {
-            zoom_camera(&mut cards, anchor, viewport, factor, false);
-            zoom_camera(&mut fractal, anchor, viewport, factor, true);
+            apply_navigation(&mut cards, bounds, zoom(factor), CARD_LIMITS);
+            apply_navigation(&mut fractal, bounds, zoom(factor), MANDELBROT_LIMITS);
         }
         let after = cards.screen_to_world(anchor, viewport);
         assert!((before.x - after.x).abs() < 1e-9);
@@ -411,8 +411,8 @@ mod navigation_tests {
         let other = fractal.screen_to_world(anchor, viewport);
         assert_eq!(after.x, other.x);
         assert_eq!(after.y, other.y);
-        zoom_camera(&mut cards, anchor, viewport, 1e20, false);
-        zoom_camera(&mut fractal, anchor, viewport, 1e20, true);
+        apply_navigation(&mut cards, bounds, zoom(1e20), CARD_LIMITS);
+        apply_navigation(&mut fractal, bounds, zoom(1e20), MANDELBROT_LIMITS);
         assert_eq!(cards.zoom(), 64.);
         assert_eq!(fractal.zoom(), 1e10);
     }

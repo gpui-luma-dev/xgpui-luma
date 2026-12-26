@@ -24,59 +24,7 @@ impl Lab {
         let visible = self.camera.visible_world_bounds(self.viewport());
         let entity = cx.entity();
         minimap::map_panel(&self.look, "minimap", "Whole canvas · click or drag · T view")
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseDownEvent, window, cx| {
-                    this.focus.focus(window, cx);
-                    this.cancel_selection();
-                    this.drag.end();
-                    if this.map_bounds.contains(&event.position) {
-                        this.map_drag = true;
-                        this.navigate_map(event.position);
-                        cx.notify();
-                    }
-                    cx.stop_propagation();
-                }),
-            )
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-                if this.map_drag && event.pressed_button == Some(MouseButton::Left) {
-                    this.navigate_map(event.position);
-                    cx.notify();
-                } else if this.gesture.is_some() && event.pressed_button == Some(MouseButton::Left) {
-                    this.update_selection(event.position, event.modifiers.alt);
-                    cx.notify();
-                } else if event.pressed_button != Some(MouseButton::Left) {
-                    this.map_drag = false;
-                }
-                cx.stop_propagation();
-            }))
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseUpEvent, _, cx| {
-                    if this.map_drag {
-                        this.navigate_map(event.position);
-                        this.map_drag = false;
-                        cx.notify();
-                    } else if this.gesture.is_some() {
-                        this.finish_selection(event);
-                        cx.notify();
-                    }
-                    cx.stop_propagation();
-                }),
-            )
-            .on_mouse_up_out(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseUpEvent, _, cx| {
-                    if this.map_drag {
-                        this.navigate_map(event.position);
-                        this.map_drag = false;
-                        cx.notify();
-                        cx.stop_propagation();
-                    }
-                }),
-            )
-            .on_scroll(|_, _, cx| cx.stop_propagation())
-            .on_pinch(|_, _, cx| cx.stop_propagation())
+            .surface(&self.map_input, |lab| lab, cx)
             .child(
                 canvas(
                     move |bounds, _, cx| {
@@ -186,7 +134,7 @@ pub(super) fn smoke_navigation(entity: &Entity<Lab>, window: &mut Window, cx: &m
         }),
         cx,
     );
-    assert!(entity.read(cx).map_drag, "minimap owns pointer gesture");
+    assert!(entity.read(cx).map_input.is_active(), "minimap owns pointer gesture");
     window.dispatch_event(
         PlatformInput::MouseMove(MouseMoveEvent {
             position: b,
@@ -218,7 +166,7 @@ pub(super) fn smoke_navigation(entity: &Entity<Lab>, window: &mut Window, cx: &m
         PlatformInput::MouseUp(MouseUpEvent { position: b, button: MouseButton::Left, ..Default::default() }),
         cx,
     );
-    assert!(!entity.read(cx).map_drag, "minimap release clears drag state");
+    assert!(!entity.read(cx).map_input.is_active(), "minimap release clears drag state");
 }
 
 /// Native event coverage for cache refresh and HUD ownership transitions.
@@ -256,10 +204,11 @@ pub(super) fn smoke_invalidation_and_modes(entity: &Entity<Lab>, window: &mut Wi
     window.draw(cx).clear(cx);
     assert_ne!(entity.read(cx).overview_key, prior, "replacement scene invalidates revision-zero cache");
     for key in ["m", "m", "t", "t", "r", "o", "escape"] {
-        entity.update(cx, |lab, _| {
-            lab.map_drag = true;
-            lab.drag.begin(WorldPoint::default());
-        });
+        let position = entity.read(cx).bounds.center();
+        window.dispatch_event(
+            PlatformInput::MouseDown(MouseDownEvent { position, button: MouseButton::Middle, ..Default::default() }),
+            cx,
+        );
         window.dispatch_event(
             PlatformInput::KeyDown(KeyDownEvent {
                 keystroke: Keystroke::parse(key).unwrap(),
@@ -270,18 +219,23 @@ pub(super) fn smoke_invalidation_and_modes(entity: &Entity<Lab>, window: &mut Wi
         );
         let lab = entity.read(cx);
         assert!(
-            !lab.map_drag && !lab.drag.is_active() && lab.gesture.is_none(),
+            !lab.map_input.is_active() && !lab.spatial_input.is_active() && lab.gesture.is_none(),
             "mode change cancels pointer ownership: {key}"
         );
         window.draw(cx).clear(cx);
     }
-    entity.update(cx, |lab, _| {
-        lab.map_drag = true;
-        lab.space_down = true;
-    });
+    window.dispatch_event(
+        PlatformInput::MouseDown(MouseDownEvent {
+            position: entity.read(cx).map_bounds.center(),
+            button: MouseButton::Left,
+            ..Default::default()
+        }),
+        cx,
+    );
+    window.draw(cx).clear(cx);
     window.blur(cx);
     window.draw(cx).clear(cx);
-    assert!(!entity.read(cx).map_drag && !entity.read(cx).space_down, "focus loss clears map and modifier state");
+    assert!(!entity.read(cx).map_input.is_active(), "focus loss releases the map");
     entity.update(cx, |lab, cx| {
         lab.focus.focus(window, cx);
     });

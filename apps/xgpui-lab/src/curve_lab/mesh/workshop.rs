@@ -546,7 +546,7 @@ impl LatticeWorkshop {
         if self.preview || self.playback.running() || !self.controls.wires.read(cx).data() {
             return;
         }
-        self.editor.down(self.bounds.get(), at);
+        self.editor.drag = self.editor.pick(self.bounds.get(), at);
         match self.editor.drag {
             Some(Drag::Node(r, c)) => {
                 self.selected = r * COLS + c;

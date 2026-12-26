@@ -1,5 +1,7 @@
 // Shared native/Wasm view; the library owns provider scheduling and page caches.
 use crate::language::LabLabel as _;
+use crate::media_lab::image_camera::ImageCamera;
+use xgpui_luma::interaction::surface::{Surface, SurfaceExt, SurfacePolicy};
 use gpui::{prelude::*, *};
 use std::sync::Arc;
 #[cfg(not(target_arch = "wasm32"))]
@@ -17,7 +19,6 @@ pub struct TiledDemo {
     blur_choice: crate::lab_controls::Choice,
     render_scale: f64,
     viewport: [f64; 2],
-    midpoint: Point<Pixels>,
     pressure_switch: xgpui_luma::controls::switch::Switch,
     quality_switch: xgpui_luma::controls::switch::Switch,
     canvas: TileCanvas,
@@ -25,9 +26,8 @@ pub struct TiledDemo {
     blur_index: usize,
     full_quality: bool,
     generation: u64,
-    center: [f64; 2],
-    zoom: f64,
-    drag: Option<(Point<Pixels>, [f64; 2])>,
+    camera: ImageCamera,
+    surface: Surface<Self>,
     paused: bool,
     pressure: bool,
     error: Option<String>,
@@ -68,12 +68,12 @@ impl TiledDemo {
                         let scale = s.render_scale;
                         match index {
                             0 => {
-                                s.zoom = 0.;
-                                s.center = [6000., 3000.];
+                                s.camera.zoom = 0.;
+                                s.camera.center = [6000., 3000.];
                             }
-                            1 => s.zoom = 1.,
-                            2 => s.zoom = (scale * 2.).min(4.),
-                            3 => s.zoom = (scale / 2.).max(0.01),
+                            1 => s.camera.zoom = 1.,
+                            2 => s.camera.zoom = (scale * 2.).min(4.),
+                            3 => s.camera.zoom = (scale / 2.).max(0.01),
                             4 => s.pan(-300., 0., scale),
                             5 => s.pan(300., 0., scale),
                             6 => s.pan(0., -180., scale),
@@ -133,7 +133,6 @@ impl TiledDemo {
             blur_choice,
             render_scale: 1.,
             viewport: [560., 400.],
-            midpoint: Point::default(),
             pressure_switch,
             quality_switch,
             canvas: Self::make_canvas(0, false),
@@ -141,9 +140,16 @@ impl TiledDemo {
             blur_index: 0,
             full_quality: false,
             generation: 0,
-            center: [6000., 3000.],
-            zoom: 0.,
-            drag: None,
+            camera: ImageCamera { center: [6000., 3000.], zoom: 0. },
+            surface: SurfacePolicy::viewer()
+                .on_navigate_in(|page: &mut Self, request, input| {
+                    page.camera.navigate(request, input.bounds.center(), page.render_scale, (0.01, 4.));
+                    page.camera.center[0] = page.camera.center[0].clamp(0., 12000.);
+                    page.camera.center[1] = page.camera.center[1].clamp(0., 6000.);
+                    page.complete_ms = None;
+                    true
+                })
+                .bind(cx),
             paused: false,
             pressure: false,
             error: None,
@@ -179,8 +185,8 @@ impl TiledDemo {
         self.complete_ms = None;
     }
     fn pan(&mut self, dx: f64, dy: f64, scale: f64) {
-        self.center[0] = (self.center[0] + dx / scale).clamp(0., 12000.);
-        self.center[1] = (self.center[1] + dy / scale).clamp(0., 6000.);
+        self.camera.center[0] = (self.camera.center[0] + dx / scale).clamp(0., 12000.);
+        self.camera.center[1] = (self.camera.center[1] + dy / scale).clamp(0., 6000.);
         self.complete_ms = None;
     }
 }
@@ -195,9 +201,10 @@ impl Render for TiledDemo {
             viewport[1] = viewport[1].min(side).min(300.);
         }
         let fit = (viewport[0] / 12000.).min(viewport[1] / 6000.);
-        let scale = if self.zoom == 0. { fit } else { self.zoom };
+        let scale = if self.camera.zoom == 0. { fit } else { self.camera.zoom };
         self.render_scale = scale;
-        let view = CanvasView { center: self.center, scale, viewport, device_scale: f64::from(window.scale_factor()) };
+        let view =
+            CanvasView { center: self.camera.center, scale, viewport, device_scale: f64::from(window.scale_factor()) };
         if self.last_view != Some(view) {
             self.last_view = Some(view);
             self.view_started = Instant::now();
@@ -233,10 +240,8 @@ impl Render for TiledDemo {
         }
         let blur = self.blurs[self.blur_index].clone();
         let owner = cx.entity();
-        let inner = cx.entity();
         let canvas = div()
             .id("tiled-viewport")
-            .on_prepaint(move |bounds, _, cx| inner.update(cx, |s, _| s.midpoint = bounds.center()))
             .debug_selector(|| "media-tiled-viewport".into())
             .map(|view| {
                 if self.blur_index > 0 {
@@ -249,49 +254,7 @@ impl Render for TiledDemo {
             .bg(self.look.chrome().panel_background)
             .overflow_hidden()
             .cursor_crosshair()
-            .map(|surface| {
-                crate::navigation::bind(surface, cx, move |s, motion, _| {
-                    s.drag = None;
-                    crate::navigation::navigate_image(
-                        motion,
-                        &mut s.center,
-                        &mut s.zoom,
-                        scale,
-                        s.midpoint,
-                        (0.01, 4.),
-                    );
-                    s.center[0] = s.center[0].clamp(0., 12000.);
-                    s.center[1] = s.center[1].clamp(0., 6000.);
-                    s.complete_ms = None;
-                    true
-                })
-            })
-            .on_any_mouse_down(cx.listener(|s, event: &MouseDownEvent, _, cx| {
-                if !crate::navigation::pan_button(event.button) {
-                    return;
-                }
-                s.drag = Some((event.position, s.center));
-                cx.stop_propagation();
-            }))
-            .on_mouse_move(cx.listener(move |s, event: &MouseMoveEvent, _, cx| {
-                if event.pressed_button.is_some_and(crate::navigation::pan_button) {
-                    if let Some((anchor, center)) = s.drag {
-                        let delta = event.position - anchor;
-                        s.center = [
-                            (center[0] - f64::from(f32::from(delta.x)) / scale).clamp(0., 12000.),
-                            (center[1] - f64::from(f32::from(delta.y)) / scale).clamp(0., 6000.),
-                        ];
-                        s.complete_ms = None;
-                        cx.notify();
-                    }
-                } else {
-                    s.drag = None;
-                }
-            }))
-            .on_mouse_up(MouseButton::Left, cx.listener(|s, _, _, _| s.drag = None))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|s, _, _, _| s.drag = None))
-            .on_mouse_up(MouseButton::Middle, cx.listener(|s, _, _, _| s.drag = None))
-            .on_mouse_up_out(MouseButton::Middle, cx.listener(|s, _, _, _| s.drag = None))
+            .surface(&self.surface, |page| page, cx)
             .child(
                 gpui::canvas(
                     |_, _, _| (),
@@ -429,7 +392,7 @@ mod tests {
             cx.run_until_parked();
             cx.update(|_, cx| assert_eq!(page.read(cx).render_scale, 1.));
             let cursor = restored.center() + point(px(32.), px(-16.));
-            let before = cx.update(|_, cx| page.read(cx).center);
+            let before = cx.update(|_, cx| page.read(cx).camera.center);
             cx.simulate_event(PinchEvent {
                 position: cursor,
                 delta: 1.,
@@ -440,7 +403,7 @@ mod tests {
             cx.update(|_, cx| {
                 let page = page.read(cx);
                 assert_eq!(page.render_scale, 2.);
-                assert_eq!(page.center, [before[0] + 16., before[1] - 8.]);
+                assert_eq!(page.camera.center, [before[0] + 16., before[1] - 8.]);
             });
             let fit = cx.update(|_, cx| page.read(cx).buttons[0].clone());
             fit.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));

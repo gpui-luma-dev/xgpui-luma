@@ -1,5 +1,5 @@
 use super::*;
-use xgpui_luma::infra::ElementExt;
+use xgpui_luma::interaction::surface::NavigationContext;
 use gpui::{Pixels, Point, SvgRenderer, PathPromptOptions, px};
 use anyhow::{Context as _, ensure};
 use std::{
@@ -23,7 +23,7 @@ impl SvgPage {
         let raster = document.rasterize(renderer, resolution.output, 16 * MIB)?;
         Ok(Asset { document, fixed: raster.image, parse_ms, raster_ms: raster.ms, logical, bytes, source })
     }
-    pub(super) fn copy_camera(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn copy_camera(&mut self, cx: &mut gpui::App) {
         self.values[0] = self.camera.zoom;
         self.values[1] = self.camera.pan.x.into();
         self.values[2] = self.camera.pan.y.into();
@@ -31,14 +31,12 @@ impl SvgPage {
             slider.update(cx, |slider, cx| slider.set_value(self.values[*parameter as usize], cx));
         }
     }
-    pub(super) fn zoom_at(&mut self, anchor: Point<Pixels>, factor: f32, cx: &mut Context<Self>) {
+    pub(super) fn zoom_at(&mut self, anchor: Point<Pixels>, factor: f32, cx: &mut gpui::App) {
         self.camera.zoom_at(anchor, factor);
-        self.drag_position = None;
         self.copy_camera(cx);
-        cx.notify();
     }
     pub fn suspend(&mut self) {
-        self.drag_position = None;
+        self.cancel_navigation();
         self.animate = false;
     }
     pub(super) fn effective_trim(&self) -> f32 {
@@ -58,7 +56,6 @@ impl SvgPage {
     }
     pub(super) fn viewport(&self, index: usize, cx: &mut Context<Self>) -> gpui::Stateful<gpui::Div> {
         use gpui::prelude::*;
-        let owner = cx.entity();
         gpui::div()
             .id(format!("svg-viewport-{index}"))
             .w_full()
@@ -66,30 +63,26 @@ impl SvgPage {
             .flex_shrink_0()
             .overflow_hidden()
             .cursor_crosshair()
-            .on_prepaint(move |bounds, _, cx| owner.update(cx, |this, _| this.panel_bounds[index] = bounds))
-            .map(|surface| {
-                crate::navigation::bind(surface, cx, move |this, motion, cx| {
-                    match motion {
-                        crate::navigation::Motion::Pan(delta) => {
-                            this.drag_position = None;
-                            this.camera.pan += delta;
-                            this.copy_camera(cx);
-                        }
-                        crate::navigation::Motion::Zoom(at, factor) => {
-                            this.zoom_at(at - this.panel_bounds[index].center(), factor as f32, cx)
-                        }
-                    }
-                    true
-                })
-            })
-            .on_any_mouse_down(cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
-                if !crate::navigation::pan_button(event.button) {
-                    return;
-                }
-                this.drag_position = Some(event.position);
-                cx.stop_propagation();
-            }))
+            .surface(&self.panels[index], |page| page, cx)
     }
+
+    pub(super) fn cancel_navigation(&mut self) {
+        Surface::cancel_on(self, |page| &page.panels[0]);
+        Surface::cancel_on(self, |page| &page.panels[1]);
+    }
+
+    pub(super) fn navigate(&mut self, request: Navigation, input: NavigationContext<'_>) -> bool {
+        let NavigationContext { bounds, app: cx, .. } = input;
+        match request {
+            Navigation::Pan(delta) => {
+                self.camera.pan += delta;
+                self.copy_camera(cx);
+            }
+            Navigation::Zoom { anchor, factor } => self.zoom_at(anchor - bounds.center(), factor as f32, cx),
+        }
+        true
+    }
+
     pub(super) fn open_svg(&mut self, cx: &mut Context<Self>) {
         self.load_request += 1;
         let request = self.load_request;

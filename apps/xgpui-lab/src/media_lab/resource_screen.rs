@@ -123,6 +123,6 @@ impl MediaPage {
         })))
             .note("Click Burst ×12 to start a run. Changing an upload policy reloads the primary and clears the previous burst, as in the original media lab. Final previews remain visible; older ready previews retire only when waiting work needs capacity.")
             .credits("Adapted from xgpui/apps/xgpui-ext-lab/media-lab. READY means host submission, not GPU completion. Limits govern per-frame source count and aligned staging bytes; they do not measure GPU time or total memory. Background decode and staging keep the media library's default limits.");
-        self.camera_screen(screen, cx)
+        screen
     }
 }

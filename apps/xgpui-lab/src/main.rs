@@ -24,7 +24,6 @@ mod core_lab;
 mod shell_lab;
 mod compositions;
 mod mini_app;
-mod navigation;
 mod gamut;
 mod gpu_interop;
 mod color_lab;

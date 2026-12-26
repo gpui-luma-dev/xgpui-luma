@@ -19,11 +19,11 @@ use xgpui_luma::controls::{button::Button, switch::Switch};
 use xgpui_luma_look_radix::{self as radix, Look};
 use xgpui_shader::{ControlPoint, MeshGradient, MeshGrid};
 
+use xgpui_luma::interaction::surface::{EditorSurface, SurfaceExt, SurfacePolicy};
 use super::{
     camera::{Camera, kp},
     draw::{Area, area, dot, handle, line, stroke, unit},
     palette,
-    surface::editable,
 };
 use crate::lab_controls::{Choice, labels};
 use crate::mini_app::MiniApp;
@@ -211,7 +211,7 @@ impl Editor {
     }
 
     /// Press at `at`: the nearest node within reach, else a wire. A miss leaves the drag to pan.
-    fn down(&mut self, bounds: Bounds<Pixels>, at: Point<Pixels>) -> bool {
+    fn pick(&self, bounds: Bounds<Pixels>, at: Point<Pixels>) -> Option<Drag> {
         let t = Self::transform(self.view, bounds);
         let m = t.inverse() * kp(at);
         let node = (0..ROWS)
@@ -221,7 +221,7 @@ impl Editor {
             .min_by(|a, b| a.0.total_cmp(&b.0));
         // Wire reach in lattice units: the canvas's shorter side, zoomed.
         let scale = f64::from(f32::from(bounds.size.width.min(bounds.size.height))).max(1.) * self.view.zoom();
-        self.drag = match node {
+        match node {
             Some((_, r, c)) => Some(Drag::Node(r, c)),
             None => self.lattice.hit_edge(m, WIRE_HIT / scale).map(|hit| Drag::Wire {
                 row: hit.row,
@@ -230,8 +230,7 @@ impl Editor {
                 t: hit.t,
                 last: m,
             }),
-        };
-        self.drag.is_some()
+        }
     }
 
     fn drag_to(&mut self, bounds: Bounds<Pixels>, at: Point<Pixels>) {
@@ -341,6 +340,7 @@ pub(crate) struct MeshLab {
     tangents: bool,
     gradients: Gradients,
     area: Area,
+    surface: EditorSurface<Self, Drag>,
 }
 
 impl MeshLab {
@@ -353,6 +353,17 @@ impl MeshLab {
             tangents: false,
             gradients: Gradients::default(),
             area: area(),
+            surface: SurfacePolicy::editor()
+                .on_navigate_in(|lab: &mut Self, request, input| lab.editor.view.navigate(input.bounds, request))
+                .hit_test(|lab, at| lab.editor.pick(lab.area.get(), at))
+                .on_move_start(|lab, target, _, _| lab.editor.drag = Some(target))
+                .on_drag(|lab, at, _| lab.editor.drag_to(lab.area.get(), at))
+                .on_release(|lab, at, _| {
+                    lab.editor.drag_to(lab.area.get(), at);
+                    lab.editor.drag = None;
+                })
+                .on_cancel(|lab| lab.editor.drag = None)
+                .bind(cx),
         }
     }
 
@@ -361,55 +372,51 @@ impl MeshLab {
             use crate::theme::ColorVizLookExt as _;
             self.look.chrome()
         };
-        let (down_area, drag_area, record) = (self.area.clone(), self.area.clone(), self.area.clone());
+        let record = self.area.clone();
         let gradient = self.gradients.full(&self.editor.lattice);
         let gradients = self.gradients.clone();
         let lattice = self.editor.lattice.clone();
         let (curved, tangents, view) = (self.curved, self.tangents, self.editor.view);
-        editable(
-            "mesh-canvas",
-            cx,
-            &self.area,
-            |lab: &mut Self| &mut lab.editor.view,
-            move |lab: &mut Self, at, _| lab.editor.down(down_area.get(), at),
-            move |lab: &mut Self, at| lab.editor.drag_to(drag_area.get(), at),
-            |lab: &mut Self| lab.editor.drag = None,
-        )
-        .debug_selector(|| "mesh-canvas".into())
-        .size_full()
-        .overflow_hidden()
-        .border_1()
-        .border_color(chrome.border)
-        .bg(rgb(palette::PLATE))
-        .child(
-            canvas(
-                move |bounds, _, _| record.set(bounds),
-                move |bounds, _, window, _| {
-                    let camera = view.around(bounds);
-                    if let Some(full) = &gradient {
-                        // The gradient fills its rectangle, so zoom the rectangle itself, but only
-                        // paint the part that is on screen.
-                        let corner = |p: P| point(px(p.x as f32), px(p.y as f32));
-                        let zoomed = Rect::from_points(camera * kp(bounds.origin), camera * kp(bounds.bottom_right()));
-                        let visible = Rect::from_points(kp(bounds.origin), kp(bounds.bottom_right()));
-                        if let Some((rect, content)) = gradients.cropped(full, zoomed, visible) {
-                            window.paint_custom(
-                                CustomGeometry::RoundedRect {
-                                    bounds: Bounds::from_corners(
-                                        corner(rect.origin()),
-                                        corner(P::new(rect.x1, rect.y1)),
-                                    ),
-                                    corner_radii: Corners::default(),
-                                },
-                                content,
-                            );
+        gpui::div()
+            .id("mesh-canvas")
+            .relative()
+            .surface(&self.surface, |lab| lab, cx)
+            .debug_selector(|| "mesh-canvas".into())
+            .size_full()
+            .overflow_hidden()
+            .border_1()
+            .border_color(chrome.border)
+            .bg(rgb(palette::PLATE))
+            .child(
+                canvas(
+                    move |bounds, _, _| record.set(bounds),
+                    move |bounds, _, window, _| {
+                        let camera = view.around(bounds);
+                        if let Some(full) = &gradient {
+                            // The gradient fills its rectangle, so zoom the rectangle itself, but only
+                            // paint the part that is on screen.
+                            let corner = |p: P| point(px(p.x as f32), px(p.y as f32));
+                            let zoomed =
+                                Rect::from_points(camera * kp(bounds.origin), camera * kp(bounds.bottom_right()));
+                            let visible = Rect::from_points(kp(bounds.origin), kp(bounds.bottom_right()));
+                            if let Some((rect, content)) = gradients.cropped(full, zoomed, visible) {
+                                window.paint_custom(
+                                    CustomGeometry::RoundedRect {
+                                        bounds: Bounds::from_corners(
+                                            corner(rect.origin()),
+                                            corner(P::new(rect.x1, rect.y1)),
+                                        ),
+                                        corner_radii: Corners::default(),
+                                    },
+                                    content,
+                                );
+                            }
                         }
-                    }
-                    paint_wires(Editor::transform(view, bounds), &lattice, curved, tangents, None, window);
-                },
+                        paint_wires(Editor::transform(view, bounds), &lattice, curved, tangents, None, window);
+                    },
+                )
+                .size_full(),
             )
-            .size_full(),
-        )
     }
 
     fn screen(&self, hero: impl IntoElement) -> LabScreen {
@@ -504,8 +511,7 @@ impl MiniApp for MeshLab {
     }
 
     fn leave(&mut self, _cx: &mut Context<Self>) {
-        self.editor.drag = None;
-        self.editor.view.pan_from = None;
+        EditorSurface::cancel_on(self, |lab| &lab.surface);
     }
 }
 
@@ -562,7 +568,8 @@ mod tests {
     fn dragging_a_node_moves_it_and_stays_near_the_canvas() {
         let mut editor = Editor::default();
         let node = editor.lattice.point(1, 2);
-        assert!(editor.down(bounds(), at(&editor, node)));
+        editor.drag = editor.pick(bounds(), at(&editor, node));
+        assert!(editor.drag.is_some());
         assert_eq!(editor.drag, Some(Drag::Node(1, 2)));
         editor.drag_to(bounds(), at(&editor, P::new(0.6, 0.4)));
         assert!((editor.lattice.point(1, 2) - P::new(0.6, 0.4)).hypot() < 1e-4);
@@ -575,7 +582,8 @@ mod tests {
         let mut editor = Editor::default();
         assert_eq!(editor.explicit_nodes(), 0);
         let mid = editor.lattice.edge(1, 1, Axis::U).eval(0.5);
-        assert!(editor.down(bounds(), at(&editor, mid)));
+        editor.drag = editor.pick(bounds(), at(&editor, mid));
+        assert!(editor.drag.is_some());
         let Some(Drag::Wire { row: 1, col: 1, axis: Axis::U, t, .. }) = editor.drag else {
             panic!("the press picks the wire: {:?}", editor.drag);
         };
@@ -596,8 +604,8 @@ mod tests {
 
     #[test]
     fn pressing_empty_space_picks_nothing() {
-        let mut editor = Editor::default();
-        assert!(!editor.down(bounds(), at(&editor, P::new(0.97, 0.5))));
+        let editor = Editor::default();
+        assert!(editor.pick(bounds(), at(&editor, P::new(0.97, 0.5))).is_none());
         assert_eq!(editor.drag, None);
     }
 

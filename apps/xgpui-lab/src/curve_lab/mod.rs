@@ -18,7 +18,7 @@
 //! * `aces_log.rs`: the ACES Log page.
 //! * `mesh.rs`: the Mesh Lattice page.
 //! * `spine.rs`: the Spine Inspector page.
-//! * `surface.rs`: a canvas that edits with the left button and pans and zooms otherwise.
+//! * SDK surface policies route viewing, editing and freehand drawing to each lab.
 mod aces_log;
 mod camera;
 mod controls;
@@ -34,7 +34,7 @@ mod series;
 mod shapes;
 mod spine;
 mod stroke_pick;
-mod surface;
+use xgpui_luma::interaction::surface::{Surface, SurfaceExt, SurfacePolicy};
 mod zeta;
 
 use std::{rc::Rc, sync::Arc, time::Instant};
@@ -140,6 +140,7 @@ pub(crate) struct ZetaLab {
     source_drag: bool,
     /// The graph's bounds, recorded while painting.
     area: Area,
+    surface: Surface<Self>,
     view: Camera,
     /// Timeline position from 0 to 1.
     phase: f64,
@@ -173,6 +174,9 @@ impl ZetaLab {
             source_area: area(),
             source_drag: false,
             area: area(),
+            surface: SurfacePolicy::viewer()
+                .on_navigate_in(|lab: &mut Self, request, input| lab.view.navigate(input.bounds, request))
+                .bind(cx),
             view: Camera::default(),
             phase: 0.,
             playing: true,
@@ -304,7 +308,7 @@ impl MiniApp for ZetaLab {
         self.playing = false;
         self.last = None;
         self.source_drag = false;
-        self.view.pan_from = None;
+        Surface::cancel_on(self, |lab| &lab.surface);
     }
 }
 
@@ -409,7 +413,10 @@ impl ZetaLab {
                 )
                 .size_full(),
             );
-        surface::editable("zeta-plot", cx, &self.area, |lab| &mut lab.view, |_, _, _| false, |_, _| {}, |_| {})
+        gpui::div()
+            .id("zeta-plot")
+            .relative()
+            .surface(&self.surface, |lab| lab, cx)
             .debug_selector(|| "zeta-plot".into())
             .size_full()
             .flex_shrink_0()

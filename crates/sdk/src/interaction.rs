@@ -1,4 +1,5 @@
 //! Independent desktop input policies. These policies do not change appearance.
+pub mod surface;
 use gpui::{App, FocusHandle, Pixels, ScrollHandle, ScrollEvent, Window};
 
 /// Wheel eligibility, independent of keyboard ownership and boundary propagation.

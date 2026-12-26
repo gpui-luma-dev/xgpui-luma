@@ -22,11 +22,11 @@ use xgpui_shader::{
     instanced::{InstanceField, ShaderInstance, ShaderProgram},
 };
 
+use xgpui_luma::interaction::surface::{EditorSurface, SurfaceExt, SurfacePolicy};
 use super::{
     camera::{Camera, kp},
     draw::{Area, area, dot, handle, line, stroke_in, unit},
     palette,
-    surface::editable,
 };
 use crate::lab_controls::{Choice, labels};
 use crate::mini_app::{FirstPaint, MiniApp};
@@ -162,11 +162,10 @@ impl Default for Editor {
 }
 
 impl Editor {
-    fn down(&mut self, bounds: Bounds<Pixels>, at: Point<Pixels>) -> bool {
+    fn pick(&self, bounds: Bounds<Pixels>, at: Point<Pixels>) -> Option<usize> {
         let t = self.view.around(bounds) * unit(bounds);
         let distance = |i: usize| (t * self.points[i] - kp(at)).hypot();
-        self.drag = (0..3).min_by(|&a, &b| distance(a).total_cmp(&distance(b))).filter(|&i| distance(i) <= POINT_HIT);
-        self.drag.is_some()
+        (0..3).min_by(|&a, &b| distance(a).total_cmp(&distance(b))).filter(|&i| distance(i) <= POINT_HIT)
     }
 
     fn drag_to(&mut self, bounds: Bounds<Pixels>, at: Point<Pixels>) {
@@ -313,6 +312,7 @@ pub(crate) struct SpineLab {
     /// Compiling the field shader stalls a frame, so the first paint shows a placeholder first.
     first_paint: FirstPaint,
     area: Area,
+    surface: EditorSurface<Self, usize>,
 }
 
 impl SpineLab {
@@ -328,6 +328,17 @@ impl SpineLab {
             cpu: None,
             first_paint: FirstPaint::default(),
             area: area(),
+            surface: SurfacePolicy::editor()
+                .on_navigate_in(|lab: &mut Self, request, input| lab.editor.view.navigate(input.bounds, request))
+                .hit_test(|lab, at| lab.editor.pick(lab.area.get(), at))
+                .on_move_start(|lab, target, _, _| lab.editor.drag = Some(target))
+                .on_drag(|lab, at, _| lab.editor.drag_to(lab.area.get(), at))
+                .on_release(|lab, at, _| {
+                    lab.editor.drag_to(lab.area.get(), at);
+                    lab.editor.drag = None;
+                })
+                .on_cancel(|lab| lab.editor.drag = None)
+                .bind(cx),
         }
     }
 
@@ -365,47 +376,41 @@ impl SpineLab {
             use crate::theme::ColorVizLookExt as _;
             self.look.chrome()
         };
-        let (down_area, drag_area, hover_area, record) =
-            (self.area.clone(), self.area.clone(), self.area.clone(), self.area.clone());
+        let (hover_area, record) = (self.area.clone(), self.area.clone());
         let (settings, points, view) = (self.settings, self.editor.points, self.editor.view);
         let hover = self.hover;
-        editable(
-            "spine-canvas",
-            cx,
-            &self.area,
-            |lab: &mut Self| &mut lab.editor.view,
-            move |lab: &mut Self, at, _| lab.editor.down(down_area.get(), at),
-            move |lab: &mut Self, at| lab.editor.drag_to(drag_area.get(), at),
-            |lab: &mut Self| lab.editor.drag = None,
-        )
-        .debug_selector(|| "spine-canvas".into())
-        .on_mouse_move(cx.listener(move |lab, event: &MouseMoveEvent, _, cx| {
-            let bounds = hover_area.get();
-            if bounds.contains(&event.position) {
-                lab.hover = Some(lab.editor.world(bounds, event.position));
-                cx.notify();
-            }
-        }))
-        .size_full()
-        .overflow_hidden()
-        .border_1()
-        .border_color(chrome.border)
-        .bg(rgb(palette::PLATE))
-        .when_some(cpu, |el, image| el.child(img(ImageSource::Render(image)).absolute().inset_0().size_full()))
-        .child(
-            canvas(
-                move |bounds, window, _| {
-                    // Readouts and the CPU image use the previous frame's measured size.
-                    if record.replace(bounds).size != bounds.size {
-                        window.request_animation_frame();
-                    }
-                },
-                move |bounds, _, window, _| paint(bounds, points, view, settings, program.as_ref(), hover, window),
+        gpui::div()
+            .id("spine-canvas")
+            .relative()
+            .surface(&self.surface, |lab| lab, cx)
+            .debug_selector(|| "spine-canvas".into())
+            .on_mouse_move(cx.listener(move |lab, event: &MouseMoveEvent, _, cx| {
+                let bounds = hover_area.get();
+                if bounds.contains(&event.position) {
+                    lab.hover = Some(lab.editor.world(bounds, event.position));
+                    cx.notify();
+                }
+            }))
+            .size_full()
+            .overflow_hidden()
+            .border_1()
+            .border_color(chrome.border)
+            .bg(rgb(palette::PLATE))
+            .when_some(cpu, |el, image| el.child(img(ImageSource::Render(image)).absolute().inset_0().size_full()))
+            .child(
+                canvas(
+                    move |bounds, window, _| {
+                        // Readouts and the CPU image use the previous frame's measured size.
+                        if record.replace(bounds).size != bounds.size {
+                            window.request_animation_frame();
+                        }
+                    },
+                    move |bounds, _, window, _| paint(bounds, points, view, settings, program.as_ref(), hover, window),
+                )
+                .absolute()
+                .inset_0()
+                .size_full(),
             )
-            .absolute()
-            .inset_0()
-            .size_full(),
-        )
     }
 
     fn screen(&self, spine: Option<&CurveSpine>, renderer: Result<(), &str>, hero: impl IntoElement) -> LabScreen {
@@ -603,8 +608,7 @@ impl MiniApp for SpineLab {
     }
 
     fn leave(&mut self, _cx: &mut Context<Self>) {
-        self.editor.drag = None;
-        self.editor.view.pan_from = None;
+        EditorSurface::cancel_on(self, |lab| &lab.surface);
         self.hover = None;
     }
 
@@ -654,13 +658,14 @@ mod tests {
             let p = t * p;
             point(px(p.x as f32), px(p.y as f32))
         };
-        assert!(editor.down(bounds(), at(editor.points[1])));
+        editor.drag = editor.pick(bounds(), at(editor.points[1]));
+        assert!(editor.drag.is_some());
         assert_eq!(editor.drag, Some(1));
         editor.drag_to(bounds(), at(P::new(0.4, 0.3)));
         assert!((editor.points[1] - P::new(0.4, 0.3)).hypot() < 1e-4);
         editor.drag_to(bounds(), at(P::new(2., -1.)));
         assert_eq!(editor.points[1], P::new(1. - POINT_MARGIN, POINT_MARGIN));
-        assert!(!editor.down(bounds(), at(P::new(0.5, 0.95))), "far from every point");
+        assert!(editor.pick(bounds(), at(P::new(0.5, 0.95))).is_none(), "far from every point");
     }
 
     #[test]

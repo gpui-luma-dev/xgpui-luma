@@ -1,4 +1,5 @@
 pub(crate) mod navigation_regression;
+use xgpui_luma::interaction::surface::SurfaceExt;
 use gpui::{Context, Entity, FocusHandle, Render, Window, div, prelude::*, px};
 use xgpui_luma_color::style::{ColorControlTheme, set_active_color_control_theme};
 use xgpui_luma::focus::LumaFocusScopeExt;
@@ -136,7 +137,6 @@ pub struct XgpuiLabApp {
     color: ColorOverride,
     /// Whether the window is opted into three-finger zoom (see `Presentation::three_finger_zoom`).
     three_finger_zoom: bool,
-    pub(crate) space_down: bool,
     hide_titlebar: bool,
     presentation_pending: bool,
 }
@@ -164,14 +164,11 @@ impl XgpuiLabApp {
             look.set_mode(theme);
         }
         sync_color_control_theme(&look);
-        cx.observe_window_activation(window, |app, _, _| app.space_down = false).detach();
         cx.on_focus_lost(window, |app, window, cx| {
-            app.space_down = false;
             app.focus_scope.focus(window, cx);
         })
         .detach();
         let mut this = Self {
-            space_down: false,
             focus_scope,
             toolbar: titlebar::Toolbar::new(&look, cx),
             sidebar: navigation::sidebar(&look, start, cx),
@@ -358,17 +355,7 @@ impl Render for XgpuiLabApp {
         };
         div()
             .id("lab-shell")
-            // Observe without consuming Space, so focused controls still receive their keys.
-            .capture_key_down(_cx.listener(|app, event: &gpui::KeyDownEvent, _, _| {
-                if event.keystroke.key == "space" {
-                    app.space_down = true;
-                }
-            }))
-            .capture_key_up(_cx.listener(|app, event: &gpui::KeyUpEvent, _, _| {
-                if event.keystroke.key == "space" {
-                    app.space_down = false;
-                }
-            }))
+            .surface_scope(_cx)
             .luma_focus_scope(&self.focus_scope)
             .size_full()
             .relative()
@@ -1064,9 +1051,9 @@ mod tests {
             is_held: false,
             prefer_character_input: false,
         });
-        assert!(cx.update(|window, cx| crate::navigation::space_down(window, cx)));
+        assert!(cx.update(|window, cx| xgpui_luma::interaction::surface::space_held(window, cx)));
         cx.simulate_event(gpui::KeyUpEvent { keystroke });
-        assert!(!cx.update(|window, cx| crate::navigation::space_down(window, cx)));
+        assert!(!cx.update(|window, cx| xgpui_luma::interaction::surface::space_held(window, cx)));
     }
 
     #[test]

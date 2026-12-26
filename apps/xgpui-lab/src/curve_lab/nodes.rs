@@ -14,11 +14,11 @@ use xgpui_curve::{
 use xgpui_luma::controls::{button::Button, switch::Switch};
 use xgpui_luma_look_radix::{self as radix, Look};
 
+use xgpui_luma::interaction::surface::{EditorSurface, SurfaceExt, SurfacePolicy};
 use super::{
     camera::{Camera, kp},
     draw::{Area, area, fit_rect, handle, line, stroke_in},
     palette,
-    surface::editable,
 };
 use crate::lab_controls::{Choice, labels};
 use crate::mini_app::MiniApp;
@@ -114,8 +114,7 @@ impl Editor {
         transform(self.view, bounds)
     }
 
-    /// Press at `at`. Returns whether something was hit; a miss deselects, and the drag pans.
-    fn down(&mut self, bounds: Bounds<Pixels>, at: Point<Pixels>, clicks: usize) -> bool {
+    fn pick(&self, bounds: Bounds<Pixels>, at: Point<Pixels>) -> Option<Drag> {
         let transform = self.transform(bounds);
         let scale = transform.as_coeffs()[0];
         let m = transform.inverse() * kp(at);
@@ -124,32 +123,43 @@ impl Editor {
         if let Some(node) = self.selected.and_then(|i| self.path.nodes().get(i)) {
             for (side, h) in [(Side::In, node.handle_in), (Side::Out, node.handle_out)] {
                 if h.is_some_and(near) {
-                    self.drag = self.selected.map(|i| Drag::Handle(i, side));
-                    return true;
+                    return self.selected.map(|i| Drag::Handle(i, side));
                 }
             }
         }
         if let Some(i) = self.path.nodes().iter().position(|n| near(n.anchor)) {
-            self.selected = Some(i);
-            self.drag = Some(Drag::Anchor(i));
-            return true;
+            return Some(Drag::Anchor(i));
         }
         if let Some(hit) = geom::nearest_on_path(&self.path.to_bezpath(), m)
             && hit.distance * scale <= SEGMENT_HIT
         {
-            if clicks >= 2 {
-                if let Ok(i) = self.path.insert_at(hit.segment, hit.t) {
+            return Some(Drag::Segment { index: hit.segment, t: hit.t, last: m });
+        }
+        None
+    }
+
+    fn select(&mut self, target: Option<Drag>) {
+        match target {
+            Some(Drag::Anchor(i)) => self.selected = Some(i),
+            None => self.selected = None,
+            _ => {}
+        }
+    }
+
+    fn begin_move(&mut self, target: Drag) {
+        self.select(Some(target));
+        self.drag = Some(target);
+    }
+
+    fn insert_at(&mut self, bounds: Bounds<Pixels>, at: Point<Pixels>) {
+        match self.pick(bounds, at) {
+            Some(Drag::Segment { index, t, .. }) => {
+                if let Ok(i) = self.path.insert_at(index, t) {
                     self.selected = Some(i);
                 }
-                self.drag = None;
-            } else {
-                self.drag = Some(Drag::Segment { index: hit.segment, t: hit.t, last: m });
             }
-            return true;
+            target => self.select(target),
         }
-        self.selected = None;
-        self.drag = None;
-        false
     }
 
     /// Move what the press picked to `at`. Moves the path rejects are ignored.
@@ -272,13 +282,33 @@ pub(crate) struct NodeEditorLab {
     comb: bool,
     /// The canvas's bounds, recorded while painting.
     area: Area,
+    surface: EditorSurface<Self, Drag>,
 }
 
 impl NodeEditorLab {
     pub(crate) fn new(look: Arc<Look>, cx: &mut Context<Self>) -> Self {
         let editor = Editor::default();
         let comb = true;
-        Self { controls: Controls::new(&look, &editor, comb, cx), look, editor, comb, area: area() }
+        Self {
+            controls: Controls::new(&look, &editor, comb, cx),
+            look,
+            editor,
+            comb,
+            area: area(),
+            surface: SurfacePolicy::editor()
+                .on_navigate_in(|lab: &mut Self, request, input| lab.editor.view.navigate(input.bounds, request))
+                .hit_test(|lab, at| lab.editor.pick(lab.area.get(), at))
+                .on_select(|lab, target, _| lab.editor.select(target))
+                .on_double_click(|lab, at| lab.editor.insert_at(lab.area.get(), at))
+                .on_move_start(|lab, target, _, _| lab.editor.begin_move(target))
+                .on_drag(|lab, at, _| lab.editor.drag_to(lab.area.get(), at))
+                .on_release(|lab, at, _| {
+                    lab.editor.drag_to(lab.area.get(), at);
+                    lab.editor.drag = None;
+                })
+                .on_cancel(|lab| lab.editor.drag = None)
+                .bind(cx),
+        }
     }
 
     /// Keep the controls in step with edits made on the canvas and by Reset.
@@ -298,34 +328,29 @@ impl NodeEditorLab {
             use crate::theme::ColorVizLookExt as _;
             self.look.chrome()
         };
-        let (down_area, drag_area, record) = (self.area.clone(), self.area.clone(), self.area.clone());
+        let record = self.area.clone();
         let path = self.editor.path.clone();
         let (selected, comb) = (self.editor.selected, self.comb);
         let view = self.editor.view;
-        editable(
-            "node-editor-canvas",
-            cx,
-            &self.area,
-            |lab: &mut Self| &mut lab.editor.view,
-            move |lab: &mut Self, at, clicks| lab.editor.down(down_area.get(), at, clicks),
-            move |lab: &mut Self, at| lab.editor.drag_to(drag_area.get(), at),
-            |lab: &mut Self| lab.editor.drag = None,
-        )
-        .debug_selector(|| "node-editor-canvas".into())
-        .w_full()
-        .h(px(CANVAS_HEIGHT))
-        .flex_shrink_0()
-        .overflow_hidden()
-        .border_1()
-        .border_color(chrome.border)
-        .bg(rgb(palette::PLATE))
-        .child(
-            canvas(
-                move |bounds, _, _| record.set(bounds),
-                move |bounds, _, window, _| paint(transform(view, bounds), &path, selected, comb, window),
+        gpui::div()
+            .id("node-editor-canvas")
+            .relative()
+            .surface(&self.surface, |lab| lab, cx)
+            .debug_selector(|| "node-editor-canvas".into())
+            .w_full()
+            .h(px(CANVAS_HEIGHT))
+            .flex_shrink_0()
+            .overflow_hidden()
+            .border_1()
+            .border_color(chrome.border)
+            .bg(rgb(palette::PLATE))
+            .child(
+                canvas(
+                    move |bounds, _, _| record.set(bounds),
+                    move |bounds, _, window, _| paint(transform(view, bounds), &path, selected, comb, window),
+                )
+                .size_full(),
             )
-            .size_full(),
-        )
     }
 
     fn screen(&self, hero: impl IntoElement) -> LabScreen {
@@ -412,8 +437,7 @@ impl MiniApp for NodeEditorLab {
     }
 
     fn leave(&mut self, _cx: &mut Context<Self>) {
-        self.editor.drag = None;
-        self.editor.view.pan_from = None;
+        EditorSurface::cancel_on(self, |lab| &lab.surface);
     }
 }
 
@@ -444,7 +468,7 @@ mod tests {
     fn pressing_an_anchor_selects_it_and_dragging_moves_it() {
         let mut editor = Editor::default();
         let anchor = editor.path.nodes()[1].anchor;
-        assert!(editor.down(bounds(), at(&editor, anchor), 1));
+        editor.begin_move(editor.pick(bounds(), at(&editor, anchor)).unwrap());
         assert_eq!((editor.selected, editor.drag), (Some(1), Some(Drag::Anchor(1))));
         let to = anchor + geom::Vec2::new(30., -20.);
         editor.drag_to(bounds(), at(&editor, to));
@@ -456,7 +480,7 @@ mod tests {
         let mut editor = Editor::default();
         let on_curve = editor.path.segment(0).eval(0.5);
         let before = editor.path.nodes().len();
-        assert!(editor.down(bounds(), at(&editor, on_curve), 2));
+        editor.insert_at(bounds(), at(&editor, on_curve));
         assert_eq!(editor.path.nodes().len(), before + 1);
         let inserted = editor.selected.expect("the new node is selected");
         assert!((editor.path.nodes()[inserted].anchor - on_curve).hypot() < 1e-3);
@@ -466,7 +490,7 @@ mod tests {
     #[test]
     fn pressing_empty_space_deselects_and_leaves_the_drag_to_pan() {
         let mut editor = Editor::default();
-        assert!(!editor.down(bounds(), at(&editor, P::new(450., 60.)), 1));
+        editor.select(editor.pick(bounds(), at(&editor, P::new(450., 60.))));
         assert_eq!((editor.selected, editor.drag), (None, None));
     }
 
@@ -522,6 +546,24 @@ mod tests {
         for slot in ["node-editor-title", "node-editor-hero", "node-editor-cards", "node-editor-canvas"] {
             assert!(cx.debug_bounds(slot).is_some(), "{slot}");
         }
+        let (position, count) = cx.update(|_, cx| {
+            let lab = lab.read(cx);
+            let editor = &lab.editor;
+            let p = editor.transform(lab.area.get()) * editor.path.segment(0).eval(0.5);
+            (point(px(p.x as f32), px(p.y as f32)), editor.path.nodes().len())
+        });
+        cx.simulate_event(gpui::MouseDownEvent {
+            position,
+            button: gpui::MouseButton::Left,
+            click_count: 2,
+            ..Default::default()
+        });
+        cx.simulate_mouse_up(position, gpui::MouseButton::Left, Default::default());
+        cx.update(|_, cx| {
+            let lab = lab.read(cx);
+            assert_eq!(lab.editor.path.nodes().len(), count + 1);
+            assert!(lab.editor.drag.is_none() && !lab.surface.is_active());
+        });
         lab.update(cx, |lab, cx| {
             lab.editor.path.set_closed(true);
             cx.notify();

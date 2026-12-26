@@ -1,5 +1,7 @@
 //! One retained photo, ordinary controls, and sampling-only GPU adjustments.
 use crate::language::LabLabel as _;
+use crate::media_lab::image_camera::ImageCamera;
+use xgpui_luma::interaction::surface::{Surface, SurfaceExt, SurfacePolicy};
 use crate::theme::ColorVizLookExt;
 use crate::screen::{Hero, LabCard, LabScreen, PanelShell, properties};
 use xgpui_luma::infra::ElementExt;
@@ -18,21 +20,19 @@ pub struct PhotoViewport {
     buttons: Vec<Entity<xgpui_luma::controls::button::Button>>,
     wide_switch: xgpui_luma::controls::switch::Switch,
     viewport: [f64; 2],
-    midpoint: Point<Pixels>,
     source: Option<Arc<RasterSource>>,
     canvas: Option<TileCanvas>,
     loading: Option<Task<()>>,
     generation: u64,
     name: String,
     error: Option<String>,
-    center: [f64; 2],
-    zoom: f64,
+    camera: ImageCamera,
     scale: f64,
     device_scale: f64,
     exposure: f64,
     wide: bool,
     active: bool,
-    drag: Option<(Point<Pixels>, [f64; 2])>,
+    surface: Surface<Self>,
 }
 
 fn decode(path: Option<PathBuf>) -> Result<RasterSource> {
@@ -110,10 +110,10 @@ impl PhotoViewport {
                                 return;
                             }
                             1 => {
-                                this.zoom = 0.;
+                                this.camera.zoom = 0.;
                                 this.recenter();
                             }
-                            2 => this.zoom = 1. / this.device_scale,
+                            2 => this.camera.zoom = 1. / this.device_scale,
                             3 => this.exposure = (this.exposure - 0.25).max(-2.),
                             4 => this.exposure = (this.exposure + 0.25).min(2.),
                             _ => this.wide = !this.wide,
@@ -137,21 +137,24 @@ impl PhotoViewport {
             buttons,
             wide_switch,
             viewport: [560., 400.],
-            midpoint: Point::default(),
             source: None,
             canvas: None,
             loading: None,
             generation: 0,
             name: String::new(),
             error: None,
-            center: [0.; 2],
-            zoom: 0.,
+            camera: ImageCamera { center: [0.; 2], zoom: 0. },
             scale: 1.,
             device_scale: 1.,
             exposure: 0.,
             wide: true,
             active: true,
-            drag: None,
+            surface: SurfacePolicy::viewer()
+                .on_navigate_in(|page: &mut Self, request, input| {
+                    page.camera.navigate(request, input.bounds.center(), page.scale, (0.001, 16.));
+                    true
+                })
+                .bind(cx),
         };
         let args: Vec<_> = std::env::args().collect();
         let path = args.windows(2).find(|a| a[0] == "--photo").map(|a| PathBuf::from(&a[1]));
@@ -160,7 +163,7 @@ impl PhotoViewport {
     }
     fn recenter(&mut self) {
         if let Some(source) = &self.source {
-            self.center = [source.image().width() as f64 / 2., source.image().height() as f64 / 2.];
+            self.camera.center = [source.image().width() as f64 / 2., source.image().height() as f64 / 2.];
         }
     }
     fn load(&mut self, path: Option<PathBuf>, cx: &mut Context<Self>) {
@@ -195,7 +198,7 @@ impl PhotoViewport {
                         this.source = Some(source);
                         this.canvas = canvas;
                         this.name = name;
-                        this.zoom = 0.;
+                        this.camera.zoom = 0.;
                         this.recenter();
                     }
                     Err(error) => this.error = Some(format!("{error:#}")),
@@ -223,7 +226,7 @@ impl PhotoViewport {
         .detach();
     }
     pub fn suspend(&mut self) {
-        self.drag = None;
+        Surface::cancel_on(self, |page| &page.surface);
         self.active = false;
         if let Some(mut canvas) = self.canvas.take() {
             canvas.cancel();
@@ -254,13 +257,13 @@ impl Render for PhotoViewport {
         let canvas_entity = cx.entity().downgrade();
         if let (Some(source), Some(canvas)) = (&self.source, &mut self.canvas) {
             let image = source.image();
-            self.scale = if self.zoom == 0. {
+            self.scale = if self.camera.zoom == 0. {
                 (viewport[0] / image.width() as f64).min(viewport[1] / image.height() as f64)
             } else {
-                self.zoom
+                self.camera.zoom
             };
             if let Err(error) = canvas.advance(CanvasView {
-                center: self.center,
+                center: self.camera.center,
                 scale: self.scale,
                 viewport,
                 device_scale: window.scale_factor() as f64,
@@ -305,14 +308,12 @@ impl Render for PhotoViewport {
             let wide = self.wide;
             self.wide_switch.update(cx, |switch, cx| switch.set_data(wide, cx));
         }
-        let scale = self.scale;
         let owner = cx.entity();
         let canvas = div()
             .id("photo-viewport")
             .size_full()
             .on_prepaint(move |bounds, _, cx| {
                 owner.update(cx, |this, cx| {
-                    this.midpoint = bounds.center();
                     let viewport = [f64::from(bounds.size.width.as_f32()), f64::from(bounds.size.height.as_f32())];
                     if this.viewport != viewport {
                         this.viewport = viewport;
@@ -323,44 +324,7 @@ impl Render for PhotoViewport {
             .overflow_hidden()
             .cursor_crosshair()
             .bg(self.look.chrome().panel_background)
-            .map(|surface| {
-                crate::navigation::bind(surface, cx, move |this, motion, _| {
-                    this.drag = None;
-                    crate::navigation::navigate_image(
-                        motion,
-                        &mut this.center,
-                        &mut this.zoom,
-                        scale,
-                        this.midpoint,
-                        (0.001, 16.),
-                    );
-                    true
-                })
-            })
-            .on_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, _| {
-                if !crate::navigation::pan_button(event.button) {
-                    return;
-                }
-                this.drag = Some((event.position, this.center));
-            }))
-            .on_mouse_move(cx.listener(move |this, event: &MouseMoveEvent, _, cx| {
-                if event.pressed_button.is_some_and(crate::navigation::pan_button) {
-                    if let Some((anchor, center)) = this.drag {
-                        let delta = event.position - anchor;
-                        this.center = [
-                            center[0] - f64::from(f32::from(delta.x)) / scale,
-                            center[1] - f64::from(f32::from(delta.y)) / scale,
-                        ];
-                        cx.notify();
-                    }
-                } else {
-                    this.drag = None;
-                }
-            }))
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
-            .on_mouse_up(MouseButton::Middle, cx.listener(|this, _, _, _| this.drag = None))
-            .on_mouse_up_out(MouseButton::Middle, cx.listener(|this, _, _, _| this.drag = None))
+            .surface(&self.surface, |page| page, cx)
             .child(
                 gpui::canvas(
                     |_, _, _| (),
@@ -410,7 +374,7 @@ impl Render for PhotoViewport {
                 ])),
                 PanelShell::new("Presentation").child(properties(&self.look, [
                     ("Output", output.to_string()), ("Device scale", format!("{:.2}×", self.device_scale)),
-                    ("Center", format!("{:.0}, {:.0} px", self.center[0], self.center[1])),
+                    ("Center", format!("{:.0}, {:.0} px", self.camera.center[0], self.camera.center[1])),
                 ])),
             )
             .note("Drag or scroll with two fingers to pan. Pinch or use the wheel to zoom. Fit shows the whole photo; 1:1 maps each source pixel to one physical display pixel. Exposure changes sampling without decoding or uploading the source again.")
@@ -467,7 +431,7 @@ pub fn run_check(cx: &mut App, output: PathBuf) -> Result<()> {
                 (photo.canvas.as_ref().unwrap().stats().requests, photo.source.as_ref().unwrap().source())
             })?;
             ensure!(before == after, "sampling adjustment regenerated source/pages");
-            handle.update(cx, |photo, _, cx| { photo.zoom = 1. / photo.device_scale; cx.notify(); })?;
+            handle.update(cx, |photo, _, cx| { photo.camera.zoom = 1. / photo.device_scale; cx.notify(); })?;
             let one_to_one = settled(handle, cx).await?;
             one_to_one.save(output.join("one-to-one.png"))?;
             handle.update(cx, |photo, _, cx| { photo.wide = false; cx.notify(); })?;
@@ -488,7 +452,7 @@ pub fn run_check(cx: &mut App, output: PathBuf) -> Result<()> {
             handle.update(cx, |photo, _, cx| -> Result<()> {
                 let source = Arc::new(RasterSource::new(image::RgbaImage::from_pixel(8,8,image::Rgba([255,0,0,255])), ImageColor::SRGB, 256)?);
                 photo.canvas.as_mut().unwrap().replace(source.clone())?;
-                photo.source = Some(source); photo.zoom = 0.; photo.recenter(); cx.notify(); Ok(())
+                photo.source = Some(source); photo.camera.zoom = 0.; photo.recenter(); cx.notify(); Ok(())
             })??;
             let retained = cx.update_window(handle.into(), |_, window, cx| -> Result<_> {
                 window.refresh(); window.draw(cx).clear(cx); window.render_to_image()
@@ -579,7 +543,7 @@ mod screen_tests {
                 let page = page.read(cx);
                 assert!(Arc::ptr_eq(&source, page.source.as_ref().unwrap()));
                 assert_eq!(page.exposure, 0.25);
-                assert_eq!(page.zoom, 1. / page.device_scale);
+                assert_eq!(page.camera.zoom, 1. / page.device_scale);
                 assert!(!page.wide);
             });
         }

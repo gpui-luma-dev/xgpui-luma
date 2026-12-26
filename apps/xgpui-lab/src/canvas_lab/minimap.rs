@@ -139,24 +139,7 @@ impl Lab {
             "Current view · T map · M hides"
         };
         map_panel(&self.look, "canvas-preview", title)
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .on_mouse_move(cx.listener(|lab, event: &MouseMoveEvent, _, cx| {
-                if lab.gesture.is_some() && event.pressed_button == Some(MouseButton::Left) {
-                    lab.update_selection(event.position, event.modifiers.alt);
-                    cx.notify();
-                }
-                cx.stop_propagation();
-            }))
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|lab, event: &MouseUpEvent, _, cx| {
-                    if lab.gesture.is_some() {
-                        lab.finish_selection(event);
-                        cx.notify();
-                    }
-                    cx.stop_propagation();
-                }),
-            )
+            .on_any_mouse_down(|_, _, cx| cx.stop_propagation())
             .on_scroll(|_, _, cx| cx.stop_propagation())
             .on_pinch(|_, _, cx| cx.stop_propagation())
             .child(

@@ -1,13 +1,16 @@
 //! Ports of xgpui-ext-lab's GPU interop, boids, and GPU canvas workbench.
 //! Engines and shaders retain the upstream algorithms; chrome uses the Lab's Radix look.
 use crate::language::LabLabel as _;
+#[cfg(all(test, feature = "test-support"))]
+use gpui::MouseButton;
 use gpui::{
-    prelude::*, AnyElement, Bounds, ContentMask, Context, Corners, CustomGeometry, Entity, MouseButton, MouseDownEvent,
-    MouseMoveEvent, Pixels, Point, Render, Window, canvas, div, point, px, size,
+    prelude::*, AnyElement, Bounds, ContentMask, Context, Corners, CustomGeometry, Entity, Pixels, Point, Render,
+    Window, canvas, div, point, px, size,
 };
 use std::{cell::Cell, rc::Rc, sync::Arc};
 use xgpui_luma::{
     controls::{button::Button, slider::Slider, switch::Switch},
+    interaction::surface::{Navigation, Surface, SurfaceExt, SurfacePolicy},
     prelude::HasPresenter,
 };
 use xgpui_luma_look_radix::{self as radix, Look};
@@ -107,7 +110,7 @@ pub(crate) struct Page {
     zoom: f32,
     pan: Point<f32>,
     last_point: Option<Point<f32>>,
-    pan_from: Option<Point<Pixels>>,
+    surface: Surface<Self>,
     stroke_id: u32,
     canvas_bounds: Rc<Cell<Bounds<Pixels>>>,
 }
@@ -145,7 +148,7 @@ impl Page {
                         0 => this.start(cx),
                         1 => {
                             this.settings.exposure = 0.;
-                            this.last_point = None;
+                            Surface::cancel_on(this, |page| &page.surface);
                             this.send(Command::Reset);
                             this.send_settings();
                         }
@@ -306,7 +309,7 @@ impl Page {
                         })
                         .on_activate(cx, move |this: &mut Self, cx| {
                             this.color = index;
-                            this.last_point = None;
+                            Surface::cancel_on(this, |page| &page.surface);
                             for button in &this.swatches {
                                 button.update(cx, |_, cx| cx.notify());
                             }
@@ -398,7 +401,14 @@ impl Page {
             zoom: 1.,
             pan: point(0., 0.),
             last_point: None,
-            pan_from: None,
+            surface: SurfacePolicy::drawing()
+                .on_navigate(Self::navigate)
+                .on_stroke_start(Self::begin_stroke)
+                .on_drag(Self::continue_stroke)
+                .on_release(Self::finish_stroke)
+                .on_cancel(|page| page.last_point = None)
+                .on_secondary(Self::inspect_pixel)
+                .bind(cx),
             stroke_id: 0,
             canvas_bounds: Rc::default(),
         }
@@ -491,8 +501,7 @@ impl Page {
         self.active = false;
         self.boids.release();
         self.updates = None;
-        self.last_point = None;
-        self.pan_from = None;
+        Surface::cancel_on(self, |page| &page.surface);
         self.runtime = None;
     }
     pub fn activate(&mut self) {
@@ -515,15 +524,42 @@ impl Page {
         }
         x
     }
-    fn navigate(&mut self, motion: crate::navigation::Motion) {
+    fn inspect_pixel(&mut self, position: Point<Pixels>) {
+        if let Some(at) = self.slot_point(position) {
+            self.send(Command::Inspect(at.x as u32, at.y as u32));
+        }
+    }
+
+    fn begin_stroke(&mut self, position: Point<Pixels>) {
+        if let Some(at) = self.slot_point(position) {
+            self.stroke_to(at);
+        }
+    }
+
+    fn finish_stroke(&mut self, position: Point<Pixels>) {
+        self.continue_stroke(position);
+        self.last_point = None;
+    }
+
+    fn continue_stroke(&mut self, position: Point<Pixels>) {
+        if let Some(from) = self.last_point
+            && let Some(to) = self.slot_point(position)
+            && from != to
+        {
+            self.stroke_to(to);
+        }
+    }
+
+    fn navigate(&mut self, motion: Navigation) -> bool {
+        let before = (self.zoom, self.pan);
         let bounds = self.canvas_bounds.get();
         if bounds.size.width <= px(0.) {
-            return;
+            return false;
         }
         match motion {
-            crate::navigation::Motion::Zoom(at, factor) => {
+            Navigation::Zoom { anchor: at, factor } => {
                 let Some(anchor) = self.slot_point(at) else {
-                    return;
+                    return false;
                 };
                 self.zoom = (self.zoom * factor as f32).clamp(1., 8.);
                 let scale = bounds.size.width.as_f32() / WIDTH as f32 * self.zoom;
@@ -532,7 +568,7 @@ impl Page {
                     anchor.y - (at.y - bounds.top()).as_f32() / scale,
                 );
             }
-            crate::navigation::Motion::Pan(delta) => {
+            Navigation::Pan(delta) => {
                 let scale = bounds.size.width.as_f32() / WIDTH as f32 * self.zoom;
                 self.pan.x -= delta.x.as_f32() / scale;
                 self.pan.y -= delta.y.as_f32() / scale;
@@ -540,7 +576,7 @@ impl Page {
         }
         self.pan.x = self.pan.x.clamp(0., WIDTH as f32 * (1. - 1. / self.zoom));
         self.pan.y = self.pan.y.clamp(0., HEIGHT as f32 * (1. - 1. / self.zoom));
-        self.last_point = None;
+        before != (self.zoom, self.pan)
     }
     fn stroke_to(&mut self, to: Point<f32>) {
         let from = self.last_point.replace(to).unwrap_or_else(|| {
@@ -723,71 +759,7 @@ impl Render for Page {
             .id("interop-drawing")
             .when(self.kind == Kind::Boids, |stage| stage.debug_selector(|| "boids-simulation".into()))
             .child(primary)
-            .on_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, window, cx| {
-                if this.kind == Kind::Workbench
-                    && crate::navigation::pan_button(event.button)
-                    && let Some(at) = this.slot_point(event.position)
-                {
-                    this.last_point = None;
-                    this.pan_from = None;
-                    if event.button == MouseButton::Middle || crate::navigation::space_down(window, cx) {
-                        this.pan_from = Some(event.position);
-                    } else {
-                        this.stroke_to(at);
-                    }
-                    cx.notify();
-                }
-            }))
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-                if let Some(from) = this.pan_from.take() {
-                    if event.pressed_button.is_some_and(crate::navigation::pan_button) {
-                        this.navigate(crate::navigation::Motion::Pan(event.position - from));
-                        this.pan_from = Some(event.position);
-                        cx.notify();
-                    }
-                } else if event.pressed_button == Some(MouseButton::Left) && this.last_point.is_some() {
-                    if let Some(at) = this.slot_point(event.position) {
-                        this.stroke_to(at);
-                        cx.notify();
-                    }
-                } else {
-                    this.last_point = None;
-                }
-            }))
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|this, _, _, _| {
-                    this.last_point = None;
-                    this.pan_from = None;
-                }),
-            )
-            .on_mouse_up_out(
-                MouseButton::Left,
-                cx.listener(|this, _, _, _| {
-                    this.last_point = None;
-                    this.pan_from = None;
-                }),
-            )
-            .on_mouse_up(MouseButton::Middle, cx.listener(|this, _, _, _| this.pan_from = None))
-            .on_mouse_up_out(MouseButton::Middle, cx.listener(|this, _, _, _| this.pan_from = None))
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                    if this.kind == Kind::Workbench
-                        && let Some(at) = this.slot_point(event.position)
-                    {
-                        this.send(Command::Inspect(at.x as u32, at.y as u32));
-                        cx.notify();
-                    }
-                }),
-            )
-            .when(self.kind == Kind::Workbench, |surface| {
-                crate::navigation::bind(surface, cx, |this, motion, _| {
-                    this.pan_from = None;
-                    this.navigate(motion);
-                    true
-                })
-            });
+            .when(self.kind == Kind::Workbench, |stage| stage.surface(&self.surface, |page| page, cx));
         let hero = if self.kind == Kind::Boids {
             Hero::stage(ComparePane::new("Flock simulation", div().w(px(1200.)).max_w_full().mx_auto().child(stage)))
         } else if self.kind == Kind::Workbench {
@@ -1031,10 +1003,20 @@ mod tests {
             panic!("inspection command")
         };
         assert_eq!((x, y), (WIDTH / 2, HEIGHT / 2));
+        cx.simulate_mouse_up(bounds.center(), MouseButton::Right, Default::default());
+        cx.simulate_mouse_down(bounds.center(), MouseButton::Left, Default::default());
+        assert!(matches!(received.try_recv(), Ok(Command::Dab(_, _))));
+        cx.update(|_, cx| assert!(view.read(cx).last_point.is_some()));
         let reset = cx.update(|_, cx| view.read(cx).buttons[1].clone());
         reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         assert!(matches!(received.try_recv(), Ok(Command::Reset)));
         assert!(matches!(received.try_recv(), Ok(Command::Settings(_))));
+        cx.update(|_, cx| {
+            let page = view.read(cx);
+            assert!(!page.surface.is_active());
+            assert!(page.last_point.is_none());
+        });
+        cx.simulate_mouse_up(bounds.center() + point(px(8.), px(8.)), MouseButton::Left, Default::default());
         view.update(cx, |page, _| page.suspend());
         assert!(matches!(received.try_recv(), Err(std::sync::mpsc::TryRecvError::Disconnected)));
     }
@@ -1087,7 +1069,7 @@ mod tests {
             let page = view.read(cx);
             assert!(page.pan.x < pan.x && page.pan.y < pan.y);
             assert_eq!(page.stroke_id, strokes, "panning must not paint");
-            assert!(page.pan_from.is_none());
+            assert!(!page.surface.is_active());
         });
         let fit = cx.update(|_, cx| view.read(cx).buttons[5].clone());
         fit.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));

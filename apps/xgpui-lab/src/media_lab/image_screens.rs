@@ -105,7 +105,7 @@ impl MediaPage {
             )
             .note(if mipmaps { "Both panes share the same camera. Sweep zoom crosses mip transitions; the LOD readout estimates the footprint and does not force the GPU's mip selection." } else { "Open a local image or choose a generated sample. Panning and zooming reuse the decoded source; Reset view restores the camera, opacity and corners." })
             .credits("Built-in samples are synthetic images generated offline by the lab. Source payload excludes the additional mip levels. Ready reports host submission, not GPU completion.");
-        self.camera_screen(screen, cx)
+        screen
     }
 }
 
