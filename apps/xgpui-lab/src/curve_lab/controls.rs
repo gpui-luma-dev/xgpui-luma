@@ -18,7 +18,7 @@ const GRID_DETAIL: [f64; 3] = [0.2, 0.6, 1.5];
 /// The timeline's stops: where "Pause at" jumps to.
 pub(super) const STAGES: [(&str, f64); 3] = [("Straight grid", 0.), ("Zeta grid", 0.5), ("Full trace", 1.)];
 
-const NOTE: &str = "Drag the timeline to scrub: straight grid → zeta grid → colored trace. Drag the graph to pan, and scroll or pinch to zoom; on macOS three-finger up or down zooms and two fingers pan. Drag the inset's vertical line, or use σ, to change the source line.";
+const NOTE: &str = "Drag the timeline to scrub: straight grid → zeta grid → colored trace. Drag the graph or scroll with two fingers to pan. Pinch or use the wheel to zoom. Drag the inset's vertical line, or use σ, to change the source line.";
 const CREDITS: &str = "Numerical approximation: |z − 1| < 0.12 is excluded, and zeta is evaluated by Euler–Maclaurin summation, not at arbitrary precision. Fit error covers the supplied samples, not the continuous function between them. Grid detail only simplifies the background grid.";
 
 const FEATURES: [(&str, &str); 6] = [

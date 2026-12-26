@@ -1,4 +1,5 @@
 use super::*;
+use xgpui_luma::interaction::surface::NavigationContext;
 use xgpui_luma::infra::ElementExt;
 use gpui::{prelude::*, *};
 use xgpui_media::pipeline::*;
@@ -33,31 +34,35 @@ impl MediaPage {
                     }
                 });
             })
-            .on_scroll(cx.listener(move |this, event: &ScrollEvent, _, cx| {
-                let delta = f32::from(event.delta.pixel_delta(px(24.)).y);
-                this.zoom_at(event.position - this.bounds[index].center(), (delta * 0.002).clamp(-1., 1.).exp(), cx);
-                cx.stop_propagation();
-            }))
-            .on_pinch(cx.listener(move |this, event: &PinchEvent, _, cx| {
-                this.zoom_at(event.position - this.bounds[index].center(), (1. + event.delta).max(0.01), cx);
-                cx.stop_propagation();
-            }))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                    this.drag = Some((event.position, [this.values[1], this.values[2]]));
-                    this.sweep = false;
-                    cx.stop_propagation();
-                }),
-            )
+            .surface(&self.surfaces[index], |page| page, cx)
     }
-    pub(super) fn sync_camera(&self, cx: &mut Context<Self>) {
+
+    pub(super) fn cancel_navigation(&mut self) {
+        super::Surface::cancel_on(self, |page| &page.surfaces[0]);
+        super::Surface::cancel_on(self, |page| &page.surfaces[1]);
+    }
+
+    pub(super) fn navigate(&mut self, request: Navigation, input: NavigationContext<'_>) -> bool {
+        let NavigationContext { bounds, app: cx, .. } = input;
+        match request {
+            Navigation::Pan(delta) => {
+                self.sweep = false;
+                self.values[1] += delta.x.as_f32();
+                self.values[2] += delta.y.as_f32();
+                self.sync_camera(cx);
+            }
+            Navigation::Zoom { anchor, factor } => self.zoom_at(anchor - bounds.center(), factor as f32, cx),
+        }
+        true
+    }
+
+    pub(super) fn sync_camera(&self, cx: &mut App) {
         for (parameter, slider) in self.sliders.iter().take(3) {
             slider.update(cx, |slider, cx| slider.set_value(self.values[*parameter as usize], cx));
             self.sync_field(*parameter, cx);
         }
     }
-    pub(super) fn zoom_at(&mut self, anchor: Point<Pixels>, factor: f32, cx: &mut Context<Self>) {
+    pub(super) fn zoom_at(&mut self, anchor: Point<Pixels>, factor: f32, cx: &mut App) {
         let old = self.values[0];
         let next = (old * factor).clamp(0.1, 4.);
         let pan = point(px(self.values[1]), px(self.values[2]));
@@ -66,9 +71,7 @@ impl MediaPage {
         self.values[1] = pan.x.into();
         self.values[2] = pan.y.into();
         self.sweep = false;
-        self.drag = None;
         self.sync_camera(cx);
-        cx.notify();
     }
     pub(super) fn exposure(&self) -> f64 {
         self.values[9] as f64

@@ -78,7 +78,7 @@ fn gallery_scrolls_independently_and_chains_at_the_end() {
         ..Default::default()
     };
     let zoom = cx.update(|_, cx| page.read(cx).camera.zoom);
-    cx.simulate_event(wheel(-40., true));
+    cx.simulate_event(wheel(40., true));
     cx.run_until_parked();
     assert!(cx.update(|_, cx| page.read(cx).camera.zoom) > zoom);
     assert_eq!(cx.debug_bounds("svg-gallery-rows").unwrap(), initial);

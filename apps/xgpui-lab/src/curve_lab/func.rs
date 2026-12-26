@@ -17,11 +17,11 @@ use xgpui_curve::{
 use xgpui_luma::controls::{button::Button, switch::Switch};
 use xgpui_luma_look_radix::{self as radix, Look};
 
+use xgpui_luma::interaction::surface::{EditorSurface, SurfaceExt, SurfacePolicy};
 use super::{
     camera::{Camera, kp},
     draw::{Area, area, dot, fit_rect, handle, line, stroke, stroke_in},
     palette,
-    surface::editable,
 };
 use crate::lab_controls::{Choice, labels};
 use crate::mini_app::MiniApp;
@@ -55,7 +55,7 @@ const KNOTS: [(f64, f64); 5] = [(0., 0.05), (0.25, 0.18), (0.5, 0.62), (0.78, 0.
 const KINDS: [&str; 3] = ["Monotone (PCHIP)", "Linear", "Clamped Bézier"];
 const LUT_MODES: [&str; 3] = ["Clamped 0–1", "Unclamped, hold ends", "Unclamped, extrapolate"];
 
-const NOTE: &str = "Drag the knots. Drag the end knots inward (the black and white points) to see the unclamped LUT hold the ends or extrapolate along the end tangents; the orange lines mark 1.0, where a clamped LUT cuts off. Gold dots are a 17-entry LUT at the x each entry samples. Right- or middle-drag, or two-finger scroll, to pan; wheel or pinch to zoom.";
+const NOTE: &str = "Drag the knots. Drag the end knots inward (the black and white points) to see the unclamped LUT hold the ends or extrapolate along the end tangents; the orange lines mark 1.0, where a clamped LUT cuts off. Gold dots are a 17-entry LUT at the x each entry samples. Pan with two fingers, middle drag or Space-drag. Pinch or use the wheel to zoom.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Kind {
@@ -169,10 +169,9 @@ impl ToneCurve {
     }
 
     /// Press at `at`: picks the knot under it. A miss leaves the drag to pan.
-    fn down(&mut self, bounds: Bounds<Pixels>, at: gpui::Point<Pixels>) -> bool {
+    fn pick(&self, bounds: Bounds<Pixels>, at: gpui::Point<Pixels>) -> Option<usize> {
         let transform = Self::transform(self.view, bounds, self.lut_mode.range());
-        self.drag = self.knots.iter().position(|k| (transform * *k - kp(at)).hypot() <= KNOT_HIT);
-        self.drag.is_some()
+        self.knots.iter().position(|k| (transform * *k - kp(at)).hypot() <= KNOT_HIT)
     }
 
     /// Move the picked knot to `at`, between its neighbors and inside the plotted range. The end
@@ -301,6 +300,7 @@ pub(crate) struct FunctionsLab {
     /// Whether the page is shown: the animation only runs while it is.
     active: bool,
     area: Area,
+    surface: EditorSurface<Self, usize>,
 }
 
 impl FunctionsLab {
@@ -313,6 +313,17 @@ impl FunctionsLab {
             started: Instant::now(),
             active: false,
             area: area(),
+            surface: SurfacePolicy::editor()
+                .on_navigate_in(|lab: &mut Self, request, input| lab.tone.view.navigate(input.bounds, request))
+                .hit_test(|lab, at| lab.tone.pick(lab.area.get(), at))
+                .on_move_start(|lab, target, _, _| lab.tone.drag = Some(target))
+                .on_drag(|lab, at, _| lab.tone.drag_to(lab.area.get(), at))
+                .on_release(|lab, at, _| {
+                    lab.tone.drag_to(lab.area.get(), at);
+                    lab.tone.drag = None;
+                })
+                .on_cancel(|lab| lab.tone.drag = None)
+                .bind(cx),
         }
     }
 
@@ -326,7 +337,7 @@ impl FunctionsLab {
 
     /// The tone-curve editor and its LUT strip.
     fn editor(&self, curve: Option<&FunctionalCurve>, cx: &mut Context<Self>) -> impl IntoElement {
-        let (down_area, drag_area, record) = (self.area.clone(), self.area.clone(), self.area.clone());
+        let record = self.area.clone();
         let (view, lut_mode, knots) = (self.tone.view, self.tone.lut_mode, self.tone.knots.clone());
         let range = lut_mode.range();
         let plotted = curve.map(|c| {
@@ -344,54 +355,49 @@ impl FunctionsLab {
             })
             .unwrap_or_default();
         let lut = curve.map(|c| lut_mode.lut(c, LUT_SIZE));
-        let surface = editable(
-            "functions-editor",
-            cx,
-            &self.area,
-            |lab: &mut Self| &mut lab.tone.view,
-            move |lab: &mut Self, at, _| lab.tone.down(down_area.get(), at),
-            move |lab: &mut Self, at| lab.tone.drag_to(drag_area.get(), at),
-            |lab: &mut Self| lab.tone.drag = None,
-        )
-        .debug_selector(|| "functions-editor".into())
-        .size_full()
-        .child(
-            canvas(
-                move |bounds, _, _| record.set(bounds),
-                move |bounds, _, window, _| {
-                    let t = ToneCurve::transform(view, bounds, range);
-                    let quarters = (range * 4.).round() as usize;
-                    for i in 1..quarters {
-                        let g = i as f64 / 4.;
-                        // The 1.0 lines mark where a clamped LUT would cut off.
-                        let color = if i == 4 {
-                            hsla(0.1, 0.9, 0.6, 0.5)
-                        } else {
-                            hsla(0., 0., 1., 0.08)
-                        };
-                        stroke(window, &line(t * P::new(g, 0.), t * P::new(g, range)), 1., color);
-                        stroke(window, &line(t * P::new(0., g), t * P::new(range, g)), 1., color);
-                    }
-                    stroke(window, &line(t * P::new(0., 0.), t * P::new(range, range)), 1., hsla(0., 0., 1., 0.2));
-                    if let Some(plotted) = &plotted {
-                        gpui_paint::paint_contrasting_path(
-                            window,
-                            plotted,
-                            t,
-                            (4.5, hsla(0., 0., 0., 0.6)),
-                            (2., hsla(0., 0., 1., 0.92)),
-                        );
-                    }
-                    for d in &dots {
-                        dot(window, t * *d, 2.5, rgb(palette::TIP));
-                    }
-                    for k in &knots {
-                        handle(window, t * *k, 5., rgb(palette::SAMPLE));
-                    }
-                },
-            )
-            .size_full(),
-        );
+        let surface = gpui::div()
+            .id("functions-editor")
+            .relative()
+            .surface(&self.surface, |lab| lab, cx)
+            .debug_selector(|| "functions-editor".into())
+            .size_full()
+            .child(
+                canvas(
+                    move |bounds, _, _| record.set(bounds),
+                    move |bounds, _, window, _| {
+                        let t = ToneCurve::transform(view, bounds, range);
+                        let quarters = (range * 4.).round() as usize;
+                        for i in 1..quarters {
+                            let g = i as f64 / 4.;
+                            // The 1.0 lines mark where a clamped LUT would cut off.
+                            let color = if i == 4 {
+                                hsla(0.1, 0.9, 0.6, 0.5)
+                            } else {
+                                hsla(0., 0., 1., 0.08)
+                            };
+                            stroke(window, &line(t * P::new(g, 0.), t * P::new(g, range)), 1., color);
+                            stroke(window, &line(t * P::new(0., g), t * P::new(range, g)), 1., color);
+                        }
+                        stroke(window, &line(t * P::new(0., 0.), t * P::new(range, range)), 1., hsla(0., 0., 1., 0.2));
+                        if let Some(plotted) = &plotted {
+                            gpui_paint::paint_contrasting_path(
+                                window,
+                                plotted,
+                                t,
+                                (4.5, hsla(0., 0., 0., 0.6)),
+                                (2., hsla(0., 0., 1., 0.92)),
+                            );
+                        }
+                        for d in &dots {
+                            dot(window, t * *d, 2.5, rgb(palette::TIP));
+                        }
+                        for k in &knots {
+                            handle(window, t * *k, 5., rgb(palette::SAMPLE));
+                        }
+                    },
+                )
+                .size_full(),
+            );
         let strip = canvas(
             |_, _, _| (),
             move |bounds, _, window, _| {
@@ -513,8 +519,7 @@ impl MiniApp for FunctionsLab {
 
     fn leave(&mut self, _cx: &mut Context<Self>) {
         self.active = false;
-        self.tone.drag = None;
-        self.tone.view.pan_from = None;
+        EditorSurface::cancel_on(self, |lab| &lab.surface);
     }
 }
 
@@ -563,7 +568,8 @@ mod tests {
     fn dragging_the_white_point_in_shows_the_three_lut_modes() {
         let mut tone = ToneCurve { lut_mode: LutMode::Linear, ..ToneCurve::default() };
         let last = tone.knots.len() - 1;
-        assert!(tone.down(bounds(), at(&tone, tone.knots[last])));
+        tone.drag = tone.pick(bounds(), at(&tone, tone.knots[last]));
+        assert!(tone.drag.is_some());
         tone.drag_to(bounds(), at(&tone, P::new(0.9, 1.)));
         assert!((tone.knots[last].x - 0.9).abs() < 1e-6 && (tone.knots[last].y - 1.).abs() < 1e-6);
         let curve = tone.curve().unwrap();
@@ -576,12 +582,13 @@ mod tests {
     #[test]
     fn knots_stay_ordered_and_inside_the_range() {
         let mut tone = ToneCurve::default();
-        assert!(tone.down(bounds(), at(&tone, tone.knots[2])));
+        tone.drag = tone.pick(bounds(), at(&tone, tone.knots[2]));
+        assert!(tone.drag.is_some());
         tone.drag_to(bounds(), at(&tone, P::new(5., -3.)));
         let k = &tone.knots;
         assert!(k.windows(2).all(|w| w[0].x < w[1].x), "x stays increasing");
         assert_eq!(k[2].y, 0., "y clamps to the range");
-        assert!(!tone.down(bounds(), at(&tone, P::new(0.5, 0.95))), "a miss picks nothing");
+        assert!(tone.pick(bounds(), at(&tone, P::new(0.5, 0.95))).is_none(), "a miss picks nothing");
         tone.reset_knots();
         assert_eq!(tone.knots, KNOTS.map(|(x, y)| P::new(x, y)).to_vec());
     }

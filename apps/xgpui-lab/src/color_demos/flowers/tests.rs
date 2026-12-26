@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use gpui::{Modifiers, ScrollEvent, TestAppContext, VisualTestContext};
+use gpui::{MouseButton, MouseDownEvent, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext};
 
 use super::*;
 
@@ -68,7 +68,7 @@ fn dragging_the_divider_moves_the_wipe_and_clicking_elsewhere_selects_a_pixel() 
         let lab = lab.read(cx);
         assert!((lab.settings.wipe - 0.25).abs() < 0.01, "the wipe follows the drag: {}", lab.settings.wipe);
         assert_eq!(lab.settings.selected, DEFAULT_SELECTION, "dragging the wipe doesn't select");
-        assert!(lab.drag.is_none());
+        assert!(!lab.surface.is_active());
     });
     // Away from the divider, a click selects the pixel under it.
     let at = on_photo(cx, 0.75, 0.5);
@@ -162,7 +162,7 @@ fn the_wheel_zooms_a_drag_pans_without_selecting_and_a_double_click_resets() {
         let lab = lab.read(cx);
         assert!(lab.settings.center.0 < center.0 && lab.settings.center.1 < center.1, "{:?}", lab.settings.center);
         assert_eq!(lab.settings.selected, DEFAULT_SELECTION, "a pan doesn't select");
-        assert!(lab.drag.is_none());
+        assert!(!lab.surface.is_active());
     });
     // A pinch zooms too; a double-click goes back to fit.
     lab.update(cx, |lab, _| lab.zoom_by(2., at));

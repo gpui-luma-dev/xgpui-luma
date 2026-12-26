@@ -1,5 +1,5 @@
 use super::*;
-use gpui::{prelude::*, AnyElement, Bounds, ContentMask, Corners, Render, Window, canvas, div, point, px};
+use gpui::{prelude::*, AnyElement, Bounds, ContentMask, Corners, Render, Window, canvas, div, px};
 use xgpui_curve::measure::PathEffect;
 use xgpui_svg::svg_image;
 
@@ -57,23 +57,7 @@ impl Render for SvgPage {
             "Scaling" => self.scaling(cx),
             _ => self.rendering(cx),
         };
-        let screen = self.screen(actions, parameters, result, window, cx);
-        div()
-            .on_mouse_move(cx.listener(|this, event: &gpui::MouseMoveEvent, _, cx| {
-                if event.pressed_button != Some(gpui::MouseButton::Left) {
-                    this.drag_position = None;
-                } else if let Some(previous) = this.drag_position.replace(event.position) {
-                    this.camera.pan += event.position - previous;
-                    this.copy_camera(cx);
-                    cx.notify();
-                } else {
-                    this.drag_position = None;
-                }
-            }))
-            .on_mouse_up(gpui::MouseButton::Left, cx.listener(|this, _, _, _| this.drag_position = None))
-            .on_mouse_up_out(gpui::MouseButton::Left, cx.listener(|this, _, _, _| this.drag_position = None))
-            .size_full()
-            .child(screen)
+        self.screen(actions, parameters, result, window, cx)
     }
 }
 
@@ -216,19 +200,8 @@ impl SvgPage {
             .w_full()
             .flex()
             .flex_col()
-            .on_scroll(cx.listener(|this, event: &gpui::ScrollEvent, _, cx| {
-                if event.modifiers.platform {
-                    let delta = f32::from(event.delta.pixel_delta(px(16.)).y);
-                    this.camera.zoom_at(point(px(0.), px(0.)), (-delta * 0.005).exp());
-                    this.copy_camera(cx);
-                    cx.stop_propagation();
-                    cx.notify();
-                }
-            }))
-            .on_pinch(cx.listener(|this, event: &gpui::PinchEvent, _, cx| {
-                this.zoom_at(point(px(0.), px(0.)), (1. + event.delta).max(0.01), cx);
-                cx.stop_propagation();
-            }))
+            .id("svg-gallery-zoom")
+            .surface(&self.gallery_zoom, |page| page, cx)
             .children(rows);
         Ok(scroll.render(content.into_any_element()).h(px(viewport_height)).flex_shrink_0().into_any_element())
     }

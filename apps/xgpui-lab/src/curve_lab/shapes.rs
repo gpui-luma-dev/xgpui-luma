@@ -19,11 +19,11 @@ use xgpui_curve::{
 use xgpui_luma::controls::button::Button;
 use xgpui_luma_look_radix::{self as radix, Look};
 
+use xgpui_luma::interaction::surface::{Surface, SurfaceExt, SurfacePolicy};
 use super::{
     camera::{Camera, kp},
     draw::{Area, area, dot, fill_in, fit_rect, stroke, stroke_in},
     palette,
-    surface::editable,
 };
 use crate::lab_controls::{Choice, labels};
 use crate::mini_app::MiniApp;
@@ -52,7 +52,7 @@ const FIT_TOLERANCE: f64 = 2.;
 /// SVG path data shown, in characters.
 const SVG_PREVIEW: usize = 200;
 
-const NOTE: &str = "Drag on the drawing canvas to draw; releasing fits the points with Schneider's algorithm and outlines the result as a stroke. Right- or middle-drag, or two-finger scroll, to pan; wheel or pinch to zoom. Hovering a sector hit-tests it analytically, without its path.";
+const NOTE: &str = "Drag on the drawing canvas to draw; releasing fits the points with Schneider's algorithm and outlines the result as a stroke. Pan with two fingers, middle drag or Space-drag. Pinch or use the wheel to zoom. Hovering a sector hit-tests it analytically, without its path.";
 
 /// The scribble shown before anything is drawn.
 fn scribble() -> Vec<P> {
@@ -232,6 +232,7 @@ pub(crate) struct ShapesLab {
     hovered: Option<usize>,
     sector_area: Area,
     draw_area: Area,
+    surface: Surface<Self>,
 }
 
 impl ShapesLab {
@@ -245,6 +246,13 @@ impl ShapesLab {
             hovered: None,
             sector_area: area(),
             draw_area: area(),
+            surface: SurfacePolicy::drawing()
+                .on_navigate_in(|lab: &mut Self, request, input| lab.drawing.view.navigate(input.bounds, request))
+                .on_stroke_start(|lab, at| lab.drawing.start(lab.drawing.model(lab.draw_area.get(), at)))
+                .on_drag(|lab, at| lab.drawing.extend(lab.drawing.model(lab.draw_area.get(), at)))
+                .on_release(|lab, _| lab.drawing.finish())
+                .on_cancel(|lab| lab.drawing.finish())
+                .bind(cx),
         }
     }
 
@@ -360,50 +368,38 @@ impl ShapesLab {
 
     /// The freehand canvas: draw with the left button, navigate otherwise.
     fn drawing_canvas(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let (down_area, drag_area, record) = (self.draw_area.clone(), self.draw_area.clone(), self.draw_area.clone());
+        let record = self.draw_area.clone();
         let points = self.drawing.points.clone();
         let fitted = self.drawing.fitted.clone();
         let outline = fitted.as_ref().zip(self.settings.profile()).and_then(|(f, p)| p.outline(f, 0.25).ok());
         let view = self.drawing.view;
-        let surface = editable(
-            "shapes-drawing",
-            cx,
-            &self.draw_area,
-            |lab: &mut Self| &mut lab.drawing.view,
-            move |lab: &mut Self, at, _| {
-                let at = lab.drawing.model(down_area.get(), at);
-                lab.drawing.start(at);
-                true
-            },
-            move |lab: &mut Self, at| {
-                let at = lab.drawing.model(drag_area.get(), at);
-                lab.drawing.extend(at);
-            },
-            |lab: &mut Self| lab.drawing.finish(),
-        )
-        .debug_selector(|| "shapes-drawing".into())
-        .w_full()
-        .h(px(DRAW_HEIGHT))
-        .overflow_hidden()
-        .bg(rgb(palette::PLATE))
-        .child(
-            canvas(
-                move |bounds, _, _| record.set(bounds),
-                move |bounds, _, window, _| {
-                    let transform = Drawing::transform(view, bounds);
-                    if let Some(outline) = &outline {
-                        fill_in(window, outline, transform, rgb(palette::FREEHAND));
-                    }
-                    if let Some(fitted) = &fitted {
-                        stroke_in(window, fitted, transform, 1., rgb(palette::SERIES));
-                    }
-                    for p in &points {
-                        dot(window, transform * *p, 1.5, hsla(0.08, 0.95, 0.6, 0.8));
-                    }
-                },
-            )
-            .size_full(),
-        );
+        let surface = gpui::div()
+            .id("shapes-drawing")
+            .relative()
+            .surface(&self.surface, |lab| lab, cx)
+            .debug_selector(|| "shapes-drawing".into())
+            .w_full()
+            .h(px(DRAW_HEIGHT))
+            .overflow_hidden()
+            .bg(rgb(palette::PLATE))
+            .child(
+                canvas(
+                    move |bounds, _, _| record.set(bounds),
+                    move |bounds, _, window, _| {
+                        let transform = Drawing::transform(view, bounds);
+                        if let Some(outline) = &outline {
+                            fill_in(window, outline, transform, rgb(palette::FREEHAND));
+                        }
+                        if let Some(fitted) = &fitted {
+                            stroke_in(window, fitted, transform, 1., rgb(palette::SERIES));
+                        }
+                        for p in &points {
+                            dot(window, transform * *p, 1.5, hsla(0.08, 0.95, 0.6, 0.8));
+                        }
+                    },
+                )
+                .size_full(),
+            );
         let segments = self.drawing.fitted.as_ref().map_or(0, |f| f.segments().count());
         self.labeled(
             format!("Draw here · {} input points → {segments} cubic segments", self.drawing.points.len()),
@@ -462,8 +458,7 @@ impl MiniApp for ShapesLab {
     }
 
     fn leave(&mut self, _cx: &mut Context<Self>) {
-        self.drawing.finish();
-        self.drawing.view.pan_from = None;
+        Surface::cancel_on(self, |lab| &lab.surface);
         self.hovered = None;
     }
 }

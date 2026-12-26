@@ -18,7 +18,7 @@
 //! * `aces_log.rs`: the ACES Log page.
 //! * `mesh.rs`: the Mesh Lattice page.
 //! * `spine.rs`: the Spine Inspector page.
-//! * `surface.rs`: a canvas that edits with the left button and pans and zooms otherwise.
+//! * SDK surface policies route viewing, editing and freehand drawing to each lab.
 mod aces_log;
 mod camera;
 mod controls;
@@ -34,18 +34,18 @@ mod series;
 mod shapes;
 mod spine;
 mod stroke_pick;
-mod surface;
+use xgpui_luma::interaction::surface::{Surface, SurfaceExt, SurfacePolicy};
 mod zeta;
 
 use std::{rc::Rc, sync::Arc, time::Instant};
 
 use gpui::{
-    Context, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels, Point, Render,
-    ScrollEvent, Window, canvas, div, prelude::*, px,
+    Context, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, Pixels, Point, Render, Window, canvas, div,
+    prelude::*, px,
 };
 use xgpui_luma_look_radix::Look;
 
-use crate::mini_app::{MiniApp, Presentation};
+use crate::mini_app::MiniApp;
 use camera::Camera;
 use controls::Controls;
 use draw::{Area, area};
@@ -140,6 +140,7 @@ pub(crate) struct ZetaLab {
     source_drag: bool,
     /// The graph's bounds, recorded while painting.
     area: Area,
+    surface: Surface<Self>,
     view: Camera,
     /// Timeline position from 0 to 1.
     phase: f64,
@@ -173,6 +174,9 @@ impl ZetaLab {
             source_area: area(),
             source_drag: false,
             area: area(),
+            surface: SurfacePolicy::viewer()
+                .on_navigate_in(|lab: &mut Self, request, input| lab.view.navigate(input.bounds, request))
+                .bind(cx),
             view: Camera::default(),
             phase: 0.,
             playing: true,
@@ -304,11 +308,7 @@ impl MiniApp for ZetaLab {
         self.playing = false;
         self.last = None;
         self.source_drag = false;
-        self.view.pan_from = None;
-    }
-
-    fn presentation(&self, _cx: &gpui::App) -> Presentation {
-        Presentation::THREE_FINGER_ZOOM
+        Surface::cancel_on(self, |lab| &lab.surface);
     }
 }
 
@@ -362,7 +362,6 @@ impl ZetaLab {
             use crate::theme::ColorVizLookExt as _;
             self.look.chrome()
         };
-        let (scroll_area, pinch_area) = (self.area.clone(), self.area.clone());
         let source = div()
             .id("zeta-source")
             .debug_selector(|| "zeta-source".into())
@@ -414,63 +413,16 @@ impl ZetaLab {
                 )
                 .size_full(),
             );
-        div()
+        gpui::div()
             .id("zeta-plot")
-            .debug_selector(|| "zeta-plot".into())
             .relative()
+            .surface(&self.surface, |lab| lab, cx)
+            .debug_selector(|| "zeta-plot".into())
             .size_full()
             .flex_shrink_0()
             .overflow_hidden()
             .border_1()
             .border_color(chrome.border)
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|lab, event: &MouseDownEvent, _, cx| {
-                    lab.view.pan_from = Some(camera::kp(event.position));
-                    cx.notify();
-                }),
-            )
-            .on_mouse_down(
-                MouseButton::Middle,
-                cx.listener(|lab, event: &MouseDownEvent, _, _| lab.view.pan_from = Some(camera::kp(event.position))),
-            )
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(|lab, event: &MouseDownEvent, _, _| lab.view.pan_from = Some(camera::kp(event.position))),
-            )
-            .on_mouse_move(cx.listener(|lab, event: &MouseMoveEvent, _, cx| {
-                if let Some(from) = lab.view.pan_from {
-                    if event.pressed_button.is_none() {
-                        lab.view.pan_from = None;
-                        return;
-                    }
-                    let to = camera::kp(event.position);
-                    lab.view.pan_by(to.x - from.x, to.y - from.y);
-                    lab.view.pan_from = Some(to);
-                    cx.notify();
-                }
-            }))
-            .on_mouse_up(MouseButton::Left, cx.listener(|lab, _: &MouseUpEvent, _, _| lab.view.pan_from = None))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|lab, _: &MouseUpEvent, _, _| lab.view.pan_from = None))
-            .on_mouse_up(MouseButton::Middle, cx.listener(|lab, _: &MouseUpEvent, _, _| lab.view.pan_from = None))
-            .on_mouse_up(MouseButton::Right, cx.listener(|lab, _: &MouseUpEvent, _, _| lab.view.pan_from = None))
-            .on_scroll(cx.listener(move |lab, event: &ScrollEvent, _, cx| {
-                let delta = event.delta.pixel_delta(px(24.));
-                let (dx, dy) = (f64::from(f32::from(delta.x)), f64::from(f32::from(delta.y)));
-                // Ctrl or ⌘ with any scroll, and a mouse wheel, zoom; a trackpad's two-finger scroll pans.
-                if event.modifiers.control || event.modifiers.platform || !event.delta.precise() {
-                    lab.view.zoom_at(scroll_area.get(), event.position, (dy * 0.01).clamp(-1., 1.).exp());
-                } else {
-                    lab.view.pan_by(dx, dy);
-                }
-                cx.stop_propagation();
-                cx.notify();
-            }))
-            .on_pinch(cx.listener(move |lab, event: &PinchEvent, _, cx| {
-                lab.view.zoom_at(pinch_area.get(), event.position, (1. + f64::from(event.delta)).max(0.01));
-                cx.stop_propagation();
-                cx.notify();
-            }))
             .child(
                 canvas(
                     {

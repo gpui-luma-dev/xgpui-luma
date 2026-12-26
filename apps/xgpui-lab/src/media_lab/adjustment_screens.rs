@@ -78,7 +78,7 @@ impl MediaPage {
         let screen = screen.panels(parameters, self.adjustment_chain())
             .note(if float { "Both panes reuse one RGBA16F source. Wide output appears only when the window negotiates Display P3; otherwise both panes show an explicit sRGB preview." } else { "Both panes share the same camera and source upload. Only the right pane applies the linear-light adjustments; opacity and rounded corners affect both." })
             .credits(if float { "Generated linear Display P3 pixels, 1280×800. This compares presentation paths, not HDR output. Changes to the sampling transform do not regenerate the source." } else { "Synthetic test images generated offline by the lab. Exposure, contrast and saturation compose in linear sRGB; vignette darkens the edges afterwards." });
-        self.camera_screen(screen, cx)
+        screen
     }
 
     fn float_hero(

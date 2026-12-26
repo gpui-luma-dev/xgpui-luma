@@ -22,6 +22,21 @@ harmony-pentadic = Pentadic
 harmony-hexadic = Hexadic
 
 nav-settings = Settings
+settings-section-navigation = Canvas navigation
+settings-gesture = Gesture
+settings-action = Action
+settings-two-finger-scroll = Two-finger scroll
+settings-pinch = Pinch
+settings-mouse-wheel = Mouse wheel
+settings-modified-wheel = Ctrl / Command + wheel
+settings-middle-drag = Middle-button drag
+settings-space-drag = Space + left drag
+settings-object-drag = Left-drag an object
+settings-pan = Pan
+settings-zoom-pointer = Zoom around pointer
+settings-zoom = Zoom
+settings-move-edit = Move or edit
+
 settings-section-visual = Visual style
 settings-color-mode = Color mode
 settings-color-mode-desc = Use light or dark colors

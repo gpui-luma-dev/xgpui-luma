@@ -2,6 +2,9 @@
 use std::sync::Arc;
 use gpui::{prelude::*, *};
 use xgpui_luma_look_radix::Look;
+use xgpui_luma::interaction::surface::{
+    Navigation, NavigationContext, NavigationSource, Surface, SurfaceExt, SurfacePolicy,
+};
 use crate::{
     lab_controls::{Choice, labels},
     mini_app::{Definition, Group, MiniApp, Mounted, PageSet, Presentation, Router, Services, Workspace},
@@ -99,7 +102,7 @@ struct Diagnostic {
     selected: usize,
     zoom: f32,
     pan: Point<Pixels>,
-    drag: Option<Point<Pixels>>,
+    surface: Surface<Self>,
     hovered: bool,
     last_event: String,
     paint: Option<Arc<Probe>>,
@@ -147,7 +150,14 @@ impl Diagnostic {
             selected: 0,
             zoom: 1.,
             pan: Point::default(),
-            drag: None,
+            surface: SurfacePolicy::viewer()
+                .on_navigate_in(Self::navigate)
+                .on_double_click(|page, _| {
+                    page.pan = Point::default();
+                    page.zoom = 1.;
+                    page.last_event.clear();
+                })
+                .bind(cx),
             hovered: false,
             last_event: String::new(),
             paint: matches!(page, PAINT | GPU).then(|| {
@@ -182,11 +192,29 @@ impl Diagnostic {
         .size_full()
     }
 
-    fn pan_by(&mut self, delta: Point<Pixels>, source: &str) {
-        // Keep the centre reachable on the smallest pad.
-        self.pan.x = (self.pan.x + delta.x).clamp(px(-120.), px(120.));
-        self.pan.y = (self.pan.y + delta.y).clamp(px(-90.), px(90.));
-        self.last_event = format!("{source}  {:+.1}, {:+.1} px", f32::from(delta.x), f32::from(delta.y));
+    fn navigate(&mut self, request: Navigation, input: NavigationContext<'_>) -> bool {
+        let source = match input.source {
+            NavigationSource::Drag => "Drag",
+            NavigationSource::Scroll => "Scroll",
+            NavigationSource::Pinch if self.selected == 1 => "Three-finger drag",
+            NavigationSource::Pinch => "Pinch",
+        };
+        match request {
+            Navigation::Pan(delta) => {
+                self.pan.x = (self.pan.x + delta.x).clamp(px(-120.), px(120.));
+                self.pan.y = (self.pan.y + delta.y).clamp(px(-90.), px(90.));
+                self.last_event = format!("{source}  {:+.1}, {:+.1} px", delta.x.as_f32(), delta.y.as_f32());
+            }
+            Navigation::Zoom { factor, .. } => {
+                self.zoom = (self.zoom * factor as f32).clamp(0.25, 2.5);
+                self.last_event = if input.source == NavigationSource::Pinch {
+                    format!("{source} · PinchEvent  {:+.3}", factor - 1.)
+                } else {
+                    format!("{source} · Zoom  {factor:.3}×")
+                };
+            }
+        }
+        true
     }
 
     fn input(&self, screen: LabScreen, cx: &Context<Self>) -> LabScreen {
@@ -214,57 +242,16 @@ impl Diagnostic {
                 .size_full(),
             )
             .overflow_hidden()
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseDownEvent, _, cx| {
-                    if event.click_count == 2 {
-                        this.pan = Point::default();
-                        this.zoom = 1.;
-                        this.last_event.clear();
-                        this.drag = None;
-                        cx.notify();
-                    } else {
-                        this.drag = Some(event.position);
-                    }
-                }),
-            )
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-                if let Some(from) = this.drag.take()
-                    && event.pressed_button == Some(MouseButton::Left)
-                {
-                    this.drag = Some(event.position);
-                    this.pan_by(event.position - from, "Drag");
-                    cx.notify();
-                }
-            }))
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, _| this.drag = None))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _: &MouseUpEvent, _, _| this.drag = None))
+            .surface(&self.surface, |page| page, cx)
             .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
                 this.hovered = *hovered;
-                cx.notify();
-            }))
-            .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
-                let delta = event.delta.pixel_delta(px(24.));
-                this.pan_by(delta, "Scroll");
-                cx.stop_propagation();
-                cx.notify();
-            }))
-            .on_pinch(cx.listener(|this, event: &PinchEvent, _, cx| {
-                this.zoom = (this.zoom * (1. + event.delta)).clamp(0.25, 2.5);
-                let source = if this.selected == 1 {
-                    "Three-finger drag"
-                } else {
-                    "Pinch"
-                };
-                this.last_event = format!("{source} · PinchEvent  {:+.3}", event.delta);
-                cx.stop_propagation();
                 cx.notify();
             }));
         screen
             .lede(if self.selected == 1 {
-                "Scroll or drag to pan. Slide three fingers up or down to zoom instead of pinching. Double-click to reset."
+                "Scroll with two fingers or drag to pan. Slide three fingers vertically or use the mouse wheel to zoom. Double-click to reset."
             } else {
-                "Scroll or drag to pan. Pinch to zoom. Double-click to reset."
+                "Scroll with two fingers or drag to pan. Pinch or use the mouse wheel to zoom. Double-click to reset."
             })
             .hero(Hero::full(pad))
             .section(properties(
@@ -375,7 +362,7 @@ impl MiniApp for Diagnostic {
     fn enter(&mut self, _: &'static str, _: &mut Context<Self>) {}
     fn leave(&mut self, _: &mut Context<Self>) {
         self.hovered = false;
-        self.drag = None;
+        Surface::cancel_on(self, |page| &page.surface);
     }
     fn presentation(&self, _: &App) -> Presentation {
         match (self.page, self.selected) {
@@ -469,7 +456,10 @@ mod tests {
         cx.run_until_parked();
         let position = cx.debug_bounds("core-input").unwrap().center();
         cx.simulate_event(PinchEvent { position, delta: 0.5, modifiers: Default::default(), phase: TouchPhase::Moved });
-        cx.update(|_, cx| assert_eq!(input.read(cx).zoom, 1.5));
+        cx.update(|_, cx| {
+            assert_eq!(input.read(cx).zoom, 1.5);
+            assert!(input.read(cx).last_event.contains("PinchEvent"));
+        });
         cx.simulate_event(ScrollEvent {
             position,
             delta: ScrollDelta::Pixels(point(px(12.), px(-8.))),
@@ -483,7 +473,8 @@ mod tests {
             let page = input.read(cx);
             assert_eq!(page.zoom, 1.5);
             assert_eq!(page.pan, point(px(32.), px(6.)));
-            assert!(page.drag.is_none());
+            assert!(page.last_event.starts_with("Drag"));
+            assert!(!page.surface.is_active());
         });
         cx.simulate_event(gpui::MouseDownEvent {
             position,

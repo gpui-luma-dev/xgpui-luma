@@ -7,23 +7,23 @@ use crate::language::LabLabel as _;
 use std::{collections::BTreeSet, sync::Arc};
 
 use gpui::{
-    BorderStyle, Bounds, Context, Entity, FocusHandle, IntoElement, KeyDownEvent, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, PinchEvent, Pixels, Point, Render, ScrollEvent, Subscription, Window, canvas, div,
-    fill, outline, point, prelude::*, px, rgb,
+    BorderStyle, Bounds, Context, Entity, IntoElement, KeyDownEvent, Modifiers, Pixels, Point, Render, Window, canvas,
+    div, fill, outline, point, prelude::*, px, rgb,
 };
 use lucide_svg_static::Icon;
 use xgpui_canvas::{
-    AlignmentGuide, Camera2D, Canvas as SpatialCanvas, GridPainter, GridStyle, Overview, PanGesture,
-    Point as WorldPoint, Scene, SceneItem, WorldBounds,
+    AlignmentGuide, Camera2D, Canvas as SpatialCanvas, GridPainter, GridStyle, Overview, Point as WorldPoint, Scene,
+    SceneItem, WorldBounds,
 };
 use xgpui_curve::{
     geom::{Affine, BezPath, FillRule, Point as CurvePoint, fill_contains, stroke_contains},
     gpui_paint,
 };
 use xgpui_luma::controls::button::Button;
+use xgpui_luma::interaction::surface::{EditorSurface, Navigation, SurfaceExt, SurfacePolicy, SurfaceTool};
 use xgpui_luma_look_radix::{self as radix, Look};
 
-use super::{interaction, palette};
+use super::{interaction, palette, tools};
 use crate::mini_app::MiniApp;
 use crate::screen::{Hero, LabCard, LabScreen};
 use crate::theme::ColorVizLookExt as _;
@@ -42,7 +42,7 @@ const RECOLOR: (u32, u32) = (0x58c9dc, 0xd09c45);
 const LOCKED_OPACITY: f32 = 0.4;
 const SELECTION: u32 = 0xffd479;
 
-const NOTE: &str = "Click to select, Shift-click to group. Drag to move with alignment snapping, or hold Option to move freely. Drag the background to pan; wheel or pinch to zoom. Keys: F fit scene, S fit selection, C recolor, L lock, H hide, V show all, R rebuild index, 0 re-center, Esc cancel a move.";
+const NOTE: &str = "Pan (H) lets you drag anywhere. In Select (V), drag a shape to move it or drag empty space to select a group. Shift-click toggles a shape. Shift-drag adds to the selection. Hold Alt or Option to skip snapping. Use two fingers, middle drag or Space-drag to pan. Pinch or use the wheel to zoom. Esc cancels a drag.";
 
 #[derive(Clone)]
 struct Object {
@@ -133,20 +133,25 @@ fn make_scene() -> Scene<Object> {
     ])
 }
 
+struct Marquee {
+    start: WorldPoint,
+    current: WorldPoint,
+    prior: BTreeSet<usize>,
+    additive: bool,
+}
+
 /// The scene, camera and selection. Free of any window, so it can be tested directly.
 struct Editor {
     scene: Scene<Object>,
     camera: Camera2D,
     /// The canvas's bounds, recorded during prepaint.
     bounds: Bounds<Pixels>,
-    pan: PanGesture,
     moving: Option<Move>,
+    marquee: Option<Marquee>,
     selected: BTreeSet<usize>,
     guides: Vec<AlignmentGuide>,
     /// Follow canvas resizes until the user chooses a different view.
     fit_on_resize: bool,
-    /// After re-centering, zoom about the canvas center rather than the pointer.
-    centered_zoom: bool,
     overview: Arc<Overview>,
     overview_key: (usize, u64, u64),
 }
@@ -160,12 +165,11 @@ impl Default for Editor {
             scene,
             camera: Camera2D::default(),
             bounds: Bounds::default(),
-            pan: PanGesture::default(),
             moving: None,
+            marquee: None,
             selected: BTreeSet::new(),
             guides: Vec::new(),
             fit_on_resize: true,
-            centered_zoom: false,
             overview,
             overview_key,
         }
@@ -179,7 +183,7 @@ impl Editor {
         if resized
             && self.fit_on_resize
             && self.moving.is_none()
-            && !self.pan.is_active()
+            && self.marquee.is_none()
             && bounds.size.width > px(0.)
             && bounds.size.height > px(0.)
         {
@@ -214,13 +218,15 @@ impl Editor {
             .map(|(i, _)| i)
     }
 
-    /// Put back a move in progress and stop panning.
+    /// Restore a move or marquee in progress.
     fn cancel(&mut self) {
+        if let Some(marquee) = self.marquee.take() {
+            self.selected = marquee.prior;
+        }
         if let Some(moving) = self.moving.take() {
             let restored = self.scene.set_bounds_many(moving.originals);
             debug_assert!(restored, "original bounds are valid");
         }
-        self.pan.end();
         self.guides.clear();
     }
 
@@ -237,26 +243,19 @@ impl Editor {
         }
         self.fit_on_resize = false;
         self.camera.center_on(WorldPoint::new(0., 0.));
-        self.centered_zoom = true;
     }
 
-    fn zoom(&mut self, position: Point<Pixels>, factor: f64) {
-        self.cancel();
-        let viewport = self.viewport();
-        let anchor = if self.centered_zoom {
-            WorldPoint::new(viewport.x / 2., viewport.y / 2.)
-        } else {
-            let p = position - self.bounds.origin;
-            WorldPoint::new(f64::from(f32::from(p.x)), f64::from(f32::from(p.y)))
-        };
-        self.fit_on_resize = false;
-        self.camera.zoom_at_with_limits(anchor, viewport, factor, ZOOM_LIMITS.0, ZOOM_LIMITS.1);
+    fn navigate(&mut self, request: Navigation) -> bool {
+        let changed = interaction::apply_navigation(&mut self.camera, self.bounds, request, ZOOM_LIMITS);
+        if changed {
+            self.fit_on_resize = false;
+        }
+        changed
     }
 
     /// Fit the visible scene, or only the selection.
     fn fit(&mut self, selection: bool) {
         self.cancel();
-        self.centered_zoom = false;
         let bounds = self
             .scene
             .items()
@@ -272,44 +271,67 @@ impl Editor {
         }
     }
 
-    /// A left press: select (Shift toggles) and start moving, or start panning on empty space.
-    fn down(&mut self, position: Point<Pixels>, shift: bool) {
-        self.cancel();
-        let world = self.world(position);
-        if let Some(index) = self.pick(world) {
-            if shift {
+    fn select(&mut self, target: Option<usize>, additive: bool) {
+        if let Some(index) = target {
+            if additive {
                 if !self.selected.remove(&index) {
                     self.selected.insert(index);
                 }
-                return;
-            }
-            if !self.selected.contains(&index) {
+            } else if !self.selected.contains(&index) {
                 self.selected.clear();
                 self.selected.insert(index);
             }
-            let originals: Vec<_> = self
-                .selected
-                .iter()
-                .copied()
-                .filter(|i| !self.scene.items()[*i].data.locked && !self.scene.items()[*i].data.hidden)
-                .map(|i| (i, self.scene.items()[i].bounds))
-                .collect();
-            if let Some(group) = originals.iter().map(|(_, b)| *b).reduce(union) {
-                self.moving = Some(Move { anchor: world, originals, group });
-            }
-        } else {
-            if !shift {
-                self.selected.clear();
-            }
-            self.centered_zoom = false;
-            self.pan.begin(WorldPoint::new(f64::from(f32::from(position.x)), f64::from(f32::from(position.y))));
+        } else if !additive {
+            self.selected.clear();
         }
     }
 
-    /// Pointer movement with the button held: move the selection (snapping unless `free`) or pan.
+    fn begin_move(&mut self, index: usize, position: Point<Pixels>, additive: bool) {
+        self.select(Some(index), additive);
+        if additive {
+            return;
+        }
+        let world = self.world(position);
+        let originals: Vec<_> = self
+            .selected
+            .iter()
+            .copied()
+            .filter(|i| !self.scene.items()[*i].data.locked && !self.scene.items()[*i].data.hidden)
+            .map(|i| (i, self.scene.items()[i].bounds))
+            .collect();
+        if let Some(group) = originals.iter().map(|(_, b)| *b).reduce(union) {
+            self.moving = Some(Move { anchor: world, originals, group });
+        }
+    }
+
+    fn begin_marquee(&mut self, position: Point<Pixels>, additive: bool) {
+        let world = self.world(position);
+        let prior = std::mem::take(&mut self.selected);
+        if additive {
+            self.selected.clone_from(&prior);
+        }
+        self.marquee = Some(Marquee { start: world, current: world, prior, additive });
+    }
+
+    /// Move the selection (snapping unless free) or extend the marquee.
     fn movement(&mut self, p: Point<Pixels>, free: bool) {
-        if let Some(moving) = &self.moving {
-            let world = self.world(p);
+        let world = self.world(p);
+        if let Some(marquee) = &mut self.marquee {
+            marquee.current = world;
+            self.selected.clear();
+            if marquee.additive {
+                self.selected.clone_from(&marquee.prior);
+            }
+            if world != marquee.start {
+                let bounds = interaction::rectangle(marquee.start, world);
+                self.selected.extend(
+                    self.scene
+                        .query_indexed(bounds)
+                        .filter(|(_, item)| !item.data.hidden && !item.data.locked)
+                        .map(|(index, _)| index),
+                );
+            }
+        } else if let Some(moving) = &self.moving {
             let mut delta = WorldPoint::new(world.x - moving.anchor.x, world.y - moving.anchor.y);
             self.guides.clear();
             if !free {
@@ -331,23 +353,16 @@ impl Editor {
             if !self.scene.set_bounds_many(moved) {
                 self.guides.clear();
             }
-        } else if let Some(delta) =
-            self.pan.update(WorldPoint::new(f64::from(f32::from(p.x)), f64::from(f32::from(p.y))))
-        {
-            if delta.x != 0. || delta.y != 0. {
-                self.fit_on_resize = false;
-            }
-            self.camera.pan_by(delta);
         }
     }
 
     /// Release: finish the move where the pointer is.
     fn up(&mut self, p: Point<Pixels>, free: bool) {
-        if self.moving.is_some() {
+        if self.moving.is_some() || self.marquee.is_some() {
             self.movement(p, free);
+            self.marquee = None;
         }
         self.moving = None;
-        self.pan.end();
         self.guides.clear();
     }
 
@@ -424,20 +439,28 @@ impl Action {
         (Action::FitSelection, "fit-selection", "Fit selection (S)"),
         (Action::Recolor, "recolor", "Recolor (C)"),
         (Action::Lock, "lock", "Lock (L)"),
-        (Action::Hide, "hide", "Hide (H)"),
-        (Action::ShowAll, "show-all", "Show all (V)"),
+        (Action::Hide, "hide", "Hide (Shift+H)"),
+        (Action::ShowAll, "show-all", "Show all (Shift+V)"),
         (Action::RebuildIndex, "rebuild-index", "Rebuild index (R)"),
         (Action::Recenter, "recenter", "Re-center (0)"),
     ];
 
-    fn for_key(key: &str) -> Option<Self> {
+    fn for_key(key: &str, modifiers: Modifiers) -> Option<Self> {
+        if modifiers == Modifiers::shift() {
+            return match key {
+                "h" => Some(Self::Hide),
+                "v" => Some(Self::ShowAll),
+                _ => None,
+            };
+        }
+        if modifiers != Modifiers::default() {
+            return None;
+        }
         Some(match key {
             "f" => Self::FitScene,
             "s" => Self::FitSelection,
             "c" => Self::Recolor,
             "l" => Self::Lock,
-            "h" => Self::Hide,
-            "v" => Self::ShowAll,
             "r" => Self::RebuildIndex,
             "0" => Self::Recenter,
             "escape" => Self::Cancel,
@@ -450,10 +473,9 @@ pub(crate) struct ShapeEditor {
     look: Arc<Look>,
     editor: Editor,
     grid: GridPainter,
-    focus: FocusHandle,
+    surface: EditorSurface<Editor, usize>,
+    tools: tools::ToolPicker,
     buttons: Vec<Entity<Button>>,
-    /// Cancels a move when focus or the window's activation is lost; registered on first render.
-    observers: Vec<Subscription>,
 }
 
 impl ShapeEditor {
@@ -466,20 +488,41 @@ impl ShapeEditor {
                     .outline()
                     .lab_label(label)
                     .on_activate(cx, move |this: &mut Self, cx| {
-                        this.editor.run(action);
+                        this.run_action(action);
                         cx.notify();
                     })
                     .spawn(cx)
             })
             .collect();
         Self {
-            look,
             editor: Editor::default(),
             grid: GridPainter::new().expect("shape editor grid"),
-            focus: cx.focus_handle(),
+            tools: tools::picker(&look, cx, Self::set_tool),
+            surface: SurfacePolicy::editor()
+                .initial_tool(SurfaceTool::Select)
+                .background_marquee()
+                .marquee_when(|keys| keys.shift)
+                .hit_test(|editor: &Editor, at| editor.pick(editor.world(at)))
+                .on_navigate(Editor::navigate)
+                .on_select(Editor::select)
+                .on_move_start(Editor::begin_move)
+                .on_marquee_start(Editor::begin_marquee)
+                .on_drag(Editor::movement)
+                .on_release(Editor::up)
+                .on_cancel(Editor::cancel)
+                .bind(cx),
+            look,
             buttons,
-            observers: Vec::new(),
         }
+    }
+
+    fn set_tool(&mut self, tool: SurfaceTool) {
+        self.surface.set_tool(tool, &mut self.editor);
+    }
+
+    fn run_action(&mut self, action: Action) {
+        self.surface.cancel(&mut self.editor);
+        self.editor.run(action);
     }
 
     /// The canvas: shapes, selection outlines and snapping guides over the grid.
@@ -494,6 +537,7 @@ impl ShapeEditor {
             .filter(|(_, v)| !v.item.data.hidden)
             .map(|(i, v)| (i, v.item.bounds, v.item.data.clone()))
             .collect();
+        let marquee = editor.marquee.as_ref().map(|m| interaction::rectangle(m.start, m.current));
         let selected = editor.selected.clone();
         let guides = editor.guides.clone();
         let entity = cx.entity();
@@ -507,55 +551,7 @@ impl ShapeEditor {
             .border_1()
             .border_color(chrome.border)
             .bg(rgb(palette::STAGE))
-            .track_focus(&self.focus)
-            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                if let Some(action) = Action::for_key(event.keystroke.key.as_str()) {
-                    this.editor.run(action);
-                    cx.stop_propagation();
-                    cx.notify();
-                }
-            }))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseDownEvent, window, cx| {
-                    this.focus.focus(window, cx);
-                    this.editor.down(event.position, event.modifiers.shift);
-                    cx.notify();
-                }),
-            )
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-                if event.pressed_button == Some(MouseButton::Left) {
-                    this.editor.movement(event.position, event.modifiers.alt);
-                    cx.notify();
-                } else {
-                    this.editor.pan.end();
-                }
-            }))
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseUpEvent, _, cx| {
-                    this.editor.up(event.position, event.modifiers.alt);
-                    cx.notify();
-                }),
-            )
-            .on_mouse_up_out(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseUpEvent, _, cx| {
-                    this.editor.up(event.position, event.modifiers.alt);
-                    cx.notify();
-                }),
-            )
-            .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
-                let delta = event.delta.pixel_delta(px(24.));
-                this.editor.zoom(event.position, (f64::from(f32::from(delta.y)) * 0.005).clamp(-1., 1.).exp());
-                cx.stop_propagation();
-                cx.notify();
-            }))
-            .on_pinch(cx.listener(|this, event: &PinchEvent, _, cx| {
-                this.editor.zoom(event.position, (1. + f64::from(event.delta)).max(0.01));
-                cx.stop_propagation();
-                cx.notify();
-            }))
+            .surface(&self.surface, |view| &mut view.editor, cx)
             .child(
                 SpatialCanvas::new(camera, &self.grid, GridStyle::Lines).size_full().child(
                     canvas(
@@ -598,7 +594,7 @@ impl ShapeEditor {
                                     ));
                                 }
                             }
-                            interaction::paint_overlay(window, bounds, camera, None, &guides);
+                            interaction::paint_overlay(window, bounds, camera, marquee, &guides);
                         },
                     )
                     .size_full(),
@@ -694,6 +690,7 @@ impl ShapeEditor {
             .flex_wrap()
             .items_center()
             .gap_2()
+            .child(self.tools.clone())
             .children(self.buttons.iter().cloned())
     }
 }
@@ -704,7 +701,7 @@ impl MiniApp for ShapeEditor {
     }
 
     fn leave(&mut self, _cx: &mut Context<Self>) {
-        self.editor.cancel();
+        self.surface.cancel(&mut self.editor);
     }
 
     fn ready_for_capture(&self, _cx: &gpui::App) -> bool {
@@ -714,23 +711,26 @@ impl MiniApp for ShapeEditor {
 }
 
 impl Render for ShapeEditor {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if self.observers.is_empty() {
-            // A move in progress is put back when the editor loses focus or the window deactivates.
-            self.observers.push(cx.on_blur(&self.focus, window, |this, _, cx| {
-                this.editor.cancel();
-                cx.notify();
-            }));
-            self.observers.push(cx.observe_window_activation(window, |this, window, cx| {
-                if !window.is_window_active() {
-                    this.editor.cancel();
-                    cx.notify();
-                }
-            }));
-        }
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.editor.refresh_overview();
-        let hero = self.canvas(cx);
-        self.screen(hero)
+        tools::sync(&self.tools, self.surface.tool(), cx);
+        let screen = self.screen(self.canvas(cx));
+        div()
+            .id("shape-editor")
+            .size_full()
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                let key = &event.keystroke;
+                if let Some(tool) = tools::shortcut(event) {
+                    this.set_tool(tool);
+                } else if let Some(action) = Action::for_key(key.key.as_str(), key.modifiers) {
+                    this.run_action(action);
+                } else {
+                    return;
+                }
+                cx.stop_propagation();
+                cx.notify();
+            }))
+            .child(screen)
     }
 }
 

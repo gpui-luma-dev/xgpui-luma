@@ -8,7 +8,9 @@ mod overview_map;
 mod palette;
 mod profile;
 mod screen;
+mod tools;
 use interaction::Gesture;
+use xgpui_luma::interaction::surface::{EditorSurface, Navigation, Surface, SurfaceExt, SurfacePolicy, SurfaceTool};
 
 use gpui::{prelude::*, *};
 use std::{collections::BTreeSet, path::PathBuf, sync::Arc, time::Instant};
@@ -29,6 +31,7 @@ pub struct Lab {
     /// Sweep progress and errors, shown as a notice.
     status: Option<String>,
     fractal: mandelbrot::Mandelbrot,
+    mandelbrot_input: Surface<Self>,
     profile: Option<profile::Profile>,
     smoke: Option<(PathBuf, usize, bool)>,
     grid: GridPainter,
@@ -39,15 +42,14 @@ pub struct Lab {
     minimap_image: Arc<RenderImage>,
     overview_key: (usize, u64),
     map_thumbnail: bool,
-    map_drag: bool,
+    map_input: EditorSurface<Self, Point<Pixels>>,
     whole_scene_map: bool,
     map_bounds: Bounds<Pixels>,
     show_minimap: bool,
     focus: FocusHandle,
-    space_down: bool,
     camera: Camera2D,
     bounds: Bounds<Pixels>,
-    drag: xgpui_canvas::PanGesture,
+    spatial_input: EditorSurface<Self, usize>,
     selected: BTreeSet<usize>,
     gesture: Option<Gesture>,
     snap_guides: Vec<xgpui_canvas::AlignmentGuide>,
@@ -60,9 +62,12 @@ impl Lab {
 }
 
 impl Lab {
+    fn set_tool(&mut self, tool: SurfaceTool) {
+        Surface::set_tool_on(self, |lab| &lab.spatial_input, tool);
+    }
+
     fn reset_view(&mut self) {
         self.cancel_interaction();
-        self.space_down = false;
         self.camera = Camera2D::default();
         self.invalidate_preview();
     }
@@ -274,9 +279,13 @@ impl Render for Lab {
             .id("canvas-lab")
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                if event.keystroke.key == "space" {
-                    this.space_down = true;
+                if !this.fractal.enabled
+                    && let Some(tool) = tools::shortcut(event)
+                {
+                    this.set_tool(tool);
                     cx.stop_propagation();
+                    cx.notify();
+                    return;
                 }
                 if event.keystroke.key == "g" {
                     this.grid_style = match this.grid_style {
@@ -316,13 +325,6 @@ impl Render for Lab {
                     cx.notify();
                 }
             }))
-            .on_key_up(cx.listener(|this, event: &KeyUpEvent, _, cx| {
-                if event.keystroke.key == "space" {
-                    this.space_down = false;
-                    this.drag.end();
-                    cx.stop_propagation();
-                }
-            }))
             .size_full()
             .child(screen)
             .into_any_element()
@@ -344,8 +346,9 @@ impl Lab {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let camera = self.camera;
-        div()
+        let viewport = div()
             .id("viewport")
+            .debug_selector(|| "canvas-viewport".into())
             .relative()
             .w_full()
             .h_full()
@@ -353,86 +356,13 @@ impl Lab {
             .overflow_hidden()
             .bg(rgb(palette::STAGE))
             .border_1()
-            .border_color(self.look.chrome().border)
-            .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
-                this.cancel_interaction();
-                let delta = event.delta.pixel_delta(px(24.));
-                this.zoom_view(event.position, (f64::from(f32::from(delta.y)) * 0.005).clamp(-1., 1.).exp());
-                cx.stop_propagation();
-                cx.notify();
-            }))
-            .on_pinch(cx.listener(|this, event: &PinchEvent, _, cx| {
-                this.cancel_interaction();
-                this.zoom_view(event.position, (1. + f64::from(event.delta)).max(0.01));
-                cx.stop_propagation();
-                cx.notify();
-            }))
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseDownEvent, window, cx| {
-                    this.focus.focus(window, cx);
-                    let hit_card = this.scene.hit_test(this.world_at(event.position)).is_some();
-                    if interaction::primary_drag_pans(
-                        this.fractal.enabled,
-                        this.space_down,
-                        event.modifiers.shift,
-                        hit_card,
-                    ) {
-                        this.cancel_interaction();
-                        if !this.fractal.enabled && !this.space_down && !hit_card {
-                            this.selected.clear();
-                        }
-                        this.drag.begin(WorldPoint::new(
-                            f32::from(event.position.x) as f64,
-                            f32::from(event.position.y) as f64,
-                        ));
-                    } else {
-                        this.start_selection(event);
-                    }
-                    cx.notify();
-                }),
-            )
-            .on_mouse_down(
-                MouseButton::Middle,
-                cx.listener(|this, event: &MouseDownEvent, _, _| {
-                    this.cancel_interaction();
-                    this.drag
-                        .begin(WorldPoint::new(f32::from(event.position.x) as f64, f32::from(event.position.y) as f64));
-                }),
-            )
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-                if this.gesture.is_some() && event.pressed_button == Some(MouseButton::Left) {
-                    this.update_selection(event.position, event.modifiers.alt);
-                    cx.notify();
-                    return;
-                }
-                if event.pressed_button != Some(MouseButton::Middle) && event.pressed_button != Some(MouseButton::Left)
-                {
-                    this.drag.end();
-                } else if let Some(delta) = this
-                    .drag
-                    .update(WorldPoint::new(f32::from(event.position.x) as f64, f32::from(event.position.y) as f64))
-                {
-                    this.camera.pan_by(delta);
-                    cx.notify();
-                }
-            }))
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseUpEvent, _, cx| {
-                    this.finish_selection(event);
-                    cx.notify();
-                }),
-            )
-            .on_mouse_up_out(
-                MouseButton::Left,
-                cx.listener(|this, event: &MouseUpEvent, _, cx| {
-                    this.finish_selection(event);
-                    cx.notify();
-                }),
-            )
-            .on_mouse_up(MouseButton::Middle, cx.listener(|this, _, _, _| this.drag.end()))
-            .on_mouse_up_out(MouseButton::Middle, cx.listener(|this, _, _, _| this.drag.end()))
+            .border_color(self.look.chrome().border);
+        let viewport = if self.fractal.enabled {
+            viewport.surface(&self.mandelbrot_input, |view| view, cx)
+        } else {
+            viewport.surface(&self.spatial_input, |lab| lab, cx)
+        };
+        viewport
             .child(
                 SpatialCanvas::new(self.camera, &self.grid, self.grid_style)
                     .size_full()
@@ -487,10 +417,18 @@ impl Lab {
             .children(minimap)
             .into_any_element()
     }
+
+    fn navigate_mandelbrot(&mut self, request: Navigation) -> bool {
+        interaction::apply_navigation(&mut self.camera, self.bounds, request, interaction::MANDELBROT_LIMITS)
+    }
 }
 
 // Dispatch real GPUI input against the rendered viewport in native smoke mode.
 fn smoke_click(entity: &Entity<Lab>, window: &mut Window, cx: &mut App) {
+    entity.update(cx, |lab, _| {
+        lab.cancel_interaction();
+        lab.set_tool(SurfaceTool::Select);
+    });
     let target = {
         let lab = entity.read(cx);
         let viewport = lab.viewport();
@@ -515,11 +453,11 @@ fn smoke_click(entity: &Entity<Lab>, window: &mut Window, cx: &mut App) {
             }),
             cx,
         );
-        assert!(entity.read(cx).selected.contains(&expected), "native viewport selection");
         window.dispatch_event(
             PlatformInput::MouseUp(MouseUpEvent { position, button: MouseButton::Left, ..Default::default() }),
             cx,
         );
+        assert!(entity.read(cx).selected.contains(&expected), "native viewport selection");
     }
 }
 
@@ -542,13 +480,23 @@ impl Lab {
             active: true,
             results: None,
             status: None,
+            mandelbrot_input: SurfacePolicy::viewer().on_navigate(Self::navigate_mandelbrot).bind(cx),
             fractal: mandelbrot::Mandelbrot::new(false, None, false, None),
             preview: minimap::Preview::default(),
             overview,
             minimap_image,
             overview_key: scene.cache_key(),
             map_thumbnail: true,
-            map_drag: false,
+            map_input: SurfacePolicy::editor()
+                .hit_test(|lab: &Self, at| lab.map_bounds.contains(&at).then_some(at))
+                .on_select(|lab, at, _| {
+                    if let Some(at) = at {
+                        lab.navigate_map(at);
+                    }
+                })
+                .on_drag(|lab, at, _| lab.navigate_map(at))
+                .on_release(|lab, at, _| lab.navigate_map(at))
+                .bind(cx),
             whole_scene_map: true,
             map_bounds: Bounds::default(),
             show_minimap: true,
@@ -558,10 +506,21 @@ impl Lab {
             grid_style: GridStyle::Lines,
             scene,
             focus: cx.focus_handle(),
-            space_down: false,
             camera: Camera2D::default(),
             bounds: Bounds::default(),
-            drag: xgpui_canvas::PanGesture::default(),
+            spatial_input: SurfacePolicy::editor()
+                .initial_tool(SurfaceTool::Pan)
+                .background_marquee()
+                .marquee_when(|keys| keys.shift)
+                .hit_test(|lab: &Self, at| lab.scene.hit_test(lab.world_at(at)).map(|item| item.data))
+                .on_navigate(Self::navigate_cards)
+                .on_select(Self::select_card)
+                .on_move_start(Self::begin_card_move)
+                .on_marquee_start(Self::begin_marquee)
+                .on_drag(Self::update_selection)
+                .on_release(Self::finish_selection)
+                .on_cancel(Self::cancel_selection)
+                .bind(cx),
             selected: BTreeSet::new(),
             gesture: None,
             snap_guides: Vec::new(),
@@ -586,7 +545,6 @@ impl Lab {
     pub fn suspend(&mut self) {
         self.active = false;
         self.cancel_interaction();
-        self.space_down = false;
         if self.profile.take().is_some() {
             self.status = Some("Sweep cancelled when leaving the pane; partial captures retained.".into());
         }
@@ -620,6 +578,70 @@ mod luma_tests {
     }
 
     #[::core::prelude::v1::test]
+    fn spatial_pan_protects_cards_and_select_supports_movement_and_additive_selection() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (page, cx) = app.add_window_view(|_, cx| Lab::new(crate::theme::default_look(), cx));
+        cx.simulate_resize(size(px(1100.), px(1000.)));
+        cx.run_until_parked();
+        let center = cx.update(|_, cx| page.read(cx).bounds.center());
+        let card = center + point(px(20.), px(20.));
+        let background = center + point(px(180.), px(100.));
+        let delta = point(px(32.), px(16.));
+        let original = cx.update(|_, cx| page.read(cx).scene.items()[5050].bounds.min);
+        let camera = cx.update(|_, cx| page.read(cx).camera.center());
+        cx.simulate_mouse_down(card, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_up(card + delta, MouseButton::Left, Modifiers::none());
+        cx.update(|_, cx| {
+            let lab = page.read(cx);
+            assert_eq!(lab.spatial_input.tool(), Some(SurfaceTool::Pan));
+            assert_ne!(lab.camera.center(), camera);
+            assert_eq!(lab.scene.items()[5050].bounds.min, original);
+            assert!(lab.selected.is_empty());
+        });
+        cx.simulate_keystrokes("r v");
+        cx.run_until_parked();
+        cx.update(|_, cx| {
+            let lab = page.read(cx);
+            assert_eq!(lab.camera.center(), camera);
+            assert_eq!(lab.controls.tools.read(cx).selected_id().unwrap(), "select");
+        });
+        for keys in [Modifiers::shift(), Modifiers::none()] {
+            cx.simulate_mouse_down(card, MouseButton::Left, keys);
+            cx.simulate_mouse_move(card + delta, MouseButton::Left, Modifiers::alt());
+            cx.update(|_, cx| {
+                let lab = page.read(cx);
+                assert_eq!(lab.marquee().is_some(), keys.shift);
+                assert_eq!(lab.scene.items()[5050].bounds.min == original, keys.shift);
+                assert!(lab.selected.contains(&5050));
+            });
+            cx.simulate_keystrokes("escape");
+            cx.simulate_mouse_up(card + delta, MouseButton::Left, Modifiers::none());
+            cx.update(|_, cx| assert_eq!(page.read(cx).scene.items()[5050].bounds.min, original));
+        }
+        let next_card = card + point(px(200.), px(0.));
+        cx.simulate_mouse_down(background, MouseButton::Left, Modifiers::none());
+        cx.simulate_mouse_up(next_card, MouseButton::Left, Modifiers::none());
+        cx.update(|_, cx| assert_eq!(page.read(cx).selected, BTreeSet::from([5051])));
+        cx.simulate_mouse_down(background, MouseButton::Left, Modifiers::shift());
+        cx.simulate_mouse_up(card, MouseButton::Left, Modifiers::shift());
+        cx.update(|_, cx| assert_eq!(page.read(cx).selected, BTreeSet::from([5050, 5051])));
+        cx.simulate_click(next_card, Modifiers::shift());
+        cx.update(|_, cx| {
+            let lab = page.read(cx);
+            assert_eq!(lab.selected, BTreeSet::from([5050]));
+            assert_eq!(lab.camera.center(), camera);
+            assert!(!lab.spatial_input.is_active());
+        });
+        let toolbar = cx.debug_bounds("canvas-tools").unwrap();
+        cx.simulate_click(point(toolbar.left() + px(20.), toolbar.center().y), Modifiers::none());
+        cx.run_until_parked();
+        cx.update(|_, cx| assert_eq!(page.read(cx).spatial_input.tool(), Some(SurfaceTool::Pan)));
+        cx.simulate_keystrokes("v");
+        cx.update(|_, cx| assert_eq!(page.read(cx).spatial_input.tool(), Some(SurfaceTool::Select)));
+    }
+
+    #[::core::prelude::v1::test]
     fn both_pages_render_as_lab_screens() {
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).unwrap());
@@ -640,14 +662,22 @@ mod luma_tests {
         cx.simulate_resize(size(px(900.), px(600.)));
         cx.run_until_parked();
         let hero = cx.debug_bounds("spatial-canvas-hero").unwrap();
-        assert_eq!(hero.size.height, px(400.));
+        let viewport = cx.debug_bounds("canvas-viewport").unwrap();
+        let tools = cx.debug_bounds("canvas-tools").unwrap();
+        assert!(tools.bottom() <= viewport.top());
+        assert_eq!(viewport.size.height, px(400.));
         let zoom = cx.update(|_, cx| page.read(cx).camera.zoom());
+        let center = cx.update(|_, cx| page.read(cx).camera.center());
         let wheel = |position| ScrollEvent {
             position,
             delta: ScrollDelta::Pixels(point(px(0.), px(-40.))),
             ..Default::default()
         };
         cx.simulate_event(wheel(hero.center()));
+        cx.run_until_parked();
+        assert_ne!(cx.update(|_, cx| page.read(cx).camera.center()), center);
+        assert_eq!(cx.update(|_, cx| page.read(cx).camera.zoom()), zoom, "two-finger scrolling pans");
+        cx.simulate_event(ScrollEvent { delta: ScrollDelta::Lines(point(0., -1.)), ..wheel(hero.center()) });
         cx.run_until_parked();
         assert!(cx.update(|_, cx| page.read(cx).camera.zoom()) < zoom);
         assert_eq!(cx.debug_bounds("spatial-canvas-hero").unwrap(), hero);
@@ -660,7 +690,7 @@ mod luma_tests {
             for height in [600., 1150., 1350., 2200., 600.] {
                 cx.simulate_resize(size(px(1050.), px(height)));
                 cx.run_until_parked();
-                let bounds = cx.debug_bounds(id).unwrap();
+                let bounds = cx.debug_bounds("canvas-viewport").unwrap();
                 heights.push(bounds.size.height);
                 if height == 2200. {
                     assert_eq!(bounds.size.height, bounds.size.width, "{id}");
@@ -680,6 +710,25 @@ mod luma_tests {
             assert!(cx.debug_bounds(slot).is_some(), "{slot}");
         }
         assert!(cx.debug_bounds("spatial-canvas-hero").is_none());
+        assert!(cx.debug_bounds("canvas-tools").is_none());
+
+        let (at, center, zoom) = cx.update(|_, cx| {
+            let lab = page.read(cx);
+            (lab.bounds.center(), lab.camera.center(), lab.camera.zoom())
+        });
+        let to = at + point(px(24.), px(16.));
+        cx.simulate_mouse_down(at, MouseButton::Left, Default::default());
+        cx.simulate_mouse_move(to, MouseButton::Left, Default::default());
+        cx.simulate_mouse_up(to, MouseButton::Left, Default::default());
+        cx.update(|_, cx| {
+            let lab = page.read(cx);
+            assert_ne!(lab.camera.center(), center);
+            assert_eq!(lab.camera.zoom(), zoom);
+            assert!(!lab.mandelbrot_input.is_active());
+            assert!(lab.gesture.is_none());
+        });
+        cx.simulate_event(ScrollEvent { delta: ScrollDelta::Lines(point(0., 1.)), ..wheel(at) });
+        assert!(cx.update(|_, cx| page.read(cx).camera.zoom()) > zoom);
     }
 }
 

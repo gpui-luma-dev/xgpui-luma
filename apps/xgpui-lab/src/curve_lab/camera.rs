@@ -1,6 +1,7 @@
 //! The graph's pan and zoom, kept in canvas-local pixels so the view survives the canvas moving or
 //! resizing. Wheel and pinch zoom at the pointer; two-finger scroll and drags pan.
 use gpui::{Bounds, Pixels, Point};
+use xgpui_luma::interaction::surface::Navigation;
 use xgpui_curve::geom::{Affine, Point as KPoint};
 
 /// Smallest and largest zoom a [`Camera`] allows.
@@ -14,11 +15,18 @@ pub(super) fn kp(p: Point<Pixels>) -> KPoint {
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Camera {
     camera: xgpui_canvas::Camera2D,
-    /// Where the current pan drag last was.
-    pub(super) pan_from: Option<KPoint>,
 }
 
 impl Camera {
+    pub(super) fn navigate(&mut self, bounds: Bounds<Pixels>, request: Navigation) -> bool {
+        let before = (self.camera.center(), self.camera.zoom());
+        match request {
+            Navigation::Pan(delta) => self.pan_by(delta.x.as_f32().into(), delta.y.as_f32().into()),
+            Navigation::Zoom { anchor, factor } => self.zoom_at(bounds, anchor, factor),
+        }
+        before != (self.camera.center(), self.camera.zoom())
+    }
+
     /// Current zoom factor.
     pub(super) fn zoom(&self) -> f64 {
         self.camera.zoom()

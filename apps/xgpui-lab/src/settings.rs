@@ -1,8 +1,9 @@
-//! The Settings screen: rows of a title and a line of help on the left and the control on the right,
-//! grouped under a section title. Every row here changes something the app really does.
+//! Settings groups visual preferences and a read-only guide to canvas navigation.
 use std::sync::Arc;
 
-use gpui::{Context, Div, Entity, IntoElement, ParentElement, Render, Styled, WeakEntity, Window, div, prelude::*, px};
+use gpui::{
+    Context, Div, Entity, IntoElement, ParentElement, Render, Role, Styled, WeakEntity, Window, div, prelude::*, px,
+};
 use xgpui_luma::controls::button::Button;
 use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupEvent, ControlGroupItem};
 use xgpui_luma::controls::selector::{Selector, SelectorBuilder, SelectorItem};
@@ -21,7 +22,7 @@ use xgpui_luma::color::gpui_bridge;
 
 use xgpui_color::RgbSpace;
 
-/// The settings screen: the Visual style section.
+/// Retained controls for the Visual style section.
 pub(crate) struct SettingsScreen {
     look: Arc<Look>,
     app: WeakEntity<XgpuiLabApp>,
@@ -463,6 +464,58 @@ impl SettingsScreen {
     }
 }
 
+fn section_title(look: &Look, title: MessageFn) -> Div {
+    div()
+        .pb(rems(0.75))
+        .border_b_1()
+        .border_color(look.chrome().border)
+        .child(TextRole::Title.apply(look, div()).child(label(title)))
+}
+
+fn navigation_guide(look: &Look, cx: &gpui::App) -> Div {
+    let rows: [(MessageFn, MessageFn); 7] = [
+        (msg_settings_two_finger_scroll, msg_settings_pan),
+        (msg_settings_pinch, msg_settings_zoom_pointer),
+        (msg_settings_mouse_wheel, msg_settings_zoom_pointer),
+        (msg_settings_modified_wheel, msg_settings_zoom),
+        (msg_settings_middle_drag, msg_settings_pan),
+        (msg_settings_space_drag, msg_settings_pan),
+        (msg_settings_object_drag, msg_settings_move_edit),
+    ];
+    let row = |index: usize, gesture: MessageFn, action: MessageFn| {
+        let (role, style) = if index == 0 {
+            (Role::ColumnHeader, TextRole::Label)
+        } else {
+            (Role::Cell, TextRole::Field)
+        };
+        let cell = |id: &'static str, message| {
+            style.apply(look, div().id(id).role(role).flex_1().min_w_0()).child(label(message))
+        };
+        div()
+            .id(("settings-gesture", index))
+            .role(Role::Row)
+            .debug_selector(move || format!("settings-gesture-{index}"))
+            .flex()
+            .items_start()
+            .gap(rems(1.))
+            .py(rems(0.625))
+            .border_b_1()
+            .border_color(look.chrome().border)
+            .child(cell("gesture", gesture))
+            .child(cell("action", action))
+    };
+    div().mt(rems(2.)).child(section_title(look, msg_settings_section_navigation)).child(
+        div()
+            .id("settings-navigation")
+            .role(Role::Table)
+            .aria_label(cx.tr_message(msg_settings_section_navigation()))
+            .flex()
+            .flex_col()
+            .child(row(0, msg_settings_gesture, msg_settings_action))
+            .children(rows.into_iter().enumerate().map(|(i, (gesture, action))| row(i + 1, gesture, action))),
+    )
+}
+
 /// A color chip's face: a dot in the color and its hex value.
 fn color_chip(look: &Look, field: Field) -> Div {
     let color = field_color(look, field);
@@ -539,13 +592,7 @@ impl Render for SettingsScreen {
                     .p(rems(2.))
                     .flex()
                     .flex_col()
-                    .child(
-                        div()
-                            .pb(rems(0.75))
-                            .border_b_1()
-                            .border_color(look.chrome().border)
-                            .child(TextRole::Title.apply(look, div()).child(label(msg_settings_section_visual))),
-                    )
+                    .child(section_title(look, msg_settings_section_visual))
                     .child(self.row(msg_settings_color_mode, msg_settings_color_mode_desc, cards))
                     .child(
                         self.with_popup(self.row(msg_settings_accent, msg_settings_accent_desc, accent), Field::Accent),
@@ -566,6 +613,7 @@ impl Render for SettingsScreen {
                     .child(self.row(msg_settings_size, msg_settings_size_desc, self.size.clone()))
                     .child(self.row(msg_settings_language, msg_settings_language_desc, self.language.clone()))
                     .child(div().flex().justify_end().pt(rems(1.)).child(self.reset.clone()))
+                    .child(navigation_guide(look, cx))
                     .into_any_element(),
             )
             .debug_selector(|| "visual-style".into())
@@ -576,6 +624,29 @@ impl Render for SettingsScreen {
 mod tests {
     use super::*;
     use gpui::TestAppContext;
+
+    fn check_navigation_table(cx: &mut gpui::VisualTestContext) {
+        // Some Lab fonts lack the Mac Command symbol. Keep both modifier names readable.
+        let shortcut = cx.update(|_, cx| cx.tr_message(msg_settings_modified_wheel()));
+        assert!(shortcut.contains("Ctrl") && shortcut.contains("Command"), "{shortcut}");
+        let rows = [
+            "settings-gesture-0",
+            "settings-gesture-1",
+            "settings-gesture-2",
+            "settings-gesture-3",
+            "settings-gesture-4",
+            "settings-gesture-5",
+            "settings-gesture-6",
+            "settings-gesture-7",
+        ]
+        .map(|id| cx.debug_bounds(id).unwrap_or_else(|| panic!("missing {id}")));
+        let page = cx.debug_bounds("visual-style").unwrap();
+        assert!(
+            rows.iter()
+                .all(|row| row.size.height > px(0.) && row.left() >= page.left() && row.right() <= page.right())
+        );
+        assert!(rows.windows(2).all(|pair| pair[0].bottom() <= pair[1].top()));
+    }
 
     #[test]
     fn settings_and_toolbar_share_language_and_reset_radix_style() {
@@ -589,6 +660,9 @@ mod tests {
             cx.run_until_parked();
         };
         click("sidebar-row-lab-settings", cx);
+        cx.simulate_resize(gpui::size(px(1280.), px(2200.)));
+        cx.run_until_parked();
+        check_navigation_table(cx);
         click("lab-language", cx);
         let sidebar_heights = |cx: &mut gpui::VisualTestContext| {
             ["sidebar-row-Compositions", "sidebar-label-Compositions", "sidebar-row-lab-settings"]
@@ -632,6 +706,9 @@ mod tests {
                 assert!((actual - base * scale).abs() <= px(1.), "{percent}%: {base:?} -> {actual:?}");
             }
         }
+        cx.simulate_resize(gpui::size(px(800.), px(2600.)));
+        cx.run_until_parked();
+        check_navigation_table(cx);
         assert_eq!(hex(look.chrome().content_background), "#132334");
         click("lab-theme", cx);
         assert_eq!(look.mode(), ThemeMode::Light);

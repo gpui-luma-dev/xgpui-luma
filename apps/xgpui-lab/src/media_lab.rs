@@ -4,6 +4,7 @@ mod video_source;
 mod views;
 mod advanced;
 mod tiled;
+pub(crate) mod image_camera;
 mod filters_screen;
 mod image_screens;
 mod adjustment_screens;
@@ -17,8 +18,9 @@ pub(crate) mod benchmarks;
 
 use crate::language::LabLabel as _;
 use std::{sync::Arc, time::Instant};
-use gpui::{AppContext, Context, Entity, SharedString, Point, Pixels, Bounds};
+use gpui::{AppContext, Context, Entity, SharedString, Pixels, Bounds};
 use xgpui_luma::{
+    interaction::surface::{Navigation, Surface, SurfaceExt, SurfacePolicy},
     controls::{button::Button, slider::Slider, switch::Switch, textfield::TextField},
 };
 use xgpui_luma_look_radix::{self as radix, Look};
@@ -148,7 +150,7 @@ pub struct MediaPage {
     selected: usize,
     resources: resource_model::ResourceLab,
     values: [f32; 13],
-    drag: Option<(Point<Pixels>, [f32; 2])>,
+    surfaces: [Surface<Self>; 2],
     bounds: [Bounds<Pixels>; 2],
     sweep: bool,
     animate: bool,
@@ -437,7 +439,7 @@ impl MediaPage {
             selected: 0,
             resources: resource_model::ResourceLab::new(),
             values: [1., 0., 0., 1., 16., 1., 1., 1., 0., 0., 1., 1., 0.],
-            drag: None,
+            surfaces: std::array::from_fn(|_| SurfacePolicy::viewer().on_navigate_in(Self::navigate).bind(cx)),
             bounds: [Bounds::default(); 2],
             sweep: false,
             animate: false,
@@ -482,7 +484,7 @@ impl MediaPage {
         )
     }
     pub fn activate(&mut self, tab: SharedString, cx: &mut Context<Self>) {
-        self.drag = None;
+        self.cancel_navigation();
         if tab != "Video Frames" {
             self.stop_video();
             self.video_stopped = false;
@@ -530,7 +532,7 @@ impl MediaPage {
     pub fn suspend(&mut self) {
         self.stop_video();
         self.video_stopped = false;
-        self.drag = None;
+        self.cancel_navigation();
         self.sweep = false;
         self.animate = false;
         self.resources.reload();
@@ -891,7 +893,7 @@ mod tests {
             page.video_stopped = true;
             page.suspend();
             assert!(!page.sweep && !page.animate && !page.video_stopped);
-            assert!(page.drag.is_none());
+            assert!(page.surfaces.iter().all(|surface| !surface.is_active()));
         });
     }
     #[cfg(feature = "test-support")]

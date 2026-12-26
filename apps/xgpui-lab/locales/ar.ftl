@@ -22,6 +22,21 @@ harmony-pentadic = خماسية
 harmony-hexadic = سداسية
 
 nav-settings = الإعدادات
+settings-section-navigation = التنقّل في اللوحة
+settings-gesture = الإيماءة
+settings-action = الإجراء
+settings-two-finger-scroll = التمرير بإصبعين
+settings-pinch = ضمّ إصبعين أو إبعادهما
+settings-mouse-wheel = عجلة الفأرة
+settings-modified-wheel = عجلة الفأرة مع Ctrl أو Command
+settings-middle-drag = السحب بالزر الأوسط
+settings-space-drag = السحب بالزر الأيسر مع مفتاح المسافة
+settings-object-drag = سحب عنصر بالزر الأيسر
+settings-pan = تحريك العرض
+settings-zoom-pointer = التكبير والتصغير حول المؤشر
+settings-zoom = التكبير والتصغير
+settings-move-edit = نقل أو تعديل
+
 settings-section-visual = النمط المرئي
 settings-color-mode = وضع الألوان
 settings-color-mode-desc = استخدم الألوان الفاتحة أو الداكنة

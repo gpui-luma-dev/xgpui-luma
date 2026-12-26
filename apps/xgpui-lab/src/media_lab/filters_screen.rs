@@ -1,5 +1,5 @@
 //! Image Filters and the camera/control helpers shared by the media lab screens.
-use gpui::{prelude::*, AnyElement, Context, MouseButton, MouseMoveEvent, div};
+use gpui::{prelude::*, AnyElement, Context};
 use lucide_svg_static::Icon;
 use xgpui_luma_look_radix::{self as radix, Badge, BadgeVariant};
 use xgpui_media::UploadStatus;
@@ -41,27 +41,7 @@ impl MediaPage {
             .panels(self.filter_parameters(), self.filter_chain())
             .note(NOTE)
             .credits(CREDITS);
-        self.camera_screen(screen, cx)
-    }
-
-    pub(super) fn camera_screen(&self, screen: LabScreen, cx: &mut Context<Self>) -> gpui::Div {
-        // Dragging may leave the viewport, so the camera handlers wrap the whole page.
-        div()
-            .size_full()
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
-                if event.pressed_button != Some(MouseButton::Left) {
-                    this.drag = None;
-                } else if let Some((anchor, pan)) = this.drag {
-                    let delta = event.position - anchor;
-                    this.values[1] = pan[0] + f32::from(delta.x);
-                    this.values[2] = pan[1] + f32::from(delta.y);
-                    this.sync_camera(cx);
-                    cx.notify();
-                }
-            }))
-            .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(|this, _, _, _| this.drag = None))
-            .child(screen)
+        screen
     }
 
     pub(super) fn comparison_hero(&self, width: f32, height: f32, scale: Option<f32>, cx: &mut Context<Self>) -> Hero {

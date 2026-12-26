@@ -7,6 +7,33 @@ use xgpui_luma::{
 };
 
 #[test]
+fn comparison_panes_zoom_the_shared_camera_around_their_own_centers() {
+    use gpui::{PinchEvent, TouchPhase, point};
+    let mut app = TestAppContext::single();
+    app.update(|cx| xgpui_luma::init(cx).unwrap());
+    let (page, cx) = app.add_window_view(|_, cx| MediaPage::new(crate::theme::default_look(), cx));
+    page.update(cx, |page, cx| {
+        page.fixtures = Some(Fixtures::new(None).unwrap());
+        page.activate("Image Filters".into(), cx);
+        page.values[..3].copy_from_slice(&[1., 0., 0.]);
+    });
+    cx.simulate_resize(size(px(1280.), px(1000.)));
+    cx.run_until_parked();
+    let [left, right] = cx.update(|_, cx| page.read(cx).bounds);
+    assert!(right.left() > left.left());
+    for (bounds, delta, expected) in [(left, 1., [2., -20., 10.]), (right, -0.5, [1., 0., 0.])] {
+        cx.simulate_event(PinchEvent {
+            position: bounds.center() + point(px(20.), px(-10.)),
+            delta,
+            phase: TouchPhase::Moved,
+            modifiers: Default::default(),
+        });
+        cx.run_until_parked();
+        cx.update(|_, cx| assert_eq!(&page.read(cx).values[..3], &expected));
+    }
+}
+
+#[test]
 fn media_screens_render_in_both_themes_and_resize_without_losing_the_camera() {
     for mode in [ThemeMode::Dark, ThemeMode::Light] {
         let mut app = TestAppContext::single();

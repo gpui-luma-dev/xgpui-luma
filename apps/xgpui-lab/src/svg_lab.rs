@@ -13,6 +13,7 @@ use crate::language::LabLabel as _;
 use std::{sync::Arc, time::Instant};
 use gpui::{AppContext, Context, Entity, RenderImage, SharedString, size};
 use xgpui_luma::{
+    interaction::surface::{Navigation, Surface, SurfaceExt, SurfacePolicy},
     controls::{button::Button, slider::Slider, switch::Switch},
 };
 use xgpui_luma_look_radix::{self as radix, Look};
@@ -120,8 +121,8 @@ pub struct SvgPage {
     bench_thumbnail: Option<Arc<RenderImage>>,
     density: f32,
     camera: camera::Camera,
-    panel_bounds: [gpui::Bounds<gpui::Pixels>; 3],
-    drag_position: Option<gpui::Point<gpui::Pixels>>,
+    panels: [Surface<Self>; 2],
+    gallery_zoom: Surface<Self>,
     animate: bool,
     motion_allowed: bool,
     started: Instant,
@@ -386,8 +387,17 @@ impl SvgPage {
             bench_result: None,
             density: 1.,
             camera: Default::default(),
-            panel_bounds: [Default::default(); 3],
-            drag_position: None,
+            panels: std::array::from_fn(|_| SurfacePolicy::viewer().on_navigate_in(Self::navigate).bind(cx)),
+            gallery_zoom: SurfacePolicy::viewer()
+                .zoom_only()
+                .on_navigate_in(|page: &mut Self, request, input| {
+                    let Navigation::Zoom { factor, .. } = request else {
+                        return false;
+                    };
+                    page.zoom_at(Default::default(), factor as f32, input.app);
+                    true
+                })
+                .bind(cx),
             animate: false,
             motion_allowed: true,
             started: Instant::now(),
@@ -467,7 +477,7 @@ impl SvgPage {
     }
 
     pub fn activate(&mut self, tab: SharedString, cx: &mut Context<Self>) {
-        self.drag_position = None;
+        self.cancel_navigation();
         self.active_tab = tab;
         cx.notify();
     }
