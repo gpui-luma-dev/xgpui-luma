@@ -7808,7 +7808,6 @@ dependencies = [
  "bytemuck",
  "clap",
  "futures",
- "gtk",
  "icu_segmenter",
  "image",
  "libc",
