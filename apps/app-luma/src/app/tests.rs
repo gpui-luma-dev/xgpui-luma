@@ -8,6 +8,7 @@ fn open(app: &mut TestAppContext) -> (Entity<LumaApp>, gpui::VisualTestContext) 
     let (window, view) = app.update(|cx| {
         xgpui_luma::init(cx).unwrap();
         xgpui_luma::key_handling::bind_default_control_keys(cx);
+        xgpui_luma::focus::bind_default_focus_keys(cx);
         crate::language::install_messages(cx).unwrap();
         super::titlebar::open_shell_window(cx).unwrap()
     });
@@ -149,5 +150,15 @@ fn shell_window_owns_the_title_bar_and_its_controls() {
     for face in ["shell-toggle-sidebar-face", "shell-language-face", "shell-theme-face"] {
         let center = cx.debug_bounds(face).unwrap().center().y;
         assert!((center - row.center().y).abs() <= px(1.), "{face} is off center: {center} in {row:?}");
+    }
+
+    // Walk the window by Tab alone; focus must not get stuck on a title bar control.
+    cx.update(|window, cx| window.focus_next(cx));
+    cx.run_until_parked();
+    for stop in 0..24 {
+        let before = cx.update(|window, cx| window.focused(cx)).expect("tab stop");
+        cx.simulate_keystrokes("tab");
+        let after = cx.update(|window, cx| window.focused(cx)).expect("next tab stop");
+        assert!(before != after, "Tab is dead at stop {stop}");
     }
 }

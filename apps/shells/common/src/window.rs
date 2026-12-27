@@ -1,9 +1,10 @@
 //! Shell window setup for the examples: `xgpui-shell` owns the frame and window controls, and each
 //! example supplies its title bar content and colors.
 use gpui::{
-    AnyElement, App, AppContext, Context, Entity, Hsla, IntoElement, Pixels, Render, Rgba, Window, WindowHandle,
-    WindowOptions, canvas, div, prelude::*, px,
+    AnyElement, App, AppContext, Context, Entity, FocusHandle, Hsla, IntoElement, Pixels, Render, Rgba, Window,
+    WindowHandle, WindowOptions, canvas, div, prelude::*, px,
 };
+use xgpui_luma::focus::LumaFocusScopeExt;
 use xgpui_shell::{ShellApp, ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
 
 /// The colors the shell paints the title bar with, including the native-control insets.
@@ -72,6 +73,8 @@ fn srgb(color: Hsla) -> u32 {
 struct TitleBarView<A> {
     app: Entity<A>,
     origin: Pixels,
+    /// The header is outside the example's focus scope, so it needs its own for Tab to work.
+    focus_scope: FocusHandle,
 }
 
 impl<A: ShellExample> TitleBarView<A> {
@@ -85,7 +88,7 @@ impl<A: ShellExample> TitleBarView<A> {
             cx.notify();
         })
         .detach();
-        Self { app, origin: px(0.) }
+        Self { app, origin: px(0.), focus_scope: cx.focus_handle() }
     }
 }
 
@@ -111,6 +114,7 @@ impl<A: ShellExample> Render for TitleBarView<A> {
         div()
             .debug_selector(|| "shell-example-title-bar".into())
             .size_full()
+            .luma_focus_scope(&self.focus_scope)
             .relative()
             .child(measure)
             .child(self.app.read(cx).title_bar(self.origin, window))

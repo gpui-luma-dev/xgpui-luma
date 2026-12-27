@@ -6,6 +6,7 @@ use gpui::{prelude::*, *};
 use lucide_svg_static::Icon;
 use xgpui_luma::controls::button::{Button, ButtonBuilder};
 use xgpui_luma::controls::button_family::ButtonFamilyRole;
+use xgpui_luma::focus::LumaFocusScopeExt;
 use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma::theme::ThemeMode;
 use xgpui_luma_l10n::{L10nExt, Localizer};
@@ -77,6 +78,8 @@ fn srgb(color: Hsla) -> u32 {
 /// App Luma's title bar content; window controls belong to the shell.
 struct LumaTitleBar {
     app: Entity<LumaApp>,
+    /// The header is outside the app's focus scope, so it needs its own for Tab to work.
+    focus_scope: FocusHandle,
 }
 
 impl LumaTitleBar {
@@ -90,7 +93,7 @@ impl LumaTitleBar {
             cx.notify();
         })
         .detach();
-        Self { app }
+        Self { app, focus_scope: cx.focus_handle() }
     }
 }
 
@@ -100,6 +103,7 @@ impl Render for LumaTitleBar {
         let chrome = app.look.chrome();
         div()
             .size_full()
+            .luma_focus_scope(&self.focus_scope)
             .flex()
             .items_center()
             .px_2()

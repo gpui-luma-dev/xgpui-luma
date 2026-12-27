@@ -6,6 +6,7 @@ use gpui::{MouseButton, MouseDownEvent, TestAppContext, point};
 fn open_shell(app: &mut TestAppContext) -> (gpui::Entity<ChatShell>, gpui::VisualTestContext) {
     let (window, view) = app.update(|cx| {
         xgpui_luma::init(cx).unwrap();
+        xgpui_luma::focus::bind_default_focus_keys(cx);
         open_shell_window(cx, gpui::WindowOptions::default(), "Shell: Chat", |window, cx| {
             ChatShell::new(window, cx, ShellThemeChoice::Default)
         })
@@ -239,5 +240,15 @@ fn shell_window_owns_the_title_bar() {
     for face in ["chat-toggle-face", "chat-back-face", "chat-forward-face", "chat-theme-face"] {
         let center = cx.debug_bounds(face).unwrap().center().y;
         assert!((center - row.center().y).abs() <= px(1.), "{face} is off center: {center} in {row:?}");
+    }
+
+    // Walk the window by Tab alone; focus must not get stuck on a title bar control.
+    cx.update(|window, cx| window.focus_next(cx));
+    cx.run_until_parked();
+    for stop in 0..24 {
+        let before = cx.update(|window, cx| window.focused(cx)).expect("tab stop");
+        cx.simulate_keystrokes("tab");
+        let after = cx.update(|window, cx| window.focused(cx)).expect("next tab stop");
+        assert!(before != after, "Tab is dead at stop {stop}");
     }
 }
