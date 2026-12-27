@@ -10,8 +10,12 @@ luma-app-parley = { path = "../parley" }
 anyhow = { workspace = true }
 gpui = { workspace = true }
 xgpui-luma.workspace = true
+xgpui-shell = "0.9.0"
 lucide-svg-static.workspace = true
 gpui_platform = { workspace = true }
+
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = { version = "0.18" }

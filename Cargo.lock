@@ -3435,6 +3435,7 @@ dependencies = [
  "xgpui",
  "xgpui-luma",
  "xgpui-platform",
+ "xgpui-shell",
 ]
 
 [[package]]
