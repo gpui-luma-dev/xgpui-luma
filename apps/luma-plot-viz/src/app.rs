@@ -11,7 +11,6 @@ use xgpui_luma::controls::radio_group::{RadioGroup, RadioGroupEvent, RadioGroupI
 use xgpui_luma::controls::scroll_container::{ScrollContainer, ScrollbarAutoHideActivate, ScrollbarVisibility};
 use xgpui_luma::controls::scrollbar::{ScrollbarEvent, ThemedScrollbarTemplate};
 use xgpui_luma::focus::LumaFocusScopeExt;
-use xgpui_luma::shell::TitleBar;
 use xgpui_luma::theme::ThemeMode;
 use crate::theme::AppTheme;
 
@@ -177,16 +176,6 @@ impl Render for PlotVizApp {
             .font_family(typography.font.sans.family)
             .text_color(chrome.body_text)
             .bg(chrome.app_background)
-            .child(
-                TitleBar::new()
-                    .window_control_labels("Minimize", "Maximize", "Restore", "Close")
-                    .height(crate::app_shell::SHELL_TITLEBAR_HEIGHT)
-                    // Keep the title bar dark regardless of the content theme.
-                    .background_color(gpui::hsla(0.0, 0.0, 0.22, 1.0))
-                    .border_color(gpui::hsla(0.0, 0.0, 0.2667, 1.0))
-                    .text_color(gpui::hsla(0.0, 0.0, 1.0, 1.0))
-                    .child(div().px_4().typography_style(typography.text.label).child("Plot Viz")),
-            )
             .child(
                 theme::scroll_surface(&self.look).flex_1().min_h_0().render(cx).child(
                     self.scroll.render(

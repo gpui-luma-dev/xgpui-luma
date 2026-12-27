@@ -3448,6 +3448,7 @@ dependencies = [
  "xgpui-luma",
  "xgpui-luma-plot",
  "xgpui-platform",
+ "xgpui-shell",
 ]
 
 [[package]]
