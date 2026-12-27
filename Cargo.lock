@@ -3514,6 +3514,7 @@ dependencies = [
  "xgpui-luma",
  "xgpui-luma-look-shadcn",
  "xgpui-platform",
+ "xgpui-shell",
 ]
 
 [[package]]
@@ -3527,6 +3528,7 @@ dependencies = [
  "xgpui",
  "xgpui-luma",
  "xgpui-luma-look-shadcn",
+ "xgpui-shell",
 ]
 
 [[package]]
@@ -3543,6 +3545,7 @@ dependencies = [
  "xgpui-luma",
  "xgpui-luma-color",
  "xgpui-luma-look-shadcn",
+ "xgpui-shell",
 ]
 
 [[package]]
@@ -3558,6 +3561,7 @@ dependencies = [
  "xgpui-luma",
  "xgpui-luma-look-shadcn",
  "xgpui-platform",
+ "xgpui-shell",
 ]
 
 [[package]]
@@ -3573,6 +3577,7 @@ dependencies = [
  "xgpui-luma",
  "xgpui-luma-look-shadcn",
  "xgpui-platform",
+ "xgpui-shell",
 ]
 
 [[package]]
@@ -3588,6 +3593,7 @@ dependencies = [
  "xgpui-luma",
  "xgpui-luma-look-shadcn",
  "xgpui-platform",
+ "xgpui-shell",
 ]
 
 [[package]]

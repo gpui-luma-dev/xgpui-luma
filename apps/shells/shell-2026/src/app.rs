@@ -1,7 +1,10 @@
 use xgpui_luma::controls::resizable_panels::ResizablePanelsEventExt;
 use std::sync::Arc;
 
-use gpui::{Context, Entity, FocusHandle, IntoElement, Pixels, Render, Window, div, prelude::*, px, transparent_black};
+use gpui::{
+    AnyElement, Context, Entity, FocusHandle, IntoElement, Pixels, Render, Window, div, prelude::*, px,
+    transparent_black,
+};
 use xgpui_luma::controls::button::ButtonEventExt;
 use xgpui_luma::controls::icon_button::IconButton;
 use xgpui_luma::controls::resizable_panels::{
@@ -14,6 +17,7 @@ use xgpui_luma_look_shadcn::{self as shadcn, ShadcnLook};
 use luma_shell_common::{
     chrome::{HasShellTheme, handle_theme_toggle, render_app_root},
     theme::{ShellThemeChoice, sync_color_control_theme},
+    window::{ShellExample, TitleBarColors},
 };
 use lucide_svg_static::Icon;
 
@@ -22,7 +26,6 @@ mod titlebar;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use style::SHELL_TITLEBAR_HEIGHT;
 use style::*;
 use titlebar::TitlebarControls;
 
@@ -75,8 +78,19 @@ impl HasShellTheme for Shell2026App {
     }
 }
 
+impl ShellExample for Shell2026App {
+    fn title_bar_colors(&self) -> TitleBarColors {
+        let background = shell_background(&self.look);
+        TitleBarColors { background, text: self.look.chrome().title_text, border: background }
+    }
+
+    fn title_bar(&self, origin: Pixels, _: &Window) -> AnyElement {
+        self.titlebar.render(&self.look, self.sidebar_width, origin)
+    }
+}
+
 impl Render for Shell2026App {
-    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let chrome = self.look.chrome();
         let body = div()
             .size_full()
@@ -118,12 +132,7 @@ impl Render for Shell2026App {
                     )
                     .child(div().relative().size_full().child(self.panels.clone())),
             );
-        render_app_root(
-            &self.focus_scope,
-            &self.look,
-            self.titlebar.render(&self.look, self.sidebar_width, window),
-            body,
-        )
+        render_app_root(&self.focus_scope, &self.look, body)
     }
 }
 

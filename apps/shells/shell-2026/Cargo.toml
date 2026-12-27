@@ -19,6 +19,7 @@ luma-shell-common = { path = "../common" }
 gtk = { version = "0.18" }
 
 [dev-dependencies]
+xgpui-shell = "0.9.0"
 gpui = { workspace = true, features = ["test-support"] }
 xgpui-luma = { workspace = true, features = ["test-support"] }
 

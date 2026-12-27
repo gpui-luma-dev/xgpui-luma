@@ -1,10 +1,9 @@
 use std::sync::Arc;
 
-use gpui::{Context, IntoElement, Pixels, Window, div, prelude::*, px};
+use gpui::{AnyElement, Context, IntoElement, Pixels, div, prelude::*, px};
 use xgpui_luma::controls::icon_button::IconButton;
-use xgpui_luma::shell::{TITLE_BAR_LEFT_PADDING, TitleBar};
 use xgpui_luma_look_shadcn::{self as shadcn, ShadcnLook, ShadcnSize};
-use luma_shell_common::chrome::spawn_theme_toggle_button;
+use luma_shell_common::{chrome::spawn_theme_toggle_button, window::title_drag_region};
 use lucide_svg_static::Icon;
 
 use super::{Shell2026App, style::*};
@@ -42,82 +41,60 @@ impl TitlebarControls {
         }
     }
 
-    pub(super) fn render(&self, look: &ShadcnLook, sidebar_width: Pixels, window: &Window) -> impl IntoElement {
+    pub(super) fn render(&self, look: &ShadcnLook, sidebar_width: Pixels, content_origin: Pixels) -> AnyElement {
         let chrome = look.chrome();
-        // TitleBar adds native traffic-light padding and an extra inset in fullscreen.
-        let content_origin = TITLE_BAR_LEFT_PADDING
-            + if window.is_fullscreen() {
-                window.rem_size() * 0.75
-            } else {
-                px(0.0)
-            };
         let compartment_width = titlebar_compartment_width(sidebar_width, content_origin);
 
-        TitleBar::new()
-            .window_control_labels("Minimize", "Maximize", "Restore", "Close")
-            .height(SHELL_TITLEBAR_HEIGHT)
-            .background_color(shell_background(look))
-            .border_color(shell_background(look))
-            .text_color(chrome.title_text)
+        div()
+            .size_full()
+            .flex()
+            .items_center()
             .child(
                 div()
-                    .size_full()
+                    .h_full()
+                    .w(compartment_width)
+                    .flex_none()
                     .flex()
                     .items_center()
                     .child(
                         div()
-                            .h_full()
-                            .w(compartment_width)
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .child(
-                                div()
-                                    .pl(px(NAVIGATION_LEADING_INSET))
-                                    .flex()
-                                    .items_center()
-                                    .gap(px(BUTTON_GAP))
-                                    .child(self.back.clone())
-                                    .child(self.forward.clone())
-                                    .child(self.sidebar_toggle.clone())
-                                    .child(self.compose.clone()),
-                            )
-                            .child(div().flex_1())
-                            // The short separator is independent of the full-height body splitter.
-                            .child(
-                                div()
-                                    .debug_selector(|| "shell-2026-separator".into())
-                                    .flex_none()
-                                    .w(px(1.0))
-                                    .h(px(20.0))
-                                    .bg(chrome.border),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .px_3()
-                            .text_size(px(13.0))
-                            .text_color(chrome.title_text)
-                            .overflow_hidden()
-                            .text_ellipsis()
-                            .child("shell-2026"),
-                    )
-                    .child(
-                        div()
-                            .flex_none()
+                            .pl(px(NAVIGATION_LEADING_INSET))
                             .flex()
                             .items_center()
                             .gap(px(BUTTON_GAP))
-                            .pr_2()
-                            .child(self.theme_toggle.clone())
-                            .child(self.more.clone())
-                            .child(self.layout.clone())
-                            .child(div().w(px(1.0)).h(px(16.0)).bg(chrome.border))
-                            .child(self.new_item.clone()),
+                            .child(self.back.clone())
+                            .child(self.forward.clone())
+                            .child(self.sidebar_toggle.clone())
+                            .child(self.compose.clone()),
+                    )
+                    .child(div().flex_1())
+                    // The short separator is independent of the full-height body splitter.
+                    .child(
+                        div()
+                            .debug_selector(|| "shell-2026-separator".into())
+                            .flex_none()
+                            .w(px(1.0))
+                            .h(px(20.0))
+                            .bg(chrome.border),
                     ),
             )
+            .child(title_drag_region(
+                div().px_3().text_size(px(13.0)).text_color(chrome.title_text).child("shell-2026"),
+            ))
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap(px(BUTTON_GAP))
+                    .pr_2()
+                    .child(self.theme_toggle.clone())
+                    .child(self.more.clone())
+                    .child(self.layout.clone())
+                    .child(div().w(px(1.0)).h(px(16.0)).bg(chrome.border))
+                    .child(self.new_item.clone()),
+            )
+            .into_any_element()
     }
 }
 

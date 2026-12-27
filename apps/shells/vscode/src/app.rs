@@ -4,7 +4,10 @@ use xgpui_luma::controls::resizable_panels::ResizablePanelsEventExt;
 use xgpui_luma::controls::control_group::ControlGroupEventExt;
 use std::sync::Arc;
 
-use gpui::{Context, Entity, FocusHandle, Focusable, Render, Subscription, Window, div, prelude::*, px};
+use gpui::{
+    AnyElement, Context, Entity, FocusHandle, Focusable, Pixels, Render, Subscription, Window, canvas, div, prelude::*,
+    px,
+};
 use xgpui_luma::controls::button::ButtonEventExt;
 use xgpui_luma::controls::button::{ButtonContentContext, ControlIcon, ControlPresenter};
 use xgpui_luma::controls::control_group::ControlGroupEvent;
@@ -13,13 +16,13 @@ use xgpui_luma::controls::button_family::ButtonFamilyRole;
 use xgpui_luma::controls::overlay_window::OverlayWindowEvent;
 use xgpui_luma::controls::resizable_panels::ResizablePanelsEvent;
 use xgpui_luma::focus::LumaFocusScopeExt;
-use xgpui_luma::shell::{TITLE_BAR_HEIGHT, TitleBar};
 use xgpui_luma_look_shadcn::ShadcnSize;
 use xgpui_luma::theme::{InteractionState, ThemeMode};
 use xgpui_luma_look_shadcn::{LumaTypographyExt, ShadcnLook, ShadcnTextRole};
 use xgpui_luma_look_shadcn as shadcn;
 use luma_shell_common::{
-    chrome::{HasShellTheme, handle_theme_toggle, spawn_theme_toggle_button},
+    chrome::{HasShellTheme, handle_theme_toggle, panel_title_bar_colors, spawn_theme_toggle_button},
+    window::{ShellExample, TitleBarColors, title_drag_region},
     theme::{ShellThemeChoice, sync_color_control_theme},
 };
 use lucide_svg_static::Icon as LucideIcon;
@@ -322,48 +325,23 @@ impl HasShellTheme for VscodeShellApp {
 }
 
 impl Render for VscodeShellApp {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let chrome = self.look.chrome();
         let sans = self.look.mode_tokens().typography.font.sans.family.clone();
-        let title_style = self.look.typography_role(ShadcnTextRole::H4);
         let status_style = self.look.typography_role(ShadcnTextRole::P);
         let status_bar_visible = self.layout_config.status_bar_visible;
-        let viewport = window.viewport_size();
-        let status_height = if status_bar_visible { STATUS_BAR_H } else { 0.0 };
-        let workspace_height = px((viewport.height.as_f32() - TITLE_BAR_HEIGHT.as_f32() - status_height).max(1.0));
-        self.workspace_layout.update(cx, |layout, cx| {
-            layout.set_frame_size(viewport.width, workspace_height, cx);
-        });
-
-        let title_bar = TitleBar::new()
-            .window_control_labels("Minimize", "Maximize", "Restore", "Close")
-            .background_color(chrome.panel_background)
-            .border_color(chrome.border)
-            .text_color(chrome.title_text)
-            .child(
-                div()
-                    .id("shell-vscode-titlebar")
-                    .h_full()
-                    .w_full()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .justify_between()
-                    .px_2()
-                    .text_color(chrome.title_text)
-                    .font_family(sans.clone())
-                    .child(div().typography_style(title_style).child("Shell: VS Code"))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(4.0))
-                            .child(self.customize_layout_toggle.clone())
-                            .child(self.primary_side_bar_toggle.clone())
-                            .child(self.secondary_side_bar_toggle.clone())
-                            .child(self.theme_toggle_button.clone()),
-                    ),
-            );
+        // The shell's title bar height varies, so size the workspace from the space it is given.
+        let layout = self.workspace_layout.clone();
+        let measure = canvas(
+            move |bounds, window, cx| {
+                window.defer(cx, move |_, cx| {
+                    layout.update(cx, |layout, cx| layout.set_frame_size(bounds.size.width, bounds.size.height, cx));
+                });
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_full();
 
         div()
             .luma_focus_scope(&self.focus_scope)
@@ -379,8 +357,7 @@ impl Render for VscodeShellApp {
             .flex_col()
             .font_family(sans)
             .bg(chrome.app_background)
-            .child(title_bar)
-            .child(div().flex_1().min_h_0().w_full().child(self.workspace_layout.clone()))
+            .child(div().flex_1().min_h_0().w_full().relative().child(measure).child(self.workspace_layout.clone()))
             .when(status_bar_visible, |root| {
                 root.child(
                     div()
@@ -399,6 +376,38 @@ impl Render for VscodeShellApp {
                 )
             })
             .child(self.customize_layout_dialog.clone())
+    }
+}
+
+impl ShellExample for VscodeShellApp {
+    fn title_bar_colors(&self) -> TitleBarColors {
+        panel_title_bar_colors(&self.look)
+    }
+
+    fn title_bar(&self, _: Pixels, _: &Window) -> AnyElement {
+        let chrome = self.look.chrome();
+        let sans = self.look.mode_tokens().typography.font.sans.family.clone();
+        let title_style = self.look.typography_role(ShadcnTextRole::H4);
+
+        div()
+            .size_full()
+            .flex()
+            .items_center()
+            .px_2()
+            .text_color(chrome.title_text)
+            .font_family(sans)
+            .child(title_drag_region(div().typography_style(title_style).child("Shell: VS Code")))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.0))
+                    .child(self.customize_layout_toggle.clone())
+                    .child(self.primary_side_bar_toggle.clone())
+                    .child(self.secondary_side_bar_toggle.clone())
+                    .child(self.theme_toggle_button.clone()),
+            )
+            .into_any_element()
     }
 }
 

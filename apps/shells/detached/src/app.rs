@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use gpui::{
     AnyElement, Context, Entity, FocusHandle, IntoElement, ParentElement, Render, Styled, Subscription, Window, div,
-    px, rgb,
+    px, rgb, Pixels,
 };
 use xgpui_luma::controls::button::ButtonEventExt;
 use xgpui_luma::controls::icon_button::IconButton;
@@ -12,9 +12,10 @@ use xgpui_luma_look_shadcn as shadcn;
 use xgpui_luma_look_shadcn::ShadcnLook;
 use luma_shell_common::{
     chrome::{
-        HasShellTheme, handle_theme_toggle, render_app_root, render_title_bar, spawn_theme_toggle_button,
-        wrap_content_pane,
+        HasShellTheme, handle_theme_toggle, panel_title_bar_colors, render_app_root, render_title_bar,
+        spawn_theme_toggle_button, wrap_content_pane,
     },
+    window::{ShellExample, TitleBarColors},
     nav_sample,
     split_sync::wire_split_nav_sync,
     theme::{ShellThemeChoice, sync_color_control_theme},
@@ -130,12 +131,17 @@ impl Render for DetachedShellApp {
             );
         });
 
-        render_app_root(
-            &self.focus_scope,
-            &self.look,
-            render_title_bar("Shell: Detached", self, cx),
-            self.split_view.clone(),
-        )
+        render_app_root(&self.focus_scope, &self.look, self.split_view.clone())
+    }
+}
+
+impl ShellExample for DetachedShellApp {
+    fn title_bar_colors(&self) -> TitleBarColors {
+        panel_title_bar_colors(&self.look)
+    }
+
+    fn title_bar(&self, _: Pixels, _: &Window) -> AnyElement {
+        render_title_bar("Shell: Detached", self)
     }
 }
 
