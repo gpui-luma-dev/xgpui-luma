@@ -19,7 +19,7 @@ use xgpui_luma::controls::radio_group::{RadioGroup, RadioGroupItem, RadioGroupEv
 use crate::controls::theme_mode;
 use xgpui_luma::focus::LumaFocusScopeExt;
 use xgpui_luma::infra::menu_item::{MenuItem, MenuItemIcon};
-use xgpui_luma::shell::TitleBar;
+use xgpui_shell::ShellDragRegion;
 use xgpui_luma::infra::element_ext::ElementExt;
 use xgpui_luma::controls::tabs::Tabs;
 use xgpui_luma::theme::ThemeMode;
@@ -662,32 +662,35 @@ impl RadixStudioApp {
     }
 }
 
+impl RadixStudioApp {
+    /// Background, text and border colors for the shell's header.
+    pub(crate) fn title_bar_colors(&self) -> [Hsla; 3] {
+        [self.surface(), self.fg(), self.border()]
+    }
+
+    pub(crate) fn title_bar(&self) -> AnyElement {
+        div()
+            .id("radix-studio-titlebar")
+            .debug_selector(|| "radix-studio-titlebar".into())
+            .size_full()
+            .flex()
+            .items_center()
+            .px_3()
+            .text_color(self.fg())
+            .font_family("System UI")
+            .child(ShellDragRegion::new(
+                "radix-studio-title-drag",
+                div().size_full().flex().items_center().child("Radix Studio"),
+            ))
+            .into_any_element()
+    }
+}
+
 impl Render for RadixStudioApp {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let surface = self.surface();
-        let border = self.border();
         let fg = self.fg();
 
-        let title_bar = TitleBar::new()
-            .window_control_labels("Minimize", "Maximize", "Restore", "Close")
-            .background_color(surface)
-            .border_color(border)
-            .text_color(fg)
-            .child(
-                div()
-                    .id("radix-studio-titlebar")
-                    .h_full()
-                    .w_full()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .px_3()
-                    .text_color(fg)
-                    .child("Radix Studio"),
-            );
-
         dock_panel! {
-            top: title_bar,
             fill: div()
                 .size_full()
                 .min_h_0()

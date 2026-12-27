@@ -8,7 +8,7 @@ launched, so platform behaviour here comes from reading the code.
 - GPUI requests server decorations when `WindowOptions::window_decorations` is unset.
 - The SDK `TitleBar` draws its own controls on every non-macOS platform,
   whatever `window.window_decorations()` reports.
-- XGPUI Lab's main window, App Luma and the shell examples have since been migrated; the rest of this section describes the audited commit.
+- XGPUI Lab's main window, App Luma, the shell examples and both studios have since been migrated; the rest of this section describes the audited commit.
 - KDE Wayland grants server decorations, so both sets appear.
 - Every window below marked "SDK TitleBar" has this path.
 - Where the compositor imposes client decorations (GNOME Wayland), these
@@ -24,8 +24,8 @@ launched, so platform behaviour here comes from reading the code.
 | XGPUI Lab, Shell Lab test (resizable, fixed) | same | `open_shell_window_with_titlebar` | Shell | Keep |
 | XGPUI Lab, Native Views | `apps/xgpui-lab/src/shell_lab/native_views/diagnostic.rs` | `open_window` | System only if granted | Exempt: native probe |
 | App Luma | `apps/app-luma/src/app/titlebar.rs` | `open_shell_window_with_titlebar` | Shell | Migrated |
-| Luma Studio | `apps/luma-studio/src/app_shell.rs` | `open_window` | SDK TitleBar | Migrate |
-| Radix Studio | `apps/radix-studio/src/app_shell.rs` | `open_window` | SDK TitleBar | Migrate |
+| Luma Studio | `apps/luma-studio/src/app_shell.rs` | `open_shell_window_with_titlebar` | Shell | Migrated |
+| Radix Studio | `apps/radix-studio/src/app_shell.rs` | `open_shell_window_with_titlebar` | Shell | Migrated |
 | Plot Viz | `apps/luma-plot-viz/src/app_shell.rs` | `open_window` | SDK TitleBar | Migrate |
 | Shells: chat, detached, shell-2026, vscode | `apps/shells/common/src/window.rs` | `open_shell_window_with_titlebar` | Shell | Migrated |
 | Shells: split-titlebar | `apps/shells/split-titlebar/src/app_shell.rs` | `open_shell_window` | Server, or shell client frame | Migrated |
@@ -56,9 +56,14 @@ launched, so platform behaviour here comes from reading the code.
 
 - Shell control names are fixed English (`control_label` in
   `xgpui-shell/src/lib.rs`). The Luma title bars pass localized names.
-  XGPUI Lab and App Luma lost them on migration; restoring them needs an XGPUI change and release.
+  XGPUI Lab, App Luma and both studios lost them on migration; restoring them needs an XGPUI change and release.
+
+## Title bar focus
+
+The shell header is outside the app's `luma_focus_scope`. A title bar with
+focusable controls needs its own scope, or Tab stops working on those controls.
 
 ## Versions
 
-- Luma uses `xgpui` 9.0.1 and `xgpui-shell` 0.9.0 (XGPUI Lab, App Luma and the shell examples).
+- Luma uses `xgpui` 9.0.1 and `xgpui-shell` 0.9.0 (XGPUI Lab, App Luma, the shell examples and both studios).
 - `xgpui-shell` 0.10.0 is published and needs `xgpui` 10.

@@ -3467,6 +3467,7 @@ dependencies = [
  "xgpui-luma-color",
  "xgpui-luma-look-radix",
  "xgpui-platform",
+ "xgpui-shell",
 ]
 
 [[package]]
@@ -3614,6 +3615,7 @@ dependencies = [
  "xgpui-luma-color",
  "xgpui-luma-look-shadcn",
  "xgpui-platform",
+ "xgpui-shell",
  "zed-font-kit",
 ]
 
