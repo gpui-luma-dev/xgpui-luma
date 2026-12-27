@@ -187,16 +187,18 @@ fn paint_surface(
     for (index, panel) in model.panels.iter().enumerate() {
         let main_axis_px = model.panel_sizes_px.get(index).copied().unwrap_or(0.0);
         let main_size = px(main_axis_px.max(0.0));
-        // Prepaint measures a nested split after layout. When its sibling is
-        // collapsed, let the flexible pane follow its parent in this frame.
+        // Prepaint measures a nested split after layout, so solved widths trail a resizing parent
+        // by a frame. When the sibling is collapsed or has a pixel size, let the flexible pane
+        // follow its parent in this frame and keep the sibling on its edge.
         let fill_track = model.panels.len() == 2
-            && model.panel_sizes_px.get(1 - index) == Some(&0.)
+            && (model.panel_sizes_px.get(1 - index) == Some(&0.)
+                || matches!(model.panels[1 - index].size, PanelSize::Absolute(_)))
             && main_size > px(0.)
             && matches!(panel.size, PanelSize::Weight(_))
             && panel.max_px.is_none();
         panels_row = panels_row.child(
             render_panel(model.orientation, panel, main_size, provisional_weight_layout)
-                .when(fill_track, |pane| pane.size_full()),
+                .when(fill_track, |pane| pane.flex_1().min_w_0().min_h_0()),
         );
     }
 
