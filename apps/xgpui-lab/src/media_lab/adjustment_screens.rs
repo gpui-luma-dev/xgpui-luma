@@ -59,14 +59,16 @@ impl MediaPage {
             screen = self.screen_choices(screen, &[Action::Sample]);
             screen = self.screen_actions(screen, &[Action::Open, Action::Reload]);
         }
-        screen = self.screen_switches(
-            screen,
-            if float {
-                &[Action::Animate, Action::Wide]
-            } else {
-                &[Action::Animate]
-            },
+        screen = screen.player(
+            self.adjust_player
+                .bar(self.animate, "Animate adjustments")
+                .stop()
+                .dock(true)
+                .enabled(!cx.reduce_motion()),
         );
+        if float {
+            screen = self.screen_switches(screen, &[Action::Wide]);
+        }
         screen = self.screen_actions(screen, &[Action::Reset]);
         let mut parameters = self.parameter_panel(
             "Image parameters",

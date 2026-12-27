@@ -31,7 +31,7 @@ impl MediaPage {
             .into_iter()
             .filter_map(|action| self.choice(action))
             .fold(screen, |screen, choice| screen.control(labeled_control(&self.look, choice.into_element())))
-            .control(self.sweep_switch.clone());
+            .player(self.zoom_player.bar(self.sweep, "Sweep zoom").stop().dock(true).enabled(!cx.reduce_motion()));
         let screen = [Action::Open, Action::Reload, Action::Reset]
             .into_iter()
             .filter_map(|action| self.button(action))
@@ -201,23 +201,16 @@ impl MediaPage {
         }
     }
 
-    /// Keep the Sweep switch in step with state changed elsewhere (Reset view, drag, reduced motion).
     pub(super) fn sync_switches(&self, cx: &mut Context<Self>) {
         for (action, switch) in &self.state_switches {
             let value = match action {
-                Action::Animate => self.animate,
                 Action::Wide => self.wide,
                 Action::Quality => self.full_quality,
-                Action::Pause => self.video_paused,
                 _ => false,
             };
             if *switch.read(cx).data() != value {
                 switch.update(cx, |switch, cx| switch.set_data(value, cx));
             }
-        }
-        if *self.sweep_switch.read(cx).data() != self.sweep {
-            let sweep = self.sweep;
-            self.sweep_switch.update(cx, |switch, cx| switch.set_data(sweep, cx));
         }
     }
 }

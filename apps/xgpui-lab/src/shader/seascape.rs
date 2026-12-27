@@ -123,6 +123,7 @@ const CONTROLS: [(&str, f32, f32, f32); 8] = [
     ("Detailed normals (0 / 1)", 0., 1., 1.),
 ];
 pub struct SeaPane {
+    transport: crate::lab_controls::playback::Player,
     look: Arc<Look>,
     programs: anyhow::Result<SeaPrograms>,
     parameters: SeaInstance,
@@ -155,7 +156,7 @@ impl SeaPane {
                     .spawn(cx)
             })
             .collect();
-        let buttons = ["Animate / Pause", "Compare rendering models", "Reset", "Original · TDM", "CC BY-NC-SA 3.0"]
+        let buttons = ["Compare rendering models", "Reset", "Original · TDM", "CC BY-NC-SA 3.0"]
             .iter()
             .enumerate()
             .map(|(i, label)| {
@@ -165,19 +166,14 @@ impl SeaPane {
                     .lab_label(*label)
                     .on_activate(cx, move |this: &mut Self, cx| {
                         match i {
-                            0 => {
-                                this.animated = !this.animated;
-                                this.last = Instant::now();
-                                this.sync(cx);
-                            }
-                            1 => this.compare = !this.compare,
-                            2 => {
+                            0 => this.compare = !this.compare,
+                            1 => {
                                 this.parameters = SeaInstance::default();
                                 this.animated = false;
                                 this.last = Instant::now();
                                 this.sync(cx);
                             }
-                            3 => cx.open_url("https://www.shadertoy.com/view/Ms2SD1"),
+                            2 => cx.open_url("https://www.shadertoy.com/view/Ms2SD1"),
                             _ => cx.open_url("https://creativecommons.org/licenses/by-nc-sa/3.0/"),
                         }
                         cx.notify();
@@ -185,22 +181,17 @@ impl SeaPane {
                     .spawn(cx)
             })
             .collect();
-        let switches = ["Animate", "Compare rendering models", "Detailed normals"]
+        let switches = ["Compare rendering models", "Detailed normals"]
             .into_iter()
             .enumerate()
             .map(|(i, label)| {
                 radix::Switch::new(format!("seascape-switch-{i}"))
                     .look(&look)
                     .lab_label(label)
-                    .checked(i == 2)
+                    .checked(i == 1)
                     .on_value_changed(cx, move |this: &mut Self, on, cx| {
                         match i {
-                            0 => {
-                                this.animated = on;
-                                this.last = Instant::now();
-                                this.sync(cx);
-                            }
-                            1 => this.compare = on,
+                            0 => this.compare = on,
                             _ => this.parameters.detail = if on { 1. } else { 0. },
                         }
                         cx.notify();
@@ -209,6 +200,17 @@ impl SeaPane {
             })
             .collect();
         let mut pane = Self {
+            transport: crate::lab_controls::playback::Player::new(
+                "seascape-animate",
+                &look,
+                cx,
+                |page: &mut Self, cx| {
+                    page.animated = !page.animated;
+                    page.last = Instant::now();
+                    page.sync(cx);
+                    cx.notify();
+                },
+            ),
             look: look.clone(),
             numbers: Vec::new(),
             switches,
@@ -302,7 +304,8 @@ impl crate::mini_app::MiniApp for SeaPane {
     }
 
     /// Stops the wave animation; the pane keeps its parameters.
-    fn leave(&mut self, _cx: &mut Context<Self>) {
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.transport.leave(cx);
         self.suspend();
     }
 }
@@ -321,7 +324,7 @@ impl Render for SeaPane {
         for (number, value) in self.numbers.iter().zip(self.parameters.values()) {
             number.observe(value, cx);
         }
-        for (switch, on) in self.switches.iter().zip([self.animated, self.compare, self.parameters.detail > 0.5]) {
+        for (switch, on) in self.switches.iter().zip([self.compare, self.parameters.detail > 0.5]) {
             if *switch.read(cx).data() != on {
                 switch.update(cx, |switch, cx| switch.set_data(on, cx));
             }
@@ -336,10 +339,12 @@ impl Render for SeaPane {
                 self.parameters.time,
                 if self.parameters.detail > 0.5 { 5 } else { 3 }
             ));
+        screen = screen
+            .player(self.transport.bar(self.animated, "Animate ocean").dock(self.compare).enabled(!cx.reduce_motion()));
         for switch in &self.switches {
             screen = screen.control(switch.clone());
         }
-        for button in self.buttons.iter().skip(2) {
+        for button in self.buttons.iter().skip(1) {
             screen = screen.action(button.clone());
         }
         let screen = screen.panels(ParametersPanel::new("Ocean parameters").subtitle("Scrubbing time pauses animation.").params(self.numbers.iter().map(Number::param)),
@@ -391,14 +396,14 @@ mod tests {
         cx.simulate_resize(gpui::size(px(1280.), px(2400.)));
         cx.run_until_parked();
         let single = cx.debug_bounds("shader-seascape-hero").unwrap();
-        let compare = cx.update(|_, cx| pane.read(cx).buttons[1].clone());
+        let compare = cx.update(|_, cx| pane.read(cx).buttons[0].clone());
         compare.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| assert!(pane.read(cx).compare));
         let pair = cx.debug_bounds("shader-seascape-hero").unwrap();
         assert_eq!(pair.size.width, single.size.width);
         assert!(pair.size.height < single.size.height);
-        let reset = cx.update(|_, cx| pane.read(cx).buttons[2].clone());
+        let reset = cx.update(|_, cx| pane.read(cx).buttons[1].clone());
         reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         pane.update(cx, |pane, _| {
@@ -421,15 +426,12 @@ mod tests {
             let page = page.read(cx);
             (
                 page.numbers[0].field.clone(),
+                page.transport.toggle(),
                 page.switches[0].clone(),
                 page.switches[1].clone(),
-                page.switches[2].clone(),
             )
         });
-        animate.update(cx, |switch, cx| {
-            switch.set_data(true, cx);
-            cx.emit(SwitchEvent::ValueChanged { on: true });
-        });
+        animate.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         time.update(cx, |field, cx| {
             field.set_value("12.5", cx);
             cx.emit(TextFieldEvent::ValueChanged { value: "12.5".into() });
@@ -449,11 +451,11 @@ mod tests {
             let page = page.read(cx);
             assert_eq!(page.parameters.time, 12.5);
             assert!(!page.animated);
-            assert!(!*animate.read(cx).data());
+            assert_eq!(animate.read(cx).data().label, "Animate ocean");
             assert!(page.compare);
             assert_eq!(page.parameters.detail, 0.);
         });
-        let reset = cx.update(|_, cx| page.read(cx).buttons[2].clone());
+        let reset = cx.update(|_, cx| page.read(cx).buttons[1].clone());
         reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| {

@@ -92,6 +92,7 @@ pub struct TypographyDemo {
     presentation_buttons: Vec<Entity<Button>>,
     /// The colour mode the user picked on this page; the shell applies it through `presentation`.
     requested: WindowColorMode,
+    transport: crate::lab_controls::playback::Player,
     look: Arc<Look>,
     buttons: Vec<(Action, String, Entity<Button>)>,
     choices: Vec<(Action, Choice)>,
@@ -193,6 +194,17 @@ impl TypographyDemo {
                 Some(())
             }),
             synced: (45, 42, 0),
+            transport: crate::lab_controls::playback::Player::new(
+                "typography-play",
+                &look,
+                cx,
+                |page: &mut Self, cx| {
+                    page.action(Action::Play, cx);
+                },
+            )
+            .action("type-restart", "Restart", lucide_svg_static::Icon::RotateCcw, cx, |page, cx| {
+                page.action(Action::Restart, cx)
+            }),
             look,
             focus_pending: false,
             samples,
@@ -327,7 +339,8 @@ impl crate::mini_app::MiniApp for TypographyDemo {
     }
 
     /// Stops motion. The shell restores the window's colour mode once this page stops asking.
-    fn leave(&mut self, _cx: &mut Context<Self>) {
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.transport.leave(cx);
         self.suspend();
     }
 
@@ -398,11 +411,18 @@ impl Render for TypographyDemo {
             SAMPLES[self.active].0,
             motion_line(self.motion, reduced, self.progress, self.seed, frame)
         );
+        let player = self.transport.bar(self.playing && !reduced, "Play").enabled(!reduced).dock(true);
+        let player = if self.motion == MotionMode::Static || reduced {
+            player.without_actions()
+        } else {
+            player
+        };
         let screen = LabScreen::new("typography", self.look.clone())
             .crumb("xgpui-shader", "Typography")
             .title("Typography")
             .lede("Explore painted glyph effects on selectable text. Motion, fill and shadow change the pixels; selection and the clipboard always read the original source.")
             .hero(Hero::stage(self.stage(reduced)))
+            .player(player)
             .caption(caption);
         let screen = [Action::Fill, Action::Shadow, Action::Softness]
             .into_iter()
@@ -517,16 +537,10 @@ impl TypographyDemo {
 
     /// Wide panel: what the motion is doing, and how to seek or step it.
     fn motion_panel(&self) -> ParametersPanel {
-        let transport = div()
-            .flex()
-            .flex_wrap()
-            .gap_2()
-            .child(self.button(Action::Restart))
-            .child(self.button(Action::Back))
-            .child(self.button(Action::Next));
+        let transport =
+            div().flex().flex_wrap().gap_2().child(self.button(Action::Back)).child(self.button(Action::Next));
         ParametersPanel::new("Motion")
             .subtitle("Effects repaint glyphs only; the source never changes")
-            .action(self.button(Action::Play))
             .params([
                 Param::new("Progress", self.progress_field.clone(), self.progress_slider.clone()).range("0–100%"),
                 Param::new("Seed", self.seed_field.clone(), self.button(Action::Seed)).range("scramble"),
@@ -593,7 +607,7 @@ enum Action {
 impl TypographyDemo {
     fn make_buttons(look: &Arc<Look>, cx: &mut Context<Self>) -> Vec<(Action, String, Entity<Button>)> {
         use self::Action::*;
-        [Play, Restart, Reset, Back, Next, Seed, Frame, SelectAll, Copy]
+        [Reset, Back, Next, Seed, Frame, SelectAll, Copy]
             .into_iter()
             .map(|action| {
                 let button = radix::Button::new(format!("typography-{action:?}"))
@@ -758,8 +772,6 @@ impl TypographyDemo {
         }
         for (action, previous, button) in &mut self.buttons {
             let label: String = match *action {
-                Action::Play => if self.playing { "Pause" } else { "Play" }.into(),
-                Action::Restart => "Restart".into(),
                 Action::Reset => "Reset".into(),
                 Action::Back => "−10%".into(),
                 Action::Next => "+10%".into(),
@@ -1095,9 +1107,7 @@ mod tests {
         app.update(|cx| xgpui_luma::init(cx).unwrap());
         let (page, cx) = app.add_window_view(|_, cx| TypographyDemo::new(crate::theme::default_look(), cx));
         cx.run_until_parked();
-        let restart = cx.update(|_, cx| {
-            page.read(cx).buttons.iter().find(|(action, _, _)| *action == Action::Restart).unwrap().2.clone()
-        });
+        assert!(cx.debug_bounds("type-restart").is_none(), "static text has nothing to restart");
         for mode in [MotionMode::Typewriter, MotionMode::Scramble] {
             let button =
                 cx.update(|_, cx| page.read(cx).motion_buttons.iter().find(|(key, _)| *key == mode).unwrap().1.clone());
@@ -1126,7 +1136,9 @@ mod tests {
                 demo.progress = 0.6;
                 demo.playing = false;
             });
-            restart.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
+            cx.run_until_parked();
+            let restart = cx.debug_bounds("type-restart").unwrap().center();
+            cx.simulate_click(restart, Default::default());
             cx.update(|_, cx| {
                 let demo = page.read(cx);
                 assert!(demo.progress < 0.05 && demo.phase < 1.3, "restarted reveal may already advance a frame");

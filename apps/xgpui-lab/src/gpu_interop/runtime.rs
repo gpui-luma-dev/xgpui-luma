@@ -88,6 +88,7 @@ impl Engine {
     fn settings(&mut self, settings: &Settings) {
         match self {
             Self::Wave(e) => {
+                e.clock.set_paused(settings.paused);
                 e.set_work(settings.work);
                 e.set_bands(settings.bands);
             }

@@ -4,6 +4,7 @@ mod editor;
 pub(crate) mod grid;
 pub(crate) mod seascape;
 mod views;
+mod wgsl_player;
 mod core_screens;
 mod palette;
 #[cfg(all(test, feature = "test-support"))]
@@ -27,8 +28,9 @@ impl crate::mini_app::MiniApp for ShaderPage {
         self.activate(page.into(), cx);
     }
 
-    fn leave(&mut self, _cx: &mut Context<Self>) {
-        self.suspend();
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.transport.leave(cx);
+        self.suspend(cx);
     }
 
     /// Brushes and Layer Effects capture the frame, which requires SDR.
@@ -183,6 +185,7 @@ impl Programs {
 }
 
 pub struct ShaderPage {
+    transport: crate::lab_controls::playback::Player,
     look: Arc<Look>,
     gallery_buttons: Vec<(&'static str, Entity<Button>)>,
     gallery_switches: Vec<(&'static str, Switch)>,
@@ -217,6 +220,7 @@ pub struct ShaderPage {
     native: bool,
     mode: usize,
     count_index: usize,
+    player: wgsl_player::Playback,
     progress: f32,
     shader_alpha: f32,
 }
@@ -300,6 +304,9 @@ impl ShaderPage {
             }
             Action::Mode => {
                 self.mode = index;
+                if index == 2 {
+                    self.animated = false;
+                }
             }
             Action::Count => {
                 self.count_index = index;
@@ -318,7 +325,6 @@ impl ShaderPage {
             (Action::Remove, "Remove stop"),
             (Action::Reset, "Reset"),
             (Action::ResetTangents, "Reset tangents"),
-            (Action::Animate, "Animate / Pause"),
             (Action::Opacity, "Toggle opacity"),
             (Action::Clip, "Toggle clipping"),
             (Action::Native, "Toggle native coverage"),
@@ -483,6 +489,15 @@ impl ShaderPage {
             layer_blur_step: 0,
             layer_blur_full_resolution: false,
             layer_filter_step: 0,
+            player: wgsl_player::Playback::new(&look, cx),
+            transport: crate::lab_controls::playback::Player::new(
+                "shader-animate",
+                &look,
+                cx,
+                |page: &mut Self, cx| {
+                    page.action(Action::Animate, cx);
+                },
+            ),
             look,
             active_tab: "Gradients".into(),
             effect_index: 1,
@@ -515,8 +530,8 @@ impl ShaderPage {
     }
 
     pub fn activate(&mut self, tab: SharedString, cx: &mut Context<Self>) {
+        self.suspend(cx);
         self.active_tab = tab;
-        self.animated = false;
         self.last_frame = Instant::now();
         self.sync_sliders(cx);
         self.sync_fields_except(None, cx);
@@ -527,8 +542,9 @@ impl ShaderPage {
         matches!(self.active_tab.as_ref(), "Brushes" | "Layer Effects")
     }
 
-    pub fn suspend(&mut self) {
+    fn suspend(&mut self, cx: &mut App) {
         self.animated = false;
+        self.player.control.leave(cx);
     }
 
     fn gallery_button(&self, id: &'static str, label: impl Into<String>, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -636,7 +652,9 @@ impl ShaderPage {
         if (self.value(parameter) - value).abs() < 0.0001 {
             return;
         }
-        self.freeze();
+        if !matches!(parameter, Parameter::Progress | Parameter::ShaderAlpha) {
+            self.freeze();
+        }
         let s = &mut self.settings[self.effect_index];
         let stop = &mut s.stops[s.selected];
         match parameter {

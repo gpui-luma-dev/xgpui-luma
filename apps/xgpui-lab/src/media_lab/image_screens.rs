@@ -48,7 +48,8 @@ impl MediaPage {
             screen = screen.control(labeled_control(&self.look, choice.into_element()));
         }
         if mipmaps {
-            screen = screen.control(self.sweep_switch.clone());
+            screen = screen
+                .player(self.zoom_player.bar(self.sweep, "Sweep zoom").stop().dock(true).enabled(!cx.reduce_motion()));
         }
         for action in [Action::Open, Action::Reload, Action::Reset] {
             if let Some(button) = self.button(action) {

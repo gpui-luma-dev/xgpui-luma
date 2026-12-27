@@ -359,7 +359,6 @@ impl GradientBuilder {
             .gap_2()
             .child(div().debug_selector(|| "freeform-p3-switch".into()).child(self.freeform_p3_switch.clone()))
             .child(self.mesh_reset_button.clone())
-            .child(page.playback.toggle.clone())
             .child(page.editor.preview_controls.button.clone());
         let playing = page.playback.running();
         let (label, slider, value) = if playing {
@@ -437,7 +436,13 @@ impl GradientBuilder {
             } else {
                 "Drag a point to move it. Click to edit its color or pull its arrow to rotate and stretch the blend."
             })
-            .hero(Hero::editor_viewport(canvas, toolbar, footer))
+            .hero(Hero::editor_viewport(
+                div().size_full().child(canvas).when(!page.editor.preview, |stage| {
+                    page.playback.player.bar(page.playback.running(), "Animate field").stop().editor().attach(stage)
+                }),
+                toolbar,
+                footer,
+            ))
             .caption(caption)
             .section(control_row().child(page.benchmarks.clone()));
         if self.freeform_p3 && !page.brush() {

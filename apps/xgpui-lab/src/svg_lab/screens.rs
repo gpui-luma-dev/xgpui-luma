@@ -9,7 +9,6 @@ impl SvgPage {
         match action {
             Action::Clip => self.clipped,
             Action::Shadow => self.shadow,
-            Action::Animate => self.animate,
             Action::Eager => self.eager,
             _ => false,
         }
@@ -174,6 +173,14 @@ impl SvgPage {
                 };
                 page = page.control(labeled_control(&self.look, control));
             }
+        }
+        if actions.contains(&Action::Animate) {
+            page = page.player(
+                self.transport
+                    .bar(self.animate && self.motion_allowed, "Animate paths")
+                    .above()
+                    .enabled(self.motion_allowed),
+            );
         }
         for (action, switch) in &self.switches {
             if !actions.contains(action)

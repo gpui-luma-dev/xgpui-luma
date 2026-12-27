@@ -303,7 +303,8 @@ impl MiniApp for ZetaLab {
     }
 
     /// Stop the animation; returning does not resume it.
-    fn leave(&mut self, _cx: &mut Context<Self>) {
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.controls.play.leave(cx);
         self.active = false;
         self.playing = false;
         self.last = None;
@@ -351,7 +352,7 @@ impl Render for ZetaLab {
         let inset = Inset { sigma, t, phase: self.phase, source_width: self.source_width, mono: frame.mono.clone() };
         self.sync_controls(cx);
         let plot = self.graph_element(frame, inset, cx);
-        self.screen(plot, &trace, t, s, window).into_any_element()
+        self.screen(plot, &trace, t, s, window, reduce_motion).into_any_element()
     }
 }
 

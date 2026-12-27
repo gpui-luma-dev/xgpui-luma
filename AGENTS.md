@@ -31,14 +31,28 @@ Integrate each new user-visible feature into the relevant Luma studio, demo,
 or lab under `apps/`. Prefer an existing view or add a named view when the
 feature needs its own entry. Make it easy to find and try when the app opens.
 
-Build interactive controls with SDK controls and theme factories such as
-`ShadcnLook`, `*Builder`, and `.spawn(cx)`. Avoid recreating buttons,
-checkboxes, inputs, or other interactive chrome with styled `div` elements.
-
 Obtain explicit user approval before launching any GUI, including demos,
 startup checks, smoke tests, and probes that open a window. Approval to
 implement, build, or test covers headless work. After launch approval, open
 the affected view and exercise the feature.
+
+## App-local controls
+
+Keep app-specific controls in `apps/<app>/`. When several pages need the
+same control, share one implementation within the app.
+Move a control into the SDK and look crates only when the task calls for a
+shared SDK component.
+
+Follow the SDK's design and construction patterns. Compose existing SDK
+controls using the app's look, builders, and `.spawn(cx)`. Use theme tokens
+for styling and `div` for layout and decoration. Avoid recreating buttons,
+checkboxes, inputs, or other interactive controls with styled `div` elements
+and custom click handlers. Preserve SDK keyboard, focus, and accessibility
+behavior.
+
+For example, the XGPUI Lab player in `apps/xgpui-lab/src/lab_controls/`
+shares the toolbar, focus handling, and overlay fades. Each page supplies
+its own animation commands and timing.
 
 ## Validation matrix
 

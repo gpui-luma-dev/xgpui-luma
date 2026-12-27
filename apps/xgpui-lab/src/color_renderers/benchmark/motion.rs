@@ -258,7 +258,7 @@ impl FieldDemo {
                 .lede("Each renderer follows the same path for two seconds after warm-up. Keep this window active.")
                 .hero(Hero::stage(pane))
                 .caption(format!("{} / {COUNT} · {}", index + 1, sweep.case.label()))
-                .action(self.benchmarks.buttons[3].clone()),
+                .player(self.benchmarks.sweep_player()),
         )
     }
 }

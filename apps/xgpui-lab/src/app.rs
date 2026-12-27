@@ -836,6 +836,90 @@ mod tests {
     }
 
     #[test]
+    fn player_hides_only_during_playback_and_expansion_is_scoped_to_one_page() {
+        let app = TestAppContext::single();
+        let (view, mut visual) = shell_test_window(&app);
+        let cx = &mut visual;
+        cx.simulate_resize(gpui::size(px(1440.), px(1050.)));
+        go(&view, "xgpui-shader/Gradients", cx);
+        let toggle = cx.debug_bounds("shader-animate").unwrap().center();
+        let idle = |cx: &mut VisualTestContext| {
+            crate::lab_controls::playback::advance_frame(cx, std::time::Duration::from_secs(3))
+        };
+        idle(cx);
+        assert!(cx.debug_bounds("animation-player").is_some());
+        cx.simulate_click(toggle, Default::default());
+        idle(cx);
+        assert!(cx.debug_bounds("animation-player").is_none());
+        cx.simulate_mouse_move(toggle, None, Default::default());
+        cx.run_until_parked();
+        let pause = cx.debug_bounds("shader-animate").unwrap().center();
+        cx.simulate_click(pause, Default::default());
+        idle(cx);
+        let expand = cx.debug_bounds("shader-animate-expand").unwrap().center();
+        cx.simulate_click(expand, Default::default());
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("shader-animate-expand").is_some());
+        assert!(cx.debug_bounds("shader-gradients-title").is_none());
+        go(&view, "xgpui-shader/Gradient Paints", cx);
+        assert!(cx.debug_bounds("shader-animate").is_some());
+        assert!(cx.debug_bounds("shader-gradient-paints-title").is_some());
+    }
+
+    #[test]
+    fn animation_pages_expose_playback_at_the_preview() {
+        let app = TestAppContext::single();
+        let (view, mut visual) = shell_test_window(&app);
+        let cx = &mut visual;
+        cx.simulate_resize(gpui::size(px(1290.), px(900.)));
+        let mut missing = Vec::new();
+        for (page, button) in [
+            ("xgpui-canvas/Spatial Canvas", "canvas-run-sweep"),
+            ("Color Renderers/Field", "field-sweep"),
+            ("Color Renderers/Radial", "field-sweep"),
+            ("Gradients/gradients", "linear-animate"),
+            ("Gradients/mesh", "mesh-animate"),
+            ("Gradients/freeform", "freeform-animate"),
+            ("Gradients/mesh-lattice", "lattice-animate"),
+            ("xgpui-curve/Zeta Mapping", "zeta-play"),
+            ("xgpui-curve/Functions & Easing", "functions-animate"),
+            ("xgpui-shader/Gradients", "shader-animate"),
+            ("xgpui-shader/Gradient Paints", "shader-animate"),
+            ("xgpui-shader/WGSL Paints", "wgsl-toggle"),
+            ("xgpui-shader/Instancing", "shader-animate"),
+            ("xgpui-shader/Shader Depot: Grid", "grid-pulse"),
+            ("xgpui-shader/Shadertoy: Seascape", "seascape-animate"),
+            ("xgpui-shader/Borders", "borders-animate"),
+            ("xgpui-shader/Typography", "typography-play"),
+            ("xgpui-shader/Pastel Waves", "waves-play"),
+            ("xgpui-media/Textures & Mipmaps", "media-sweep"),
+            ("xgpui-media/Image Filters", "media-sweep"),
+            ("xgpui-media/Linear Adjustments", "media-adjust"),
+            ("xgpui-media/Float / P3", "media-adjust"),
+            ("xgpui-media/Video Frames", "media-play"),
+            ("xgpui-svg/Path Effects", "svg-action-Animate"),
+            ("xgpui-parley/Scrolling", "scroll-player"),
+            ("vgpu Examples/Instanced Rendering", "vgpu-play"),
+            ("vgpu Examples/Batch Rendering", "vgpu-play"),
+            ("xgpui-gpu-interop/GPU Interop Lab", "waves-engine-play"),
+            ("xgpui-gpu-interop/Interop Boids", "interop-start"),
+            ("xgpui-gpu-interop/GPU Canvas Workbench", "interop-start"),
+        ] {
+            go(&view, page, cx);
+            if cx.debug_bounds(button).is_none_or(|b| {
+                b.size.width <= px(0.)
+                    || b.bottom() > px(900.)
+                    || b.top() < px(0.)
+                    || b.left() < px(0.)
+                    || b.right() > px(1290.)
+            }) {
+                missing.push((page, cx.debug_bounds(button)));
+            }
+        }
+        assert!(missing.is_empty(), "missing or clipped playback buttons on {missing:?}");
+    }
+
+    #[test]
     fn every_registered_page_can_be_opened_through_the_shell() {
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).unwrap());

@@ -47,13 +47,13 @@ struct RenderStatus {
 }
 
 pub struct PastelWaves {
+    transport: crate::lab_controls::playback::Player,
     look: Arc<Look>,
     scene: Rc<RefCell<WaveScene>>,
     buttons: Vec<Entity<Button>>,
-    play_label: &'static str,
     scrub: Slider,
     phase_number: Number,
-    switches: Vec<Switch>,
+    grain_switch: Switch,
     renderer_choice: Choice,
     grain_choice: Choice,
     renderer: Renderer,
@@ -98,7 +98,7 @@ impl PastelWaves {
                 this.grain = index == 1;
                 cx.notify();
             });
-        let buttons = ["Animate", "Reverse", "Reset"]
+        let buttons = ["Reverse", "Reset"]
             .into_iter()
             .enumerate()
             .map(|(i, label)| {
@@ -107,11 +107,7 @@ impl PastelWaves {
                     .lab_label(label)
                     .on_activate(cx, move |this: &mut Self, cx| {
                         match i {
-                            0 => {
-                                this.playing = !this.playing;
-                                this.scrub.update(cx, |slider, cx| slider.set_value(this.phase, cx));
-                            }
-                            1 => this.direction = -this.direction,
+                            0 => this.direction = -this.direction,
                             _ => {
                                 this.phase = 0.;
                                 this.phase_number.sync(0., cx);
@@ -158,37 +154,30 @@ impl PastelWaves {
                 value
             },
         );
-        let switches = [("Animate", false), ("Grain", true)]
-            .into_iter()
-            .enumerate()
-            .map(|(i, (label, checked))| {
-                radix::Switch::new(format!("waves-switch-{i}"))
-                    .look(&look)
-                    .lab_label(label)
-                    .checked(checked)
-                    .on_value_changed(cx, move |this: &mut Self, on, cx| {
-                        if i == 0 {
-                            this.playing = on;
-                            this.frame_interval = 1. / 60.;
-                            this.fps_since = Instant::now();
-                            this.fps_frames = 0;
-                            this.fps = 0.;
-                            this.updated = Instant::now();
-                        } else {
-                            this.grain = on;
-                        }
-                        cx.notify();
-                    })
-                    .spawn(cx)
+        let grain_switch = radix::Switch::new("waves-switch-1")
+            .look(&look)
+            .lab_label("Grain")
+            .checked(true)
+            .on_value_changed(cx, |this: &mut Self, on, cx| {
+                this.grain = on;
+                cx.notify();
             })
-            .collect();
+            .spawn(cx);
         Self {
+            transport: crate::lab_controls::playback::Player::new("waves-play", &look, cx, |page: &mut Self, cx| {
+                page.playing = !page.playing;
+                page.frame_interval = 1. / 60.;
+                page.fps_since = Instant::now();
+                page.fps_frames = 0;
+                page.fps = 0.;
+                page.updated = Instant::now();
+                cx.notify();
+            }),
             look,
             phase_number,
-            switches,
+            grain_switch,
             scene: Rc::new(RefCell::new(WaveScene::new(true))),
             buttons,
-            play_label: "Animate",
             scrub,
             renderer_choice,
             grain_choice,
@@ -209,8 +198,8 @@ impl PastelWaves {
         }
     }
     #[cfg(all(test, feature = "test-support"))]
-    pub(crate) fn play_button(&self) -> Entity<Button> {
-        self.buttons[0].clone()
+    pub(crate) fn play_button(&self) -> Entity<Button<crate::lab_controls::playback::PlayerFace>> {
+        self.transport.toggle()
     }
     #[cfg(all(test, feature = "test-support"))]
     pub(crate) fn is_playing(&self) -> bool {
@@ -240,7 +229,8 @@ impl crate::mini_app::MiniApp for PastelWaves {
     }
 
     /// Pauses playback; the animation stays paused when the page is shown again.
-    fn leave(&mut self, _cx: &mut Context<Self>) {
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.transport.leave(cx);
         self.suspend();
     }
 
@@ -283,16 +273,9 @@ impl Render for PastelWaves {
         self.updated = now;
         self.renderer_choice.sync(Renderer::labels(), self.renderer.index(), cx);
         self.grain_choice.sync(labels(&["Off", "On"]), usize::from(self.grain), cx);
-        let play_label = if self.playing { "Pause" } else { "Animate" };
-        if self.play_label != play_label {
-            self.play_label = play_label;
-            self.buttons[0].update(cx, |button, cx| button.set_label(crate::language::ui(play_label), cx));
-        }
         self.phase_number.observe(self.phase, cx);
-        for (switch, on) in self.switches.iter().zip([self.playing, self.grain]) {
-            if *switch.read(cx).data() != on {
-                switch.update(cx, |switch, cx| switch.set_data(on, cx));
-            }
+        if *self.grain_switch.read(cx).data() != self.grain {
+            self.grain_switch.update(cx, |switch, cx| switch.set_data(self.grain, cx));
         }
         let status = self.status.lock().ok().map(|status| status.clone()).unwrap_or_default();
         // The first WGSL paint compiles the GPU pipeline, which blocks the render thread for seconds.
@@ -325,6 +308,7 @@ impl Render for PastelWaves {
             .title("Pastel Waves")
             .lede("Explore translucent ribbons as they fold, overlap and move through a soft color field.")
             .hero(Hero::fixed(visual, px(900.)))
+            .player(self.transport.bar(self.playing, "Animate waves").enabled(!cx.reduce_motion()))
             .caption(format!(
                 "{} · phase {:.3} · {} · grain {}",
                 if cx.reduce_motion() {
@@ -339,10 +323,8 @@ impl Render for PastelWaves {
                 if self.grain { "on" } else { "off" }
             ))
             .control(labeled_control(&self.look, self.renderer_choice.clone().into_element()));
-        for switch in &self.switches {
-            screen = screen.control(switch.clone());
-        }
-        for button in self.buttons.iter().skip(1) {
+        screen = screen.control(self.grain_switch.clone());
+        for button in &self.buttons {
             screen = screen.action(button.clone());
         }
         screen.notice(status.error.map(|error| format!("Renderer error: {error}")))
@@ -805,7 +787,8 @@ mod tests {
         page.update(cx, |page, cx| page.activate(cx));
         cx.run_until_parked();
         let buttons = cx.update(|_, cx| page.read(cx).buttons.clone());
-        buttons[0].update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
+        let play = cx.update(|_, cx| page.read(cx).play_button());
+        play.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         page.update(cx, |page, _| {
             assert!(page.playing);
             page.suspend();
@@ -825,12 +808,12 @@ mod tests {
             assert_eq!(page.renderer, selected_renderer);
             assert!(!page.playing);
         });
-        buttons[1].update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
+        buttons[0].update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         page.update(cx, |page, _| assert_eq!(page.direction, -1.));
         let grain_choice = cx.update(|_, cx| page.read(cx).grain_choice.clone());
         cx.update(|_, cx| grain_choice.select(0, cx));
         page.update(cx, |page, _| assert!(!page.grain));
-        buttons[2].update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
+        buttons[1].update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         page.update(cx, |page, _| assert!(page.grain && page.phase == 0. && !page.playing && page.direction == 1.));
         page.update(cx, |page, cx| {
             assert_eq!(page.renderer, selected_renderer);
@@ -867,7 +850,7 @@ mod tests {
             }
             let (field, grain, reset, renderer) = cx.update(|_, cx| {
                 let page = page.read(cx);
-                (page.phase_number.field.clone(), page.switches[1].clone(), page.buttons[2].clone(), page.renderer)
+                (page.phase_number.field.clone(), page.grain_switch.clone(), page.buttons[1].clone(), page.renderer)
             });
             let end = std::f32::consts::PI.to_string();
             field.update(cx, |field, cx| {

@@ -92,24 +92,18 @@ pub(super) struct Playback {
     amount: f64,
     reverse: Switch,
     hue: Switch,
-    pub(super) toggle: Entity<Button>,
+    pub(super) player: crate::lab_controls::playback::Player,
 }
 
 impl Playback {
     pub(super) fn new(look: &Look, cx: &mut Context<LatticeWorkshop>) -> Self {
-        let toggle = radix::Button::new("lattice-animate")
-            .look(look)
-            .soft()
-            .lab_label("Animate")
-            .with_template_modifier(|row, _| row.debug_selector(|| "lattice-animate".into()))
-            .on_activate(cx, |lab, cx| {
-                lab.cancel_drag();
-                lab.picker.open = false;
-                lab.inspecting = false;
-                lab.playback.play(!lab.playback.running(), cx);
-                cx.notify();
-            })
-            .spawn(cx);
+        let player = crate::lab_controls::playback::Player::new("lattice-animate", look, cx, |lab, cx| {
+            lab.cancel_drag();
+            lab.picker.open = false;
+            lab.inspecting = false;
+            lab.playback.play(!lab.playback.running());
+            cx.notify();
+        });
         let speed = Choice::new("lattice-speed", "Speed", look, speed_labels(), DEFAULT_SPEED, cx, |lab, i, cx| {
             lab.playback.rate = SPEEDS[i];
             cx.notify();
@@ -129,12 +123,12 @@ impl Playback {
             amount: DRIFT[DEFAULT_DRIFT],
             reverse,
             hue,
-            toggle,
+            player,
         }
     }
 
     pub(super) fn reset(&mut self, cx: &mut App) {
-        self.play(false, cx);
+        self.play(false);
         self.rate = SPEEDS[DEFAULT_SPEED];
         self.amount = DRIFT[DEFAULT_DRIFT];
         self.speed.sync(speed_labels(), DEFAULT_SPEED, cx);
@@ -148,13 +142,12 @@ impl Playback {
         self.last.is_some()
     }
 
-    pub(super) fn play(&mut self, playing: bool, cx: &mut App) {
+    pub(super) fn play(&mut self, playing: bool) {
         if playing == self.running() {
             return;
         }
         self.last = playing.then(Instant::now);
         self.motion = Motion::default();
-        self.toggle.update(cx, |b, cx| b.set_label(ui(if playing { "Stop" } else { "Animate" }), cx));
     }
 
     pub(super) fn tick(&mut self, now: Instant, cx: &App) {

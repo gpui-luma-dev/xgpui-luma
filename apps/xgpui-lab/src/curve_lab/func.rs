@@ -14,7 +14,7 @@ use xgpui_curve::{
     geom::{Affine, BezPath, Point as P, Rect, clip_to_rect},
     gpui_paint,
 };
-use xgpui_luma::controls::{button::Button, switch::Switch};
+use xgpui_luma::controls::button::Button;
 use xgpui_luma_look_radix::{self as radix, Look};
 
 use xgpui_luma::interaction::surface::{EditorSurface, SurfaceExt, SurfacePolicy};
@@ -236,7 +236,7 @@ fn easings() -> [(&'static str, Easing); 8] {
 struct Controls {
     kind: Choice,
     lut_mode: Choice,
-    animate: Switch,
+    animate: crate::lab_controls::playback::Player,
     reset_knots: Entity<Button>,
     reset_view: Entity<Button>,
 }
@@ -260,16 +260,11 @@ impl Controls {
                 cx.notify();
             },
         );
-        let animate = radix::Switch::new("functions-animate")
-            .look(look)
-            .lab_label("Animate easing")
-            .checked(true)
-            .on_value_changed(cx, |lab: &mut FunctionsLab, on, cx| {
-                lab.animate = on;
-                lab.started = Instant::now();
-                cx.notify();
-            })
-            .spawn(cx);
+        let animate = crate::lab_controls::playback::Player::new("functions-animate", look, cx, |lab, cx| {
+            lab.animate = !lab.animate;
+            lab.started = Instant::now();
+            cx.notify();
+        });
         let mut button = |id: &str, label: &str, action: fn(&mut FunctionsLab)| {
             radix::Button::new(format!("functions-{id}"))
                 .look(look)
@@ -491,7 +486,6 @@ impl FunctionsLab {
             .caption(format!("{kind} through {} knots · {:.0}% zoom", tone.knots.len(), tone.view.zoom() * 100.))
             .control(choice(&self.controls.kind))
             .control(choice(&self.controls.lut_mode))
-            .control(self.controls.animate.clone())
             .action(self.controls.reset_knots.clone())
             .action(self.controls.reset_view.clone())
             .cards([
@@ -517,7 +511,8 @@ impl MiniApp for FunctionsLab {
         cx.notify();
     }
 
-    fn leave(&mut self, _cx: &mut Context<Self>) {
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.controls.animate.leave(cx);
         self.active = false;
         EditorSurface::cancel_on(self, |lab| &lab.surface);
     }
@@ -533,7 +528,14 @@ impl Render for FunctionsLab {
         };
         let curve = self.tone.curve();
         let hero = div().flex().items_start().gap_4().child(self.editor(curve.as_ref(), cx)).child(self.easings(phase));
-        self.screen(curve.as_ref(), hero)
+        self.screen(curve.as_ref(), hero).player(
+            self.controls
+                .animate
+                .bar(self.animate && !cx.reduce_motion(), "Animate easing")
+                .above()
+                .stop()
+                .enabled(!cx.reduce_motion()),
+        )
     }
 }
 
@@ -630,6 +632,21 @@ mod tests {
         cx.run_until_parked();
         for slot in ["functions-title", "functions-hero", "functions-cards", "functions-editor", "functions-easings"] {
             assert!(cx.debug_bounds(slot).is_some(), "{slot}");
+        }
+        cx.simulate_resize(gpui::size(px(1290.), px(900.)));
+        cx.run_until_parked();
+        for (running, title) in [(false, "Animate easing"), (true, "Stop")] {
+            cx.executor().advance_clock(std::time::Duration::from_secs(3));
+            cx.run_until_parked();
+            let toggle = cx.debug_bounds("functions-animate").unwrap().center();
+            assert!(toggle.y < px(900.), "the easing player is in view at {toggle:?}");
+            cx.simulate_click(toggle, Default::default());
+            cx.run_until_parked();
+            cx.update(|_, cx| {
+                let page = lab.read(cx);
+                assert_eq!(page.animate, running);
+                assert_eq!(page.controls.animate.toggle().read(cx).data().label, title);
+            });
         }
         let easings = cx.debug_bounds("functions-easings").unwrap();
         assert!(easings.size.width >= px(EASING_SIZE), "at least one square tile fits per row");

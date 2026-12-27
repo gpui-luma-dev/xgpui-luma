@@ -47,7 +47,7 @@ const FEATURES: [(&str, &str); 6] = [
 
 /// The page's controls. Each one's look and callback are declared together in `Controls::new`.
 pub(super) struct Controls {
-    play: Entity<Button>,
+    pub(super) play: crate::lab_controls::playback::Player,
     pub(super) features: Entity<AccordionControl>,
     pub(super) stages: Vec<Entity<Button>>,
     timeline: Slider,
@@ -63,8 +63,6 @@ pub(super) struct Controls {
     inspector: Switch,
     guides: Switch,
     vertices: Switch,
-    /// The label the play button shows, so a frame only rewrites it when it changes.
-    play_label: &'static str,
 }
 
 impl Controls {
@@ -79,7 +77,10 @@ impl Controls {
                 }),
             ))
             .spawn(cx);
-        let play = button(look, cx, "play", "Pause", ZetaLab::toggle_playback);
+        let play = crate::lab_controls::playback::Player::new("zeta-play", look, cx, |lab, cx| {
+            lab.toggle_playback();
+            cx.notify();
+        });
         let stages = STAGES
             .iter()
             .enumerate()
@@ -190,7 +191,6 @@ impl Controls {
             inspector,
             guides,
             vertices,
-            play_label: "Pause",
         }
     }
 }
@@ -198,17 +198,6 @@ impl Controls {
 impl ZetaLab {
     /// Keep the controls in step with state changed by dragging the inset or the timeline, or by playback.
     pub(super) fn sync_controls(&mut self, cx: &mut Context<Self>) {
-        let label = if self.playing {
-            "Pause"
-        } else if self.phase >= 1. {
-            "Replay"
-        } else {
-            "Play"
-        };
-        if self.controls.play_label != label {
-            self.controls.play_label = label;
-            self.controls.play.update(cx, |button, cx| button.set_label(crate::language::ui(label), cx));
-        }
         if (self.synced_phase - self.phase).abs() > 1e-9 {
             self.synced_phase = self.phase;
             let phase = self.phase;
@@ -242,7 +231,6 @@ impl ZetaLab {
             .flex_wrap()
             .items_center()
             .gap_3()
-            .child(self.controls.play.clone())
             .child(div().flex_1().min_w(px(200.)).child(self.controls.timeline.clone()))
             .child(text(look, TextRole::Label, "Pause at"))
             .children(self.controls.stages.iter().cloned())
@@ -256,6 +244,7 @@ impl ZetaLab {
         t: f64,
         s: f64,
         window: &gpui::Window,
+        reduce_motion: bool,
     ) -> LabScreen {
         let look = &self.look;
         let choice = |choice: &Choice| labeled_control(look, choice.clone().into_element());
@@ -267,11 +256,18 @@ impl ZetaLab {
         // The two full-width reference panels can take a screen by themselves.
         // Reserve half the window for the interactive graph and its timeline.
         let hero = Hero::viewport_with_footer(plot, self.transport(), window.viewport_size().height * 0.5);
+        let playing = self.playing && !reduce_motion;
+        let player = if self.phase >= 1. {
+            self.controls.play.bar(playing, "Replay").start_icon(Icon::RotateCcw)
+        } else {
+            self.controls.play.bar(playing, "Play")
+        };
         LabScreen::new("zeta", look.clone())
             .crumb("xgpui-curve", "Zeta Mapping")
             .title("Zeta Mapping")
             .lede("Watch a straight grid deform into ζ(z), then follow the critical line ζ(½ + it) as a fitted Bézier curve you can scrub, measure and inspect.")
             .hero(hero)
+            .player(player.enabled(!reduce_motion).dock(true))
             .caption(format!(
                 "ζ({:.3} + it) · t = {t:.1} / {TRACE_MAX:.0} · {} zeros detected along this source line · {:.0}% zoom",
                 self.sigma,

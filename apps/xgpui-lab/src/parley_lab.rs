@@ -246,6 +246,9 @@ impl ParleyPage {
             self.paragraph_api.update(cx, |page, cx| page.reset_plain_direction(cx));
         }
         self.scroll.update(cx, |scroll, cx| {
+            if let Some(player) = &scroll.transport {
+                player.leave(cx);
+            }
             scroll.suspend();
             cx.notify();
         });

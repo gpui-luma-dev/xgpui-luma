@@ -65,11 +65,22 @@ fn core_shader_screens_keep_slot_order_and_fit_both_themes() {
             for width in [1280., 720.] {
                 cx.simulate_resize(size(px(width), px(2200.)));
                 cx.run_until_parked();
+                if tab == "Borders" {
+                    assert!(cx.debug_bounds("borders-animate").is_some());
+                }
                 let bounds = slots.map(|slot| cx.debug_bounds(slot).unwrap_or_else(|| panic!("{tab}: {slot}")));
                 assert!(bounds.windows(2).all(|pair| pair[0].top() < pair[1].top()), "{tab}: fixed slot order");
                 assert!(bounds[2].right() <= px(width), "{tab}: hero fits window");
                 assert!(bounds[4].right() <= px(width), "{tab}: controls fit window");
                 assert!(bounds[5].right() <= px(width), "{tab}: panels fit window");
+                if tab == "WGSL Paints" {
+                    let bar = cx.debug_bounds("wgsl-player").unwrap();
+                    for id in ["wgsl-wash", "wgsl-typed"] {
+                        let pane = cx.debug_bounds(id).unwrap();
+                        assert!(pane.size.width > px(200.) && pane.bottom() <= bar.top());
+                    }
+                    assert!(bounds[2].contains(&bar.center()) && bar.right() <= bounds[2].right());
+                }
             }
         }
     }
@@ -84,13 +95,10 @@ fn shader_fields_keep_sorted_stop_selection_and_switches_follow_edits() {
         let page = page.read(cx);
         (
             page.fields.iter().find(|(id, _)| *id == Parameter::Offset).unwrap().1.clone(),
-            page.core_switches.iter().find(|(id, _)| *id == Action::Animate).unwrap().1.clone(),
+            page.transport.toggle(),
         )
     });
-    animate.update(cx, |switch, cx| {
-        switch.set_data(true, cx);
-        cx.emit(SwitchEvent::ValueChanged { on: true });
-    });
+    animate.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
     cx.run_until_parked();
     offset.update(cx, |field, cx| {
         field.set_value("0.82", cx);
@@ -103,7 +111,7 @@ fn shader_fields_keep_sorted_stop_selection_and_switches_follow_edits() {
         assert_eq!(settings.selected, 3, "the moved stop remains selected after reordering");
         assert_eq!(settings.stops[3].offset, 0.82);
         assert!(!page.animated);
-        assert!(!*animate.read(cx).data());
+        assert_eq!(animate.read(cx).data().label, "Animate");
         assert_eq!(offset.read(cx).value(), "0.82", "typing is not reformatted before submit");
     });
     for invalid in ["NaN", "-1", "2"] {
@@ -165,9 +173,9 @@ fn instancing_choices_and_wgsl_fields_keep_their_source_workloads() {
         cx.emit(TextFieldEvent::ValueChanged { value: "0.25".into() });
     });
     cx.run_until_parked();
-    cx.update(|_, cx| {
-        assert_eq!(page.read(cx).shader_alpha, 0.25);
-        assert!(page.read(cx).wgsl().is_ok());
+    page.update(cx, |page, cx| {
+        assert_eq!(page.shader_alpha, 0.25);
+        assert!(page.wgsl(cx).is_ok());
     });
     page.update(cx, |page, cx| {
         page.activate("Gradients".into(), cx);
@@ -253,7 +261,7 @@ fn remaining_shader_screens_render_in_both_themes_and_fit_narrow_windows() {
                     "shader-borders-header",
                     "shader-borders-hero",
                     "shader-borders-caption",
-                    "shader-borders-controls",
+                    "shader-borders-panels",
                 ],
             ),
         ] {
@@ -401,4 +409,109 @@ fn gradient_paints_preserve_one_mesh_across_coverage_changes_and_analytic_edits(
         assert_eq!(model.mesh.source.grid(), super::mesh_paint::fixture().unwrap().grid());
         assert_eq!(model.settings[0].stops.len(), 6);
     });
+}
+
+#[test]
+fn wgsl_player_holds_both_effects_and_keeps_playback_separate_from_parameters() {
+    let mut app = TestAppContext::single();
+    app.update(|cx| xgpui_luma::init(cx).unwrap());
+    let (page, cx) = app.add_window_view(|_, cx| ShaderPage::new(crate::theme::default_look(), cx));
+    let (toggle, restart, speed, expand, reset) = page.update(cx, |page, cx| {
+        page.activate("WGSL Paints".into(), cx);
+        let player = &page.player;
+        (
+            player.control.toggle(),
+            player.restart.clone(),
+            player.speed.clone(),
+            player.control.expand(),
+            player.reset.clone(),
+        )
+    });
+    cx.run_until_parked();
+    cx.update(|_, cx| assert_eq!(toggle.read(cx).data().label, "Animate both"));
+    let play_at = cx.debug_bounds("wgsl-toggle").unwrap().center();
+    toggle.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
+    cx.update(|_, cx| speed.select(4, cx));
+    assert!(cx.debug_bounds("wgsl-toggle").unwrap().contains(&play_at));
+    let dock = cx.debug_bounds("wgsl-player").unwrap();
+    cx.simulate_mouse_move(gpui::point(px(1.), px(1.)), None, Default::default());
+    cx.executor().advance_clock(std::time::Duration::from_secs(3));
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds("wgsl-player"), Some(dock), "the shared dock stays visible during playback");
+    page.update(cx, |page, cx| {
+        assert!(page.animated);
+        page.player.time = std::f32::consts::FRAC_PI_2;
+        page.edit(Parameter::Progress, 0.1, cx);
+        page.edit(Parameter::ShaderAlpha, 0.4, cx);
+        assert!(page.animated);
+    });
+    // A render between updates can advance the clock. Sample the displayed frame at the pause event.
+    let (time, wash) = cx.update(|_, cx| {
+        let frame = (page.read(cx).player.time, page.read(cx).wash_progress());
+        toggle.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
+        frame
+    });
+    cx.run_until_parked();
+    cx.executor().advance_clock(std::time::Duration::from_secs(3));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("wgsl-player").is_some(), "paused controls stay visible");
+    cx.update(|_, cx| {
+        let page = page.read(cx);
+        assert!(!page.animated);
+        assert_eq!(page.wash_progress(), wash);
+        assert_eq!(page.player.time, time);
+        assert_eq!(toggle.read(cx).data().label, "Resume");
+    });
+    expand.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
+    cx.run_until_parked();
+    for id in ["wgsl-wash", "wgsl-typed"] {
+        assert!(cx.debug_bounds(id).unwrap().size.height > px(240.));
+    }
+    expand.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
+    cx.run_until_parked();
+    restart.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
+    page.update(cx, |page, cx| {
+        assert!(page.animated && !page.player.control.expanded(cx));
+        assert!(page.player.time < 0.25, "restart rewinds both previews");
+        assert_eq!(page.player.rate, 2.);
+        assert_eq!((page.progress, page.shader_alpha), (0.1, 0.4));
+        page.player.time = 1.;
+    });
+    reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
+    page.update(cx, |page, cx| {
+        assert_eq!((page.progress, page.shader_alpha), (0., 1.));
+        assert!(page.animated);
+        assert!(page.player.time >= 1., "reset must not rewind playback");
+        page.activate("Gradients".into(), cx);
+        assert!(!page.animated);
+        assert_eq!(page.time, 0.);
+    });
+}
+
+#[test]
+fn escape_collapses_wgsl_inside_the_labs_focus_scope() {
+    let mut app = TestAppContext::single();
+    app.update(|cx| {
+        xgpui_luma::init(cx).unwrap();
+        xgpui_luma::focus::bind_default_focus_keys(cx);
+    });
+    let args = ["xgpui-lab", "--open", "WGSL Paints"].map(str::to_owned);
+    let launch = crate::launch::LaunchOptions::parse(&args).unwrap();
+    let (_shell, cx) = app.add_window_view(|window, cx| crate::app::XgpuiLabApp::with_launch(&launch, window, cx));
+    cx.simulate_resize(size(px(1240.), px(860.)));
+    cx.run_until_parked();
+    let play = cx.debug_bounds("wgsl-toggle").unwrap().center();
+    cx.simulate_click(play, Default::default());
+    cx.run_until_parked();
+    let expand = cx.debug_bounds("wgsl-toggle-expand").unwrap().center();
+    cx.simulate_click(expand, Default::default());
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("shader-wgsl-header").is_none());
+    assert!(cx.debug_bounds("wgsl-player").is_some());
+    cx.executor().advance_clock(std::time::Duration::from_secs(3));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("wgsl-player").is_some(), "expanded previews still reserve a dock");
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("shader-wgsl-header").is_some());
 }

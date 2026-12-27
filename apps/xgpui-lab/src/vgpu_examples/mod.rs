@@ -416,7 +416,7 @@ struct Core {
     /// Shader output transfer: 0 as is, 1 pre-decode for an sRGB-encoding target, 2 sRGB to linear
     /// (the P3 surface holds linear values).
     decode: f32,
-    start: Instant,
+    clock: crate::lab_controls::playback::PlaybackClock,
 }
 impl Core {
     fn new(mode: Mode, samples: u32) -> Result<Self> {
@@ -473,7 +473,7 @@ impl Core {
                 Mode::Srgb if format.is_srgb() => 1.,
                 Mode::Srgb => 0.,
             },
-            start: Instant::now(),
+            clock: crate::lab_controls::playback::PlaybackClock::new(),
         })
     }
 
@@ -553,7 +553,7 @@ impl Core {
             Err(error) => return Err(error.into()),
         };
         let view = self.target.texture(&slot)?.create_view(&Default::default());
-        let time = self.start.elapsed().as_secs_f32();
+        let time = self.clock.seconds();
         let measure = self.timing.as_ref().is_some_and(Timing::idle);
         let mut encoder = self.device.create_command_encoder(&Default::default());
         let compute = {
@@ -733,6 +733,7 @@ struct Snapshot {
 }
 
 enum Command {
+    Pause(bool),
     Option(u32),
     /// The workspace's size in device pixels, and the height of the standard frame inside it
     /// (`None`: fit the scene to the whole workspace).
@@ -744,6 +745,7 @@ enum Command {
 /// Everything the worker needs to build its engine and scene.
 #[derive(Clone, Copy)]
 struct Setup {
+    paused: bool,
     kind: Kind,
     option: u32,
     mode: Mode,
@@ -786,6 +788,8 @@ fn run(
     wake: &UnboundedSender<()>,
 ) -> Result<()> {
     let mut core = Core::new(setup.mode, setup.samples)?;
+    core.clock.set_paused(setup.paused);
+    let mut redraw = true;
     let mut scene = setup.kind.build(&core, setup.option, setup.optimized)?;
     let notify = wake.clone();
     core.target.surface().on_present(move || {
@@ -797,9 +801,21 @@ fn run(
     let mut interval = DEFAULT_INTERVAL;
     let mut pending_size: Option<((u32, u32), Option<u32>, Instant)> = None;
     loop {
+        // A held scene sleeps until an edit, resize, resume or disconnect.
+        let mut pending = if core.clock.paused() && !redraw && pending_size.is_none() {
+            let Ok(command) = commands.recv() else { return Ok(()) };
+            next_frame = Instant::now();
+            Some(command)
+        } else {
+            None
+        };
         loop {
-            match commands.try_recv() {
-                Ok(Command::Option(value)) => scene.set_option(&core, value),
+            match pending.take().map_or_else(|| commands.try_recv(), Ok) {
+                Ok(Command::Pause(paused)) => core.clock.set_paused(paused),
+                Ok(Command::Option(value)) => {
+                    scene.set_option(&core, value);
+                    redraw = true;
+                }
                 Ok(Command::Size(size, standard)) => {
                     pending_size =
                         ((size, standard) != (core.size, core.standard)).then(|| (size, standard, Instant::now()));
@@ -813,6 +829,7 @@ fn run(
             && since.elapsed() >= RESIZE_SETTLE
         {
             pending_size = None;
+            redraw = true;
             // The size and the standard frame change together, so the picture never jumps.
             core.standard = standard;
             if size != core.size {
@@ -824,8 +841,11 @@ fn run(
                 window_presents = core.target.surface().stats().presents;
             }
         }
-        if !core.frame(scene.as_mut())? {
-            std::thread::sleep(Duration::from_millis(1));
+        if !core.clock.paused() || redraw {
+            redraw = !core.frame(scene.as_mut())?;
+            if redraw {
+                std::thread::sleep(Duration::from_millis(1));
+            }
         }
         next_frame += interval;
         let now = Instant::now();
@@ -873,6 +893,8 @@ fn group_digits(n: u32) -> String {
 }
 
 pub struct Page {
+    paused: bool,
+    transport: crate::lab_controls::playback::Player,
     look: Arc<Look>,
     kind: Kind,
     count: Choice,
@@ -966,7 +988,21 @@ impl Page {
             cx.notify();
         });
         Self {
+            transport: crate::lab_controls::playback::Player::new("vgpu-play", &look, cx, |page: &mut Self, cx| {
+                page.paused = !page.paused;
+                if let Some(runtime) = &page.runtime {
+                    runtime.send(Command::Pause(page.paused));
+                }
+                cx.notify();
+            })
+            .action("vgpu-restart", "Restart", lucide_svg_static::Icon::RotateCcw, cx, |page, cx| {
+                page.paused = false;
+                page.stop();
+                page.start(cx);
+                cx.notify();
+            }),
             look,
+            paused: false,
             kind: Kind::Instanced,
             count,
             colors,
@@ -991,6 +1027,7 @@ impl Page {
             return;
         }
         match Runtime::start(Setup {
+            paused: self.paused,
             kind: self.kind,
             option: self.kind.option(self.side_index),
             mode: self.mode,
@@ -1101,7 +1138,11 @@ impl Render for Page {
                 } else {
                     "MSAA off".to_string()
                 },
-                format!("{:.0} frames/s", snapshot.fps),
+                if self.paused {
+                    "Paused".into()
+                } else {
+                    format!("{:.0} frames/s", snapshot.fps)
+                },
             ]);
             if let Some(ms) = snapshot.gpu_ms {
                 caption.push(format!("GPU {ms:.2} ms"));
@@ -1133,6 +1174,7 @@ impl Render for Page {
             .title(kind.title())
             .lede(kind.lede())
             .hero(Hero::stage(ComparePane::new(kind.title(), stage).subtitle(kind.scene_subtitle(optimized)).badge(badge)))
+            .player(self.transport.bar(!self.paused && error.is_none(),"Resume").enabled(error.is_none()))
             .caption(caption.join(" · "))
             .notice(error)
             .control(self.colors.clone())
@@ -1180,7 +1222,9 @@ impl crate::mini_app::MiniApp for Page {
         cx.notify();
     }
 
-    fn leave(&mut self, _cx: &mut Context<Self>) {
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.transport.leave(cx);
+        self.paused = false;
         self.stop();
     }
 

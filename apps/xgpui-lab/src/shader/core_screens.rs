@@ -98,7 +98,6 @@ impl ShaderPage {
             })
             .collect();
         self.core_switches = [
-            (Action::Animate, "Animate"),
             (Action::Opacity, "50% opacity"),
             (Action::Clip, "Clip preview"),
             (Action::Native, "Native coverage"),
@@ -110,10 +109,6 @@ impl ShaderPage {
                 .checked(false)
                 .on_value_changed(cx, move |this: &mut Self, on, cx| {
                     match action {
-                        Action::Animate => {
-                            this.animated = on;
-                            this.last_frame = std::time::Instant::now();
-                        }
                         Action::Opacity => this.half_opacity = on,
                         Action::Clip => this.clipped = on,
                         Action::Native => this.native = on,
@@ -142,7 +137,6 @@ impl ShaderPage {
     fn sync_core_switches(&self, cx: &mut gpui::App) {
         for (action, switch) in &self.core_switches {
             let value = match action {
-                Action::Animate => self.animated,
                 Action::Opacity => self.half_opacity,
                 Action::Clip => self.clipped,
                 Action::Native => self.native,
@@ -183,8 +177,8 @@ impl ShaderPage {
             "WGSL Paints" => (
                 "shader-wgsl",
                 "WGSL Paints",
-                "Compare two shader examples and explore how their parameters change the picture.",
-                self.wgsl(),
+                "Animate the wash and the fragment shader together to compare their effects.",
+                self.wgsl(cx).map(Hero::full),
             ),
             "Instancing" => (
                 "shader-instancing",
@@ -228,6 +222,14 @@ impl ShaderPage {
                 screen = self.core_choices(screen, &[Action::Count]);
             }
         }
+        if gradient || (self.active_tab == "Instancing" && self.mode != 2) {
+            screen = screen.player(
+                self.transport
+                    .bar(self.animated, "Animate")
+                    .dock(self.active_tab == "Gradient Paints")
+                    .enabled(!cx.reduce_motion()),
+            );
+        }
         for (action, switch) in &self.core_switches {
             if (*action != Action::Native || gradient)
                 && (*action != Action::Clip || self.active_tab != "Instancing" || self.mode == 2)
@@ -258,12 +260,15 @@ impl ShaderPage {
                 .note("Choose a stop to edit its position and color. Add inserts an interpolated color in the largest gap; Duplicate preserves the selected color. Each gradient type keeps its own stops and geometry.")
                 .credits("Adapted from xgpui paint-lab. Native coverage replaces the gradient with white to inspect the same geometry; switch it off to see color edits. Clipping shifts the preview inside its bounds. Stop values and rendering paths retain the source example's color interpretation.");
         } else if self.active_tab == "WGSL Paints" {
-            screen = screen.panels(self.core_parameters("Shader parameters", &WGSL_PARAMETERS),
+            if cx.reduce_motion() {
+                screen = screen.notice(Some("Reduce motion is on. Playback is disabled."));
+            }
+            screen = screen.panels(self.core_parameters("Shader parameters", &WGSL_PARAMETERS).action(self.player.reset.clone()),
                 PanelShell::new("Shader inputs").child(properties(&self.look, [
                     ("Wash", "Progress, fixed tint, alpha"), ("Typed fragment", "Color and effect instance"),
                     ("Coverage", "Rounded background / direct canvas"),
                 ])))
-                .note("Progress changes the wash; Alpha changes both examples. Animate changes the wash progress and the typed shader's phase. Opacity applies to each preview as a whole.")
+                .note("Progress changes the wash. Alpha changes both examples. Restart rewinds both effects and keeps your settings. Opacity applies to each preview as a whole.")
                 .credits("Portable wash adapted from xgpui paint-lab/portable.rs; typed fragment adapted from shader-examples/minimal.wgsl. The examples share controls but render different shader programs. No GPU timing is measured.");
         } else {
             let details = if self.mode == 2 {
@@ -339,7 +344,7 @@ impl ShaderPage {
             ),
             "WGSL Paints" => format!(
                 "Wash progress {:.3} · alpha {:.3} · {state} · opacity {opacity}",
-                self.progress + if self.animated { 0.25 * self.time.sin() } else { 0. },
+                self.wash_progress(),
                 self.shader_alpha
             ),
             _ => {

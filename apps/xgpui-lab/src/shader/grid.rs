@@ -111,12 +111,12 @@ const CONTROLS: [(&str, f32, f32, f32); 6] = [
     ("Pulse speed", 0., 100., 10.),
 ];
 pub struct GridPane {
+    transport: crate::lab_controls::playback::Player,
     look: Arc<Look>,
     programs: anyhow::Result<GridPrograms>,
     settings: Settings,
     sliders: Vec<Slider>,
     numbers: Vec<Number>,
-    pulse_switch: Switch,
     buttons: Vec<Entity<Button>>,
     active: bool,
     time: f32,
@@ -139,7 +139,7 @@ impl GridPane {
                     .spawn(cx)
             })
             .collect();
-        let buttons = ["Toggle pulse", "Reset", "Original source · Christian Helgeson"]
+        let buttons = ["Reset", "Original source · Christian Helgeson"]
             .iter()
             .enumerate()
             .map(|(i, label)| {
@@ -150,10 +150,6 @@ impl GridPane {
                     .on_activate(cx, move |this: &mut Self, cx| {
                         match i {
                             0 => {
-                                this.settings.pulse = !this.settings.pulse;
-                                this.last = Instant::now();
-                            }
-                            1 => {
                                 this.settings = Settings::default();
                                 this.time = 0.;
                                 this.sync(cx);
@@ -165,20 +161,14 @@ impl GridPane {
                     .spawn(cx)
             })
             .collect();
-        let pulse_switch = radix::Switch::new("grid-pulse")
-            .look(&look)
-            .lab_label("Pulse width")
-            .checked(true)
-            .on_value_changed(cx, |this: &mut Self, on, cx| {
-                this.settings.pulse = on;
-                this.last = Instant::now();
-                cx.notify();
-            })
-            .spawn(cx);
         let mut pane = Self {
+            transport: crate::lab_controls::playback::Player::new("grid-pulse", &look, cx, |page: &mut Self, cx| {
+                page.settings.pulse = !page.settings.pulse;
+                page.last = Instant::now();
+                cx.notify();
+            }),
             look: look.clone(),
             numbers: Vec::new(),
-            pulse_switch,
             programs: GridPrograms::new(),
             settings: Settings::default(),
             sliders,
@@ -258,7 +248,8 @@ impl crate::mini_app::MiniApp for GridPane {
     }
 
     /// Stops the pulse animation; the pane keeps its settings.
-    fn leave(&mut self, _cx: &mut Context<Self>) {
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.transport.leave(cx);
         self.suspend();
     }
 }
@@ -277,15 +268,11 @@ impl Render for GridPane {
         for (number, value) in self.numbers.iter().zip(self.settings.values()) {
             number.observe(value, cx);
         }
-        if *self.pulse_switch.read(cx).data() != self.settings.pulse {
-            let pulse = self.settings.pulse;
-            self.pulse_switch.update(cx, |switch, cx| switch.set_data(pulse, cx));
-        }
         let p = self.settings.frame(self.time);
         let screen = LabScreen::new("shader-grid", self.look.clone()).crumb("xgpui-shader", "Shader Depot: Grid").title("Shader Depot: Grid")
             .lede("Compare the same pulsing grid drawn through two shader interfaces.")
             .caption(format!("{} · effective line width {:.2} · {:.0} cells · 16-byte instance", if self.settings.pulse {"Pulsing"} else {"Static"}, p.line_width, p.grid_dimensions))
-            .control(self.pulse_switch.clone()).action(self.buttons[1].clone()).action(self.buttons[2].clone())
+            .player(self.transport.bar(self.settings.pulse,"Pulse width").stop().dock(true).enabled(!cx.reduce_motion())).action(self.buttons[0].clone()).action(self.buttons[1].clone())
             .panels(ParametersPanel::new("Grid parameters").params(self.numbers.iter().map(Number::param)),
                 PanelShell::new("Rendering").child(properties(&self.look, [("Comparison", "Same grid parameters and phase"), ("Pulse", "Cosine interpolation of line width"), ("Instance", "Four scalar inputs / 16 bytes")])))
             .note("Pulse moves between Line width and Pulse width. Editing the grid updates both previews; Reset restores the original settings. Leaving the page stops the pulse.")
@@ -338,11 +325,11 @@ mod tests {
         slider.update(cx, |slider, cx| crate::lab_controls::move_thumb(slider, 0.5, cx));
         cx.run_until_parked();
         cx.update(|_, cx| assert_eq!(pane.read(cx).settings.grid.grid_dimensions, 51.));
-        let toggle = cx.update(|_, cx| pane.read(cx).buttons[0].clone());
+        let toggle = cx.update(|_, cx| pane.read(cx).transport.toggle());
         toggle.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| assert!(!pane.read(cx).settings.pulse));
-        let reset = cx.update(|_, cx| pane.read(cx).buttons[1].clone());
+        let reset = cx.update(|_, cx| pane.read(cx).buttons[0].clone());
         reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         pane.update(cx, |pane, _| {
@@ -357,8 +344,8 @@ mod tests {
     }
     #[cfg(feature = "test-support")]
     #[::core::prelude::v1::test]
-    fn numeric_fields_round_grid_dimensions_and_reset_the_pulse_switch() {
-        use xgpui_luma::controls::{textfield::TextFieldEvent, switch::SwitchEvent, button::ButtonEvent};
+    fn numeric_fields_round_grid_dimensions_and_reset_pulse_playback() {
+        use xgpui_luma::controls::{textfield::TextFieldEvent, button::ButtonEvent};
         let mut app = TestAppContext::single();
         app.update(|cx| xgpui_luma::init(cx).unwrap());
         let (page, cx) = app.add_window_view(|_, cx| GridPane::new(crate::theme::default_look(), cx));
@@ -371,17 +358,14 @@ mod tests {
         cx.update(|_, cx| assert_eq!(page.read(cx).settings.grid.grid_dimensions, 13.));
         field.update(cx, |_, cx| cx.emit(TextFieldEvent::Submit { value: "12.8".into() }));
         cx.update(|_, cx| assert_eq!(field.read(cx).value(), "13.0"));
-        let pulse = cx.update(|_, cx| page.read(cx).pulse_switch.clone());
-        pulse.update(cx, |switch, cx| {
-            switch.set_data(false, cx);
-            cx.emit(SwitchEvent::ValueChanged { on: false });
-        });
-        let reset = cx.update(|_, cx| page.read(cx).buttons[1].clone());
+        let pulse = cx.update(|_, cx| page.read(cx).transport.toggle());
+        pulse.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
+        let reset = cx.update(|_, cx| page.read(cx).buttons[0].clone());
         reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         cx.run_until_parked();
         cx.update(|_, cx| {
             assert_eq!(field.read(cx).value(), "10.0");
-            assert!(*pulse.read(cx).data());
+            assert_eq!(pulse.read(cx).data().label, "Stop");
         });
     }
 }

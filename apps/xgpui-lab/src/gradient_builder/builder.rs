@@ -122,7 +122,7 @@ pub struct GradientBuilder {
     angle_speed: f32,
     angle_speed_slider: Entity<SliderControl>,
     angle_last_frame: Instant,
-    animate_angle_button: Entity<Button>,
+    angle_player: crate::lab_controls::playback::Player,
     gradient_type: GradientType,
     preview_renderer: PreviewRenderer,
     linear_shader_cache: linear_shader::Cache,
@@ -136,7 +136,7 @@ pub struct GradientBuilder {
     mesh_palette_phase: f32,
     mesh_palette_speed: f32,
     mesh_palette_last_frame: Instant,
-    mesh_palette_animate_button: Entity<Button>,
+    palette_player: crate::lab_controls::playback::Player,
     mesh_palette_speed_slider: Entity<SliderControl>,
     mesh_metrics: metrics::Metrics,
     freeform_metrics: metrics::Metrics,
@@ -189,6 +189,9 @@ impl GradientBuilder {
 
     pub(crate) fn suspend(&mut self, cx: &mut Context<Self>) {
         self.linear.preview = false;
+        self.angle_player.leave(cx);
+        self.palette_player.leave(cx);
+        self.freeform_page.playback.player.leave(cx);
         if self.selected_tab != BuilderTab::Gradients {
             self.point_editor_mut().preview = false;
             self.dismiss_point_popup(cx);
@@ -200,10 +203,6 @@ impl GradientBuilder {
         self.angle_last_frame = Instant::now();
         self.mesh_palette_last_frame = self.angle_last_frame;
         self.render_task = None;
-        for (button, label) in [(&self.animate_angle_button, "Animate"), (&self.mesh_palette_animate_button, "Animate")]
-        {
-            button.update(cx, |button, cx| button.set_label(crate::language::ui(label), cx));
-        }
     }
 
     pub(crate) fn activate_page(&mut self, page: &'static str, cx: &mut Context<Self>) {
@@ -292,15 +291,10 @@ impl GradientBuilder {
             .items(renderer_items())
             .selected_id("quads")
             .spawn(cx);
-        let mesh_palette_animate_button = radix::Button::new("mesh-animate-palette")
-            .look(&look)
-            .soft()
-            .lab_label("Animate")
-            .with_template_modifier(|row, _| {
-                use gpui::prelude::*;
-                row.debug_selector(|| "mesh-animate".into())
-            })
-            .spawn(cx);
+        let palette_player = crate::lab_controls::playback::Player::new("mesh-animate", &look, cx, |this, cx| {
+            this.toggle_mesh_animation(cx);
+            cx.notify();
+        });
         let mesh_palette_speed_slider =
             radix::Slider::new("mesh-palette-speed").look(&look).range(0.1..2.0).step(0.1).value(0.5).spawn(cx);
         let mesh_renderer_selector = radix::Selector::new("mesh-preview-renderer")
@@ -337,15 +331,11 @@ impl GradientBuilder {
             .step(1.0)
             .value(30.0)
             .spawn(cx);
-        let animate_angle_button = radix::Button::new("gradient-animate-angle")
-            .look(&look)
-            .soft()
-            .lab_label("Animate")
-            .with_template_modifier(|row, _| {
-                use gpui::prelude::*;
-                row.debug_selector(|| "linear-animate".into())
-            })
-            .spawn(cx);
+        let angle_player = crate::lab_controls::playback::Player::new("linear-animate", &look, cx, |this, cx| {
+            this.angle_animation = !this.angle_animation;
+            this.angle_last_frame = Instant::now();
+            cx.notify();
+        });
         let mut renderers = freeform::gpu_field::renderer_items();
         renderers.push(
             xgpui_luma::controls::selector::SelectorItem::new("brush")
@@ -458,7 +448,7 @@ impl GradientBuilder {
             angle_speed: 30.0,
             angle_speed_slider: angle_speed_slider.clone(),
             angle_last_frame: Instant::now(),
-            animate_angle_button: animate_angle_button.clone(),
+            angle_player,
             gradient_type: GradientType::Linear,
             preview_renderer: PreviewRenderer::Quads,
             linear_shader_cache: linear_shader::Cache::default(),
@@ -471,7 +461,7 @@ impl GradientBuilder {
             mesh_palette_phase: 0.,
             mesh_palette_speed: 0.5,
             mesh_palette_last_frame: Instant::now(),
-            mesh_palette_animate_button: mesh_palette_animate_button.clone(),
+            palette_player,
             mesh_palette_speed_slider: mesh_palette_speed_slider.clone(),
             mesh_metrics: metrics::Metrics::default(),
             freeform_metrics: metrics::Metrics::default(),
@@ -604,31 +594,11 @@ impl GradientBuilder {
         }));
         builder
             ._subscriptions
-            .push(cx.subscribe(&animate_angle_button, |this, button, event: &ButtonEvent, cx| {
-                if matches!(event, ButtonEvent::Activate) {
-                    this.angle_animation = !this.angle_animation;
-                    this.angle_last_frame = Instant::now();
-                    button.update(cx, |button, cx| {
-                        button.set_label(crate::language::ui(if this.angle_animation { "Stop" } else { "Animate" }), cx)
-                    });
-                    cx.notify();
-                }
-            }));
-        builder
-            ._subscriptions
             .push(cx.subscribe(&mesh_renderer_selector, |this, _, event: &SelectorEvent, cx| {
                 if let SelectorEvent::SelectionChanged { item_id, .. } = event {
                     this.mesh_shader_enabled = item_id.as_ref() == "shader";
                     this.render_task = None;
                     let _ = this.ensure_preview_image_cache(this.preview_size, cx);
-                    cx.notify();
-                }
-            }));
-        builder
-            ._subscriptions
-            .push(cx.subscribe(&mesh_palette_animate_button, |this, _, event: &ButtonEvent, cx| {
-                if matches!(event, ButtonEvent::Activate) {
-                    this.toggle_mesh_animation(cx);
                     cx.notify();
                 }
             }));

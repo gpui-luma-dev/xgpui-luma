@@ -139,6 +139,9 @@ const FILTER_FIELDS: [Parameter; 6] = [
 ];
 
 pub struct MediaPage {
+    zoom_player: crate::lab_controls::playback::Player,
+    adjust_player: crate::lab_controls::playback::Player,
+    video_player: crate::lab_controls::playback::Player,
     look: Arc<Look>,
     active_tab: SharedString,
     fixtures: Option<Fixtures>,
@@ -170,7 +173,6 @@ pub struct MediaPage {
     choices: Vec<(Action, crate::lab_controls::Choice)>,
     sliders: Vec<(Parameter, Slider)>,
     filter_fields: Vec<(Parameter, TextField)>,
-    sweep_switch: Switch,
     state_switches: Vec<(Action, Switch)>,
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     video: Option<video_source::Demo>,
@@ -286,17 +288,12 @@ impl MediaPage {
     pub fn new(look: Arc<Look>, cx: &mut Context<Self>) -> Self {
         let buttons = [
             (Action::Open, "Open image…"),
-            (Action::Sweep, "Sweep zoom"),
-            (Action::Animate, "Animate adjustments"),
             (Action::Quality, "Toggle blur quality"),
             (Action::Wide, "Toggle wide output"),
-            (Action::Restart, "Restart video"),
             (Action::Reload, "Reload image"),
             (Action::Burst, "Burst ×12"),
             (Action::Reset, "Reset view"),
             (Action::Filters, "Reset filters"),
-            (Action::Stop, "Stop source"),
-            (Action::Pause, "Pause / Resume"),
             (Action::VideoBurst, "Burst 120 frames"),
         ]
         .map(|(action, label)| {
@@ -382,52 +379,53 @@ impl MediaPage {
                 (parameter, field)
             })
             .to_vec();
-        let sweep_switch = radix::Switch::new("media-sweep")
-            .look(look.as_ref())
-            .lab_label("Sweep zoom")
-            .checked(false)
-            .on_value_changed(cx, |this: &mut Self, on, cx| {
-                this.sweep = on;
-                this.started = Instant::now();
-                cx.notify();
+        let state_switches = [(Action::Wide, "Wide output", true), (Action::Quality, "Full blur quality", false)]
+            .map(|(action, label, checked)| {
+                let switch = radix::Switch::new(format!("media-switch-{action:?}"))
+                    .look(look.as_ref())
+                    .lab_label(label)
+                    .aria_label(crate::language::ui(label))
+                    .checked(checked)
+                    .on_value_changed(cx, move |this: &mut Self, on, cx| {
+                        match action {
+                            Action::Wide => this.wide = on,
+                            Action::Quality => this.full_quality = on,
+                            _ => {}
+                        }
+                        cx.notify();
+                    })
+                    .spawn(cx);
+                (action, switch)
             })
-            .spawn(cx);
-        let state_switches = [
-            (Action::Animate, "Animate adjustments", false),
-            (Action::Wide, "Wide output", true),
-            (Action::Quality, "Full blur quality", false),
-            (Action::Pause, "Pause video", false),
-        ]
-        .map(|(action, label, checked)| {
-            let switch = radix::Switch::new(format!("media-switch-{action:?}"))
-                .look(look.as_ref())
-                .lab_label(label)
-                .aria_label(crate::language::ui(label))
-                .checked(checked)
-                .on_value_changed(cx, move |this: &mut Self, on, cx| {
-                    match action {
-                        Action::Animate => {
-                            this.animate = on;
-                            this.started = Instant::now();
-                        }
-                        Action::Wide => this.wide = on,
-                        Action::Quality => this.full_quality = on,
-                        Action::Pause => {
-                            this.video_paused = on;
-                            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-                            if let Some(video) = &this.video {
-                                video.stream.set_playing(!on);
-                            }
-                        }
-                        _ => {}
-                    }
-                    cx.notify();
-                })
-                .spawn(cx);
-            (action, switch)
-        })
-        .to_vec();
+            .to_vec();
         let mut page = Self {
+            zoom_player: crate::lab_controls::playback::Player::new("media-sweep", &look, cx, |page: &mut Self, cx| {
+                page.action(Action::Sweep, cx);
+            }),
+            adjust_player: crate::lab_controls::playback::Player::new(
+                "media-adjust",
+                &look,
+                cx,
+                |page: &mut Self, cx| {
+                    page.action(Action::Animate, cx);
+                },
+            ),
+            video_player: crate::lab_controls::playback::Player::new("media-play", &look, cx, |page: &mut Self, cx| {
+                page.action(
+                    if page.video_stopped {
+                        Action::Restart
+                    } else {
+                        Action::Pause
+                    },
+                    cx,
+                );
+            })
+            .action("media-restart", "Restart", lucide_svg_static::Icon::RotateCcw, cx, |page, cx| {
+                page.action(Action::Restart, cx)
+            })
+            .action("media-stop", "Stop source", lucide_svg_static::Icon::Square, cx, |page, cx| {
+                page.action(Action::Stop, cx)
+            }),
             look,
             active_tab: "Images".into(),
             fixtures: None,
@@ -459,7 +457,6 @@ impl MediaPage {
             choices: Vec::new(),
             sliders,
             filter_fields,
-            sweep_switch,
             state_switches,
             #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             video: None,
@@ -950,7 +947,10 @@ impl crate::mini_app::MiniApp for MediaPage {
     }
 
     /// Releases video sources and stops playback.
-    fn leave(&mut self, _cx: &mut Context<Self>) {
+    fn leave(&mut self, cx: &mut Context<Self>) {
+        self.zoom_player.leave(cx);
+        self.adjust_player.leave(cx);
+        self.video_player.leave(cx);
         self.suspend();
     }
 

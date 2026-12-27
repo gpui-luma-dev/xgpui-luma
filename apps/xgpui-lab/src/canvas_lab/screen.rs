@@ -35,8 +35,7 @@ pub(super) struct Controls {
     preview: Switch,
     pub reset: Entity<Button>,
     overview: Entity<Button>,
-    run: Entity<Button>,
-    cancel: Entity<Button>,
+    pub sweep: crate::lab_controls::playback::Player,
     reveal: Entity<Button>,
 }
 
@@ -56,11 +55,6 @@ impl Controls {
         };
         let reset = button("reset", "Reset view", |lab, _| lab.reset_view());
         let overview = button("overview", "Overview", |lab, _| lab.overview_zoom());
-        let run = button("run-sweep", "Run sweep", |lab, _| lab.run_sweep());
-        let cancel = button("cancel-sweep", "Cancel sweep", |lab, _| {
-            lab.profile = None;
-            lab.status = Some("Sweep cancelled; partial captures retained.".into());
-        });
         let reveal = button("reveal", "Reveal results", |lab, cx| {
             if let Some(folder) = &lab.results {
                 cx.reveal_path(folder);
@@ -111,8 +105,15 @@ impl Controls {
             preview,
             reset,
             overview,
-            run,
-            cancel,
+            sweep: crate::lab_controls::playback::Player::new("canvas-run-sweep", look, cx, |lab, cx| {
+                lab.cancel_interaction();
+                if lab.profile.take().is_some() {
+                    lab.status = Some("Sweep cancelled; partial captures retained.".into());
+                } else {
+                    lab.run_sweep();
+                }
+                cx.notify();
+            }),
             reveal,
         }
     }
@@ -199,11 +200,6 @@ impl Lab {
                 .note(FRACTAL_NOTE)
                 .credits(FRACTAL_CREDITS);
         }
-        let sweep = if self.profile.is_some() {
-            &self.controls.cancel
-        } else {
-            &self.controls.run
-        };
         LabScreen::new("spatial-canvas", look.clone())
             .crumb("xgpui-canvas", "Spatial Canvas")
             .title("Spatial Canvas")
@@ -215,7 +211,7 @@ impl Lab {
             .control(choice(&self.controls.map))
             .action(self.controls.overview.clone())
             .action(self.controls.reset.clone())
-            .action(sweep.clone())
+            .player(self.controls.sweep.bar(self.profile.is_some(), "Run sweep").sweep())
             .when_some(self.results.as_ref(), |screen, _| screen.action(self.controls.reveal.clone()))
             .notice(self.status.clone())
             .cards(self.canvas_cards(drawn))
