@@ -8,7 +8,7 @@ launched, so platform behaviour here comes from reading the code.
 - GPUI requests server decorations when `WindowOptions::window_decorations` is unset.
 - The SDK `TitleBar` draws its own controls on every non-macOS platform,
   whatever `window.window_decorations()` reports.
-- XGPUI Lab's main window has since been migrated; the rest of this section describes the audited commit.
+- XGPUI Lab's main window and App Luma have since been migrated; the rest of this section describes the audited commit.
 - KDE Wayland grants server decorations, so both sets appear.
 - Every window below marked "SDK TitleBar" has this path.
 - Where the compositor imposes client decorations (GNOME Wayland), these
@@ -22,8 +22,8 @@ launched, so platform behaviour here comes from reading the code.
 | --- | --- | --- | --- | --- |
 | XGPUI Lab, main | `apps/xgpui-lab/src/app/titlebar.rs` | `open_shell_window_with_titlebar` | Shell | Migrated |
 | XGPUI Lab, Shell Lab test (resizable, fixed) | same | `open_shell_window_with_titlebar` | Shell | Keep |
-| XGPUI Lab, Native Views | `apps/xgpui-lab/src/shell_lab/native_views/diagnostic.rs` | `open_window` | System only if granted | Migrate |
-| App Luma | `apps/app-luma/src/app/titlebar.rs` | `open_window` | SDK TitleBar | Migrate |
+| XGPUI Lab, Native Views | `apps/xgpui-lab/src/shell_lab/native_views/diagnostic.rs` | `open_window` | System only if granted | Exempt: native probe |
+| App Luma | `apps/app-luma/src/app/titlebar.rs` | `open_shell_window_with_titlebar` | Shell | Migrated |
 | Luma Studio | `apps/luma-studio/src/app_shell.rs` | `open_window` | SDK TitleBar | Migrate |
 | Radix Studio | `apps/radix-studio/src/app_shell.rs` | `open_window` | SDK TitleBar | Migrate |
 | Plot Viz | `apps/luma-plot-viz/src/app_shell.rs` | `open_window` | SDK TitleBar | Migrate |
@@ -36,12 +36,15 @@ launched, so platform behaviour here comes from reading the code.
 | --- | --- | --- | --- |
 | Ext labs | `*/src/main.rs` and lab modules | `open_lab_window` → `open_shell_window` | Keep |
 | Shell Lab | `shell-lab/src/main.rs` | Both shell openers | Keep |
-| Cursor galleries (four) | `shell-lab/src/*cursor_gallery.rs` | `open_window` | Decide: native probes |
-| Native views | `shell-lab/src/native_views.rs` | `open_window` | Decide |
-| Platform features | `shell-lab/src/platform_features.rs` | `open_window` | Migrate |
+| Cursor galleries (four) | `shell-lab/src/*cursor_gallery.rs` | `open_window` | Exempt: native probes |
+| Native views | `shell-lab/src/native_views.rs` | `open_window` | Exempt: native probe |
+| Platform features | `shell-lab/src/platform_features.rs` | `open_window` | Exempt: native probe |
 
 ## Exempt
 
+- Native probe windows, which exist to exercise XGPUI itself without the shell:
+  cursor galleries, native views and platform features, plus the Native Views
+  window ported into XGPUI Lab.
 - Web embeds: `apps/docs-embed`, `xgpui-ext-lab/extensions-web`.
 - Headless tests and test fixtures in both repos.
 - Benchmarks and probes: `sdk-perf`, the XGPUI Lab benchmark modules,
@@ -52,9 +55,9 @@ launched, so platform behaviour here comes from reading the code.
 
 - Shell control names are fixed English (`control_label` in
   `xgpui-shell/src/lib.rs`). The Luma title bars pass localized names.
-  XGPUI Lab lost them on migration; restoring them needs an XGPUI change and release.
+  XGPUI Lab and App Luma lost them on migration; restoring them needs an XGPUI change and release.
 
 ## Versions
 
-- Luma uses `xgpui` 9.0.1 and `xgpui-shell` 0.9.0 (XGPUI Lab only).
+- Luma uses `xgpui` 9.0.1 and `xgpui-shell` 0.9.0 (XGPUI Lab and App Luma).
 - `xgpui-shell` 0.10.0 is published and needs `xgpui` 10.

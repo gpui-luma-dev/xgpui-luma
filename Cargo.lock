@@ -243,6 +243,7 @@ dependencies = [
  "xgpui-luma-l10n",
  "xgpui-parley",
  "xgpui-platform",
+ "xgpui-shell",
 ]
 
 [[package]]

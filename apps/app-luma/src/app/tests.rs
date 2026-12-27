@@ -4,16 +4,15 @@ use super::*;
 use gpui::TestAppContext;
 use xgpui_luma_l10n::{self as l10n, L10nExt};
 
-fn open(app: &mut TestAppContext) -> (Entity<LumaApp>, &mut gpui::VisualTestContext) {
-    app.update(|cx| {
+fn open(app: &mut TestAppContext) -> (Entity<LumaApp>, gpui::VisualTestContext) {
+    let (window, view) = app.update(|cx| {
         xgpui_luma::init(cx).unwrap();
         xgpui_luma::key_handling::bind_default_control_keys(cx);
         crate::language::install_messages(cx).unwrap();
+        super::titlebar::open_shell_window(cx).unwrap()
     });
-    let (view, cx) = app.add_window_view(|window, cx| {
-        window.activate_window();
-        LumaApp::new(window, cx)
-    });
+    let mut cx = gpui::VisualTestContext::from_window(window.into(), app);
+    cx.update(|window, _| window.activate_window());
     cx.run_until_parked();
     (view, cx)
 }
@@ -27,7 +26,8 @@ fn click(cx: &mut gpui::VisualTestContext, selector: &'static str) {
 #[test]
 fn sections_share_one_sidebar_and_settings_opens_visual_style() {
     let mut app = TestAppContext::single();
-    let (view, cx) = open(&mut app);
+    let (view, mut visual) = open(&mut app);
+    let cx = &mut visual;
     let workspace = cx.debug_bounds("shell-workspace").unwrap();
     assert_eq!(workspace.left(), SIDEBAR_WIDTH);
     click(cx, "sidebar-row-control-button");
@@ -60,7 +60,8 @@ fn sections_share_one_sidebar_and_settings_opens_visual_style() {
 #[test]
 fn sidebar_preview_dismisses_on_exit_or_selection_and_can_be_pinned() {
     let mut app = TestAppContext::single();
-    let (_, cx) = open(&mut app);
+    let (_, mut visual) = open(&mut app);
+    let cx = &mut visual;
     let toggle = cx.debug_bounds("shell-toggle-sidebar").unwrap().center();
     let outside = cx.debug_bounds("shell-workspace").unwrap().center();
     click(cx, "shell-toggle-sidebar");
@@ -99,7 +100,8 @@ fn sidebar_preview_dismisses_on_exit_or_selection_and_can_be_pinned() {
 #[test]
 fn sidebar_switches_pages_by_keyboard_and_follows_the_locale() {
     let mut app = TestAppContext::single();
-    let (view, cx) = open(&mut app);
+    let (view, mut visual) = open(&mut app);
+    let cx = &mut visual;
     click(cx, "sidebar-row-control-button");
     cx.simulate_keystrokes("down enter");
     cx.run_until_parked();
@@ -129,11 +131,23 @@ fn sidebar_switches_pages_by_keyboard_and_follows_the_locale() {
 }
 
 #[test]
-fn title_bar_buttons_are_centered() {
+fn shell_window_owns_the_title_bar_and_its_controls() {
     let mut app = TestAppContext::single();
-    let (_view, cx) = open(&mut app);
-    xgpui_luma::shell::assert_faces_centered_in_title_bar(
-        cx,
-        &["shell-toggle-sidebar-face", "shell-language-face", "shell-theme-face"],
-    );
+    app.set_platform_info(gpui::PlatformInfo {
+        os: gpui::OperatingSystem::Linux,
+        target: gpui::PlatformTarget::Native,
+    });
+    let (_view, mut cx) = open(&mut app);
+    cx.update(|window, _| {
+        assert!(window.root::<xgpui_shell::ShellWindow>().flatten().is_some());
+        assert_eq!(window.window_decorations(), gpui::Decorations::Server);
+    });
+    // With compositor decorations neither the shell nor the app adds window controls.
+    assert!(cx.debug_bounds("title-bar-row").is_none(), "the SDK TitleBar must not return");
+    let row = cx.debug_bounds("shell-titlebar-bounds").expect("the shell draws the title bar");
+    assert_eq!(cx.debug_bounds("shell-workspace").unwrap().top(), row.bottom());
+    for face in ["shell-toggle-sidebar-face", "shell-language-face", "shell-theme-face"] {
+        let center = cx.debug_bounds(face).unwrap().center().y;
+        assert!((center - row.center().y).abs() <= px(1.), "{face} is off center: {center} in {row:?}");
+    }
 }

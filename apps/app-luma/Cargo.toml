@@ -27,6 +27,7 @@ xgpui-luma = { workspace = true }
 xgpui-luma-color = { workspace = true }
 xgpui-luma-l10n = { path = "../../crates/l10n", features = ["sdk", "format-numbers"] }
 xgpui-parley = { version = "0.15.0", features = ["system-fonts"] }
+xgpui-shell = "0.9.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
