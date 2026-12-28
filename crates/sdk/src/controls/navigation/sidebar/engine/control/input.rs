@@ -1116,6 +1116,7 @@ fn an_item_in_the_rail_submenu_reports_context_requests() {
     assert_eq!(*seen.borrow(), ["child"], "only once a row is under the pointer");
 }
 
+#[cfg(all(test, feature = "test-support"))]
 #[test]
 fn row_handlers_reuse_and_follow_projection_and_mode_changes() {
     let mut app = gpui::TestAppContext::single();
