@@ -650,10 +650,10 @@ mod tests {
 
     #[test]
     fn settings_and_toolbar_share_language_and_reset_radix_style() {
-        let mut app = TestAppContext::single();
-        app.update(|cx| xgpui_luma::init(cx).unwrap());
-        let (view, cx) = app.add_window_view(XgpuiLabApp::new);
-        cx.run_until_parked();
+        let app = TestAppContext::single();
+        // The toolbar lives in the shell window's title bar.
+        let (view, mut visual) = crate::app::tests::shell_test_window(&app);
+        let cx = &mut visual;
         let click = |id: &'static str, cx: &mut gpui::VisualTestContext| {
             let bounds = cx.debug_bounds(id).unwrap();
             cx.simulate_click(bounds.center(), Default::default());

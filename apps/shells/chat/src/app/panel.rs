@@ -11,7 +11,7 @@ use xgpui_luma::controls::{
 };
 use xgpui_luma::motion::{Easing, Transition};
 use xgpui_luma_look_shadcn::{ShadcnLook, ShadcnSize};
-use super::{ChatShell, SHELL_TITLEBAR_HEIGHT, sidebar, title_button};
+use super::{ChatShell, sidebar, title_button};
 
 const SIDEBAR_WIDTH: Pixels = px(340.);
 const INSPECTOR_WIDTH: Pixels = px(280.);
@@ -77,7 +77,6 @@ impl SidePanel {
                     .when(side == Side::Left, |content| content.right_0())
                     .when(side == Side::Right, |content| content.left_0())
                     .when(!cx.has_active_drag(), |content| content.min_w(width))
-                    .pt(SHELL_TITLEBAR_HEIGHT)
                     .px_2()
                     .pb_2()
                     .child(rows.clone()),

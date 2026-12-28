@@ -786,6 +786,8 @@ fn tab_button_overrides(data: &TabsButtonData, font_family: SharedString) -> Ove
         .set(root, Prop::<Color>::new("foreground"), color(data.label_color()))
         .set(root, Prop::<Color>::new("muted_foreground"), color(data.label_color()))
         .set(root, Prop::<Color>::new("border"), clear)
+        // Tabs show no border; a width here would take room from the label (see the uniform tab width).
+        .set(root, Prop::<f32>::new("border_width"), 0.0)
         .set(root, Prop::<f32>::new("font_size"), text.size)
         .set(root, Prop::<f32>::new("line_height"), text.line_height)
         .set(root, Prop::<f32>::new("font_weight"), text.weight.0)
@@ -880,6 +882,47 @@ mod tests {
     use gpui::{Anchor, Bounds, point, px, size};
 
     use super::*;
+
+    /// A uniform tab narrower than the widest label needs wraps that label onto two lines.
+    #[cfg(feature = "test-support")]
+    #[test]
+    fn uniform_tabs_are_no_narrower_than_the_widest_label_needs() {
+        use gpui::TestAppContext;
+
+        struct Host(gpui::Entity<super::super::Tabs>);
+        impl Render for Host {
+            fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+                div().flex().child(self.0.read(cx).tab_list())
+            }
+        }
+        let width = |mode: TabsWidthMode| {
+            let mut app = TestAppContext::single();
+            app.update(|cx| crate::init(cx).unwrap());
+            let width = std::rc::Rc::new(std::cell::Cell::new(px(0.)));
+            let (_, cx) = app.add_window_view(|_, cx| {
+                let tabs = super::super::Tabs::new("widths")
+                    .width_mode(mode)
+                    .items([TabsItem::new("short").label("Cards"), TabsItem::new("long").label("A much longer label")])
+                    .spawn(cx);
+                let width = width.clone();
+                cx.subscribe(&tabs, move |_, _, event: &super::super::TabsEvent, _| {
+                    if let super::super::TabsEvent::ItemBoundsChanged { item_id, bounds } = event
+                        && item_id.as_ref() == "long"
+                    {
+                        width.set(bounds.size.width);
+                    }
+                })
+                .detach();
+                Host(tabs)
+            });
+            cx.run_until_parked();
+            assert!(width.get() > px(0.), "no bounds reported");
+            width.get()
+        };
+        // A content-sized tab is as wide as its label needs.
+        let (uniform, intrinsic) = (width(TabsWidthMode::Uniform), width(TabsWidthMode::Intrinsic));
+        assert!(uniform >= intrinsic, "uniform {uniform:?} is narrower than the label needs, {intrinsic:?}");
+    }
 
     #[cfg(feature = "test-support")]
     #[test]

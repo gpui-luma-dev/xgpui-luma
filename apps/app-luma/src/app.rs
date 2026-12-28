@@ -1,4 +1,4 @@
-//! Full-height navigation and workspace with the Chat shell's overlay title bar.
+//! Navigation and workspace below the shell window's title bar.
 use std::sync::Arc;
 use gpui::{AnyView, Context, Entity, FocusHandle, Pixels, Render, Window, div, prelude::*, px};
 use xgpui_luma::controls::split_view::{
@@ -14,6 +14,7 @@ use crate::workshop::{Workshop, START_CONTROL};
 
 mod navigation;
 mod titlebar;
+pub(crate) mod workspace;
 #[cfg(all(test, feature = "test-support"))]
 mod tests;
 use navigation::Page;
@@ -28,6 +29,10 @@ pub(crate) struct LumaApp {
     split: Entity<SplitView>,
     page: Page,
     content: AnyView,
+    /// Wraps every page but the control stage, which navigates itself.
+    pan: Entity<workspace::WorkspacePan>,
+    /// Watches for Space being pressed.
+    _space: gpui::Subscription,
     workshop: Entity<Workshop>,
     compositions: Option<Entity<ColorCompositions>>,
     custom_controls: Option<Entity<crate::custom_controls::Page>>,
@@ -46,7 +51,24 @@ impl LumaApp {
         let workshop = cx.new(|cx| Workshop::new(Arc::new(look.studio()), cx));
         workshop.update(cx, |workshop, cx| workshop.sync_theme(look.mode(), cx));
         let split = Self::split(&look, cx);
+        // Focused from the start, so the navigation keys work before anything is clicked.
+        window.focus(&focus_scope, cx);
+        // Seen before key bindings, which would otherwise take Space from a focused control unnoticed.
+        let space = cx.intercept_keystrokes(|event, _, cx| {
+            if event.keystroke.key == "space" && !event.keystroke.modifiers.modified() {
+                cx.set_global(workspace::SpaceHeld(true));
+            }
+        });
+        cx.observe_window_activation(window, |_, window, cx| {
+            if !window.is_window_active() {
+                cx.set_global(workspace::SpaceHeld(false));
+            }
+        })
+        .detach();
+        let pan = cx.new(|_| workspace::WorkspacePan::new(workshop.clone().into()));
         Self {
+            pan,
+            _space: space,
             focus_scope,
             look,
             toolbar,
@@ -79,17 +101,11 @@ impl LumaApp {
             .sidebar_with(move |cx| {
                 let Some(app) = shell.upgrade() else { return div() };
                 let app = app.read(cx);
-                div()
-                    .size_full()
-                    .bg(app.look.chrome().panel_background)
-                    .pt(titlebar::HEIGHT)
-                    .px_2()
-                    .pb_2()
-                    .child(sidebar.clone())
+                div().size_full().bg(app.look.chrome().panel_background).px_2().pb_2().child(sidebar.clone())
             })
             .content_with(move |cx| {
                 let view = content.upgrade().map(|app| app.read(cx).content.clone());
-                div().debug_selector(|| "shell-workspace".into()).size_full().pt(titlebar::HEIGHT).children(view)
+                div().debug_selector(|| "shell-workspace".into()).size_full().children(view)
             })
             .spawn(cx)
     }
@@ -124,9 +140,26 @@ impl LumaApp {
             }
             Page::Settings => self.settings(cx).into(),
         };
+        let on_stage = matches!(page, Page::Control(_)) && self.workshop.read(cx).on_stage();
+        if !on_stage {
+            let view = self.content.clone();
+            self.pan.update(cx, |pan, cx| pan.show(view, cx));
+            self.content = self.pan.clone().into();
+        }
         self.page = page;
         self.split.update(cx, |_, cx| cx.notify());
         cx.notify();
+    }
+
+    fn reset_view(&mut self, cx: &mut Context<Self>) {
+        self.pan.update(cx, |pan, cx| pan.reset(cx));
+        self.workshop.update(cx, |workshop, cx| workshop.reset_view(cx));
+    }
+
+    fn zoom_stage(&mut self, factor: f32, cx: &mut Context<Self>) {
+        if matches!(self.page, Page::Control(_)) {
+            self.workshop.update(cx, |workshop, cx| workshop.zoom_by(factor, cx));
+        }
     }
 
     /// The settings screen, built on first use and then retained.
@@ -195,16 +228,23 @@ fn sync_color_control_theme(look: &Look) {
 impl Render for LumaApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let chrome = self.look.chrome();
-        let title = self.toolbar.render(&self.look, window, cx);
+        self.toolbar.sync_native_appearance(&self.look, window, cx);
         div()
             .id("luma-shell")
             .luma_focus_scope(&self.focus_scope)
+            .capture_key_up(|event, _, cx| {
+                if event.keystroke.key == "space" {
+                    cx.set_global(workspace::SpaceHeld(false));
+                }
+            })
+            .on_action(cx.listener(|this, _: &workspace::ResetView, _, cx| this.reset_view(cx)))
+            .on_action(cx.listener(|this, _: &workspace::ZoomIn, _, cx| this.zoom_stage(1.25, cx)))
+            .on_action(cx.listener(|this, _: &workspace::ZoomOut, _, cx| this.zoom_stage(0.8, cx)))
             .size_full()
             .relative()
             .font_family(self.look.font().unwrap_or_else(|| "System UI".into()))
             .text_color(chrome.body_text)
             .bg(chrome.content_background)
             .child(self.split.clone())
-            .child(div().absolute().top_0().left_0().w_full().h(titlebar::HEIGHT).child(title))
     }
 }

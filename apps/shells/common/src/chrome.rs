@@ -7,7 +7,6 @@ use xgpui_luma::controls::button::{ButtonContentContext, ControlPresenter};
 use xgpui_luma::controls::icon_button::IconButton;
 use xgpui_luma::controls::button_family::ButtonFamilyRole;
 use xgpui_luma::focus::LumaFocusScopeExt;
-use xgpui_luma::shell::TitleBar;
 use xgpui_luma_look_shadcn::ShadcnSize;
 use xgpui_luma::theme::{InteractionState, ThemeMode};
 use xgpui_luma_look_shadcn::{ShadcnLook};
@@ -15,6 +14,7 @@ use xgpui_luma_look_shadcn as shadcn;
 use lucide_svg_static::Icon as LucideIcon;
 
 use crate::theme::toggle_shell_theme;
+use crate::window::{TitleBarColors, title_drag_region};
 
 pub trait HasShellTheme {
     fn look(&self) -> &Arc<ShadcnLook>;
@@ -69,31 +69,27 @@ pub fn handle_theme_toggle<T: Render + HasShellTheme>(app: &mut T, cx: &mut Cont
     cx.notify();
 }
 
-pub fn render_title_bar<T: Render + HasShellTheme>(title: &str, app: &T, _cx: &mut Context<T>) -> impl IntoElement {
-    let look = app.look();
+/// Title bar colors matching the sidebar panel, with a divider below.
+pub fn panel_title_bar_colors(look: &ShadcnLook) -> TitleBarColors {
     let chrome = look.chrome();
+    TitleBarColors { background: chrome.panel_background, text: chrome.title_text, border: chrome.border }
+}
+
+/// The plain title bar: a title and the theme toggle.
+pub fn render_title_bar<T: HasShellTheme>(title: &'static str, app: &T) -> AnyElement {
+    let look = app.look();
     let sans_family = look.mode_tokens().typography.font.sans.family.clone();
 
-    TitleBar::new()
-        .window_control_labels("Minimize", "Maximize", "Restore", "Close")
-        .background_color(chrome.panel_background)
-        .border_color(chrome.border)
-        .text_color(chrome.title_text)
-        .child(
-            div()
-                .id("shell-titlebar")
-                .h_full()
-                .w_full()
-                .flex()
-                .flex_row()
-                .items_center()
-                .justify_between()
-                .px_2()
-                .text_color(chrome.title_text)
-                .font_family(sans_family)
-                .child(div().child(title.to_string()))
-                .child(app.theme_toggle_button()),
-        )
+    div()
+        .size_full()
+        .flex()
+        .items_center()
+        .px_2()
+        .text_color(look.chrome().title_text)
+        .font_family(sans_family)
+        .child(title_drag_region(title))
+        .child(app.theme_toggle_button())
+        .into_any_element()
 }
 
 pub fn theme_toggle_icon(mode: ThemeMode) -> LucideIcon {
@@ -119,12 +115,7 @@ fn shell_icon_color(look: &ShadcnLook) -> gpui::Hsla {
     .color("foreground")
 }
 
-pub fn render_app_root(
-    focus_scope: &gpui::FocusHandle,
-    look: &ShadcnLook,
-    title_bar: impl IntoElement,
-    body: impl IntoElement,
-) -> impl IntoElement {
+pub fn render_app_root(focus_scope: &gpui::FocusHandle, look: &ShadcnLook, body: impl IntoElement) -> impl IntoElement {
     let chrome = look.chrome();
     let sans_family = look.mode_tokens().typography.font.sans.family.clone();
 
@@ -135,6 +126,5 @@ pub fn render_app_root(
         .flex_col()
         .font_family(sans_family)
         .bg(chrome.app_background)
-        .child(title_bar)
         .child(div().flex_1().min_h_0().child(body))
 }

@@ -40,7 +40,7 @@ factories supply the same baseline to SDK-only apps and custom looks.
 | TextField / TextArea / text runs | `textfield, textarea; shared compact/resize chrome; typography/metrics` | Caret paint and template agree; editing, IME ranges and cursor hit/reveal padding remain behavior. |
 | Shared layouts / form labels | `shared; typography and metric tokens` | WideMiddle budgets and field gaps are data; responsive thresholds derive from them. |
 | Drag helpers / geometry primitives | `shared drag geometry; tokens; drag_preview elevation` | Path topology, item-slot distribution and before/into/after hit regions remain algorithms. |
-| TitleBar / window actions | `shell; palette.*.shell; icons.window_*` | Public constants are authored in Rust; native traffic-light positions and custom colors retain their APIs. |
+| Window geometry | `shell/title_bar.lss` | The SDK checks the public height and padding constants against the stylesheet. App headers use the shared shell for window controls. |
 | Tokens / provenance / color / motion | `tokens and motion in the native stylesheet` | Conversion tolerances, unit domains, gamut math, validation and absent-color sentinels remain Rust. |
 
 ## State/variant and icon coverage

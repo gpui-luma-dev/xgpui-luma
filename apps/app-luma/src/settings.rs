@@ -11,6 +11,7 @@ use xgpui_luma::theme::ThemeMode;
 use xgpui_luma_l10n::{L10nExt, Localizer, Message};
 
 use crate::app::LumaApp;
+use crate::app::workspace::INPUT_ACTIONS;
 use crate::color_stop::{InlineColorPicker, InlineColorPickerEvent};
 use crate::language::{self, MessageFn, label, messages::*};
 use crate::screen::TextRole;
@@ -516,7 +517,20 @@ impl Render for SettingsScreen {
                     ))
                     .child(self.row(msg_settings_size, msg_settings_size_desc, self.size.clone()))
                     .child(self.row(msg_settings_language, msg_settings_language_desc, self.language.clone()))
-                    .child(div().flex().justify_end().pt(px(look.space(16.))).child(self.reset.clone())),
+                    .child(div().flex().justify_end().pt(px(look.space(16.))).child(self.reset.clone()))
+                    .child(
+                        div()
+                            .debug_selector(|| "settings-input".into())
+                            .pt(px(look.space(24.)))
+                            .pb(px(look.space(12.)))
+                            .border_b_1()
+                            .border_color(look.chrome().border)
+                            .child(TextRole::Title.apply(look, div()).child(label(msg_settings_section_input))),
+                    )
+                    .children(INPUT_ACTIONS.iter().map(|input| {
+                        let gesture = TextRole::Caption.apply(look, div()).max_w(px(360.)).child(label(input.gesture));
+                        self.row(input.action, input.place, gesture)
+                    })),
             )
     }
 }

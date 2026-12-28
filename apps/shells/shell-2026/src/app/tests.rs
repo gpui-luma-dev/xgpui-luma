@@ -1,6 +1,6 @@
 use super::*;
 use super::titlebar::{CLOSED_TITLEBAR_WIDTH, titlebar_compartment_width};
-use xgpui_luma::shell::TITLE_BAR_LEFT_PADDING;
+use luma_shell_common::window::open_shell_window;
 use gpui::{MouseButton, MouseDownEvent, TestAppContext, VisualTestContext, point};
 
 fn assert_aligned(cx: &mut VisualTestContext) {
@@ -12,27 +12,33 @@ fn assert_aligned(cx: &mut VisualTestContext) {
         "separator {separator:?}, workspace {workspace:?}"
     );
     assert_eq!(cx.debug_bounds("shell-2026-sidebar-fill").unwrap().right(), workspace.left());
-    xgpui_luma::shell::assert_faces_centered_in_title_bar(
-        cx,
-        &[
-            "shell-2026-toggle-sidebar-face",
-            "shell-2026-back-face",
-            "shell-2026-forward-face",
-            "shell-2026-theme-face",
-        ],
-    );
+    let row = cx.debug_bounds("shell-titlebar-bounds").expect("the shell draws the title bar");
+    for face in [
+        "shell-2026-toggle-sidebar-face",
+        "shell-2026-back-face",
+        "shell-2026-forward-face",
+        "shell-2026-theme-face",
+    ] {
+        let center = cx.debug_bounds(face).unwrap().center().y;
+        assert!((center - row.center().y).abs() <= px(1.), "{face} is off center: {center} in {row:?}");
+    }
     assert!(separator.bottom() < workspace.top(), "the two separators must remain disconnected");
     assert_eq!(cx.debug_bounds("shell-2026-rail-bounds").unwrap().size.width, RAIL_WIDTH);
-    assert_eq!(cx.debug_bounds("shell-2026-rail-bounds").unwrap().top(), SHELL_TITLEBAR_HEIGHT);
+    assert_eq!(cx.debug_bounds("shell-2026-rail-bounds").unwrap().top(), row.bottom());
 }
 
 #[test]
 fn rendered_separator_tracks_drag_and_restores_from_both_collapse_paths() {
-    let mut app = TestAppContext::single();
-    let (view, cx) = app.add_window_view(|window, cx| {
+    let app = TestAppContext::single();
+    let (window, view) = app.update(|cx| {
         xgpui_luma::init(cx).unwrap();
-        Shell2026App::new(window, cx, ShellThemeChoice::Default)
+        open_shell_window(cx, gpui::WindowOptions::default(), "shell-2026", |window, cx| {
+            Shell2026App::new(window, cx, ShellThemeChoice::Default)
+        })
+        .unwrap()
     });
+    let mut visual = VisualTestContext::from_window(window.into(), &app);
+    let cx = &mut visual;
     assert_aligned(cx);
     let workspace = cx.debug_bounds("shell-2026-workspace").unwrap();
     let start = point(workspace.left(), workspace.top() + px(100.0));
@@ -61,8 +67,10 @@ fn rendered_separator_tracks_drag_and_restores_from_both_collapse_paths() {
         samples.borrow().iter().any(|&width| width > 0.0 && width < resized_width.as_f32()),
         "collapse must publish intermediate animated widths"
     );
+    // The title bar content starts past any native controls.
+    let origin = cx.debug_bounds("shell-example-title-bar").unwrap().left();
     let closed_separator = cx.debug_bounds("shell-2026-separator").unwrap();
-    assert_eq!(closed_separator.left(), TITLE_BAR_LEFT_PADDING + CLOSED_TITLEBAR_WIDTH - px(1.0));
+    assert_eq!(closed_separator.left(), origin + CLOSED_TITLEBAR_WIDTH - px(1.0));
     assert_eq!(cx.debug_bounds("shell-2026-workspace").unwrap().left(), RAIL_WIDTH + CANVAS_BORDER);
     assert_eq!(cx.debug_bounds("shell-2026-rail-bounds").unwrap().size.width, RAIL_WIDTH);
     cx.simulate_click(toggle, Default::default());

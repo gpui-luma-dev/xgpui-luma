@@ -1,18 +1,18 @@
-use std::sync::Arc;
+use std::{cell::Cell, rc::Rc, sync::Arc};
 
-use gpui::{Context, FocusHandle, IntoElement, Pixels, Render, Window, div, prelude::*, px, transparent_black};
+use gpui::{AnyElement, Context, FocusHandle, IntoElement, Pixels, Render, WeakEntity, Window, canvas, div, prelude::*, px};
 use lucide_svg_static::Icon;
 use luma_shell_common::{
     ShellThemeChoice,
     chrome::theme_toggle_icon,
     theme::{sync_color_control_theme, toggle_shell_theme},
+    window::{ShellExample, TitleBarColors, title_drag_region},
 };
 use xgpui_luma::controls::{
     button::HasPresenter, button_family::ButtonFamilyRole, icon_button::IconButton,
     resizable_panels::ResizablePanelSpec,
 };
 use xgpui_luma::focus::LumaFocusScopeExt;
-use xgpui_luma::shell::{TITLE_BAR_LEFT_PADDING, TitleBar};
 use xgpui_luma::theme::ThemeMode;
 use xgpui_luma_look_shadcn::{self as shadcn, ShadcnLook, ShadcnSize};
 
@@ -23,7 +23,6 @@ mod tests;
 
 use panel::{Side, SidePanel};
 
-pub(crate) const SHELL_TITLEBAR_HEIGHT: Pixels = px(44.0);
 const TITLE_BUTTON_SIZE: Pixels = px(28.);
 const TITLE_ICON_SIZE: f32 = 18.;
 
@@ -36,6 +35,9 @@ pub struct ChatShell {
     theme_toggle: IconButton,
     back: IconButton,
     forward: IconButton,
+    this: WeakEntity<Self>,
+    /// Where the content starts, below the shell's title bar.
+    content_top: Rc<Cell<Pixels>>,
 }
 
 impl ChatShell {
@@ -83,6 +85,8 @@ impl ChatShell {
             back: title_button("chat-back", &look, || Icon::ChevronLeft).enabled(false).spawn(cx),
             forward: title_button("chat-forward", &look, || Icon::ChevronRight).enabled(false).spawn(cx),
             look,
+            this: cx.weak_entity(),
+            content_top: Rc::default(),
         }
     }
 
@@ -95,50 +99,55 @@ impl ChatShell {
         }
     }
 
-    fn title_bar(&self, window: &Window, text_color: gpui::Hsla) -> TitleBar {
-        let inset = if cfg!(target_os = "macos") { px(4.) } else { px(0.) };
-        let origin = TITLE_BAR_LEFT_PADDING
-            + inset
-            + if window.is_fullscreen() {
-                window.rem_size() * 0.75
-            } else {
-                px(0.)
-            };
+    fn sidebar_tint(&self) -> gpui::Hsla {
+        if self.default_theme && self.look.mode() == ThemeMode::Dark {
+            gpui::rgb(0x272727).into()
+        } else {
+            self.look.token_color("sidebar").unwrap_or(self.look.chrome().panel_background)
+        }
+    }
+}
+
+impl ShellExample for ChatShell {
+    fn title_bar_colors(&self) -> TitleBarColors {
+        let background = self.sidebar_tint();
+        TitleBarColors { background, text: self.look.chrome().title_text, border: background }
+    }
+
+    fn title_bar(&self, origin: Pixels, _: &Window) -> AnyElement {
+        let this = self.this.clone();
         // Keep the toggle stationary while the history buttons follow the moving seam.
         let controls_width = (self.left.width - origin - px(8.)).max(TITLE_BUTTON_SIZE * 3.);
-        TitleBar::new()
-            .window_control_labels("Minimize", "Maximize", "Restore", "Close")
-            .height(SHELL_TITLEBAR_HEIGHT)
-            .background_color(transparent_black())
-            .border_color(transparent_black())
-            .text_color(text_color)
+        div()
+            .id("chat-title-bar")
+            .size_full()
+            .flex()
+            .items_center()
+            .pr_4()
+            // The title bar is outside the content, so leaving a preview sideways is tracked here too.
+            .on_mouse_move(move |event: &gpui::MouseMoveEvent, window, cx| {
+                let _ = this.update(cx, |this, cx| this.dismiss_outside(event.position.x, window, cx));
+            })
             .child(
                 div()
-                    .size_full()
                     .flex()
                     .items_center()
-                    .pl(inset)
-                    .pr_4()
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .w(controls_width)
-                            .child(self.left.toggle.clone())
-                            .child(div().flex_1())
-                            .child(self.back.clone())
-                            .child(self.forward.clone()),
-                    )
+                    .w(controls_width)
+                    .child(self.left.toggle.clone())
                     .child(div().flex_1())
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap_1()
-                            .child(self.theme_toggle.clone())
-                            .child(self.right.toggle.clone()),
-                    ),
+                    .child(self.back.clone())
+                    .child(self.forward.clone()),
             )
+            .child(title_drag_region(""))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(self.theme_toggle.clone())
+                    .child(self.right.toggle.clone()),
+            )
+            .into_any_element()
     }
 }
 
@@ -168,19 +177,16 @@ fn title_button(
 impl Render for ChatShell {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let chrome = self.look.chrome();
-        let mut tint = if self.default_theme && self.look.mode() == ThemeMode::Dark {
-            gpui::rgb(0x272727).into()
-        } else {
-            self.look.token_color("sidebar").unwrap_or(chrome.panel_background)
-        };
+        let mut tint = self.sidebar_tint();
         if cfg!(target_os = "macos") && window.is_window_active() {
             tint.a = 0.90;
         }
         div()
             .id("chat-shell")
             // Keep the preview open as the pointer moves from the toggle to a row.
-            .on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                if !hovered {
+            .on_hover(cx.listener(|this, hovered: &bool, window, cx| {
+                // Moving up into the title bar, to the toggle, is not leaving the preview.
+                if !hovered && window.mouse_position().y >= this.content_top.get() {
                     this.left.dismiss(cx);
                     this.right.dismiss(cx);
                 }
@@ -191,9 +197,7 @@ impl Render for ChatShell {
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|this, event: &gpui::MouseDownEvent, window, cx| {
-                    if event.position.y >= SHELL_TITLEBAR_HEIGHT {
-                        this.dismiss_outside(event.position.x, window, cx);
-                    }
+                    this.dismiss_outside(event.position.x, window, cx);
                 }),
             )
             .luma_focus_scope(&self.focus)
@@ -202,15 +206,17 @@ impl Render for ChatShell {
             .bg(tint)
             .font_family(self.look.mode_tokens().typography.font.sans.family.clone())
             .text_color(chrome.title_text)
-            .child(self.left.panels.clone())
             .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .w_full()
-                    .h(SHELL_TITLEBAR_HEIGHT)
-                    .child(self.title_bar(window, chrome.title_text)),
+                canvas(
+                    {
+                        let content_top = Rc::clone(&self.content_top);
+                        move |bounds, _, _| content_top.set(bounds.top())
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
             )
+            .child(self.left.panels.clone())
     }
 }
