@@ -32,6 +32,15 @@ impl Render for Grid {
     }
 }
 
+// At different screen positions the same antialiased edge can round to adjacent
+// 8-bit RGB values. Keep alpha exact and use the same threshold for distinct shapes.
+fn same_coverage(a: &image::RgbaImage, b: &image::RgbaImage) -> bool {
+    a.dimensions() == b.dimensions()
+        && a.pixels()
+            .zip(b.pixels())
+            .all(|(a, b)| a[3] == b[3] && (0..3).all(|channel| a[channel].abs_diff(b[channel]) <= 1))
+}
+
 #[::core::prelude::v1::test]
 fn native_corner_grid_preserves_coverage_and_reuses_the_photo() -> Result<()> {
     let start = Instant::now();
@@ -78,11 +87,17 @@ fn native_corner_grid_preserves_coverage_and_reuses_the_photo() -> Result<()> {
         let tile = |row: u32| image::imageops::crop_imm(&shot, x, row * 80, 80, 80).to_image();
         let circular = tile(0);
         assert!(tile(1) == circular, "zero smoothing changed column {col}");
-        assert!(tile(2) != circular && tile(2) != tile(3), "smoothing levels collapsed in column {col}");
+        let smooth = tile(2);
+        let full = tile(3);
+        assert!(
+            !same_coverage(&smooth, &circular) && !same_coverage(&smooth, &full),
+            "smoothing levels collapsed in column {col}"
+        );
         if col == 0 {
             assert!(tile(7) == circular, "backdrop corners must stay circular");
         } else {
-            assert!(tile(7) == tile(2 + col % 2), "mixed smoothing in column {col}");
+            let expected = if col % 2 == 0 { &smooth } else { &full };
+            assert!(same_coverage(&tile(7), expected), "mixed smoothing in column {col}");
         }
         let red = |row: u32, dx, dy| shot.get_pixel(x + dx, row * 80 + dy).0[0];
         assert!(red(4, 40, 22) < 10 && red(4, 40, 26) > 245, "thick border");

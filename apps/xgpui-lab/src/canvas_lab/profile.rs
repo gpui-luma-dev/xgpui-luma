@@ -1,67 +1,89 @@
-use std::{path::PathBuf, time::Instant};
+use std::time::Instant;
 
-/// Windowed camera sweep: 30 warmup + 120 measured redraws per scene size.
-pub struct Profile {
-    pub output: PathBuf,
+const STAGE_FRAMES: usize = 150;
+const WARMUP: usize = 30;
+pub(super) const SWEEP_FRAMES: usize = 3 * STAGE_FRAMES;
+
+#[derive(Default)]
+struct Stage {
+    intervals: Vec<f64>,
+    build_ms: f64,
+}
+
+pub(super) struct Timings {
+    pub mean_ms: f64,
+    pub p95_ms: f64,
+    pub mean_build_ms: f64,
+}
+
+#[derive(Default)]
+pub(super) struct Profile {
     pub frame: usize,
     last: Option<Instant>,
-    samples: Vec<(usize, f64, f64, usize, usize)>,
+    stages: [Stage; 3],
 }
 
 impl Profile {
-    pub fn new(output: PathBuf) -> Self {
-        Self { output, frame: 0, last: None, samples: Vec::new() }
-    }
     pub fn begin(&mut self, now: Instant) -> usize {
+        let stage = self.frame / STAGE_FRAMES;
+        let last = self.last.replace(now);
+        if self.frame % STAGE_FRAMES >= WARMUP
+            && let Some(last) = last
+        {
+            self.stages[stage].intervals.push(now.duration_since(last).as_secs_f64() * 1000.);
+        }
         self.frame += 1;
-        let interval = self.last.replace(now).map(|last| now.duration_since(last).as_secs_f64() * 1000.).unwrap_or(0.);
-        if (self.frame - 1) % 150 >= 30 {
-            self.samples.push(((self.frame - 1) / 150, interval, 0., 0, 0));
+        if stage == 0 { 10_000 } else { 100_000 }
+    }
+
+    pub fn record_build(&mut self, milliseconds: f64) -> Option<[Timings; 3]> {
+        let index = self.frame - 1;
+        if index % STAGE_FRAMES >= WARMUP {
+            self.stages[index / STAGE_FRAMES].build_ms += milliseconds;
         }
-        self.count()
-    }
-    fn count(&self) -> usize {
-        if self.frame <= 150 { 10_000 } else { 100_000 }
-    }
-    pub fn record_build(&mut self, milliseconds: f64, visible: usize, elements: usize) {
-        if (self.frame - 1) % 150 >= 30 {
-            let sample = self.samples.last_mut().unwrap();
-            sample.2 = milliseconds;
-            sample.3 = visible;
-            sample.4 = elements;
+        if self.frame != SWEEP_FRAMES {
+            return None;
         }
-    }
-    pub fn finish(&self, viewport: [f32; 2], scale_factor: f32) {
-        let scenes: Vec<_> = [(10_000, 1.), (100_000, 1.), (100_000, 0.01)]
-            .into_iter()
-            .enumerate()
-            .map(|(stage, (count, zoom))| {
-                let samples: Vec<_> = self.samples.iter().filter(|sample| sample.0 == stage).collect();
-                serde_json::json!({
-                    "objects": count, "zoom": zoom, "measured_frames": samples.len(), "warmup_frames": 30,
-                    "frame_interval_ms": distribution(samples.iter().map(|s| s.1).collect()),
-                    "cpu_cull_and_build_ms": distribution(samples.iter().map(|s| s.2).collect()),
-                    "visible_min": samples.iter().map(|s| s.3).min(),
-                    "visible_max": samples.iter().map(|s| s.3).max(),
-                    "element_min": samples.iter().map(|s| s.4).min(),
-                    "element_max": samples.iter().map(|s| s.4).max(),
-                })
-            })
-            .collect();
-        let report = serde_json::json!({
-            "app": "canvas-lab", "optimized_build": !cfg!(debug_assertions),
-            "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
-            "viewport_logical_pixels": viewport, "scale_factor": scale_factor,
-            "scope": "Frame intervals include scheduling, layout and rendering; CPU samples include only culling and child construction. Neither is a GPU timing.",
-            "workload": "10k and 100k at 1x; 100k at 0.01x; pan by (1, 0.5) logical pixels per redraw",
-            "scenes": scenes,
-        });
-        std::fs::write(&self.output, serde_json::to_vec_pretty(&report).unwrap()).expect("write canvas profile");
+        Some(self.stages.each_mut().map(|stage| {
+            stage.intervals.sort_by(f64::total_cmp);
+            let n = stage.intervals.len();
+            Timings {
+                mean_ms: stage.intervals.iter().sum::<f64>() / n as f64,
+                p95_ms: stage.intervals[(95 * n).div_ceil(100) - 1],
+                mean_build_ms: stage.build_ms / n as f64,
+            }
+        }))
     }
 }
 
-fn distribution(mut values: Vec<f64>) -> serde_json::Value {
-    values.sort_by(f64::total_cmp);
-    serde_json::json!({ "mean": values.iter().sum::<f64>() / values.len() as f64,
-        "p95": values[(values.len() as f64 * 0.95).ceil() as usize - 1], "max": values.last() })
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn sweep_reports_three_stages_excluding_each_warmup() {
+        let mut profile = Profile::default();
+        let mut now = Instant::now();
+        for index in 0..450 {
+            let stage = index / 150;
+            let ms = match index % 150 {
+                0..30 => 500,
+                144.. => 100,
+                _ => 10 + stage,
+            };
+            now += Duration::from_millis(ms);
+            assert_eq!(profile.begin(now), if stage == 0 { 10_000 } else { 100_000 });
+            let results = profile.record_build(if index % 150 < 30 { 500. } else { 2. });
+            assert_eq!(results.is_some(), index == 449);
+            if let Some(results) = results {
+                for (stage, timing) in results.iter().enumerate() {
+                    let normal = 10. + stage as f64;
+                    assert_eq!(timing.p95_ms, normal);
+                    assert_eq!(timing.mean_ms, (114. * normal + 600.) / 120.);
+                    assert_eq!(timing.mean_build_ms, 2.);
+                }
+            }
+        }
+    }
 }

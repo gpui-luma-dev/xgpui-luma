@@ -41,7 +41,6 @@ const REGISTRY: &[&Definition] = &[
     &crate::color_renderers::APP,
     &crate::compositions::APP,
     &crate::gradient_builder::APP,
-    &crate::standalone_benchmarks::APP,
     &crate::vgpu_examples::APP,
 ];
 
@@ -399,8 +398,6 @@ pub(crate) mod tests {
             (crate::core_lab::APP.id, "Custom Painting"),
             (crate::core_lab::APP.id, "Renderer Diagnostics"),
             (crate::shader::APP.id, "Pastel Waves"),
-            (crate::standalone_benchmarks::APP.id, "Quad Benchmark"),
-            (crate::standalone_benchmarks::APP.id, "Color Field Benchmark"),
             (crate::gpu_interop::APP.id, "GPU Interop Lab"),
             (crate::gpu_interop::APP.id, "Interop Boids"),
             (crate::gpu_interop::APP.id, "GPU Canvas Workbench"),
@@ -985,16 +982,15 @@ pub(crate) mod tests {
             "xgpui-media/Benchmarks",
             "xgpui-gamut/Benchmarks",
             "Standalone Benchmarks/Dense Metal Producers",
+            "Standalone Benchmarks/Quad Composition",
+            "Standalone Benchmarks/Color Field",
+            "Standalone Benchmarks/Quad Benchmark",
+            "Standalone Benchmarks/Color Field Benchmark",
         ] {
             assert!(Route::resolve(page).is_err(), "{page} still resolves");
         }
-        for page in [
-            "xgpui-svg/Benchmarks",
-            "Standalone Benchmarks/Quad Composition",
-            "Standalone Benchmarks/Color Field",
-        ] {
-            assert!(Route::resolve(page).is_ok(), "{page} should still resolve");
-        }
+        assert!(!REGISTRY.iter().any(|app| app.label == "Standalone Benchmarks"));
+        assert!(Route::resolve("xgpui-svg/Benchmarks").is_ok());
     }
 
     #[test]

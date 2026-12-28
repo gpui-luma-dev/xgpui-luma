@@ -55,7 +55,7 @@ pub(crate) struct LabScreen {
     prose_style: Option<LumaTextStyle>,
     hero: Option<Hero>,
     player: Option<crate::lab_controls::playback::PlayerBar>,
-    caption: Option<SharedString>,
+    caption: Option<Notice>,
     controls: Vec<AnyElement>,
     actions: Vec<AnyElement>,
     notices: Vec<Notice>,
@@ -143,7 +143,13 @@ impl LabScreen {
 
     /// Live state line under the hero.
     pub fn caption(mut self, text: impl Into<SharedString>) -> Self {
-        self.caption = Some(text.into());
+        self.caption = Some(Notice::Text(text.into()));
+        self
+    }
+
+    /// Live state with separately laid out values in the caption slot.
+    pub fn caption_element(mut self, element: impl IntoElement) -> Self {
+        self.caption = Some(Notice::Element(element.into_any_element()));
         self
     }
 
@@ -248,7 +254,10 @@ impl RenderOnce for LabScreen {
             matches!(self.hero, Some(Hero::Viewport { .. } | Hero::Photo { .. } | Hero::ViewportPanes(..)));
         let fixed = matches!(self.hero, Some(Hero::Fixed { .. }));
         let centered = fixed || matches!(self.hero, Some(Hero::Photo { .. }));
-        let mut live = self.caption.map(|text| caption(text, "caption"));
+        let mut live = self.caption.map(|content| match content {
+            Notice::Text(text) => caption(text, "caption"),
+            Notice::Element(element) => slot(div().child(element), "caption"),
+        });
         if let Some(hero) = self.hero {
             let attached = if fixed && self.player.is_none() {
                 live.take()

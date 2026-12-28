@@ -10,13 +10,7 @@ use std::{
 };
 
 /// Pages to capture, resolved with the same `section/page` rules as `--open`.
-const PAGES: &[&str] = &[
-    "xgpui-canvas/Spatial Canvas",
-    "xgpui-canvas/Mandelbrot",
-    "xgpui-shader/Pastel Waves",
-    "Standalone Benchmarks/Quad Benchmark",
-    "Standalone Benchmarks/Color Field Benchmark",
-];
+const PAGES: &[&str] = &["xgpui-canvas/Spatial Canvas", "xgpui-canvas/Mandelbrot", "xgpui-shader/Pastel Waves"];
 const MIN_TICKS: usize = 20;
 const MIN_SETTLE: Duration = Duration::from_millis(400);
 const MAX_SETTLE: Duration = Duration::from_secs(15);

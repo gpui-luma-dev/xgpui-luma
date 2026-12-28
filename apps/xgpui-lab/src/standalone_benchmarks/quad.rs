@@ -1,6 +1,6 @@
 use anyhow::{Context as _, Result, ensure};
 use clap::{Parser, ValueEnum};
-use gpui::{Bounds, Hsla, Pixels, Quad, Scene, Size, point, prelude::*, px, rgb, size};
+use gpui::{Bounds, Hsla, Pixels, Quad, Scene, Size, point, px, rgb, size};
 use serde::Serialize;
 use std::{fs, path::PathBuf, time::Instant};
 #[derive(Clone, Copy, Debug, ValueEnum, Serialize)]
@@ -273,27 +273,4 @@ pub(super) fn run(
     options.validate()?;
     headless(&options, cancel)?;
     Ok(serde_json::from_slice(&std::fs::read(output.join("report.json"))?)?)
-}
-
-pub(super) fn preview(count: usize, overlap: bool, opacity: f32) -> impl gpui::IntoElement {
-    let options = Options::try_parse_from([
-        "preview",
-        "--count",
-        &count.to_string(),
-        "--pattern",
-        if overlap { "overlap" } else { "grid" },
-        "--opacity",
-        &opacity.to_string(),
-    ])
-    .expect("bounded preview options");
-    gpui::canvas(
-        |_, _, _| (),
-        move |bounds, _, window, _| {
-            for (mut rect, color) in workload(&options, bounds.size) {
-                rect.origin += bounds.origin;
-                window.paint_quad(gpui::fill(rect, color));
-            }
-        },
-    )
-    .size_full()
 }

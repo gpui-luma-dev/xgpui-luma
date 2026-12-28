@@ -45,7 +45,9 @@ fn signature(lab: &Lab, scale: f32) -> u64 {
 }
 
 pub(super) fn schedule(lab: &mut Lab, window: &mut Window, cx: &mut Context<Lab>) {
-    if lab.whole_scene_map
+    // Keep current-view readback out of the timed camera sweep.
+    if lab.profile.is_some()
+        || lab.whole_scene_map
         || !lab.show_minimap
         || lab.preview.capturing
         || lab.preview.pending
@@ -58,7 +60,8 @@ pub(super) fn schedule(lab: &mut Lab, window: &mut Window, cx: &mut Context<Lab>
     lab.preview.pending = true;
     let entity = cx.entity();
     window.on_next_frame(move |window, cx| {
-        if !entity.read(cx).active || entity.read(cx).whole_scene_map || !entity.read(cx).show_minimap {
+        let lab = entity.read(cx);
+        if !lab.active || lab.profile.is_some() || lab.whole_scene_map || !lab.show_minimap {
             entity.update(cx, |lab, _| lab.preview.pending = false);
             return;
         }

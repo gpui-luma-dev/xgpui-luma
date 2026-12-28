@@ -71,7 +71,7 @@ mount: |services, _| Box::new(cx.new(|_| Router::<Slot>::new(services.clone())))
 The router builds each page on first visit and forwards `enter`, `leave`, `presentation` and
 `ready_for_capture` to the page being shown. Several page ids may share one slot (Shadows and
 Borders), and each slot's page is itself a `MiniApp`. Shader, Color, Gamut, Media, Parley, SVG,
-GPU Interop, Shell Lab and Standalone Benchmarks use this.
+GPU Interop and Shell Lab use this.
 
 ## Reference implementation: Canvas
 
@@ -101,7 +101,7 @@ Every benchmark has one of two policies, chosen by where its measurement runs:
 
 | Policy | Benchmarks | Why |
 |---|---|---|
-| **Cancelled on `leave`** | The embedded benchmark pages (Parley, Shader and SVG suites, `benchmarks::Page`) and Standalone Benchmarks (Quad, Color Field, Dense Metal) | They measure while the shell is drawing, or start worker processes (`run_self`). Timings taken while the user is elsewhere would be skewed, and workers must not outlive the page. The run reports `benchmark cancelled`. |
+| **Cancelled on `leave`** | The embedded benchmark pages (Parley, Shader and SVG suites, `benchmarks::Page`) | They measure while the shell is drawing, or start worker processes (`run_self`). Timings taken while the user is elsewhere would be skewed, and workers must not outlive the page. The run reports `benchmark cancelled`. |
 | **Continues while hidden** | Media Benchmarks and the SVG lab's "Run 5 CPU samples" | They measure in their own hidden or separate window (Media cadence and scrolling) or on a background thread (CPU samples), so the shell's page being hidden does not affect them. Results are kept and shown when the user returns. Media has a cancel button and stops on `Drop`. |
 
 A new benchmark picks the first policy unless it measures in a window or thread of its own, and

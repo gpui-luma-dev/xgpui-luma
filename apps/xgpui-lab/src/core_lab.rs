@@ -267,6 +267,8 @@ impl Diagnostic {
     fn text(&self, screen: LabScreen, window: &Window, cx: &App) -> LabScreen {
         let mut style = window.text_style();
         style.font_family = "Inter Variable".into();
+        // Inter has no Arabic glyphs. Use the bundled variable face for both weights.
+        style.font_fallbacks = Some(FontFallbacks::from_fonts(vec!["Noto Sans Arabic".into()]));
         style.font_weight = if self.selected == 0 {
             FontWeight::NORMAL
         } else {
@@ -425,8 +427,13 @@ mod tests {
     #[test]
     fn regular_and_bold_change_the_rendered_specimen() {
         let backend = crate::parley_lab::application_text_system().unwrap();
-        let mut app = TestAppContext::build_with_text_system(TestDispatcher::new(0), None, backend);
-        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        backend.set_layout_error_handler(std::sync::Arc::new(|error| panic!("Rejected specimen: {error:#}")));
+        let mut app = TestAppContext::build_with_text_system(TestDispatcher::new(0), None, backend.clone());
+        app.update(|cx| {
+            crate::parley_lab::paragraph_api::install_typeset(backend.clone(), cx);
+            xgpui_parley::install_text_layout(backend, cx);
+            xgpui_luma::init(cx).unwrap();
+        });
         let (page, cx) = app.add_window_view(|_, cx| Diagnostic::new(super::TEXT, crate::theme::default_look(), cx));
         cx.run_until_parked();
         let regular = cx.debug_bounds("core-specimen").unwrap().size.width;
@@ -435,6 +442,7 @@ mod tests {
             cx.update(|_, cx| choice.select(index, cx));
             cx.run_until_parked();
             let width = cx.debug_bounds("core-specimen").unwrap().size.width;
+            assert!(width > px(0.));
             assert_eq!(width == regular, index == 0, "specimen width at weight choice {index}");
         }
     }
