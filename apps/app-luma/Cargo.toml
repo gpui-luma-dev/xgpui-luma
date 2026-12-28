@@ -23,17 +23,12 @@ smallvec = "1"
 tracing = "0.1"
 lucide-svg-static = { package = "lucide-static-svg", version = "1.45.0" }
 xgpui-color = { workspace = true }
-xgpui-gamut = { version = "0.11.0", features = ["instanced"] }
+xgpui-gamut = { version = "0.12.0", features = ["instanced"] }
 xgpui-luma.workspace = true
 xgpui-luma-color = { workspace = true }
 xgpui-luma-l10n = { path = "../../crates/l10n", features = ["sdk", "format-numbers"] }
-xgpui-parley = { version = "0.15.0", features = ["system-fonts"] }
-xgpui-shell = "0.9.0"
-
-[target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "0.6"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAppearance", "NSResponder", "NSView", "NSWindow"] }
-raw-window-handle = { version = "0.6", features = ["std"] }
+xgpui-parley = { version = "0.16.0", features = ["system-fonts"] }
+xgpui-shell = "0.10.1"
 
 [lints]
 workspace = true

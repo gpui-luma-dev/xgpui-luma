@@ -206,22 +206,10 @@ impl Diagnostic {
             (command, button)
         })
         .to_vec();
-        let handle = window.window_handle();
         xgpui_luma::theme::observe_theme_revision(cx, move |lab: &mut Self, cx| {
-            let mode = lab.look.mode();
             lab.apply_background(cx);
             lab.panels.update(cx, |_, cx| cx.notify());
             cx.notify();
-            if !cx.is_test() {
-                cx.defer(move |cx| {
-                    let _ = handle.update(cx, |_, window, _| {
-                        if let Err(error) = crate::native_appearance::sync(window, mode) {
-                            log::warn!("could not synchronize native appearance: {error:#}");
-                        }
-                        window.refresh();
-                    });
-                });
-            }
         })
         .detach();
         let lab = Self {
@@ -257,9 +245,6 @@ impl Diagnostic {
     }
 
     fn attach(&mut self, window: &mut Window, cx: &mut Context<Self>) -> anyhow::Result<()> {
-        if let Err(error) = crate::native_appearance::sync(window, self.look.mode()) {
-            log::warn!("could not synchronize native appearance: {error:#}");
-        }
         self.add_field(window, cx)?;
         self.add_box(window, cx)?;
         self.apply_background(cx);
@@ -602,6 +587,7 @@ impl Diagnostic {
 
 impl Render for Diagnostic {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        luma_app_common::sync_shell_appearance(self.look.mode(), window, cx);
         if self.motion.is_some() {
             if cx.reduce_motion() {
                 self.motion = None;

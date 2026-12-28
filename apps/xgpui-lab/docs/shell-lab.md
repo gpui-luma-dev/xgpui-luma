@@ -17,11 +17,20 @@ patch or upstream source modification is required.
   Fixed-size windows disable native resizing; the page reports the actual mode.
   Close test windows with their native controls; no restart or CLI flags are needed.
 
+- **Platform Features** compares the desktop preference, application appearance,
+  shell appearance and GPUI window reading. Choose **Open another window** to
+  compare independent windows. Set one to **Light** and another to **Dark**,
+  then switch **Application** between **System**, **Light** and **Dark**.
+  Only windows set to **Follow app** inherit the application choice. The system
+  change counter tracks desktop changes while the page is visible.
+  The Lab keeps its content theme and restores its normal chrome on leaving
+  the page. Select **System** to clear the application override.
+
 The **xgpui** folder hosts the platform diagnostics.
 
 - **Desktop Preferences:** current platform appearance, preferences, capabilities,
   decoration mode, window state and device scale. Missing desktop readings are
-  shown as “not reported”; preference detection is currently Linux-only.
+  shown as “not reported”. Availability varies by platform.
 - **Cursor Gallery** compares xgpui styles with native system cursors. On Linux,
   open `--open "xgpui/Cursor Gallery"` in a Wayland or X11 session.
   The Linux panel identifies the active backend. Each tile shows a Wayland
@@ -34,11 +43,8 @@ keeps the Lab's own theme, independently of simulated frame appearance. Desktop,
 window-state, appearance, display and button-layout observers refresh diagnostics;
 the event log retains the twelve most recent distinct messages.
 
-This is the first port. Additional real window operation controls, decoration
-requests, and applying overrides to a selected real window remain to be ported. Simulated frame controls never move, resize, minimize or
-close the host Lab. The host titlebar uses the published 0.2.0 color overrides to replace the local
-edge-painting workaround from [xgpui#192](https://github.com/gpui-luma-dev/xgpui/issues/192).
-Native macOS appearance synchronization and optical alignment remain app-side.
+Shell Lab preview controls never move, resize, minimize or close the host Lab.
+Platform Features applies real appearance overrides through `xgpui-shell`.
 
 Headless tests exercise SDK selector callbacks, override resolution and reset,
 page retention, explorer routing and preservation of host window/desktop state.

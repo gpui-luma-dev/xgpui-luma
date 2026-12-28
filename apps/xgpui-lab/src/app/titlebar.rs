@@ -1,9 +1,6 @@
 //! Lab shell composition: window setup, toolbar layout, controls and callbacks.
-#[cfg(target_os = "macos")]
-use crate::native_appearance;
 use gpui::{prelude::*, *};
-use luma_app_common::LumaWindowExt;
-use xgpui_shell::{ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
+use xgpui_shell::{ShellApp, ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
 use xgpui_luma::controls::button::Button;
 use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma::theme::ThemeMode;
@@ -50,7 +47,7 @@ fn open_lab_window(
     let bounds = request.bounds.unwrap_or_else(|| Bounds::centered(None, size, cx));
     let windows_titlebar_height = request.windows_titlebar_height;
     let mut content = None;
-    let handle = cx.open_luma_window_with_titlebar(
+    let handle = cx.open_shell_window_with_titlebar(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(gpui::size(px(720.), px(480.))),
@@ -181,8 +178,6 @@ pub(super) struct Toolbar {
     toggle: Entity<Button>,
     theme: Entity<Button>,
     language: Entity<Button>,
-    #[cfg(target_os = "macos")]
-    native_mode: Option<ThemeMode>,
 }
 
 impl Toolbar {
@@ -222,32 +217,6 @@ impl Toolbar {
         for (button, label) in [(&toggle, "Toggle sidebar"), (&theme, "Toggle theme")] {
             button.update(cx, |button, cx| button.set_aria_label(Some(crate::language::ui(label)), cx));
         }
-        Self {
-            toggle,
-            theme,
-            language,
-            #[cfg(target_os = "macos")]
-            native_mode: None,
-        }
-    }
-
-    /// Keep the macOS traffic lights and other native chrome in the Lab's theme.
-    pub(super) fn sync_native_appearance(
-        &mut self,
-        _look: &Look,
-        _window: &mut Window,
-        _cx: &mut Context<XgpuiLabApp>,
-    ) {
-        #[cfg(target_os = "macos")]
-        if !_cx.is_test() && self.native_mode != Some(_look.mode()) {
-            let mode = _look.mode();
-            self.native_mode = Some(mode);
-            _window.defer(_cx, move |window, _| {
-                if let Err(error) = native_appearance::sync(window, mode) {
-                    log::warn!("could not synchronize native appearance: {error:#}");
-                }
-                window.refresh();
-            });
-        }
+        Self { toggle, theme, language }
     }
 }

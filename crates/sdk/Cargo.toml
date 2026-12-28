@@ -36,7 +36,7 @@ unicode-segmentation = "1"
 
 [dev-dependencies]
 # Headless tests of the Parley text field run on the real Parley backend.
-xgpui-parley = { version = "0.15.0", features = ["system-fonts"] }
+xgpui-parley = { version = "0.16.0", features = ["system-fonts"] }
 
 [[bench]]
 name = "render_hot_paths"

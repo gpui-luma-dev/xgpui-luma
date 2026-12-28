@@ -59,10 +59,17 @@ pub(crate) struct Presentation {
     pub three_finger_zoom: bool,
     /// Hide native and Lab title bar controls while a window overlay is open.
     pub hide_titlebar: bool,
+    /// Let an appearance diagnostic control the window chrome while visible.
+    pub controls_appearance: bool,
 }
 
 impl Presentation {
-    const STANDARD: Self = Self { color: ColorRequirement::Any, three_finger_zoom: false, hide_titlebar: false };
+    const STANDARD: Self = Self {
+        color: ColorRequirement::Any,
+        three_finger_zoom: false,
+        hide_titlebar: false,
+        controls_appearance: false,
+    };
     pub(crate) const SDR: Self = Self { color: ColorRequirement::Sdr, ..Self::STANDARD };
     pub(crate) const WIDE_GAMUT: Self = Self { color: ColorRequirement::WideGamut, ..Self::STANDARD };
     pub(crate) const THREE_FINGER_ZOOM: Self = Self { three_finger_zoom: true, ..Self::STANDARD };

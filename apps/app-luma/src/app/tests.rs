@@ -26,6 +26,20 @@ fn click(cx: &mut gpui::VisualTestContext, selector: &'static str) {
 }
 
 #[test]
+fn theme_button_updates_only_the_current_window_appearance() {
+    use xgpui_shell::ShellWindowAppearance;
+    let mut app = TestAppContext::single();
+    let (_, mut cx) = open(&mut app);
+    let initial = cx.update(|window, cx| window.shell_appearance_override(cx).unwrap());
+    let app_appearance = cx.update(|_, cx| cx.window_appearance());
+    click(&mut cx, "shell-theme");
+    cx.update(|window, cx| {
+        assert_ne!(window.shell_appearance_override(cx).unwrap(), initial);
+        assert_eq!(cx.window_appearance(), app_appearance);
+    });
+}
+
+#[test]
 fn sections_share_one_sidebar_and_settings_opens_visual_style() {
     let mut app = TestAppContext::single();
     let (view, mut visual) = open(&mut app);

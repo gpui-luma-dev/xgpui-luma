@@ -2,8 +2,7 @@ use gpui::{
     App, AppContext, Bounds, Context, Entity, Hsla, IntoElement, Render, Rgba, Window, WindowBounds, WindowHandle,
     WindowOptions, div, prelude::*, px, size,
 };
-use luma_app_common::LumaWindowExt;
-use xgpui_shell::{ShellColors, ShellOptions, ShellWindow, ShellWindowTitle};
+use xgpui_shell::{ShellApp, ShellColors, ShellOptions, ShellWindow, ShellWindowTitle};
 
 use crate::app::RadixStudioApp;
 
@@ -23,7 +22,7 @@ fn open_window(cx: &mut App) -> anyhow::Result<(WindowHandle<ShellWindow>, Entit
         ..Default::default()
     };
     let mut content = None;
-    let handle = cx.open_luma_window_with_titlebar(options, ShellOptions::default(), |window, cx| {
+    let handle = cx.open_shell_window_with_titlebar(options, ShellOptions::default(), |window, cx| {
         window.set_shell_title("Radix Studio");
         let app = cx.new(|cx| RadixStudioApp::new(window, cx));
         content = Some(app.clone());

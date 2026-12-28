@@ -1,7 +1,9 @@
 //! Embedded port of xgpui's shell-lab: shared renderer, desktop readings and overrides.
 use std::{collections::VecDeque, sync::Arc};
 use gpui::{prelude::*, *};
-use xgpui_shell::{ClientFramePreview, ShellOptions, ShellTypography, TitlebarAction};
+use xgpui_shell::{
+    ClientFramePreview, ShellOptions, ShellTypography, ShellWindowAppearance, SystemAppearance, TitlebarAction,
+};
 use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma_look_radix::Look;
 use crate::{
@@ -14,10 +16,12 @@ use crate::{
 };
 
 mod cursor_gallery;
+mod platform_features;
 mod custom_cursors;
 pub(crate) mod native_views;
 
-pub(crate) const PAGES: &[(&str, &str)] = &[("Shell Lab", "Shell Lab")];
+pub(crate) const PAGES: &[(&str, &str)] =
+    &[("Shell Lab", "Shell Lab"), (platform_features::TITLE, platform_features::TITLE)];
 
 /// Windows caption row heights for new Lab windows: the platform default, or xgpui#463's 48 px.
 const CAPTION_HEIGHTS: [(&str, Option<f32>); 2] = [("Default", None), ("48 px", Some(48.))];
@@ -298,14 +302,14 @@ impl ShellPage {
             ..Default::default()
         }
     }
-    fn appearance(&self, window: &Window) -> WindowAppearance {
+    fn appearance(&self, window: &Window, cx: &App) -> WindowAppearance {
         match self.values[Setting::Appearance as usize] {
             1 => WindowAppearance::Light,
             2 => WindowAppearance::Dark,
-            _ => window.appearance(),
+            _ => window.shell_appearance(cx),
         }
     }
-    fn preview(&self, window: &Window) -> ClientFramePreview {
+    fn preview(&self, window: &Window, cx: &App) -> ClientFramePreview {
         let mut preview = ClientFramePreview::new(
             "XGPUI Shell — preview",
             self.options(),
@@ -318,7 +322,7 @@ impl ShellPage {
                 .text_color(self.look.chrome().body_text)
                 .child(crate::language::display("Application content keeps its Radix theme")),
         );
-        preview.appearance = self.appearance(window);
+        preview.appearance = self.appearance(window, cx);
         preview.active = self.values[Setting::Active as usize] == 1;
         preview.maximized = self.values[Setting::State as usize] == 1;
         preview.fullscreen = self.values[Setting::State as usize] == 3;
@@ -360,6 +364,10 @@ impl ShellPage {
             cx.notify();
         }));
         let weak = cx.entity().downgrade();
+        self.subscriptions.push(cx.observe_system_appearance(move |app| {
+            let _ = weak.update(app, |_, cx| cx.notify());
+        }));
+        let weak = cx.entity().downgrade();
         self.subscriptions.push(window.observe_window_appearance(move |_, app| {
             let _ = weak.update(app, |_, cx| cx.notify());
         }));
@@ -395,7 +403,7 @@ impl ShellPage {
 
     fn inspector(&self, window: &Window, cx: &App) -> PanelShell {
         let resolved = self.options().resolved_preferences(&cx.desktop_preferences());
-        let look = resolved.resolved_look(self.appearance(window), self.values[Setting::Active as usize] == 1);
+        let look = resolved.resolved_look(self.appearance(window, cx), self.values[Setting::Active as usize] == 1);
         // Swatches show the resolved frame colors: data colors, each with its hex readout.
         let swatches = div().flex().flex_wrap().items_center().gap_3().children(
             [
@@ -462,7 +470,8 @@ impl ShellPage {
             &self.look,
             [
                 ("Platform", format!("{:?}", cx.platform_info())),
-                ("Appearance", format!("{:?}", window.appearance())),
+                ("System appearance", detected(cx.system_appearance())),
+                ("Window appearance", format!("{:?}", window.shell_appearance(cx))),
                 ("Button layout", format!("{:?}", cx.button_layout())),
                 ("Accent", detected(desktop.accent_color)),
                 ("High contrast", detected(desktop.high_contrast)),
@@ -537,7 +546,7 @@ impl Render for ShellPage {
         }
         self.observe_window(window, cx);
         let resolved = self.options().resolved_preferences(&cx.desktop_preferences());
-        let look = resolved.resolved_look(self.appearance(window), self.values[Setting::Active as usize] == 1);
+        let look = resolved.resolved_look(self.appearance(window, cx), self.values[Setting::Active as usize] == 1);
         if self.active_page == "Cursor Gallery" {
             let os = cx.platform_info().os;
             let panels = cursor_gallery::style_panels(&self.look, os)
@@ -563,7 +572,7 @@ impl Render for ShellPage {
             .lede(if matches!(cx.platform_info().os, OperatingSystem::Linux | OperatingSystem::FreeBsd) {
                 "Linux portal preferences with optional GNOME/KDE fallbacks. Not reported can mean unavailable, unsupported or pending."
             } else {
-                "Desktop preference detection is currently Linux-only. Missing readings here are not native OS defaults; preview values may be fallbacks."
+                "System appearance follows the desktop. Window appearance follows the Lab theme. Some preferences may be unavailable."
             })
             .panels(self.readings(window, cx), self.events());
         }
@@ -574,7 +583,7 @@ impl Render for ShellPage {
             .w_full()
             .h(px(look.titlebar_height + 150.))
             .flex_shrink_0()
-            .child(self.preview(window));
+            .child(self.preview(window, cx));
         let this_window = if window.is_resizable() {
             "resizable"
         } else {
@@ -731,7 +740,7 @@ mod tests {
         }
         cx.update(|window, cx| {
             let page = page.read(cx);
-            let preview = page.preview(window);
+            let preview = page.preview(window, cx);
             assert_eq!(preview.appearance, WindowAppearance::Dark);
             assert!(preview.tiling.left && preview.show_hover && preview.show_focus);
             assert_eq!(preview.button_layout.unwrap().left[0], Some(WindowButton::Close));
@@ -774,18 +783,29 @@ mod tests {
     }
 }
 
-/// The single page entity behind this workspace.
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
-struct Only;
+enum Slot {
+    Preview,
+    Platform,
+}
 
-impl crate::mini_app::PageSet for Only {
-    fn for_page(_: &'static str) -> Self {
-        Self
+impl crate::mini_app::PageSet for Slot {
+    fn for_page(page: &'static str) -> Self {
+        if page == platform_features::TITLE {
+            Self::Platform
+        } else {
+            Self::Preview
+        }
     }
 
     fn build(self, services: &crate::mini_app::Services, cx: &mut gpui::App) -> Box<dyn crate::mini_app::Mounted> {
         use gpui::AppContext as _;
-        Box::new(cx.new(|cx| ShellPage::new(services.look.clone(), cx)))
+        match self {
+            Self::Preview => Box::new(cx.new(|cx| ShellPage::new(services.look.clone(), cx))),
+            Self::Platform => {
+                Box::new(cx.new(|cx| platform_features::PlatformFeatures::new(services.look.clone(), cx)))
+            }
+        }
     }
 }
 
@@ -807,6 +827,6 @@ pub(crate) const APP: crate::mini_app::Definition = crate::mini_app::Definition 
     warm: None,
     mount: |services, cx| {
         use gpui::AppContext as _;
-        Box::new(cx.new(|_| crate::mini_app::Router::<Only>::new(services.clone())))
+        Box::new(cx.new(|_| crate::mini_app::Router::<Slot>::new(services.clone())))
     },
 };
