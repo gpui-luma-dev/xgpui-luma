@@ -59,6 +59,7 @@ fn main() {
             language::install_messages(cx)?;
             xgpui_luma::focus::bind_default_focus_keys(cx);
             xgpui_luma::key_handling::bind_default_control_keys(cx);
+            app::workspace::init(cx);
             set_menus(cx);
             cx.observe_global::<Localizer>(set_menus).detach();
             app::open_shell(cx)
