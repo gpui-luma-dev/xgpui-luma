@@ -323,16 +323,3 @@ pub(super) fn run(
     headless(&options, cancel)?;
     Ok(serde_json::from_slice(&std::fs::read(output.join("report.json"))?)?)
 }
-
-pub(super) fn preview(sampled: bool, samples: usize, hue: f32) -> impl gpui::IntoElement {
-    use gpui::prelude::*;
-    gpui::canvas(
-        |_, _, _| (),
-        move |bounds, _, window, _| {
-            for quad in workload::quads(if sampled { Method::Sampled } else { Method::Layered }, bounds, hue, samples) {
-                window.paint_quad(quad);
-            }
-        },
-    )
-    .size_full()
-}

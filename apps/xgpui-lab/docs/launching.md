@@ -4,7 +4,7 @@ Run `just app-lab` from the repository root. The Lab opens **Introduction**
 in dark mode and requests a **1400 × 1000** window in logical pixels.
 Select a crate name on Introduction to reveal its folder in **XGPUI Lab
 Explorer**, then select an example in the sidebar. **XGPUI Demonstrations**
-groups the color tools, gradient workshops, standalone benchmarks and vgpu examples.
+groups the color tools, gradient workshops and vgpu examples.
 
 Keep the [public overview](../../../pages/xgpui-lab.html) in sync with this guide.
 
@@ -51,7 +51,6 @@ just app-lab-nativetext --open "xgpui-parley/Text Field"
 | Where to look | What to measure |
 | --- | --- |
 | `xgpui-svg/Benchmarks` | SVG parsing and rasterization |
-| Standalone Benchmarks | Quad Composition (`Quad Benchmark`) and Color Field (`Color Field Benchmark`) |
 | Color Renderers | Measurements inside Color Fields and Rings & Arcs |
 | xgpui-parley | CPU diagnostics in Text Shaping and Scrolling |
 

@@ -27,7 +27,7 @@ pub struct Lab {
     look: Arc<Look>,
     controls: screen::Controls,
     active: bool,
-    results: Option<PathBuf>,
+    results: Option<[profile::Timings; 3]>,
     /// Sweep progress and errors, shown as a notice.
     status: Option<String>,
     fractal: mandelbrot::Mandelbrot,
@@ -212,38 +212,16 @@ impl Render for Lab {
         }
         let full_count = cards.len();
         let proxy_count = proxies.len();
-        let count = full_count + proxy_count;
         if let Some(profile) = &mut self.profile
             && !self.preview.capturing
         {
-            profile.record_build(started.elapsed().as_secs_f64() * 1000., count, full_count);
-            let capture = match profile.frame {
-                20 => Some(profile.output.with_extension("10k.png")),
-                170 => Some(profile.output.with_extension("100k.png")),
-                320 => Some(profile.output.with_extension("overview.png")),
-                _ => None,
-            };
-            let done = profile.frame >= 450;
-            let entity = cx.entity();
-            window.on_next_frame(move |window, cx| {
-                if let Some(path) = capture {
-                    window.render_to_image().expect("capture canvas frame").save(path).expect("save canvas screenshot");
-                }
-                entity.update(cx, |this, cx| {
-                    if done && let Some(profile) = &this.profile {
-                        profile.finish(
-                            [f32::from(this.bounds.size.width), f32::from(this.bounds.size.height)],
-                            window.scale_factor(),
-                        );
-                        this.status = Some("Canvas sweep completed; results include captures and timing JSON.".into());
-                        this.profile = None;
-                        cx.notify();
-                    } else {
-                        cx.notify();
-                    }
-                });
-            });
-            window.request_animation_frame();
+            if let Some(results) = profile.record_build(started.elapsed().as_secs_f64() * 1000.) {
+                self.results = Some(results);
+                self.profile = None;
+                self.status = None;
+            } else {
+                window.request_animation_frame();
+            }
         }
         let entity = cx.entity();
         let marquee = self.marquee();
@@ -546,7 +524,7 @@ impl Lab {
         self.active = false;
         self.cancel_interaction();
         if self.profile.take().is_some() {
-            self.status = Some("Sweep cancelled when leaving the pane; partial captures retained.".into());
+            self.status = Some("Sweep cancelled when leaving the pane.".into());
         }
         self.fractal.suspend();
     }
@@ -575,6 +553,38 @@ mod luma_tests {
         });
         reset.update(cx, |_, cx| cx.emit(ButtonEvent::Activate));
         page.update(cx, |page, _| assert_eq!(page.camera.zoom(), 1.));
+    }
+
+    #[::core::prelude::v1::test]
+    fn sweep_shows_timing_cards_in_the_pane() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (page, cx) = app.add_window_view(|_, cx| Lab::new(crate::theme::default_look(), cx));
+        cx.simulate_resize(size(px(1200.), px(1200.)));
+        cx.run_until_parked();
+        let selected = cx.debug_bounds("canvas-caption-selected").unwrap();
+        let play = cx.debug_bounds("canvas-run-sweep").unwrap().center();
+        cx.simulate_click(play, Default::default());
+        cx.run_until_parked();
+        // Exercise the former capture frames and completion without drawing all 450 frames.
+        for frame in [20, 170, 301, 320, 450] {
+            page.update(cx, |lab, cx| {
+                let profile = lab.profile.as_mut().unwrap();
+                while profile.frame < frame - 1 {
+                    profile.begin(Instant::now());
+                    profile.record_build(1.);
+                }
+                cx.notify();
+            });
+            cx.run_until_parked();
+            assert_eq!(cx.debug_bounds("canvas-caption-selected").unwrap().origin.x, selected.origin.x);
+            cx.update(|window, cx| window.simulate_next_frame(cx));
+            cx.run_until_parked();
+        }
+        page.update(cx, |lab, _| assert!(lab.profile.is_none() && lab.results.is_some()));
+        for selector in ["canvas-timing-0", "canvas-timing-1", "canvas-timing-2"] {
+            assert!(cx.debug_bounds(selector).is_some());
+        }
     }
 
     #[::core::prelude::v1::test]
