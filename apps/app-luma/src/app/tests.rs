@@ -10,6 +10,7 @@ fn open(app: &mut TestAppContext) -> (Entity<LumaApp>, gpui::VisualTestContext) 
         xgpui_luma::key_handling::bind_default_control_keys(cx);
         xgpui_luma::focus::bind_default_focus_keys(cx);
         crate::language::install_messages(cx).unwrap();
+        super::workspace::init(cx);
         super::titlebar::open_shell_window(cx).unwrap()
     });
     let mut cx = gpui::VisualTestContext::from_window(window.into(), app);
@@ -161,4 +162,75 @@ fn shell_window_owns_the_title_bar_and_its_controls() {
         let after = cx.update(|window, cx| window.focused(cx)).expect("next tab stop");
         assert!(before != after, "Tab is dead at stop {stop}");
     }
+}
+
+#[test]
+fn pages_pan_with_the_middle_button_or_space_and_reset_from_the_keyboard() {
+    let mut app = TestAppContext::single();
+    let (view, mut cx) = open(&mut app);
+    cx.update(|_, cx| view.update(cx, |app, cx| app.show(Page::Settings, cx)));
+    cx.run_until_parked();
+    let page = |cx: &mut gpui::VisualTestContext| cx.debug_bounds("workspace-page").expect("pannable page");
+    let origin = page(&mut cx).origin;
+    let start = page(&mut cx).center();
+    let by = gpui::point(px(40.), px(25.));
+    let drag = |cx: &mut gpui::VisualTestContext, button: gpui::MouseButton| {
+        cx.simulate_mouse_down(start, button, Default::default());
+        cx.simulate_mouse_move(start + by, button, Default::default());
+        cx.simulate_mouse_up(start + by, button, Default::default());
+        cx.run_until_parked();
+    };
+    let reset = |cx: &mut gpui::VisualTestContext| {
+        cx.simulate_keystrokes(super::workspace::KEYS[0]);
+        cx.run_until_parked();
+    };
+
+    drag(&mut cx, gpui::MouseButton::Left);
+    assert_eq!(page(&mut cx).origin, origin, "a plain left drag does not pan");
+    drag(&mut cx, gpui::MouseButton::Middle);
+    assert_eq!(page(&mut cx).origin, origin + by);
+    reset(&mut cx);
+    assert_eq!(page(&mut cx).origin, origin);
+
+    let space = gpui::Keystroke::parse("space").unwrap();
+    cx.simulate_keystrokes("space");
+    drag(&mut cx, gpui::MouseButton::Left);
+    assert_eq!(page(&mut cx).origin, origin + by, "Space-drag pans");
+    cx.simulate_event(gpui::KeyUpEvent { keystroke: space });
+    reset(&mut cx);
+    drag(&mut cx, gpui::MouseButton::Left);
+    assert_eq!(page(&mut cx).origin, origin, "releasing Space ends the pan mode");
+}
+
+#[test]
+fn settings_lists_the_input_actions() {
+    let mut app = TestAppContext::single();
+    let (view, mut cx) = open(&mut app);
+    cx.update(|_, cx| view.update(cx, |app, cx| app.show(Page::Settings, cx)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("settings-input").is_some());
+}
+
+#[test]
+fn the_control_stage_zooms_and_resets_from_the_keyboard() {
+    let mut app = TestAppContext::single();
+    let (view, mut cx) = open(&mut app);
+    cx.update(|_, cx| view.update(cx, |app, cx| app.show(Page::Control("button"), cx)));
+    cx.run_until_parked();
+    let width = |cx: &mut gpui::VisualTestContext| {
+        cx.debug_bounds("workshop-surface-control").expect("stage control").size.width
+    };
+    let actual = width(&mut cx);
+    let [reset, zoom_in, zoom_out] = super::workspace::KEYS;
+    let press = |cx: &mut gpui::VisualTestContext, key: &str| {
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+    };
+
+    press(&mut cx, zoom_in);
+    press(&mut cx, zoom_in);
+    assert!(width(&mut cx) > actual);
+    press(&mut cx, zoom_out);
+    press(&mut cx, reset);
+    assert_eq!(width(&mut cx), actual);
 }

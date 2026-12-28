@@ -3,6 +3,7 @@
 //! resizable split. What differs per control comes from its [`SurfaceControl`]; the page is the same for
 //! every control.
 
+use crate::app::workspace;
 use std::sync::Arc;
 
 use std::cell::Cell;
@@ -414,6 +415,15 @@ impl SurfacePage {
     #[cfg(all(test, feature = "test-support"))]
     pub(super) fn look_mode(&self) -> xgpui_luma::theme::ThemeMode {
         self.look.mode()
+    }
+
+    pub(super) fn reset_view(&mut self, cx: &mut Context<Self>) {
+        self.side.update(cx, |side, cx| side.reset_view(cx));
+    }
+
+    /// Zoom the stage control by `factor`.
+    pub(super) fn zoom_by(&mut self, factor: f32, cx: &mut Context<Self>) {
+        self.side.update(cx, |side, cx| side.zoom_by(factor, cx));
     }
 
     /// The control side, for tests.
@@ -858,8 +868,7 @@ impl ControlSide {
         self.zoom_slider.update(cx, |slider, cx| slider.set_value(zoom, cx));
     }
 
-    /// Back to actual size with the control centered, for tests.
-    #[cfg(all(test, feature = "test-support"))]
+    /// Back to actual size with the control centered.
     fn reset_view(&mut self, cx: &mut Context<Self>) {
         self.pan = Point::default();
         self.pan_drag = None;
@@ -1842,6 +1851,13 @@ impl ControlSide {
                         // the empty stage or a middle-button drag. In Test mode the wheel and a left drag
                         // over the live control go to the control, so scrollbars, lists and splitters work.
                         stage
+                            // Space-drag and middle-drag pan even from over the live control.
+                            .capture_any_mouse_down(cx.listener(|this, event: &MouseDownEvent, _, cx| {
+                                if workspace::starts_pan(event.button, cx) {
+                                    this.start_pan(event.position);
+                                    cx.stop_propagation();
+                                }
+                            }))
                             .on_scroll(cx.listener(|this, event: &ScrollEvent, _, cx| {
                                 let delta = event.delta.pixel_delta(px(24.));
                                 if event.modifiers.secondary(cx) {
@@ -1866,10 +1882,6 @@ impl ControlSide {
                                         this.start_pan(event.position);
                                     }
                                 }),
-                            )
-                            .on_mouse_down(
-                                MouseButton::Middle,
-                                cx.listener(|this, event: &MouseDownEvent, _, _| this.start_pan(event.position)),
                             )
                             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, _, cx| {
                                 if event.pressed_button.is_none() {
