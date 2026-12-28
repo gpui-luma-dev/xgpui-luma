@@ -3,7 +3,8 @@ use gpui::{
     WindowHandle, WindowOptions, div, prelude::*, px, size,
 };
 use xgpui_luma::focus::LumaFocusScopeExt;
-use xgpui_shell::{ShellApp, ShellColors, ShellOptions, ShellWindow, ShellWindowTitle};
+use xgpui_luma::shell::LumaWindowExt;
+use xgpui_shell::{ShellColors, ShellOptions, ShellWindow, ShellWindowTitle};
 
 use crate::studio::LumaStudioApp;
 use crate::theme::LumaStudioLaunchOptions;
@@ -30,7 +31,7 @@ fn open_window(
         ..Default::default()
     };
     let mut content = None;
-    let handle = cx.open_shell_window_with_titlebar(options, ShellOptions::default(), |window, cx| {
+    let handle = cx.open_luma_window_with_titlebar(options, ShellOptions::default(), |window, cx| {
         window.set_shell_title("Luma Studio");
         let app = cx.new(|cx| LumaStudioApp::new(window, cx, launch_options));
         content = Some(app.clone());

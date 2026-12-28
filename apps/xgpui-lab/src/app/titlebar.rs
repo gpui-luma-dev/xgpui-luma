@@ -2,7 +2,8 @@
 #[cfg(target_os = "macos")]
 use crate::native_appearance;
 use gpui::{prelude::*, *};
-use xgpui_shell::{ShellApp, ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
+use xgpui_luma::shell::LumaWindowExt;
+use xgpui_shell::{ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
 use xgpui_luma::controls::button::Button;
 use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma::theme::ThemeMode;
@@ -49,7 +50,7 @@ fn open_lab_window(
     let bounds = request.bounds.unwrap_or_else(|| Bounds::centered(None, size, cx));
     let windows_titlebar_height = request.windows_titlebar_height;
     let mut content = None;
-    let handle = cx.open_shell_window_with_titlebar(
+    let handle = cx.open_luma_window_with_titlebar(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(gpui::size(px(720.), px(480.))),

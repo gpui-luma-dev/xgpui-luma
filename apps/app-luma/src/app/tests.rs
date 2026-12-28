@@ -144,7 +144,7 @@ fn shell_window_owns_the_title_bar_and_its_controls() {
         assert_eq!(window.window_decorations(), gpui::Decorations::Server);
     });
     // With compositor decorations neither the shell nor the app adds window controls.
-    assert!(cx.debug_bounds("title-bar-row").is_none(), "the SDK TitleBar must not return");
+    assert!(cx.debug_bounds("shell-control-close").is_none());
     let row = cx.debug_bounds("shell-titlebar-bounds").expect("the shell draws the title bar");
     assert_eq!(cx.debug_bounds("shell-workspace").unwrap().top(), row.bottom());
     for face in ["shell-toggle-sidebar-face", "shell-language-face", "shell-theme-face"] {

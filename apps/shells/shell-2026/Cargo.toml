@@ -9,14 +9,11 @@ publish = false
 luma-app-parley = { path = "../../parley" }
 anyhow = { workspace = true }
 gpui = { workspace = true }
-xgpui-luma.workspace = true
+xgpui-luma = { workspace = true, features = ["shell"] }
 lucide-svg-static.workspace = true
 gpui_platform = { workspace = true }
 xgpui-luma-look-shadcn.workspace = true
 luma-shell-common = { path = "../common" }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-gtk = { version = "0.18" }
 
 [dev-dependencies]
 xgpui-shell = "0.9.0"

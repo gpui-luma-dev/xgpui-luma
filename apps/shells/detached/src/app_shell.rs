@@ -38,7 +38,6 @@ mod tests {
         let window = app.update(|cx| cx.windows()[0]);
         let mut cx = gpui::VisualTestContext::from_window(window, &app);
         cx.update(|window, _| assert!(window.root::<xgpui_shell::ShellWindow>().flatten().is_some()));
-        assert!(cx.debug_bounds("title-bar-row").is_none(), "the SDK TitleBar must not return");
         assert!(cx.debug_bounds("shell-titlebar-bounds").is_some(), "the shell draws the title bar");
     }
 }

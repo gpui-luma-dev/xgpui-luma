@@ -23,7 +23,7 @@ tracing = "0.1"
 lucide-svg-static = { package = "lucide-static-svg", version = "1.45.0" }
 xgpui-color = { workspace = true }
 xgpui-gamut = { version = "0.11.0", features = ["instanced"] }
-xgpui-luma = { workspace = true }
+xgpui-luma = { workspace = true, features = ["shell"] }
 xgpui-luma-color = { workspace = true }
 xgpui-luma-l10n = { path = "../../crates/l10n", features = ["sdk", "format-numbers"] }
 xgpui-parley = { version = "0.15.0", features = ["system-fonts"] }

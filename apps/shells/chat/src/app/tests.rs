@@ -235,7 +235,6 @@ fn shell_window_owns_the_title_bar() {
     let (_view, mut visual) = open_shell(&mut app);
     let cx = &mut visual;
     cx.update(|window, _| assert!(window.root::<xgpui_shell::ShellWindow>().flatten().is_some()));
-    assert!(cx.debug_bounds("title-bar-row").is_none(), "the SDK TitleBar must not return");
     let row = cx.debug_bounds("shell-titlebar-bounds").expect("the shell draws the title bar");
     for face in ["chat-toggle-face", "chat-back-face", "chat-forward-face", "chat-theme-face"] {
         let center = cx.debug_bounds(face).unwrap().center().y;

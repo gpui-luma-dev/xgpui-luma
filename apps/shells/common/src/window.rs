@@ -5,7 +5,8 @@ use gpui::{
     WindowHandle, WindowOptions, canvas, div, prelude::*, px,
 };
 use xgpui_luma::focus::LumaFocusScopeExt;
-use xgpui_shell::{ShellApp, ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
+use xgpui_luma::shell::LumaWindowExt;
+use xgpui_shell::{ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
 
 /// The colors the shell paints the title bar with, including the native-control insets.
 pub struct TitleBarColors {
@@ -37,7 +38,7 @@ pub fn open_shell_window<A: ShellExample>(
     build: impl FnOnce(&mut Window, &mut Context<A>) -> A,
 ) -> anyhow::Result<(WindowHandle<ShellWindow>, Entity<A>)> {
     let mut content = None;
-    let handle = cx.open_shell_window_with_titlebar(options, ShellOptions::default(), |window, cx| {
+    let handle = cx.open_luma_window_with_titlebar(options, ShellOptions::default(), |window, cx| {
         window.set_shell_title(title);
         let app = cx.new(|cx| build(window, cx));
         content = Some(app.clone());

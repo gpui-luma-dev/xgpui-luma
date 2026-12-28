@@ -13,7 +13,6 @@ fn assert_aligned(cx: &mut VisualTestContext) {
     );
     assert_eq!(cx.debug_bounds("shell-2026-sidebar-fill").unwrap().right(), workspace.left());
     let row = cx.debug_bounds("shell-titlebar-bounds").expect("the shell draws the title bar");
-    assert!(cx.debug_bounds("title-bar-row").is_none(), "the SDK TitleBar must not return");
     for face in [
         "shell-2026-toggle-sidebar-face",
         "shell-2026-back-face",

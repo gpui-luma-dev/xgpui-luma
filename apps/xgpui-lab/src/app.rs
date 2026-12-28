@@ -474,9 +474,18 @@ pub(crate) mod tests {
             assert!(window.root::<xgpui_shell::ShellWindow>().flatten().is_some());
             assert_eq!(window.window_decorations(), gpui::Decorations::Server);
         });
-        // With compositor decorations neither the shell nor the Lab adds window controls.
-        assert!(cx.debug_bounds("title-bar-row").is_none(), "the SDK TitleBar must not return");
+        // The test backend starts with compositor decorations regardless of the request.
+        assert!(cx.debug_bounds("shell-control-close").is_none());
         assert_aligned(&mut cx);
+
+        #[cfg(target_os = "linux")]
+        {
+            let handle = cx.update(|window, _| window.window_handle());
+            cx.simulate_window_decorations_change(handle, gpui::Decorations::Client { tiling: Default::default() });
+            cx.run_until_parked();
+            assert!(cx.debug_bounds("shell-control-close").is_some());
+            assert_aligned(&mut cx);
+        }
 
         // Walk the window by Tab alone; focus must not get stuck on a title bar control.
         cx.update(|window, cx| window.focus_next(cx));

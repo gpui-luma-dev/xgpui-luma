@@ -10,7 +10,8 @@ use xgpui_luma::focus::LumaFocusScopeExt;
 use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma::theme::ThemeMode;
 use xgpui_luma_l10n::{L10nExt, Localizer};
-use xgpui_shell::{ShellApp, ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
+use xgpui_luma::shell::LumaWindowExt;
+use xgpui_shell::{ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
 
 use super::LumaApp;
 use crate::language::{Named, label, messages::*, text, toggle_language};
@@ -27,7 +28,7 @@ pub(crate) fn open_shell(cx: &mut App) -> anyhow::Result<()> {
 pub(super) fn open_shell_window(cx: &mut App) -> anyhow::Result<(WindowHandle<ShellWindow>, Entity<LumaApp>)> {
     let bounds = Bounds::centered(None, size(px(1400.), px(1000.)), cx);
     let mut content = None;
-    let handle = cx.open_shell_window_with_titlebar(
+    let handle = cx.open_luma_window_with_titlebar(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(size(px(720.), px(480.))),

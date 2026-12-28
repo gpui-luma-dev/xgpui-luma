@@ -1,5 +1,4 @@
-// SDK title bar. Layer: sdk. The window title bar's geometry, read by `ShellGeometry` (title_bar.rs); its
-// colors are the shell palette.
+// Shared window geometry for app headers and native controls.
 
 /// The window's title bar.
 title_bar {
