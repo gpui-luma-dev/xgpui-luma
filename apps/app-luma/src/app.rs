@@ -1,4 +1,4 @@
-//! Full-height navigation and workspace with the Chat shell's overlay title bar.
+//! Navigation and workspace below the shell window's title bar.
 use std::sync::Arc;
 use gpui::{AnyView, Context, Entity, FocusHandle, Pixels, Render, Window, div, prelude::*, px};
 use xgpui_luma::controls::split_view::{
@@ -79,17 +79,11 @@ impl LumaApp {
             .sidebar_with(move |cx| {
                 let Some(app) = shell.upgrade() else { return div() };
                 let app = app.read(cx);
-                div()
-                    .size_full()
-                    .bg(app.look.chrome().panel_background)
-                    .pt(titlebar::HEIGHT)
-                    .px_2()
-                    .pb_2()
-                    .child(sidebar.clone())
+                div().size_full().bg(app.look.chrome().panel_background).px_2().pb_2().child(sidebar.clone())
             })
             .content_with(move |cx| {
                 let view = content.upgrade().map(|app| app.read(cx).content.clone());
-                div().debug_selector(|| "shell-workspace".into()).size_full().pt(titlebar::HEIGHT).children(view)
+                div().debug_selector(|| "shell-workspace".into()).size_full().children(view)
             })
             .spawn(cx)
     }
@@ -195,7 +189,7 @@ fn sync_color_control_theme(look: &Look) {
 impl Render for LumaApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let chrome = self.look.chrome();
-        let title = self.toolbar.render(&self.look, window, cx);
+        self.toolbar.sync_native_appearance(&self.look, window, cx);
         div()
             .id("luma-shell")
             .luma_focus_scope(&self.focus_scope)
@@ -205,6 +199,5 @@ impl Render for LumaApp {
             .text_color(chrome.body_text)
             .bg(chrome.content_background)
             .child(self.split.clone())
-            .child(div().absolute().top_0().left_0().w_full().h(titlebar::HEIGHT).child(title))
     }
 }

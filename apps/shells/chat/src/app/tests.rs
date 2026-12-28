@@ -1,12 +1,18 @@
 use super::*;
+use luma_shell_common::window::open_shell_window;
 use xgpui_luma::controls::resizable_panels::ResizablePanelsEvent;
 use gpui::{MouseButton, MouseDownEvent, TestAppContext, point};
 
-fn open_shell(app: &mut TestAppContext) -> (gpui::Entity<ChatShell>, &mut gpui::VisualTestContext) {
-    let (view, cx) = app.add_window_view(|window, cx| {
+fn open_shell(app: &mut TestAppContext) -> (gpui::Entity<ChatShell>, gpui::VisualTestContext) {
+    let (window, view) = app.update(|cx| {
         xgpui_luma::init(cx).unwrap();
-        ChatShell::new(window, cx, ShellThemeChoice::Default)
+        xgpui_luma::focus::bind_default_focus_keys(cx);
+        open_shell_window(cx, gpui::WindowOptions::default(), "Shell: Chat", |window, cx| {
+            ChatShell::new(window, cx, ShellThemeChoice::Default)
+        })
+        .unwrap()
     });
+    let cx = gpui::VisualTestContext::from_window(window.into(), app);
     cx.run_until_parked();
     (view, cx)
 }
@@ -14,7 +20,8 @@ fn open_shell(app: &mut TestAppContext) -> (gpui::Entity<ChatShell>, &mut gpui::
 #[test]
 fn sidebar_restores_dragged_width_and_history_controls_after_either_collapse() {
     let mut app = TestAppContext::single();
-    let (view, cx) = open_shell(&mut app);
+    let (view, mut visual) = open_shell(&mut app);
+    let cx = &mut visual;
     let start = point(cx.debug_bounds("chat-workspace").unwrap().left(), px(120.));
     let end = start + point(px(40.), px(0.));
     cx.simulate_mouse_down(start, MouseButton::Left, Default::default());
@@ -74,7 +81,8 @@ fn sidebar_restores_dragged_width_and_history_controls_after_either_collapse() {
 #[test]
 fn hover_preview_closes_on_selection_or_pointer_exit_unless_pinned() {
     let mut app = TestAppContext::single();
-    let (_, cx) = open_shell(&mut app);
+    let (_, mut visual) = open_shell(&mut app);
+    let cx = &mut visual;
     let toggle = cx.debug_bounds("chat-toggle").unwrap().center();
     let open = cx.debug_bounds("chat-workspace").unwrap();
     let row = cx.debug_bounds("sidebar-row-review").unwrap().center();
@@ -87,6 +95,11 @@ fn hover_preview_closes_on_selection_or_pointer_exit_unless_pinned() {
     cx.simulate_mouse_move(toggle, None, Default::default());
     cx.run_until_parked();
     cx.simulate_mouse_move(point(toggle.x, row.y), None, Default::default());
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds("chat-workspace").unwrap(), open);
+    // Going back up to the toggle from a row keeps the preview.
+    cx.simulate_mouse_move(row, None, Default::default());
+    cx.simulate_mouse_move(toggle, None, Default::default());
     cx.run_until_parked();
     assert_eq!(cx.debug_bounds("chat-workspace").unwrap(), open);
     cx.simulate_mouse_move(row, None, Default::default());
@@ -120,7 +133,8 @@ fn hover_preview_closes_on_selection_or_pointer_exit_unless_pinned() {
 #[test]
 fn inspector_previews_pins_and_restores_independently() {
     let mut app = TestAppContext::single();
-    let (_, cx) = open_shell(&mut app);
+    let (_, mut visual) = open_shell(&mut app);
+    let cx = &mut visual;
     let toggle = cx.debug_bounds("chat-inspector").unwrap().center();
     let left = cx.debug_bounds("chat-toggle").unwrap().center();
     let closed = cx.debug_bounds("chat-workspace").unwrap();
@@ -183,7 +197,8 @@ fn inspector_previews_pins_and_restores_independently() {
 #[test]
 fn title_bar_switches_modes_without_moving_pinned_panels() {
     let mut app = TestAppContext::single();
-    let (view, cx) = open_shell(&mut app);
+    let (view, mut visual) = open_shell(&mut app);
+    let cx = &mut visual;
     let inspector = cx.debug_bounds("chat-inspector").unwrap().center();
     cx.simulate_click(inspector, Default::default());
     cx.run_until_parked();
@@ -215,11 +230,24 @@ fn title_bar_switches_modes_without_moving_pinned_panels() {
 }
 
 #[test]
-fn title_bar_buttons_are_centered() {
+fn shell_window_owns_the_title_bar() {
     let mut app = TestAppContext::single();
-    let (_view, cx) = open_shell(&mut app);
-    xgpui_luma::shell::assert_faces_centered_in_title_bar(
-        cx,
-        &["chat-toggle-face", "chat-back-face", "chat-forward-face", "chat-theme-face"],
-    );
+    let (_view, mut visual) = open_shell(&mut app);
+    let cx = &mut visual;
+    cx.update(|window, _| assert!(window.root::<xgpui_shell::ShellWindow>().flatten().is_some()));
+    let row = cx.debug_bounds("shell-titlebar-bounds").expect("the shell draws the title bar");
+    for face in ["chat-toggle-face", "chat-back-face", "chat-forward-face", "chat-theme-face"] {
+        let center = cx.debug_bounds(face).unwrap().center().y;
+        assert!((center - row.center().y).abs() <= px(1.), "{face} is off center: {center} in {row:?}");
+    }
+
+    // Walk the window by Tab alone; focus must not get stuck on a title bar control.
+    cx.update(|window, cx| window.focus_next(cx));
+    cx.run_until_parked();
+    for stop in 0..24 {
+        let before = cx.update(|window, cx| window.focused(cx)).expect("tab stop");
+        cx.simulate_keystrokes("tab");
+        let after = cx.update(|window, cx| window.focused(cx)).expect("next tab stop");
+        assert!(before != after, "Tab is dead at stop {stop}");
+    }
 }

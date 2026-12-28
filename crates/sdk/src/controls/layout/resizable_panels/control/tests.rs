@@ -297,3 +297,53 @@ fn workspace_fills_growing_parent_before_split_is_remeasured() {
     assert!(!gaps.is_empty());
     assert!(gaps.iter().all(|gap| *gap == px(0.)), "right edge gaps: {gaps:?}");
 }
+
+struct SizedHost {
+    width: gpui::Pixels,
+    panels: gpui::Entity<ResizablePanels>,
+}
+
+impl gpui::Render for SizedHost {
+    fn render(&mut self, _: &mut gpui::Window, _: &mut gpui::Context<Self>) -> impl gpui::IntoElement {
+        use gpui::{ParentElement, Styled};
+        div().w(self.width).h(px(400.)).child(self.panels.clone())
+    }
+}
+
+/// A nested split measures after layout, so a resizing parent must not wait a frame to reach it.
+#[test]
+fn fixed_pane_stays_on_the_edge_in_every_frame_while_the_parent_resizes() {
+    use gpui::{ParentElement, Styled};
+
+    let mut app = TestAppContext::single();
+    app.update(|cx| crate::init(cx).unwrap());
+    let right_edges = Rc::new(RefCell::new(Vec::new()));
+    let edges = right_edges.clone();
+    let (host, cx) = app.add_window_view(|_, cx| {
+        let fixed = ResizablePanelSpec::new_render(move || {
+            let edges = edges.clone();
+            div().size_full().child(
+                gpui::canvas(move |bounds, _, _| edges.borrow_mut().push(bounds.right()), |_, _, _, _| {}).size_full(),
+            )
+        })
+        .size(px(280.));
+        let panels = ResizablePanels::horizontal("nested")
+            .show_border(false)
+            .panel(ResizablePanelSpec::new_render(div).weight(1.).min(px(160.)))
+            .panel(fixed)
+            .spawn(cx);
+        SizedHost { width: px(1000.), panels }
+    });
+    cx.run_until_parked();
+    for width in [px(940.), px(700.), px(900.)] {
+        right_edges.borrow_mut().clear();
+        host.update(cx, |host, cx| {
+            host.width = width;
+            cx.notify();
+        });
+        cx.run_until_parked();
+        let edges = right_edges.borrow();
+        assert!(!edges.is_empty());
+        assert!(edges.iter().all(|&edge| edge == width), "parent {width}: {edges:?}");
+    }
+}

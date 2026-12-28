@@ -15,8 +15,10 @@ xgpui-luma-look-shadcn.workspace = true
 luma-shell-common = { path = "../common" }
 lucide-svg-static.workspace = true
 
-[target.'cfg(target_os = "linux")'.dependencies]
-gtk = { version = "0.18" }
+[dev-dependencies]
+gpui = { workspace = true, features = ["test-support"] }
+xgpui-luma = { workspace = true, features = ["test-support"] }
+xgpui-shell = "0.9.0"
 
 [lints]
 workspace = true

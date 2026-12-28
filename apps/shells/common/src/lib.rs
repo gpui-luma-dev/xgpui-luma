@@ -7,5 +7,6 @@ pub mod fonts;
 pub mod nav_sample;
 pub mod split_sync;
 pub mod theme;
+pub mod window;
 
 pub use theme::ShellThemeChoice;

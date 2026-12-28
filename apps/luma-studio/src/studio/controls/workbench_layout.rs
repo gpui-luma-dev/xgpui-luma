@@ -86,7 +86,6 @@ impl WorkbenchLayout {
         focus_scope: &FocusHandle,
         font_family: SharedString,
         app_background: Hsla,
-        title_bar: impl IntoElement,
         body: impl IntoElement,
         bottom_bar: impl IntoElement,
     ) -> AnyElement {
@@ -98,7 +97,6 @@ impl WorkbenchLayout {
             .flex_col()
             .font_family(font_family)
             .bg(app_background)
-            .child(title_bar)
             .child(div().id("workbench-layout-body").flex_1().min_h_0().w_full().overflow_hidden().child(body))
             .child(bottom_bar)
             .into_any_element()

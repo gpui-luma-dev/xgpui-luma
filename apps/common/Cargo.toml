@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 license = "Apache-2.0"
 publish = false
-description = "Shared demo assets for Luma apps — tweakcn CSS packs and embedded fonts. Not an SDK crate."
+description = "Shared demo assets and window openers for Luma apps. Not an SDK crate."
 
 [lib]
 name = "luma_app_common"
@@ -20,6 +20,9 @@ anyhow = { workspace = true }
 gpui = { workspace = true }
 xgpui-luma-look-shadcn.workspace = true
 tracing = "0.1"
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+xgpui-shell = "0.9.0"
 
 [lints]
 workspace = true
