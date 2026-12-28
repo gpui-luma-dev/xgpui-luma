@@ -1,7 +1,4 @@
 //! Shell window setup and title bar content with localized SDK buttons.
-#[cfg(target_os = "macos")]
-mod native_appearance;
-
 use gpui::{prelude::*, *};
 use lucide_svg_static::Icon;
 use xgpui_luma::controls::button::{Button, ButtonBuilder};
@@ -10,8 +7,7 @@ use xgpui_luma::focus::LumaFocusScopeExt;
 use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma::theme::ThemeMode;
 use xgpui_luma_l10n::{L10nExt, Localizer};
-use luma_app_common::LumaWindowExt;
-use xgpui_shell::{ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
+use xgpui_shell::{ShellApp, ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
 
 use super::LumaApp;
 use crate::language::{Named, label, messages::*, text, toggle_language};
@@ -28,7 +24,7 @@ pub(crate) fn open_shell(cx: &mut App) -> anyhow::Result<()> {
 pub(super) fn open_shell_window(cx: &mut App) -> anyhow::Result<(WindowHandle<ShellWindow>, Entity<LumaApp>)> {
     let bounds = Bounds::centered(None, size(px(1400.), px(1000.)), cx);
     let mut content = None;
-    let handle = cx.open_luma_window_with_titlebar(
+    let handle = cx.open_shell_window_with_titlebar(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(size(px(720.), px(480.))),
@@ -132,8 +128,6 @@ pub(super) struct Toolbar {
     toggle: Entity<Button>,
     language: Entity<Button>,
     theme: Entity<Button>,
-    #[cfg(target_os = "macos")]
-    native_mode: Option<ThemeMode>,
 }
 
 impl Toolbar {
@@ -177,27 +171,6 @@ impl Toolbar {
             })
             .spawn(cx)
             .named(text(msg_titlebar_toggle_theme), cx);
-        Self {
-            toggle,
-            language,
-            theme,
-            #[cfg(target_os = "macos")]
-            native_mode: None,
-        }
-    }
-
-    /// Keep the macOS traffic lights and other native chrome in the app's theme.
-    pub(super) fn sync_native_appearance(&mut self, _look: &Look, _window: &mut Window, _cx: &mut Context<LumaApp>) {
-        #[cfg(target_os = "macos")]
-        if !_cx.is_test() && self.native_mode != Some(_look.mode()) {
-            let mode = _look.mode();
-            self.native_mode = Some(mode);
-            _window.defer(_cx, move |window, _| {
-                if let Err(error) = native_appearance::sync(window, mode) {
-                    log::warn!("could not synchronize native appearance: {error:#}");
-                }
-                window.refresh();
-            });
-        }
+        Self { toggle, language, theme }
     }
 }

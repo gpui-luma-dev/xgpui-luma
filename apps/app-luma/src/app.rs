@@ -228,7 +228,7 @@ fn sync_color_control_theme(look: &Look) {
 impl Render for LumaApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let chrome = self.look.chrome();
-        self.toolbar.sync_native_appearance(&self.look, window, cx);
+        luma_app_common::sync_shell_appearance(self.look.mode(), window, cx);
         div()
             .id("luma-shell")
             .luma_focus_scope(&self.focus_scope)

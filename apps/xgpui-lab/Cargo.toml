@@ -23,28 +23,28 @@ xgpui-luma-l10n = { path = "../../crates/l10n", default-features = false, featur
 luma-app-common.workspace = true
 xgpui-luma-l10n = { path = "../../crates/l10n", features = ["sdk", "format-numbers"] }
 futures = "0.3"
-xgpui-shell = "0.9.0"
+xgpui-shell = "0.10.1"
 clap = { version = "4", features = ["derive"] }
-xgpui-canvas = { version = "0.10.0", features = ["gpui"] }
+xgpui-canvas = { version = "0.11.0", features = ["gpui"] }
 log = "0.4"
 naga = { version = "30.0.1", features = ["wgsl-in", "hlsl-out"] }
-gpui-wgpu = { package = "xgpui-wgpu", version = "8.0.0", features = ["test-support"], optional = true }
+gpui-wgpu = { package = "xgpui-wgpu", version = "9.0.0", features = ["test-support"], optional = true }
 libc = "0.2"
 bytemuck = { version = "1", features = ["derive"] }
 sysinfo = { version = "=0.31.4", default-features = false, features = ["system"] }
-xgpui-parley = { version = "0.15.0", features = ["system-fonts"] }
+xgpui-parley = { version = "0.16.0", features = ["system-fonts"] }
 skrifa = "0.50.0"
 unicode-segmentation = "1"
 # ICU line breaking (with Thai, Khmer, Lao and Burmese dictionaries) for the L10n QA checks.
 icu_segmenter = { version = "2.3.0", default-features = false, features = ["compiled_data"] }
-xgpui-media = { version = "0.13.0" }
-xgpui-svg = { version = "0.9.0" }
-xgpui-curve = { version = "0.9.0", default-features = false, features = ["measure", "fit", "func", "gpui", "mesh", "node", "series", "shape", "spine", "stroke", "svg-path"] }
+xgpui-media = { version = "0.14.0" }
+xgpui-svg = { version = "0.10.0" }
+xgpui-curve = { version = "0.10.0", default-features = false, features = ["measure", "fit", "func", "gpui", "mesh", "node", "series", "shape", "spine", "stroke", "svg-path"] }
 tempfile = "3"
 xgpui-color = { workspace = true, features = ["icc"] }
-xgpui-shader = { version = "0.10.1", features = ["portable-shaders"] }
-xgpui-gpu-interop = { version = "0.9.0", features = ["wgpu"] }
-xgpui-gamut = { version = "0.11.0", features = ["instanced"] }
+xgpui-shader = { version = "0.11.0", features = ["portable-shaders"] }
+xgpui-gpu-interop = { version = "0.10.0", features = ["wgpu"] }
+xgpui-gamut = { version = "0.12.0", features = ["instanced"] }
 anyhow = "1"
 serde_json = "1"
 sha2 = "0.10"
@@ -63,21 +63,20 @@ tiny-skia.workspace = true
 tracing = "0.1"
 
 [target.'cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))'.dependencies]
-xgpui-gpu-interop = { version = "0.9.0", features = ["wgpu"] }
+xgpui-gpu-interop = { version = "0.10.0", features = ["wgpu"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Headless capture and the live video source use the same DMA-BUF importer.
-gpui-wgpu = { package = "xgpui-wgpu", version = "8.0.0", features = ["test-support"] }
-xgpui-media = { version = "0.13.0", features = ["wgpu"] }
+gpui-wgpu = { package = "xgpui-wgpu", version = "9.0.0", features = ["test-support"] }
+xgpui-media = { version = "0.14.0", features = ["wgpu"] }
 ash = { version = "0.38", default-features = false }
 # Gradient and mesh paints use the wgpu backend on Linux.
-xgpui-shader = { version = "0.10.1", features = ["wgpu"] }
-gpui-linux = { package = "xgpui-linux", version = "8.0.0" }
+xgpui-shader = { version = "0.11.0", features = ["wgpu"] }
+gpui-linux = { package = "xgpui-linux", version = "9.0.0" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-raw-window-handle = { version = "0.6", features = ["std"] }
 objc2-app-kit = { version = "0.3.2", default-features = false, features = [
-    "std", "NSAppearance", "NSBox", "NSButton", "NSButtonCell", "NSCell", "NSColor",
+    "std", "NSBox", "NSButton", "NSButtonCell", "NSCell", "NSColor",
     "NSControl", "NSResponder", "NSSlider", "NSTextField", "NSView", "NSWindow", "objc2-core-foundation",
     "objc2-core-graphics", "objc2-quartz-core",
 ] }
@@ -85,11 +84,11 @@ objc2 = "0.6"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
 objc2-core-foundation = "0.3.2"
 objc2-core-video = "0.3.2"
-gpui-apple = { package = "xgpui-apple", version = "10.0.0", features = ["test-support"] }
-gpui-macos = { package = "xgpui-macos", version = "10.0.0" }
+gpui-apple = { package = "xgpui-apple", version = "11.0.0", features = ["test-support"] }
+gpui-macos = { package = "xgpui-macos", version = "11.0.0" }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-gpui-windows = { package = "xgpui-windows", version = "8.0.0" }
+gpui-windows = { package = "xgpui-windows", version = "9.0.0" }
 windows = { version = "0.62", features = ["Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D_Fxc", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi_Common"] }
 
 [lints]

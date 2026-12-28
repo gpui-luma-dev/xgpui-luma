@@ -3,8 +3,7 @@ use gpui::{
     hsla, prelude::*, px, size,
 };
 use crate::theme::TypographyExt;
-use luma_app_common::LumaWindowExt;
-use xgpui_shell::{ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
+use xgpui_shell::{ShellApp, ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
 
 use crate::app::PlotVizApp;
 
@@ -29,7 +28,7 @@ fn open_window(cx: &mut App) -> anyhow::Result<WindowHandle<ShellWindow>> {
         colors: Some(ShellColors { header: 0x383838, text: 0xffffff, border: 0x444444, hover: 0x4c4c4c }),
         ..Default::default()
     };
-    cx.open_luma_window_with_titlebar(options, shell, |window, cx| {
+    cx.open_shell_window_with_titlebar(options, shell, |window, cx| {
         window.set_shell_title("Plot Viz");
         (cx.new(|_| PlotTitleBar), cx.new(PlotVizApp::new))
     })

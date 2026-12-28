@@ -341,7 +341,9 @@ impl Render for XgpuiLabApp {
             #[cfg(target_os = "macos")]
             _window.set_native_titlebar_visibility(!self.hide_titlebar);
         }
-        self.toolbar.sync_native_appearance(&self.look, _window, _cx);
+        if !presentation.controls_appearance {
+            luma_app_common::sync_shell_appearance(self.look.mode(), _window, _cx);
+        }
         div()
             .id("lab-shell")
             .surface_scope(_cx)
@@ -389,6 +391,7 @@ pub(crate) mod tests {
             (crate::gradient_builder::APP.id, "mesh"),
             (crate::canvas_lab::APP.id, "Spatial Canvas"),
             (crate::shell_lab::APP.id, "Shell Lab"),
+            (crate::shell_lab::APP.id, "Platform Features"),
             (crate::core_lab::APP.id, "Desktop Preferences"),
             (crate::core_lab::APP.id, "Window & Display"),
             (crate::core_lab::APP.id, "Input & Gestures"),
@@ -738,6 +741,29 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn platform_features_opens_a_comparison_window_and_restores_lab_chrome_on_leave() {
+        use xgpui_shell::ShellWindowAppearance;
+        let app = TestAppContext::single();
+        let (view, mut cx) = shell_test_window(&app);
+        let original = cx.update(|window, cx| window.shell_appearance_override(cx).unwrap());
+        go(&view, "xgpui-shell/Platform Features", &mut cx);
+        cx.update(|window, cx| assert_eq!(window.shell_appearance_override(cx), None));
+        let button = cx.debug_bounds("platform-new-window").unwrap();
+        cx.simulate_click(button.center(), Default::default());
+        cx.run_until_parked();
+        let other = cx.update(|window, cx| {
+            assert_eq!(cx.windows().len(), 2);
+            cx.windows().into_iter().find(|w| w.window_id() != window.window_handle().window_id()).unwrap()
+        });
+        let mut comparison = VisualTestContext::from_window(other, &app);
+        comparison.run_until_parked();
+        assert!(comparison.debug_bounds("platform-features-title").is_some());
+        go(&view, "xgpui-shell/Shell Lab", &mut cx);
+        cx.update(|window, cx| assert_eq!(window.shell_appearance_override(cx), Some(original)));
+        comparison.update(|window, cx| assert_eq!(window.shell_appearance_override(cx), None));
+    }
+
+    #[test]
     fn theme_toggle_switches_radix_and_keeps_selected_page() {
         let app = TestAppContext::single();
         let (view, mut visual) = shell_test_window(&app);
@@ -746,7 +772,13 @@ pub(crate) mod tests {
             let toggle = cx.debug_bounds("lab-theme").unwrap().center();
             cx.simulate_click(toggle, Default::default());
             cx.run_until_parked();
-            cx.update(|_, cx| {
+            cx.update(|window, cx| {
+                use xgpui_shell::ShellWindowAppearance;
+                let expected = match mode {
+                    ThemeMode::Light => gpui::WindowAppearance::Light,
+                    ThemeMode::Dark => gpui::WindowAppearance::Dark,
+                };
+                assert_eq!(window.shell_appearance_override(cx), Some(expected));
                 let shell = view.read(cx);
                 assert_eq!(shell.look.mode(), mode);
                 assert_eq!(shell.route(), Route::DEFAULT_START);

@@ -4,9 +4,9 @@ version = 4
 
 [[package]]
 name = "accesskit"
-version = "0.24.1"
+version = "0.25.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d3b7f7f85a7e5f68090000ed7622545829afd484d210358702ae4cb97dd0c320"
+checksum = "4e883d1d28c5fd5568c79ed2d2bd48d9f2fd3945c8974ed0f53690ceddb051be"
 dependencies = [
  "enumn",
  "uuid",
@@ -14,9 +14,9 @@ dependencies = [
 
 [[package]]
 name = "accesskit_atspi_common"
-version = "0.19.1"
+version = "0.21.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "023da0e5097f46df7092d5280b02efb9bbf8d93298daeced42652463e357d636"
+checksum = "49d8189d4f4ea662799d2ecfc5274643d6c00ae0537f3b117e59cb71674ebb0a"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -28,23 +28,23 @@ dependencies = [
 
 [[package]]
 name = "accesskit_consumer"
-version = "0.38.0"
+version = "0.39.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5d10a236f96f87d70732e44520046785431ef01d5bcd6b041317bfadd2f88245"
+checksum = "d3c24cf7f7bebc256ccf27aa3a1e41a3bac8c3ceb8f6a6a61ec987f9f0fca43d"
 dependencies = [
  "accesskit",
- "hashbrown 0.16.1",
+ "hashbrown 0.17.2",
 ]
 
 [[package]]
 name = "accesskit_macos"
-version = "0.26.3"
+version = "0.27.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce02dc63b43f0c9296af9ac946312a2dc8814427d7a64d2d600971dac55b6076"
+checksum = "1b39619ee890fc2143aea1eb3463c27a7bbf345c8d26d3e95ccb7493f1fa70e8"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
- "hashbrown 0.16.1",
+ "hashbrown 0.17.2",
  "objc2 0.5.3",
  "objc2-app-kit 0.2.2",
  "objc2-foundation 0.2.2",
@@ -52,9 +52,9 @@ dependencies = [
 
 [[package]]
 name = "accesskit_unix"
-version = "0.22.1"
+version = "0.24.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "03e156ed3802e35eefe894ef2671bc6c889303d8a7e110b5e1b48f504b91362f"
+checksum = "f3306042385f495780540ed0689c8caf3b976b13a6caccda93be9b745417060e"
 dependencies = [
  "accesskit",
  "accesskit_atspi_common",
@@ -70,13 +70,13 @@ dependencies = [
 
 [[package]]
 name = "accesskit_windows"
-version = "0.34.0"
+version = "0.35.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "106c2b961215864d1c2e703ee63269c25c4e80a577ffb2c1017b9c17dcdf83a1"
+checksum = "2cf48dbd04039df6029473f97881c7302010896ff48fa1d967422f312f44a12c"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
- "hashbrown 0.16.1",
+ "hashbrown 0.17.2",
  "static_assertions",
  "windows 0.62.2",
  "windows-core 0.62.2",
@@ -231,9 +231,6 @@ dependencies = [
  "log",
  "lucide-static-svg",
  "luma-app-common",
- "objc2 0.6.5",
- "objc2-app-kit 0.3.2",
- "raw-window-handle",
  "smallvec",
  "tracing",
  "xgpui",
@@ -3164,7 +3161,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "lucide-static-svg",
- "luma-app-common",
  "luma-app-parley",
  "xgpui",
  "xgpui-luma",
@@ -3178,7 +3174,6 @@ version = "1.1.0"
 dependencies = [
  "anyhow",
  "lucide-static-svg",
- "luma-app-common",
  "luma-app-parley",
  "xgpui",
  "xgpui-luma",
@@ -3194,7 +3189,6 @@ dependencies = [
  "anyhow",
  "image",
  "lucide-static-svg",
- "luma-app-common",
  "luma-app-parley",
  "smallvec",
  "tiny-skia",
@@ -3306,7 +3300,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "lucide-static-svg",
- "luma-app-common",
  "luma-app-parley",
  "luma-shell-common",
  "xgpui",
@@ -4354,9 +4347,9 @@ dependencies = [
 
 [[package]]
 name = "phf"
-version = "0.13.1"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1562dc717473dbaa4c1f85a36410e03c047b2e7df7f45ee938fbef64ae7fadf"
+checksum = "010378780309880b08997fae13be7834dba947d36393bd372f2b1556deb2a2f6"
 dependencies = [
  "phf_macros",
  "phf_shared",
@@ -4365,9 +4358,9 @@ dependencies = [
 
 [[package]]
 name = "phf_generator"
-version = "0.13.1"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "135ace3a761e564ec88c03a77317a7c6b80bb7f7135ef2544dbe054243b89737"
+checksum = "aeb62e0959d5a1bebc965f4d15d9e2b7cea002b6b0f5ba8cde6cc26738467100"
 dependencies = [
  "fastrand",
  "phf_shared",
@@ -4375,9 +4368,9 @@ dependencies = [
 
 [[package]]
 name = "phf_macros"
-version = "0.13.1"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "812f032b54b1e759ccd5f8b6677695d5268c588701effba24601f6932f8269ef"
+checksum = "5fa8d0ca26d424d27630da600c6624696e7dec8bf7b3b492b383c5dc49e5e085"
 dependencies = [
  "phf_generator",
  "phf_shared",
@@ -4388,9 +4381,9 @@ dependencies = [
 
 [[package]]
 name = "phf_shared"
-version = "0.13.1"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e57fef6bc5981e38c2ce2d63bfa546861309f875b8a75f092d1d54ae2d64f266"
+checksum = "c6fd9027e2d9319be6349febd1db4e8d02aa544921200c9b777720ac34a3aa89"
 dependencies = [
  "siphasher",
 ]
@@ -7207,9 +7200,9 @@ checksum = "163b33ed8786455e2fa5d72f554057ce3f3182425434f756cd39c99839d88e23"
 
 [[package]]
 name = "xgpui"
-version = "9.0.1"
+version = "10.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85eef0c4252527ae4796c7acf3286f0546bc00a3101078e599d9992006ccaa5e"
+checksum = "7c922405db52bf9d77e900f37b7b2eeca286feec679e755e23507266f6b78215"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -7280,9 +7273,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-apple"
-version = "10.0.0"
+version = "11.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57f910d2dc6cc4dc2202b23e2cea97c34ad8240a0325d1a94e569cb33f49b2bc"
+checksum = "715456e1d12efd76fd8096d251c6d1fbdbea1cae907287bba87860869018d67f"
 dependencies = [
  "anyhow",
  "async-task",
@@ -7320,9 +7313,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-canvas"
-version = "0.10.0"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b1088ca7f4047bf4e7a9cf3a3d5c57c9c115f3fbb85f7ad601b6a703916281b"
+checksum = "9200e2790b7e681b4566a5b9f1dc005676635bc8dc914fa3d676ebab9523f2fe"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -7341,9 +7334,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-curve"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5534fd4272aca323e00bd5657e6affc29445dac91c79604ef5acbbbca0bb0255"
+checksum = "a0b19a3a60737a10ece64c96255a673fffacb061e708578c2c1a7bd6413601a0"
 dependencies = [
  "kurbo",
  "xgpui",
@@ -7351,25 +7344,27 @@ dependencies = [
 
 [[package]]
 name = "xgpui-gamut"
-version = "0.11.0"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "73407cdb1213b85a27a805ced41c830870c307ecc419039025e912e0c55c8faf"
+checksum = "31822faf2ac4f4d5042862148892dca1ef8c97992bad7a40627aeccd9e934e79"
 dependencies = [
  "anyhow",
  "bytemuck",
+ "half",
  "objc2-metal 0.3.2",
  "xgpui",
  "xgpui-apple",
  "xgpui-color",
  "xgpui-shader",
+ "xgpui-wgpu",
  "xgpui-windows",
 ]
 
 [[package]]
 name = "xgpui-gpu-interop"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "74a4a190a88d8bf8a820a3de2ceb3c73003cffaa41883cd22a852e53caa82dfd"
+checksum = "3c5b82ec1bd1ef61f32d88b9a7931256ceb29459dd174e7eb59fcefc7b3a77bf"
 dependencies = [
  "anyhow",
  "ash",
@@ -7387,9 +7382,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-ios"
-version = "7.0.0"
+version = "8.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8edd8550a5f72088c4d27548c3f92eccf94dfac2d53a6537863e5b4d2ccdf9a2"
+checksum = "7c2d212af441e80c5b95c96fe2706724d7b583cc3dd10f4b28934e84e082ed0f"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -7428,7 +7423,6 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-core-video",
  "objc2-foundation 0.3.2",
- "raw-window-handle",
  "serde",
  "serde_json",
  "sha2",
@@ -7467,9 +7461,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-linux"
-version = "8.0.0"
+version = "9.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8c88f2facdeca9943f92a7faca079cee6a95d49800c9aef41c11bb1f901c74df"
+checksum = "e1086a32cc885c3b31853411745c0a176cada65a565fa3396f463ee170072686"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -7483,6 +7477,7 @@ dependencies = [
  "futures",
  "gpui-util-gpui-unofficial",
  "http-client-gpui-unofficial",
+ "image",
  "libc",
  "log",
  "notify-rust",
@@ -7490,6 +7485,7 @@ dependencies = [
  "open",
  "parking_lot",
  "raw-window-handle",
+ "rustix",
  "smallvec",
  "smol",
  "strum",
@@ -7602,9 +7598,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-macos"
-version = "10.0.1"
+version = "11.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6569d97c28e61fc354526fd77bed1e1374ebc34427c4729f28dd41f9661590a"
+checksum = "8ca2a3b8e75f7a08f247f0d156e3e2df4b477fe73374c516f34197614459c8de"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -7655,9 +7651,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-media"
-version = "0.13.0"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aeead6c1a017b227be515c413ca8b00d81b71973fe184f46e84241bb008c7e32"
+checksum = "64cd324a0f5f3600d69373b862a51ee235027bbf02835df94c70f768119a00c4"
 dependencies = [
  "anyhow",
  "half",
@@ -7675,9 +7671,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-parley"
-version = "0.15.0"
+version = "0.16.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0610eeb98f45befcc76584eea520147f8ba86851c3964bd63bed91c46dada90b"
+checksum = "2b767e381f77c2e1d4a4aa6af7be337bf5e901d5b5b15226ae19ec66512047f6"
 dependencies = [
  "anyhow",
  "icu_properties",
@@ -7689,9 +7685,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-platform"
-version = "8.0.0"
+version = "9.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "59162a468ca290df5b09100cb938281139342509f0773788e48d088404f82187"
+checksum = "8e735bf8520817d7f9b0212295e233ae2ecae0cb9a159c00f1b8fed54cbc6cb6"
 dependencies = [
  "anyhow",
  "console_error_panic_hook",
@@ -7706,9 +7702,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-shader"
-version = "0.10.1"
+version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8907a7ca0428f798e157487365f3f933f11d6615ee5b1b38b5919c5a0dac74dc"
+checksum = "8bd7d0dc92bff8449a941f24961882bd16efef1ee17d971900390ac0910e6639"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -7730,19 +7726,26 @@ dependencies = [
 
 [[package]]
 name = "xgpui-shell"
-version = "0.9.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f19ccf9d03b0fd793a281448eea55af3a2580d0b2bb83d3f4cb3e5bf36126b87"
+checksum = "3e8c8d29b159e5951f5e656274819095e1a4894dcab81326196f1ee4bf760ea9"
 dependencies = [
  "anyhow",
+ "ashpd",
+ "async-io",
+ "futures-lite",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "raw-window-handle",
+ "windows 0.62.2",
  "xgpui",
 ]
 
 [[package]]
 name = "xgpui-svg"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "684b58dc5c4916739e0101f300f29b4c8d1557c540e7b88938f6f42a37118728"
+checksum = "7fb4db571ad6221338909ae7d21e1232123001dcb913e9882b5b67d9bfedead5"
 dependencies = [
  "anyhow",
  "web-time",
@@ -7752,9 +7755,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-web"
-version = "8.0.0"
+version = "9.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "220fde0c9f3d72c43e3e7b140a14e18b94c9e4fc9e106c09bd3f702fb5f41b19"
+checksum = "2374da274713ae1a7fc597a284f4e2e9f09a7a578ec8dd2e42d31233e7b1771f"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -7783,9 +7786,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-wgpu"
-version = "8.0.0"
+version = "9.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de62254bc54c53f7a40b75870f73618d875738ca91451f1086af07a44ffdccf4"
+checksum = "a5fb8da54d50ed6e6954e06511ff5af0bae9a3a46732fa1c3fc3c5f62b4bd630"
 dependencies = [
  "anyhow",
  "ash",
@@ -7812,9 +7815,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-windows"
-version = "8.0.1"
+version = "9.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df9f881faa37319244051f0c9f1b2ded46598daee12785df8033332bcad034c2"
+checksum = "0aee1c995aca83cfefcfeff34ac3d1a25776fca6eeb73c0fe5f4631bc8a6d14e"
 dependencies = [
  "accesskit",
  "accesskit_windows",

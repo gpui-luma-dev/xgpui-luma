@@ -13,6 +13,7 @@ Keep the [public overview](../../../pages/xgpui-lab.html) in sync with this guid
 ```bash
 just app-lab --list-pages
 just app-lab --open "xgpui/Renderer Diagnostics"
+just app-lab --open "xgpui-shell/Platform Features"
 just app-lab --open "xgpui-curve/Zeta Mapping"
 just app-lab --open "xgpui-gpu-interop/Interop Boids" --theme light
 just app-lab --open "Color & Gamut/Chromaticity & Gamut" --hide-nav

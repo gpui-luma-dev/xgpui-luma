@@ -1,4 +1,4 @@
-//! Shared demo assets and window openers for Luma apps.
+//! Shared demo assets and window appearance for Luma apps.
 //!
 //! Embeds tweakcn CSS packs and fonts referenced by those themes. Not part of the
 //! SDK or look runtime — production apps should supply their own CSS and fonts.
@@ -10,7 +10,7 @@ mod fonts;
 mod window;
 
 #[cfg(not(target_family = "wasm"))]
-pub use window::LumaWindowExt;
+pub use window::sync_shell_appearance;
 
 pub use built_in::{BuiltInTheme, built_in_theme, built_in_themes};
 pub use fonts::{GEIST_MONO_FAMILY, JETBRAINS_MONO_FAMILY, RAJDHANI_FAMILY, register, register_all};
