@@ -12,7 +12,7 @@ use xgpui_luma::controls::icon_button::IconButton;
 use xgpui_luma::controls::button_family::ButtonFamilyRole;
 use xgpui_luma::controls::resizable_panels::{PanelHideMode, ResizablePanelsEvent};
 use xgpui_luma::controls::switch::{Switch, SwitchData};
-use xgpui_luma::shell::TitleBar;
+use xgpui_shell::ShellDragRegion;
 use xgpui_luma::color::ColorValue;
 use xgpui_luma::theme::{InteractionState, LumaThemeSyncExt, ThemeMode};
 use xgpui_luma_look_shadcn::{LumaTypographyExt, ShadcnLook, ShadcnTextRole, sync_color_control_theme};
@@ -625,47 +625,54 @@ fn app_bar_icon_color(look: &ShadcnLook) -> gpui::Hsla {
 
 use super::export::token_css_name;
 
+impl LumaStudioApp {
+    /// Background, text and border colors for the shell's header.
+    pub(crate) fn title_bar_colors(&self) -> [gpui::Hsla; 3] {
+        let chrome = self.look.chrome();
+        [chrome.panel_background, chrome.title_text, chrome.border]
+    }
+
+    pub(crate) fn title_bar(&self) -> AnyElement {
+        let chrome = self.look.chrome();
+        let sans = self.look.mode_tokens().typography.font.sans.family.clone();
+        let title_style = self.look.typography_role(ShadcnTextRole::H4);
+        div()
+            .id("luma-studio-titlebar")
+            .debug_selector(|| "luma-studio-titlebar".into())
+            .size_full()
+            .flex()
+            .flex_row()
+            .items_center()
+            .px_2()
+            .text_color(chrome.title_text)
+            .font_family(sans)
+            .child(ShellDragRegion::new(
+                "luma-studio-title-drag",
+                div().size_full().flex().items_center().typography_style(title_style).child("Luma Studio"),
+            ))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.0))
+                    .child(self.sidebar_toggle.clone())
+                    .child(self.reset_theme_button.clone())
+                    .child(self.mode_toggle.clone()),
+            )
+            .into_any_element()
+    }
+}
+
 impl Render for LumaStudioApp {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let chrome = self.look.chrome();
         let sans = self.look.mode_tokens().typography.font.sans.family.clone();
-        let title_style = self.look.typography_role(ShadcnTextRole::H4);
         let main_shell = self.workbench.render_body();
-
-        let title_bar = TitleBar::new()
-            .window_control_labels("Minimize", "Maximize", "Restore", "Close")
-            .background_color(chrome.panel_background)
-            .border_color(chrome.border)
-            .text_color(chrome.title_text)
-            .child(
-                div()
-                    .id("luma-studio-titlebar")
-                    .h_full()
-                    .w_full()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .justify_between()
-                    .px_2()
-                    .text_color(chrome.title_text)
-                    .font_family(sans.clone())
-                    .child(div().typography_style(title_style).child("Luma Studio"))
-                    .child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .gap(px(6.0))
-                            .child(self.sidebar_toggle.clone())
-                            .child(self.reset_theme_button.clone())
-                            .child(self.mode_toggle.clone()),
-                    ),
-            );
 
         WorkbenchLayout::render_shell(
             &self.focus_scope,
             sans.into(),
             chrome.app_background,
-            title_bar,
             main_shell,
             div()
                 .id("luma-studio-bottom-app-bar")

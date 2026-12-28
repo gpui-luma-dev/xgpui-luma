@@ -205,18 +205,12 @@ impl XgpuiLabApp {
             .sidebar_with(move |cx| {
                 let Some(app) = shell.upgrade() else { return div() };
                 let app = app.read(cx);
-                div()
-                    .size_full()
-                    .bg(app.look.chrome().panel_background)
-                    .pt(app.toolbar.inset())
-                    .px_2()
-                    .pb_2()
-                    .child(app.sidebar.clone())
+                div().size_full().bg(app.look.chrome().panel_background).px_2().pb_2().child(app.sidebar.clone())
             })
             .content_with(move |cx| {
                 let Some(shell) = content.upgrade() else { return div() };
                 let app = shell.read(cx);
-                let workspace = div().debug_selector(|| "lab-workspace".into()).size_full().pt(app.toolbar.inset());
+                let workspace = div().debug_selector(|| "lab-workspace".into()).size_full();
                 if let Some(page) = app.active_app() {
                     workspace.child(page.view())
                 } else {
@@ -347,11 +341,7 @@ impl Render for XgpuiLabApp {
             #[cfg(target_os = "macos")]
             _window.set_native_titlebar_visibility(!self.hide_titlebar);
         }
-        let title = if self.hide_titlebar {
-            None
-        } else {
-            self.toolbar.render(&self.look, _window, _cx)
-        };
+        self.toolbar.sync_native_appearance(&self.look, _window, _cx);
         div()
             .id("lab-shell")
             .surface_scope(_cx)
@@ -362,14 +352,11 @@ impl Render for XgpuiLabApp {
             .text_color(chrome.body_text)
             .bg(chrome.content_background)
             .child(self.split.clone())
-            .when_some(title, |root, title| {
-                root.child(div().absolute().top_0().left_0().w_full().h(titlebar::HEIGHT).child(title))
-            })
     }
 }
 
 #[cfg(all(test, feature = "test-support"))]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use gpui::TestAppContext;
 
@@ -440,7 +427,7 @@ mod tests {
     use gpui::{MouseButton, MouseDownEvent, VisualTestContext, point};
     use std::time::Duration;
 
-    fn shell_test_window(app: &TestAppContext) -> (Entity<XgpuiLabApp>, VisualTestContext) {
+    pub(crate) fn shell_test_window(app: &TestAppContext) -> (Entity<XgpuiLabApp>, VisualTestContext) {
         shell_test_window_with(app, &crate::launch::LaunchOptions::default())
     }
 
@@ -451,6 +438,7 @@ mod tests {
         let (window, view) = app.update(|cx| {
             xgpui_luma::init(cx).unwrap();
             xgpui_luma::key_handling::bind_default_control_keys(cx);
+            xgpui_luma::focus::bind_default_focus_keys(cx);
             super::titlebar::open_shell_window(cx, launch).unwrap()
         });
         let visual = VisualTestContext::from_window(window.into(), app);
@@ -462,10 +450,49 @@ mod tests {
         let workspace = cx.debug_bounds("lab-workspace").unwrap();
         let toggle = cx.debug_bounds("lab-toggle-sidebar").unwrap();
         assert!(toggle.right() < workspace.left());
-        xgpui_luma::shell::assert_faces_centered_in_title_bar(
-            cx,
-            &["lab-toggle-sidebar-face", "lab-language-face", "lab-theme-face"],
-        );
+        let row = cx.debug_bounds("shell-titlebar-bounds").expect("the shell draws the title bar");
+        assert_eq!(workspace.top(), row.bottom(), "content starts below the shell title bar");
+        for face in ["lab-toggle-sidebar-face", "lab-language-face", "lab-theme-face"] {
+            let center = cx.debug_bounds(face).unwrap().center().y;
+            assert!((center - row.center().y).abs() <= px(1.), "{face} is off center: {center} in {row:?}");
+        }
+    }
+
+    /// The Lab inside the shell window that owns its frame and controls.
+    #[test]
+    fn main_window_is_a_shell_window_with_one_owner_for_controls() {
+        let mut app = TestAppContext::single();
+        app.set_platform_info(gpui::PlatformInfo {
+            os: gpui::OperatingSystem::Linux,
+            target: gpui::PlatformTarget::Native,
+        });
+        let (_view, mut cx) = shell_test_window(&app);
+        cx.update(|window, _| {
+            assert!(window.root::<xgpui_shell::ShellWindow>().flatten().is_some());
+            assert_eq!(window.window_decorations(), gpui::Decorations::Server);
+        });
+        // The test backend starts with compositor decorations regardless of the request.
+        assert!(cx.debug_bounds("shell-control-close").is_none());
+        assert_aligned(&mut cx);
+
+        #[cfg(target_os = "linux")]
+        {
+            let handle = cx.update(|window, _| window.window_handle());
+            cx.simulate_window_decorations_change(handle, gpui::Decorations::Client { tiling: Default::default() });
+            cx.run_until_parked();
+            assert!(cx.debug_bounds("shell-control-close").is_some());
+            assert_aligned(&mut cx);
+        }
+
+        // Walk the window by Tab alone; focus must not get stuck on a title bar control.
+        cx.update(|window, cx| window.focus_next(cx));
+        cx.run_until_parked();
+        for stop in 0..24 {
+            let before = cx.update(|window, cx| window.focused(cx)).expect("tab stop");
+            cx.simulate_keystrokes("tab");
+            let after = cx.update(|window, cx| window.focused(cx)).expect("next tab stop");
+            assert!(before != after, "Tab is dead at stop {stop}");
+        }
     }
 
     #[test]
@@ -736,7 +763,7 @@ mod tests {
         });
         let (view, mut visual) = shell_test_window(&app);
         let cx = &mut visual;
-        let root = cx.update(|window, _| window.root::<XgpuiLabApp>().flatten().unwrap());
+        let root = cx.update(|window, _| window.root::<xgpui_shell::ShellWindow>().flatten().unwrap());
 
         for mode in [ThemeMode::Dark, ThemeMode::Light, ThemeMode::Dark] {
             if cx.update(|_, cx| view.read(cx).look.mode()) != mode {
@@ -756,16 +783,16 @@ mod tests {
                 });
                 cx.run_until_parked();
                 cx.update(|window, cx| {
-                    assert_eq!(window.root::<XgpuiLabApp>().flatten().unwrap(), root);
+                    assert_eq!(window.root::<xgpui_shell::ShellWindow>().flatten().unwrap(), root);
                     assert!(view.read(cx).focus_scope.is_focused(window), "color updates retain content focus");
                     let chrome = view.read(cx).look.chrome();
                     let quads = window.painted_quads();
                     let scale = window.scale_factor();
-                    for (x, expected) in [
-                        (px(2.), chrome.panel_background),
-                        (window.viewport_size().width - px(2.), chrome.content_background),
-                    ] {
-                        let sample = point(x, titlebar::HEIGHT / 2.);
+                    // One header color spans both native-control insets.
+                    let header: gpui::Hsla = gpui::rgb(titlebar::srgb(chrome.app_background)).into();
+                    for x in [px(2.), window.viewport_size().width - px(2.)] {
+                        let expected = header;
+                        let sample = point(x, px(12.));
                         let point = sample.scale(scale);
                         let top = quads
                             .iter()

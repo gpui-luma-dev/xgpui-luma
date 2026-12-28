@@ -146,6 +146,30 @@ impl Workshop {
         cx.notify();
     }
 
+    /// The shown page's control stage, if it has one.
+    fn stage(&self) -> Option<Entity<surface_page::SurfacePage>> {
+        match self.samples.get(self.selected) {
+            Some(Sample::Surface(page)) => Some(page.clone()),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn on_stage(&self) -> bool {
+        self.stage().is_some()
+    }
+
+    pub(crate) fn reset_view(&mut self, cx: &mut Context<Self>) {
+        if let Some(page) = self.stage() {
+            page.update(cx, |page, cx| page.reset_view(cx));
+        }
+    }
+
+    pub(crate) fn zoom_by(&mut self, factor: f32, cx: &mut Context<Self>) {
+        if let Some(page) = self.stage() {
+            page.update(cx, |page, cx| page.zoom_by(factor, cx));
+        }
+    }
+
     pub(crate) fn sync_theme(&mut self, mode: ThemeMode, cx: &mut Context<Self>) {
         self.shell_look.set_mode(mode);
         for sample in self.samples.values() {
