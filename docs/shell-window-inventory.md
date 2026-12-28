@@ -2,16 +2,18 @@
 
 ## Opening a Luma window
 
-Enable the optional `shell` feature in a native app's dependencies.
 The standalone Luma `TitleBar` and its test helper have been removed.
-Import `TITLE_BAR_HEIGHT`, `TITLE_BAR_LEFT_PADDING` and `is_left_mouse_down`
-from `xgpui_luma::shell` without enabling the feature.
+`TITLE_BAR_HEIGHT`, `TITLE_BAR_LEFT_PADDING` and `is_left_mouse_down` remain in
+`xgpui_luma::shell`. The SDK does not depend on `xgpui-shell`; native apps in this
+repository depend on it themselves and share their window openers through
+`apps/common`.
 
 ```toml
-xgpui-luma = { workspace = true, features = ["shell"] }
+luma-app-common.workspace = true
+xgpui-shell = "0.9.0"
 ```
 
-Import `xgpui_luma::shell::LumaWindowExt` and pass ordinary GPUI
+Import `luma_app_common::LumaWindowExt` and pass ordinary GPUI
 `WindowOptions` with `..Default::default()`. Use `open_luma_window` for a
 standard frame or `open_luma_window_with_titlebar` for a separate app header.
 Both delegate to `xgpui-shell`, which owns the frame and window controls.

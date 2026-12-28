@@ -1,5 +1,5 @@
 use gpui::{App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowHandle, WindowOptions, point, px, size};
-use xgpui_luma::shell::LumaWindowExt;
+use luma_app_common::LumaWindowExt;
 use xgpui_luma::theme::stylesheet::ShellGeometry;
 use xgpui_shell::{ShellOptions, ShellWindow, ShellWindowTitle};
 

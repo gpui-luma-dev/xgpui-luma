@@ -3,7 +3,7 @@ use gpui::{
     hsla, prelude::*, px, size,
 };
 use crate::theme::TypographyExt;
-use xgpui_luma::shell::LumaWindowExt;
+use luma_app_common::LumaWindowExt;
 use xgpui_shell::{ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
 
 use crate::app::PlotVizApp;

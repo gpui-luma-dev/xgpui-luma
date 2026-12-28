@@ -1,6 +1,6 @@
 use gpui::{App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowOptions, point, px, size};
 use luma_shell_common::ShellThemeChoice;
-use xgpui_luma::shell::LumaWindowExt;
+use luma_app_common::LumaWindowExt;
 use xgpui_shell::ShellOptions;
 
 use crate::app::SplitTitlebarShellApp;

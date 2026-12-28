@@ -230,6 +230,7 @@ dependencies = [
  "image",
  "log",
  "lucide-static-svg",
+ "luma-app-common",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "raw-window-handle",
@@ -3126,6 +3127,7 @@ dependencies = [
  "xgpui-luma",
  "xgpui-luma-color",
  "xgpui-luma-look-shadcn",
+ "xgpui-shell",
 ]
 
 [[package]]
@@ -3162,6 +3164,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "lucide-static-svg",
+ "luma-app-common",
  "luma-app-parley",
  "xgpui",
  "xgpui-luma",
@@ -3175,6 +3178,7 @@ version = "1.1.0"
 dependencies = [
  "anyhow",
  "lucide-static-svg",
+ "luma-app-common",
  "luma-app-parley",
  "xgpui",
  "xgpui-luma",
@@ -3190,6 +3194,7 @@ dependencies = [
  "anyhow",
  "image",
  "lucide-static-svg",
+ "luma-app-common",
  "luma-app-parley",
  "smallvec",
  "tiny-skia",
@@ -3301,6 +3306,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "lucide-static-svg",
+ "luma-app-common",
  "luma-app-parley",
  "luma-shell-common",
  "xgpui",
@@ -7415,6 +7421,7 @@ dependencies = [
  "libc",
  "log",
  "lucide-static-svg",
+ "luma-app-common",
  "naga",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
@@ -7523,7 +7530,6 @@ dependencies = [
  "xgpui",
  "xgpui-color",
  "xgpui-parley",
- "xgpui-shell",
 ]
 
 [[package]]

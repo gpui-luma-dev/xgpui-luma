@@ -2,7 +2,7 @@
 #[cfg(target_os = "macos")]
 use crate::native_appearance;
 use gpui::{prelude::*, *};
-use xgpui_luma::shell::LumaWindowExt;
+use luma_app_common::LumaWindowExt;
 use xgpui_shell::{ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
 use xgpui_luma::controls::button::Button;
 use xgpui_luma::prelude::HasPresenter;

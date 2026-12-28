@@ -9,7 +9,7 @@ publish = false
 luma-app-parley = { path = "../../parley" }
 anyhow = { workspace = true }
 gpui = { workspace = true }
-xgpui-luma = { workspace = true, features = ["shell"] }
+xgpui-luma.workspace = true
 lucide-svg-static.workspace = true
 xgpui-luma-look-shadcn.workspace = true
 luma-shell-common = { path = "../common" }

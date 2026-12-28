@@ -2,7 +2,7 @@ use gpui::{
     App, AppContext, Bounds, Context, Entity, Hsla, IntoElement, Render, Rgba, Window, WindowBounds, WindowHandle,
     WindowOptions, div, prelude::*, px, size,
 };
-use xgpui_luma::shell::LumaWindowExt;
+use luma_app_common::LumaWindowExt;
 use xgpui_shell::{ShellColors, ShellOptions, ShellWindow, ShellWindowTitle};
 
 use crate::app::RadixStudioApp;

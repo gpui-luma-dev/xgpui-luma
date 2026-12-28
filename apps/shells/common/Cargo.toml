@@ -8,7 +8,7 @@ publish = false
 [dependencies]
 anyhow = { workspace = true }
 gpui = { workspace = true }
-xgpui-luma = { workspace = true, features = ["shell"] }
+xgpui-luma.workspace = true
 xgpui-luma-color.workspace = true
 luma-app-common.workspace = true
 lucide-svg-static = { workspace = true }

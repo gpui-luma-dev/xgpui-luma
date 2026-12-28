@@ -13,7 +13,7 @@ test-support = ["xgpui-luma/test-support", "luma-app-common/test-support"]
 luma-app-parley = { path = "../parley" }
 anyhow = { workspace = true }
 gpui = { workspace = true }
-xgpui-luma = { workspace = true, features = ["shell"] }
+xgpui-luma.workspace = true
 xgpui-shell = "0.9.0"
 xgpui-luma-color.workspace = true
 luma-app-common.workspace = true

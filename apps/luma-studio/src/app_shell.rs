@@ -3,7 +3,7 @@ use gpui::{
     WindowHandle, WindowOptions, div, prelude::*, px, size,
 };
 use xgpui_luma::focus::LumaFocusScopeExt;
-use xgpui_luma::shell::LumaWindowExt;
+use luma_app_common::LumaWindowExt;
 use xgpui_shell::{ShellColors, ShellOptions, ShellWindow, ShellWindowTitle};
 
 use crate::studio::LumaStudioApp;

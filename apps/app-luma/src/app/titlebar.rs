@@ -10,7 +10,7 @@ use xgpui_luma::focus::LumaFocusScopeExt;
 use xgpui_luma::prelude::HasPresenter;
 use xgpui_luma::theme::ThemeMode;
 use xgpui_luma_l10n::{L10nExt, Localizer};
-use xgpui_luma::shell::LumaWindowExt;
+use luma_app_common::LumaWindowExt;
 use xgpui_shell::{ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
 
 use super::LumaApp;

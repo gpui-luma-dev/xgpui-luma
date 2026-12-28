@@ -5,7 +5,7 @@ use gpui::{
     WindowHandle, WindowOptions, canvas, div, prelude::*, px,
 };
 use xgpui_luma::focus::LumaFocusScopeExt;
-use xgpui_luma::shell::LumaWindowExt;
+use luma_app_common::LumaWindowExt;
 use xgpui_shell::{ShellColors, ShellDragRegion, ShellOptions, ShellWindow, ShellWindowTitle};
 
 /// The colors the shell paints the title bar with, including the native-control insets.

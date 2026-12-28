@@ -1,7 +1,7 @@
 use gpui::{App, Entity, Render, Window, WindowDecorations, WindowHandle, WindowOptions};
 use xgpui_shell::{ShellApp, ShellOptions, ShellWindow};
 
-/// Opens Luma windows using the shared desktop shell.
+/// Opens Luma app windows using the shared desktop shell.
 ///
 /// Linux defaults to client-side decorations so window controls can share the
 /// app's title bar. Explicit decoration requests and other platforms' defaults
@@ -9,7 +9,7 @@ use xgpui_shell::{ShellApp, ShellOptions, ShellWindow};
 ///
 /// ```no_run
 /// use gpui::{App, AppContext, EmptyView, WindowOptions};
-/// use xgpui_luma::shell::LumaWindowExt;
+/// use luma_app_common::LumaWindowExt;
 ///
 /// fn open(cx: &mut App) -> anyhow::Result<()> {
 ///     let options = WindowOptions { is_resizable: false, ..Default::default() };
