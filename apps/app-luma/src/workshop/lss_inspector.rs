@@ -649,8 +649,6 @@ impl LssInspector {
             .w_full()
             .flex()
             .flex_col()
-            .border_b_1()
-            .border_color(chrome.border.opacity(0.5))
             .when(expanded, |d| d.bg(chrome.panel_background))
             .child(
                 div()
