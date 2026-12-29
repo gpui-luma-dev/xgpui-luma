@@ -6,6 +6,17 @@ use super::super::drag::TreeDrag;
 use super::super::{TreeDropLocation, TreeDropPosition, TreeDropProposal};
 use super::*;
 
+/// What a drop zone paints while a drag it admits is over it.
+#[derive(Clone, Copy, PartialEq)]
+enum ZoneStyle {
+    /// Nothing: the zone's box is drawn by another element.
+    Hidden,
+    /// The zone's one border edge, as an insertion line.
+    Line,
+    /// Its border and a tint.
+    Fill,
+}
+
 struct DragPreview<T: Clone + Send + Sync + 'static> {
     label: SharedString,
     template: std::sync::Arc<dyn super::super::TreeViewTemplate<T>>,
@@ -52,37 +63,44 @@ impl<T: Clone + Send + Sync + 'static> TreeViewControl<T> {
         })
     }
 
+    fn admits(
+        target: WeakEntity<Self>,
+        location: TreeDropLocation,
+    ) -> impl Fn(&dyn std::any::Any, &mut Window, &mut App) -> bool {
+        move |value, window, cx| {
+            if location.anchor_id.is_none()
+                && target.upgrade().is_some_and(|target| target.read(cx).row_at(window.mouse_position()).is_some())
+            {
+                return false;
+            }
+            value
+                .downcast_ref::<TreeDrag<T>>()
+                .and_then(|drag| Self::proposal(&target, drag, location.clone(), cx))
+                .is_some_and(|p| p.validate(cx).is_ok())
+        }
+    }
+
     fn bind_drop_zone(
         &self,
         surface: Stateful<Div>,
         location: TreeDropLocation,
+        painted: ZoneStyle,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let Some(config) = self.model.drag_drop.clone() else {
             return surface;
         };
         let target = cx.entity().downgrade();
-        let admit_target = target.clone();
-        let admit_location = location.clone();
         let style_target = target.clone();
         let style_location = location.clone();
         let color = self.model.template.drop_color();
         let scale = self.model.template.resolve_scale(1.0);
         surface
-            .can_drop(move |value, window, cx| {
-                if admit_location.anchor_id.is_none()
-                    && admit_target
-                        .upgrade()
-                        .is_some_and(|target| target.read(cx).row_at(window.mouse_position()).is_some())
-                {
-                    return false;
-                }
-                value
-                    .downcast_ref::<TreeDrag<T>>()
-                    .and_then(|drag| Self::proposal(&admit_target, drag, admit_location.clone(), cx))
-                    .is_some_and(|p| p.validate(cx).is_ok())
-            })
+            .can_drop(Self::admits(target.clone(), location.clone()))
             .drag_over::<TreeDrag<T>>(move |style, drag, window, cx| {
+                if painted == ZoneStyle::Hidden {
+                    return style;
+                }
                 if style_location.anchor_id.is_none()
                     && style_target
                         .upgrade()
@@ -93,7 +111,12 @@ impl<T: Clone + Send + Sync + 'static> TreeViewControl<T> {
                 if Self::proposal(&style_target, drag, style_location.clone(), cx)
                     .is_some_and(|p| p.validate(cx).is_ok())
                 {
-                    style.border_color(color).bg(color.opacity(scale.drag_opacity))
+                    let style = style.border_color(color);
+                    if painted == ZoneStyle::Fill {
+                        style.bg(color.opacity(scale.drag_opacity))
+                    } else {
+                        style
+                    }
                 } else {
                     style
                 }
@@ -330,13 +353,42 @@ impl<T: Clone + Send + Sync + 'static> TreeViewControl<T> {
                     .template
                     .resolve_scale(1.0)
                     .drag_insert_width)),
-                TreeDropPosition::Into => zone.top(relative(boundary)).bottom(relative(boundary)).border(px(self
-                    .model
-                    .template
-                    .resolve_scale(1.0)
-                    .drag_marker_width)),
+                TreeDropPosition::Into => {
+                    let group = SharedString::from(format!("{}-{id}-drop-into", cx.entity_id()));
+                    let scale = self.model.template.resolve_scale(1.0);
+                    let color = self.model.template.drop_color();
+                    // The pointer target is the row's middle; reach back out to the row's edges.
+                    let overhang = relative(-boundary / (1.0 - 2.0 * boundary));
+                    let marker = div()
+                        .id("drop-into-marker")
+                        .absolute()
+                        .left_0()
+                        .right_0()
+                        .top(overhang)
+                        .bottom(overhang)
+                        .rounded(px(scale.radius))
+                        .border(px(scale.drag_marker_width))
+                        .border_color(gpui::transparent_black())
+                        .can_drop(Self::admits(cx.entity().downgrade(), location.clone()))
+                        // GPUI gives an element a hitbox for `drag_over`, not for `group_drag_over` alone,
+                        // and paints neither without one.
+                        .drag_over::<TreeDrag<T>>(|style, _, _, _| style)
+                        .group_drag_over::<TreeDrag<T>>(group.clone(), move |style| {
+                            style.border_color(color).bg(color.opacity(scale.drag_opacity))
+                        });
+                    #[cfg(any(test, feature = "test-support"))]
+                    let marker = {
+                        let selector = format!("{}-{id}-Into-marker", self.model.id);
+                        marker.debug_selector(move || selector)
+                    };
+                    zone.top(relative(boundary)).bottom(relative(boundary)).group(group).child(marker)
+                }
             };
-            row = row.child(self.bind_drop_zone(zone, location, cx));
+            let painted = match position {
+                TreeDropPosition::Into => ZoneStyle::Hidden,
+                TreeDropPosition::Before | TreeDropPosition::After => ZoneStyle::Line,
+            };
+            row = row.child(self.bind_drop_zone(zone, location, painted, cx));
         }
         row
     }
@@ -347,7 +399,7 @@ impl<T: Clone + Send + Sync + 'static> TreeViewControl<T> {
             return body;
         }
         let location = TreeDropLocation { parent_id: None, anchor_id: None, position: TreeDropPosition::Into };
-        let body = self.bind_drop_zone(body, location, cx);
+        let body = self.bind_drop_zone(body, location, ZoneStyle::Fill, cx);
         let target = cx.entity().downgrade();
         body.on_drag_move(move |event: &gpui::DragMoveEvent<TreeDrag<T>>, window, cx| {
             let drag = event.drag(cx).clone();

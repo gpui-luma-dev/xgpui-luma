@@ -7,6 +7,8 @@ mod popover_surface;
 mod radio_group_surface;
 mod table_surface;
 mod tree_view_surface;
+// The Look section's broken tree view shares the Workshop's files and drop logic.
+pub(crate) use tree_view_surface::{drop_nodes as drop_tree_nodes, display_label as tree_label, nodes as tree_nodes};
 mod textfield_surface;
 mod textarea_surface;
 mod slider_surface;

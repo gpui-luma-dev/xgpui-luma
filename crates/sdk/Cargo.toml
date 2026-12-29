@@ -35,6 +35,8 @@ icu_normalizer = { version = "2", default-features = false, features = ["compile
 unicode-segmentation = "1"
 
 [dev-dependencies]
+# Unit tests use GPUI's test contexts, also when this package is checked on its own.
+gpui = { workspace = true, features = ["test-support"] }
 # Headless tests of the Parley text field run on the real Parley backend.
 xgpui-parley = { version = "0.16.0", features = ["system-fonts"] }
 

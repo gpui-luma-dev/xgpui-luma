@@ -301,6 +301,16 @@ impl Look {
         self.sdk().checkbox_template()
     }
 
+    pub(crate) fn tree_view_template<T: Send + Sync + 'static>(
+        &self,
+    ) -> Arc<dyn xgpui_luma::controls::tree_view::TreeViewTemplate<T>> {
+        self.sdk().tree_view_template()
+    }
+
+    pub(crate) fn pager_template(&self) -> Arc<dyn xgpui_luma::controls::pager::PagerTemplate> {
+        self.sdk().pager_template()
+    }
+
     pub(crate) fn tabs_template(&self) -> Arc<dyn xgpui_luma::controls::tabs::TabsTemplate> {
         self.sdk().tabs_template()
     }

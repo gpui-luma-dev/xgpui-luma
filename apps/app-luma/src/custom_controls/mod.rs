@@ -20,8 +20,14 @@ use crate::language::MessageFn;
 
 /// Sidebar groups in the same order as the retained galleries in `page`.
 pub(crate) const PAGES: [MessageFn; 3] = [msg_cc_page_buttons, msg_cc_page_sliders, msg_cc_page_switches];
-pub(crate) const LOOK_PAGES: [MessageFn; 4] =
-    [msg_nav_look_buttons, msg_nav_look_choices, msg_nav_look_fields, msg_nav_look_collections];
+pub(crate) const LOOK_PAGES: [MessageFn; 6] = [
+    msg_nav_look_buttons,
+    msg_nav_look_choices,
+    msg_nav_look_fields,
+    msg_nav_look_collections,
+    msg_nav_look_tree,
+    msg_nav_look_pager,
+];
 
 /// The destination's page entity: one gallery per page, showing the selected one.
 pub(crate) struct Pages {
@@ -54,6 +60,8 @@ pub(crate) fn page(look: Arc<Look>, cx: &mut Context<Page>) -> Page {
         pages::look_styles::choices_page,
         pages::look_styles::fields_page,
         pages::look_styles::collections_page,
+        pages::look_styles::tree_page,
+        pages::look_styles::pager_page,
     ];
     let mut galleries = vec![button, slider, switch];
     for build in look_pages {
@@ -108,6 +116,27 @@ mod tests {
             for index in 0..(PAGES.len() + LOOK_PAGES.len()) {
                 pages.update(cx, |pages, cx| pages.select(index, cx));
                 cx.run_until_parked();
+            }
+        }
+    }
+
+    #[test]
+    fn the_tree_view_and_pager_look_pages_draw_their_controls() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| {
+            xgpui_luma::init(cx).unwrap();
+            crate::language::install_messages(cx).unwrap();
+        });
+        let (pages, cx) = app.add_window_view(|_, cx| page(crate::theme::default_look(), cx));
+        cx.simulate_resize(gpui::size(px(1400.), px(1200.)));
+        let first = PAGES.len() + LOOK_PAGES.len() - 2;
+        for (index, selectors) in
+            [(first, &["look-tree/node/budget"][..]), (first + 1, &["pager-page-0", "pager-nav-next-1"][..])]
+        {
+            pages.update(cx, |pages, cx| pages.select(index, cx));
+            cx.run_until_parked();
+            for selector in selectors {
+                assert!(cx.debug_bounds(selector).is_some(), "{selector}");
             }
         }
     }

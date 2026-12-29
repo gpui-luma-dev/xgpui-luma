@@ -6,7 +6,7 @@ use crate::language::MessageFn;
 use std::sync::Arc;
 
 use gpui::{AnyElement, AnyView, App, Context, SharedString, Subscription, Window, prelude::*};
-use xgpui_luma::controls::button::default_button_template;
+use xgpui_luma::controls::button::{ButtonTemplate, StyledButtonTemplate};
 use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupEvent, ControlGroupItem};
 use xgpui_luma::controls::pager::{
     self, Pager, PagerEvent, PagerIcons, PagerRenderModel, PagerStyle, PagerTemplate, PagerTemplateHandlers,
@@ -129,10 +129,11 @@ impl PagerSurface {
     }
 }
 
-/// The pager template for the `pager` control in `theme`, with the SDK's page buttons.
+/// The pager template for the `pager` control in `theme`, with the SDK's page buttons in the same theme.
 fn template(theme: Theme) -> ThemedPagerTemplate {
-    let binding = StyleBinding::new("pager", ThemeSource::Fixed(theme));
-    ThemedPagerTemplate::new(Arc::new(StyledPagerTheme::new(binding, Arc::new(|_| default_button_template()))))
+    let binding = StyleBinding::new("pager", ThemeSource::Fixed(theme.clone()));
+    let buttons: Arc<dyn ButtonTemplate<()>> = Arc::new(StyledButtonTemplate::new(theme));
+    ThemedPagerTemplate::new(Arc::new(StyledPagerTheme::new(binding, Arc::new(move |_| buttons.clone()))))
 }
 
 /// Draws the base template enabled as Design mode picks it, or as the pager is.
@@ -389,5 +390,38 @@ mod tests {
         side.update(cx, |side, cx| side.show_matrix(cx));
         cx.run_until_parked();
         assert!(cx.debug_bounds("workshop-surface-matrix-cell-0-0").is_some(), "matrix cells draw pagers");
+    }
+
+    #[test]
+    fn the_page_buttons_follow_the_preview_theme() {
+        use xgpui_luma::controls::button_family::ButtonFamilyRole;
+        use xgpui_luma::style::PartRead;
+        use xgpui_luma::theme::InteractionState;
+
+        let mut app = TestAppContext::single();
+        let (page, cx) = open_surface(&mut app, "pager");
+        let side = cx.update(|_, cx| page.read(cx).side());
+        let dark = xgpui_luma::style::dark_theme();
+        side.update(cx, |side, cx| side.control_as::<PagerSurface>().unwrap().bind(dark.clone(), None, cx));
+        cx.run_until_parked();
+
+        let button = cx.debug_bounds("pager-nav-next-1").expect("next button");
+        let face = StyledButtonTemplate::<()>::new(dark).resolve_face(
+            ButtonFamilyRole::Icon,
+            InteractionState::default(),
+            1.0,
+        );
+        let background = gpui::Background::from(face.root().color("background"));
+        cx.update(|window, _| {
+            // The button's face may sit inside its bounds, so look anywhere within them.
+            let area = button.scale(window.scale_factor());
+            assert!(
+                window
+                    .painted_quads()
+                    .iter()
+                    .any(|quad| area.contains(&quad.bounds.origin) && quad.background == background),
+                "the next button is not painted in the preview's theme"
+            );
+        });
     }
 }
