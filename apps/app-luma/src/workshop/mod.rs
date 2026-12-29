@@ -38,6 +38,8 @@ mod stage_rulers;
 mod sdk_sample;
 mod event_log_view;
 mod lss_inspector;
+mod style_file_view;
+pub(crate) use style_file_view::{LineMark, StyleFileView, line_colors};
 mod surface_page;
 mod choice_labels;
 mod checkbox_surface;

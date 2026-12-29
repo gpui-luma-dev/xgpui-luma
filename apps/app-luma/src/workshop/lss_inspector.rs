@@ -7,11 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, RwLock};
 
-use xgpui_parley::{TextDirection, typeset::typeset};
-use gpui::{
-    AnyElement, Context, Div, Entity, HighlightStyle, Hsla, StrikethroughStyle, Render, SharedString, WeakEntity,
-    Window, div, prelude::*, px,
-};
+use gpui::{AnyElement, Context, Div, Entity, Hsla, Render, SharedString, WeakEntity, Window, div, prelude::*, px};
 use xgpui_luma::controls::accordion::{Accordion, AccordionContent, AccordionEvent, AccordionItem, AccordionTrigger};
 use xgpui_luma::controls::button::Button;
 use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupEvent, ControlGroupItem};
@@ -22,6 +18,7 @@ use xgpui_luma::style::lss::{
 };
 
 use super::box_model;
+use super::style_file_view::{LineMark, StyleFileView};
 use crate::language::{self, Named, messages::*};
 use xgpui_luma_l10n::{L10nExt, Message};
 use xgpui_luma::prelude::UiText;
@@ -45,15 +42,6 @@ enum View {
     Properties,
     Source,
     Palette,
-}
-
-/// How one line of a style file is drawn.
-#[derive(Clone, Copy, Default)]
-struct LineMark {
-    highlight: bool,
-    strike: bool,
-    dim: bool,
-    swatch: Option<Hsla>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -850,7 +838,10 @@ impl LssInspector {
             div().line_through().child(language::label(msg_wsc_rule_beaten)).into_any_element(),
             div().opacity(0.45).child(language::label(msg_wsc_legend_inactive_state)).into_any_element(),
         ];
-        self.file_view("lss-inspector-source", source, legend, &marks, LineMark::default())
+        StyleFileView::new("lss-inspector-source", self.look.clone(), source.clone())
+            .legend(legend)
+            .marks(marks)
+            .into_any_element()
     }
 
     /// The theme's palette file: lines the control reads in any state combination, highlighted where the
@@ -887,7 +878,11 @@ impl LssInspector {
             div().child(cx.tr_message(msg_wsc_legend_read_by(self.control.to_string()))).into_any_element(),
             div().opacity(0.45).child(language::label(msg_wsc_legend_not_read)).into_any_element(),
         ];
-        self.file_view("lss-inspector-palette", palette, legend, &marks, LineMark { dim: true, ..LineMark::default() })
+        StyleFileView::new("lss-inspector-palette", self.look.clone(), palette.clone())
+            .legend(legend)
+            .marks(marks)
+            .unmarked(LineMark { dim: true, ..LineMark::default() })
+            .into_any_element()
     }
 
     fn missing(&self, text: fn() -> Message<'static>) -> AnyElement {
@@ -895,122 +890,6 @@ impl LssInspector {
             .p(px(self.look.space(12.)))
             .text_color(self.look.chrome().muted_text)
             .child(language::label(text))
-            .into_any_element()
-    }
-
-    /// A style file with line numbers; `marks` says how to draw each marked line, `unmarked` the rest.
-    fn file_view(
-        &self,
-        id: &'static str,
-        file: &Source,
-        legend: Vec<AnyElement>,
-        marks: &HashMap<u32, LineMark>,
-        unmarked: LineMark,
-    ) -> AnyElement {
-        let chrome = self.look.chrome();
-        div()
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .flex()
-                    .gap(px(self.look.space(14.)))
-                    .px(px(self.look.space(12.)))
-                    .py(px(self.look.space(6.)))
-                    .border_b_1()
-                    .border_color(chrome.border)
-                    .text_color(chrome.muted_text)
-                    .child(
-                        div().font_family(pane_type::MONO).text_color(chrome.title_text).child(file.name.to_string()),
-                    )
-                    .child(div().flex_1())
-                    .children(legend),
-            )
-            .child(
-                div()
-                    .id(id)
-                    .debug_selector(move || id.into())
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .py(px(self.look.space(6.)))
-                    .font_family(pane_type::MONO)
-                    .child(self.file_body(id, file, marks, unmarked)),
-            )
-            .into_any_element()
-    }
-
-    /// The numbered lines of a style file. The text is one selectable Parley paragraph, so a drag selects
-    /// across lines and copy keeps the line breaks; the numbers, swatches and highlight bars are rows of the
-    /// same height behind and beside it, so they stay out of the copied text.
-    fn file_body(
-        &self,
-        id: &'static str,
-        file: &Source,
-        marks: &HashMap<u32, LineMark>,
-        unmarked: LineMark,
-    ) -> AnyElement {
-        const GUTTER: f32 = 46.;
-        let chrome = self.look.chrome();
-        let accent_soft = self.look.accent(4);
-        let line_height = px(pane_type::body(&self.look).line_height);
-        let mark_of = |number: u32| marks.get(&number).copied().unwrap_or(unmarked);
-
-        let mut highlights: Vec<(std::ops::Range<usize>, HighlightStyle)> = Vec::new();
-        let mut start = 0;
-        for (index, text) in file.text.split('\n').enumerate() {
-            let end = start + text.len();
-            let mark = mark_of(index as u32 + 1);
-            let comment = text.trim_start().starts_with("//");
-            if start < end && (comment || mark.strike || mark.dim) {
-                highlights.push((
-                    start..end,
-                    HighlightStyle {
-                        color: Some(if comment { chrome.muted_text } else { chrome.body_text }),
-                        strikethrough: mark.strike.then(StrikethroughStyle::default),
-                        fade_out: mark.dim.then_some(0.55),
-                        ..HighlightStyle::default()
-                    },
-                ));
-            }
-            start = end + 1;
-        }
-
-        let rows = file.text.split('\n').enumerate().map(|(index, _)| {
-            let number = index as u32 + 1;
-            let mark = mark_of(number);
-            div()
-                .h(line_height)
-                .flex()
-                .items_center()
-                .when(mark.highlight, |d| d.bg(accent_soft))
-                .child(
-                    div()
-                        .w(px(30.))
-                        .flex_shrink_0()
-                        .pr(px(self.look.space(10.)))
-                        .text_right()
-                        .text_color(chrome.muted_text)
-                        .child(number.to_string()),
-                )
-                .child(div().w(px(16.)).flex_shrink_0().children(mark.swatch.map(|c| self.swatch(c))))
-        });
-        div()
-            .relative()
-            .line_height(line_height)
-            .text_color(chrome.body_text)
-            .whitespace_nowrap()
-            .child(div().flex().flex_col().children(rows))
-            .child(
-                div().absolute().top_0().left(px(GUTTER)).right_0().child(
-                    typeset(file.text.to_string())
-                        .direction(TextDirection::LeftToRight)
-                        .with_highlights(highlights)
-                        .selectable(id),
-                ),
-            )
             .into_any_element()
     }
 
@@ -1022,17 +901,6 @@ impl LssInspector {
             .size(px(6.))
             .rounded(px(3.))
             .bg(self.look.accent(9))
-            .into_any_element()
-    }
-
-    fn swatch(&self, color: Hsla) -> AnyElement {
-        div()
-            .size(px(12.))
-            .flex_shrink_0()
-            .rounded(px(2.))
-            .border_1()
-            .border_color(self.look.chrome().border)
-            .bg(color)
             .into_any_element()
     }
 

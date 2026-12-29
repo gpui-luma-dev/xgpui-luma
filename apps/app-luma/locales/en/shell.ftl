@@ -4,6 +4,7 @@ menu-quit = Quit
 nav-control-workshop = Controls
 nav-custom-controls = Custom
 nav-look = Look
+nav-look-standard = Standard look
 nav-look-buttons = Buttons
 nav-look-choices = Choices
 nav-look-fields = Fields

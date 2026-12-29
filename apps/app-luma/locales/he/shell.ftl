@@ -4,6 +4,7 @@ menu-quit = יציאה
 nav-control-workshop = פקדים
 nav-custom-controls = מותאם אישית
 nav-look = מראה
+nav-look-standard = המראה הסטנדרטי
 nav-look-buttons = כפתורים
 nav-look-choices = בחירות
 nav-look-fields = שדות

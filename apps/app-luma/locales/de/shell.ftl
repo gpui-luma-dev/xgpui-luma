@@ -4,6 +4,7 @@ menu-quit = Beenden
 nav-control-workshop = Steuerelemente
 nav-custom-controls = Benutzerdefiniert
 nav-look = Aussehen
+nav-look-standard = Standardaussehen
 nav-look-buttons = Schaltflächen
 nav-look-choices = Auswahlelemente
 nav-look-fields = Eingabefelder

@@ -4,6 +4,7 @@ menu-quit = إنهاء
 nav-control-workshop = عناصر التحكم
 nav-custom-controls = مخصص
 nav-look = المظهر
+nav-look-standard = المظهر القياسي
 nav-look-buttons = الأزرار
 nav-look-choices = الاختيارات
 nav-look-fields = الحقول
