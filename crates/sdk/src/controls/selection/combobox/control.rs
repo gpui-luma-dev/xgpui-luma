@@ -708,9 +708,9 @@ impl Render for ComboBoxControl {
         let autocomplete_style = self.model.autocomplete_theme.style().resolve(&[], 1.0);
         let autocomplete = autocomplete_style.root();
         let (status_color, muted_text_color) = (autocomplete.color("status"), autocomplete.color("muted_text"));
-        let geometry = self.model.geometry;
         let direction = ReadingDirection::of(cx);
         let menu = (self.model.popup_menu)().reading_direction(direction);
+        let geometry = crate::theme::stylesheet::ComboBoxGeometry::of_menu(&menu);
         let mut panel = crate::controls::selector_list::PanelGeometry::of(&menu);
         let layout = super::template::ButtonLayout::resolve(
             &menu,
@@ -719,9 +719,12 @@ impl Render for ComboBoxControl {
             self.model.show_clear_button,
             cx,
         );
-        if self.text_insets != layout.text_insets {
+        // The field scales override values itself, so it takes them at actual size.
+        let scale = self.model.textfield_template.style().theme().length_scale();
+        let insets = (layout.text_insets.0 / scale, layout.text_insets.1 / scale);
+        if self.text_insets != insets {
             use crate::style::lss::{Overrides, PartId, Prop};
-            self.text_insets = layout.text_insets;
+            self.text_insets = insets;
             let overrides = Overrides::new()
                 .set(PartId::ROOT, Prop::<f32>::new("content_inset_left"), self.text_insets.0)
                 .set(PartId::ROOT, Prop::<f32>::new("content_inset_right"), self.text_insets.1);

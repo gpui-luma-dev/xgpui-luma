@@ -618,7 +618,7 @@ impl Render for AutocompleteControl {
         let geometry = crate::theme::stylesheet::AutocompleteGeometry {
             status_font_size: crate::controls::autocomplete::status_typography(autocomplete).size,
             status_line_height: crate::controls::autocomplete::status_typography(autocomplete).line_height,
-            ..self.model.geometry
+            ..crate::theme::stylesheet::AutocompleteGeometry::from_binding(&self.model.autocomplete_theme.style())
         };
         let mut status_typography = crate::controls::autocomplete::status_typography(autocomplete);
         status_typography.size = geometry.status_font_size;
@@ -644,6 +644,9 @@ impl Render for AutocompleteControl {
         } else {
             (0., geometry.clear_inset + geometry.clear_width)
         };
+        // The field scales override values itself, so it takes them at actual size.
+        let scale = self.model.textfield_template.style().theme().length_scale();
+        let insets = (insets.0 / scale, insets.1 / scale);
         if self.text_insets != insets {
             use crate::style::lss::{Overrides, PartId, Prop};
             self.text_insets = insets;

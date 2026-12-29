@@ -34,7 +34,6 @@ pub enum TypingPolicy {
 pub struct ComboBoxModel {
     pub(crate) icons: crate::theme::stylesheet::IconsStylesheet,
     pub(crate) motion: crate::motion::MotionConfig<ComboBoxMotion>,
-    pub(crate) geometry: crate::theme::stylesheet::ComboBoxGeometry,
     pub(crate) id: SharedString,
     pub(crate) items: SelectionItems,
     pub(crate) clear_aria_label: Option<UiText>,
@@ -219,7 +218,6 @@ impl ComboBoxBuilder {
             model: ComboBoxModel {
                 motion: Default::default(),
                 icons: crate::theme::stylesheet::CommonStylesheet::sdk_default().icons.clone(),
-                geometry: crate::theme::stylesheet::ComboBoxGeometry::sdk(),
                 id: id.into(),
                 items: SelectionItems::plain(items),
                 clear_aria_label: None,
@@ -257,7 +255,7 @@ impl ComboBoxBuilder {
         }
     }
 
-    /// Capture shared affordance geometry; per-size values resolve at render time.
+    /// Geometry and per-size values resolve at render time.
     /// Text-field/popup providers and consumer template modifiers retain their own precedence.
     pub fn stylesheet(mut self, stylesheet: &crate::theme::stylesheet::CommonStylesheet) -> Self {
         let (minimum, maximum) = stylesheet.row_limits.resolve("combobox");
@@ -543,7 +541,7 @@ mod stylesheet_tests {
     fn combobox_affordances_read_combobox_lss() {
         let builder = ComboBoxBuilder::new("geometry", []);
         let sdk = |name| crate::style::sdk_number("combobox", name);
-        let geometry = builder.model.geometry;
+        let geometry = crate::theme::stylesheet::ComboBoxGeometry::of_menu(&(builder.model.popup_menu)());
         assert_eq!(
             (geometry.affordance_inset, geometry.affordance_width, geometry.affordance_icon_size),
             (sdk("affordance_inset"), sdk("affordance_width"), sdk("affordance_icon_size"))

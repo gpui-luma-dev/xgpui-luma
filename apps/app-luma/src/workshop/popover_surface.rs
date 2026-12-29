@@ -1,12 +1,15 @@
 //! Test mode uses a live trigger. Design mode and the matrix show the same panel inline.
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui::{
     AnyElement, AnyView, App, Context, Entity, Pixels, SharedString, Size, Subscription, Window, div, point,
     prelude::*, px,
 };
-use xgpui_luma::controls::button::{ButtonRenderModel, HasPresenter, TriggerData, trigger_button};
+use xgpui_luma::controls::button::{
+    ButtonRenderModel, ButtonTemplate, HasPresenter, StyledButtonTemplate, TriggerData, trigger_button,
+};
 use xgpui_luma::infra::{label::ReadingDirection, popup_dismiss::PopupDismiss, popup_placement::LayoutDirection};
 use xgpui_luma::prelude::Label;
 use xgpui_luma_l10n::L10nExt;
@@ -29,6 +32,8 @@ pub(super) struct PopoverTrigger {
     pub id: &'static str,
     pub label: Label,
     pub open: bool,
+    /// The theme to draw in; `None` is the SDK's own.
+    pub theme: Option<Theme>,
 }
 
 impl RenderOnce for PopoverTrigger {
@@ -39,30 +44,45 @@ impl RenderOnce for PopoverTrigger {
             ..Default::default()
         };
         let label = self.label.resolve(cx);
-        trigger_button::default_template()
-            .render_labeled(&mut model, &label, window, cx)
-            .debug_selector(move || self.id.into())
+        let template: Arc<dyn ButtonTemplate<TriggerData>> = match self.theme {
+            Some(theme) => Arc::new(StyledButtonTemplate::<TriggerData>::new(theme).control("trigger_button")),
+            None => trigger_button::default_template(),
+        };
+        template.render_labeled(&mut model, &label, window, cx).debug_selector(move || self.id.into())
     }
 }
 
-fn content(cx: &App) -> AnyElement {
-    div()
-        .w(px(236.))
-        .flex()
-        .flex_col()
-        .gap(px(4.))
-        .when(ReadingDirection::of(cx) == LayoutDirection::RightToLeft, |body| body.text_right())
-        .child(cx.tr_message(msg_popover_heading()))
-        .child(cx.tr_message(msg_popover_body()))
-        .into_any_element()
+/// The panel's heading and body, `scale` times their actual size (the stage zoom).
+#[derive(IntoElement)]
+struct PanelContent {
+    scale: f32,
+}
+
+impl RenderOnce for PanelContent {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        // Both: the pane sets a fixed line height, which would not follow the text size.
+        let text_size = window.text_style().font_size.to_pixels(window.rem_size());
+        let line_height = window.line_height();
+        div()
+            .w(px(236. * self.scale))
+            .flex()
+            .flex_col()
+            .gap(px(4. * self.scale))
+            .text_size(text_size * self.scale)
+            .line_height(line_height * self.scale)
+            .when(ReadingDirection::of(cx) == LayoutDirection::RightToLeft, |body| body.text_right())
+            .child(cx.tr_message(msg_popover_heading()))
+            .child(cx.tr_message(msg_popover_body()))
+    }
 }
 
 fn panel_style(theme: &Theme) -> StyleBinding {
     show_popover_panel(StyleBinding::new("popover", ThemeSource::Fixed(theme.clone())), true)
 }
 
-fn panel(theme: &Theme, cx: &App) -> AnyElement {
-    wrap_popover_panel(&resolve_popover_panel(&panel_style(theme)), content(cx))
+fn panel(theme: &Theme) -> AnyElement {
+    let content = PanelContent { scale: theme.length_scale() };
+    wrap_popover_panel(&resolve_popover_panel(&panel_style(theme)), content)
 }
 
 /// Draws the panel from the theme last bound, opening and closing with the popover's motion.
@@ -88,7 +108,7 @@ impl Render for PanelHost {
         {
             stage = stage.w(size.width).h(size.height);
         }
-        let painted = self.presence.should_paint().then(|| self.theme.as_ref().map(|theme| panel(theme, cx))).flatten();
+        let painted = self.presence.should_paint().then(|| self.theme.as_ref().map(panel)).flatten();
         let Some(panel) = painted else {
             return stage;
         };
@@ -109,6 +129,8 @@ impl Render for PanelHost {
 
 pub(super) struct PopoverSurface {
     attached: Entity<PopoverButton>,
+    /// The theme last bound, which the live trigger draws in.
+    trigger_theme: Rc<RefCell<Option<Theme>>>,
     design: Cell<bool>,
     host: Entity<PanelHost>,
     /// Checkbox: open or close the panel.
@@ -117,18 +139,25 @@ pub(super) struct PopoverSurface {
 
 impl PopoverSurface {
     pub(super) fn make(look: &Arc<Look>, cx: &mut Context<ControlSide>) -> Box<dyn SurfaceControl> {
+        let trigger_theme = Rc::new(RefCell::new(None::<Theme>));
+        let bound_theme = trigger_theme.clone();
+        let content_theme = trigger_theme.clone();
         let attached = PopoverButton::<()>::new("workshop-sdk-popover")
             .aria_label(msg_popover_trigger())
             .panel_aria_label(msg_popover_heading())
-            .trigger(|model, _| {
+            .trigger(move |model, _| {
                 PopoverTrigger {
                     id: "workshop-sdk-popover-trigger",
                     label: Label::new(msg_popover_trigger()),
                     open: model.open,
+                    theme: bound_theme.borrow().clone(),
                 }
                 .into_any_element()
             })
-            .content(|_, _, cx| content(cx))
+            .content(move |_, _, _| {
+                let scale = content_theme.borrow().as_ref().map_or(1., Theme::length_scale);
+                PanelContent { scale }.into_any_element()
+            })
             // Leave the panel open while the title bar's language toggle is in use.
             .dismiss(PopupDismiss::ESCAPE)
             .spawn(cx);
@@ -149,7 +178,7 @@ impl PopoverSurface {
                 });
             })
             .spawn(cx);
-        Box::new(Self { attached, design: Cell::new(false), host, panel_option })
+        Box::new(Self { attached, trigger_theme, design: Cell::new(false), host, panel_option })
     }
 
     /// The Panel option, for tests.
@@ -180,7 +209,9 @@ impl SurfaceControl for PopoverSurface {
 
     fn bind(&self, theme: Theme, pinned: Option<&StateSet>, cx: &mut App) {
         self.design.set(pinned.is_some());
+        *self.trigger_theme.borrow_mut() = Some(theme.clone());
         self.attached.update(cx, |attached, cx| {
+            cx.notify();
             if pinned.is_some() {
                 attached.dismiss(cx);
             }
@@ -208,8 +239,8 @@ impl SurfaceControl for PopoverSurface {
     }
 
     /// The open panel.
-    fn cell(&self, theme: &Theme, _id: SharedString, _states: &StateSet, _: &mut Window, cx: &mut App) -> AnyElement {
-        panel(theme, cx)
+    fn cell(&self, theme: &Theme, _id: SharedString, _states: &StateSet, _: &mut Window, _: &mut App) -> AnyElement {
+        panel(theme)
     }
 
     fn design_options(&self) -> Option<AnyElement> {
@@ -271,6 +302,36 @@ mod tests {
             cx.run_until_parked();
             assert_eq!(cx.debug_bounds("popover-panel"), Some(english), "{key} opens");
         }
+    }
+
+    /// The live trigger, chevron included, is drawn in the stage's zoomed theme.
+    #[test]
+    fn the_trigger_zooms_with_the_stage() {
+        let mut app = TestAppContext::single();
+        let (page, cx) = open_surface(&mut app, "popover");
+        let side = cx.update(|_, cx| page.read(cx).side());
+        cx.run_until_parked();
+        let actual = cx.debug_bounds("workshop-sdk-popover-trigger").expect("trigger").size;
+        side.update(cx, |side, cx| side.zoom_to(2., cx));
+        cx.run_until_parked();
+        let zoomed = cx.debug_bounds("workshop-sdk-popover-trigger").expect("trigger").size;
+        assert!((zoomed.height - actual.height * 2.).abs() <= px(1.), "{actual:?} → {zoomed:?}");
+    }
+
+    /// The panel's text and column zoom with its padding and border, so the whole panel doubles.
+    #[test]
+    fn the_panel_content_zooms_with_the_stage() {
+        let mut app = TestAppContext::single();
+        let (page, cx) = open_surface(&mut app, "popover");
+        let side = cx.update(|_, cx| page.read(cx).side());
+        side.update(cx, |side, cx| side.choose_work_mode(WorkMode::Design, cx));
+        cx.run_until_parked();
+        let actual = cx.debug_bounds("popover-panel").expect("panel").size;
+        side.update(cx, |side, cx| side.zoom_to(2., cx));
+        cx.run_until_parked();
+        let zoomed = cx.debug_bounds("popover-panel").expect("panel").size;
+        assert!((zoomed.width - actual.width * 2.).abs() <= px(1.), "{actual:?} → {zoomed:?}");
+        assert!((zoomed.height - actual.height * 2.).abs() <= px(4.), "{actual:?} → {zoomed:?}");
     }
 
     /// The page draws the SDK popover panel open on the stage, with no trigger, and a matrix cell (#397).

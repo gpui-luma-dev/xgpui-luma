@@ -24,7 +24,6 @@ pub struct AutocompleteModel {
     pub(crate) row_limits: (usize, usize),
     pub(crate) icons: crate::theme::stylesheet::IconsStylesheet,
     pub(crate) motion: crate::motion::MotionConfig<AutocompleteMotion>,
-    pub(crate) geometry: crate::theme::stylesheet::AutocompleteGeometry,
     pub(crate) id: SharedString,
     pub(crate) items: SelectionItems,
     pub(crate) clear_aria_label: Option<UiText>,
@@ -203,7 +202,6 @@ impl AutocompleteBuilder {
                     .row_limits
                     .resolve("autocomplete"),
                 icons: crate::theme::stylesheet::CommonStylesheet::sdk_default().icons.clone(),
-                geometry: crate::theme::stylesheet::AutocompleteGeometry::sdk(),
                 id: id.into(),
                 items: SelectionItems::plain(items),
                 clear_aria_label: None,
@@ -226,7 +224,7 @@ impl AutocompleteBuilder {
         }
     }
 
-    /// Capture shared affordance geometry; per-size values resolve at render time.
+    /// Geometry and per-size values resolve at render time.
     /// Text-field/popup providers and consumer template modifiers retain their own precedence.
     pub fn stylesheet(mut self, stylesheet: &crate::theme::stylesheet::CommonStylesheet) -> Self {
         self.model.row_limits = stylesheet.row_limits.resolve("autocomplete");
@@ -431,9 +429,8 @@ mod stylesheet_tests {
         let builder = original.stylesheet(&sheet);
         assert!(Arc::ptr_eq(&theme, &builder.model.autocomplete_theme));
         let sdk = |name| crate::style::sdk_number("autocomplete", name);
-        assert_eq!(
-            (builder.model.geometry.clear_width, builder.model.geometry.clear_icon_size),
-            (sdk("clear_width"), sdk("clear_icon_size"))
-        );
+        let geometry =
+            crate::theme::stylesheet::AutocompleteGeometry::from_binding(&builder.model.autocomplete_theme.style());
+        assert_eq!((geometry.clear_width, geometry.clear_icon_size), (sdk("clear_width"), sdk("clear_icon_size")));
     }
 }

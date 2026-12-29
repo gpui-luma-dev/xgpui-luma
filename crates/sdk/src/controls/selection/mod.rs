@@ -27,6 +27,9 @@ pub mod selector_list;
 /// Compatibility exports; collection controls now live in [`super::collection`].
 pub use super::collection::{listbox, table};
 
+#[cfg(all(test, feature = "test-support"))]
+mod zoom_tests;
+
 #[cfg(test)]
 mod tests {
     use super::*;
