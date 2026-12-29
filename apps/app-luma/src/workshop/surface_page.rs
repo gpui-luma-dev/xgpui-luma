@@ -51,7 +51,7 @@ const MIN_LOWER_HEIGHT: f32 = 240.;
 const STRIP_LABEL_WIDTH: f32 = 96.;
 /// The stage zoom's range and step: actual size up to ten times.
 const ZOOM_RANGE: std::ops::Range<f32> = 1.0..10.0;
-const ZOOM_STEP: f32 = 0.25;
+const ZOOM_STEP: f32 = 0.1;
 const ZOOM_SLIDER_WIDTH: f32 = 140.;
 /// The stage grid's square at actual size; it scales with the zoom, like the control.
 const STAGE_GRID_SPACING: f32 = 10.;
