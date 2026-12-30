@@ -14,7 +14,8 @@ top-left UV conversion, trace state instead of an out parameter, defined
 reversed smoothstep, guarded normal/trace arithmetic, and optional lower-detail
 normals. The application expands the two constant-bound loops for the shader-paint API.
 Default tracing uses 32 steps, 3 geometry octaves and 5 normal octaves. The
-original optional 3x3 supersampling is disabled. The procedural noise,
+original optional 3x3 supersampling is disabled. An integer hash replaces the
+sine hash at noise lattice corners. The procedural noise interpolation,
 height-field tracing, sky/reflection/refraction and gamma-style output remain.
 
 This sample and its adaptation retain the noncommercial and share-alike
