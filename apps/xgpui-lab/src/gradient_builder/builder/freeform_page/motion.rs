@@ -6,12 +6,13 @@ use std::f32::consts::TAU;
 
 const DEFAULT_SPEED: f32 = 0.25;
 const DEFAULT_DISTANCE: f32 = 25.;
-const MODES: [&str; 2] = ["Drift", "Spread"];
+const MODES: [&str; 3] = ["Drift", "Transform", "Spread"];
 
 #[derive(Clone, Copy, Default, PartialEq)]
 enum Mode {
     #[default]
     Drift,
+    Transform,
     Spread,
 }
 
@@ -44,8 +45,13 @@ impl Playback {
             lab.set_freeform_animation(!lab.freeform_page.playback.running(), cx);
         });
         let motion = Choice::new("freeform-motion", "Motion", look, labels(&MODES), 0, cx, |lab, i, cx| {
+            lab.freeform_metrics = Default::default();
             let playback = &mut lab.freeform_page.playback;
-            playback.mode = if i == 1 { Mode::Spread } else { Mode::Drift };
+            playback.mode = match i {
+                1 => Mode::Transform,
+                2 => Mode::Spread,
+                _ => Mode::Drift,
+            };
             playback.rewind(lab.spread_percent);
             cx.notify();
         });
@@ -88,25 +94,27 @@ impl Playback {
         }
     }
 
-    pub(super) fn reset(&mut self, cx: &mut gpui::App) {
-        self.use_drift(cx);
+    pub(super) fn reset(&mut self, brush: bool, cx: &mut gpui::App) {
+        self.mode = Mode::Drift;
+        self.sync_modes(brush, cx);
         self.speed = DEFAULT_SPEED;
         self.distance = DEFAULT_DISTANCE;
         self.speed_slider.update(cx, |s, cx| s.set_value(self.speed, cx));
         self.distance_slider.update(cx, |s, cx| s.set_value(self.distance, cx));
     }
 
-    pub(super) fn use_drift(&mut self, cx: &mut gpui::App) {
-        if self.mode != Mode::Drift {
+    pub(super) fn sync_modes(&mut self, brush: bool, cx: &mut gpui::App) {
+        if brush && self.mode == Mode::Spread {
             self.mode = Mode::Drift;
             self.phase = 0.;
-            self.motion.sync(labels(&MODES), 0, cx);
         }
+        let options = if brush { &MODES[..2] } else { &MODES[..] };
+        self.motion.sync(labels(options), self.mode as usize, cx);
     }
 
     fn rewind(&mut self, spread: f32) {
         self.phase = match self.mode {
-            Mode::Drift => 0.,
+            Mode::Drift | Mode::Transform => 0.,
             Mode::Spread => ((spread.clamp(50., 100.) - 75.) / 25.).acos(),
         };
     }
@@ -123,19 +131,16 @@ impl Playback {
         }
     }
 
-    pub(super) fn controls(&self, look: &Look, brush: bool) -> Div {
-        control_row()
-            .gap_3()
-            .when(!brush, |row| row.child(self.motion.clone()))
-            .when(self.mode == Mode::Drift, |row| {
-                row.child(toolbar::slider(
-                    look,
-                    "Travel",
-                    &self.distance_slider,
-                    format!("{:.0}%", self.distance),
-                    "freeform-travel",
-                ))
-            })
+    pub(super) fn controls(&self, look: &Look) -> Div {
+        control_row().gap_3().child(self.motion.clone()).when(self.mode == Mode::Drift, |row| {
+            row.child(toolbar::slider(
+                look,
+                "Travel",
+                &self.distance_slider,
+                format!("{:.0}%", self.distance),
+                "freeform-travel",
+            ))
+        })
     }
 }
 
@@ -173,6 +178,19 @@ impl GradientBuilder {
             }
             point
         })
+    }
+
+    /// A repeatable single-handle sweep. Keep positions and colors fixed so
+    /// point specialization does not dominate comparisons with the field renderer.
+    pub(in crate::gradient_builder::builder) fn frame_transforms(&self) -> std::borrow::Cow<'_, [[f32; 2]]> {
+        let playback = &self.freeform_page.playback;
+        let mut transforms = std::borrow::Cow::Borrowed(self.point_transforms.as_slice());
+        if playback.running() && playback.mode == Mode::Transform && !transforms.is_empty() {
+            let first = &mut transforms.to_mut()[0];
+            first[0] = (first[0] + playback.phase.to_degrees()).rem_euclid(360.);
+            first[1] = 5. - 3. * playback.phase.cos();
+        }
+        transforms
     }
 
     pub(in crate::gradient_builder::builder) fn frame_spread(&self) -> f32 {

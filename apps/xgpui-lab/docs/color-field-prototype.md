@@ -2,7 +2,7 @@
 
 This implementation lives entirely in xgpui-lab. It is a candidate for promotion
 into xgpui-shader after visual review. It does not modify `Brush::freeform` or its
-inverse-distance semantics. RBF fitting and diffusion curves are separate future
+inverse-square weighting. RBF fitting and diffusion curves are separate future
 research options, not part of this prototype.
 
 ## Surface
@@ -13,11 +13,12 @@ controls, and conversion from the existing editor state. `ColorField::sample`
 is the CPU reference. `Paint` is an immutable native GPU producer; snapshots share
 `PipelineCache` but retain independent output textures.
 
-The Freeform tab has separate CPU / GPU field and Ordered / Normalized choices.
-Both renderers consume the same field controls. CPU + Ordered remains the default.
-The existing P3 switch selects native P3 output where the display/window support
-it. GPU field is currently implemented on Metal; unsupported backends must select
-CPU. No silent substitution of another field algorithm occurs.
+CPU raster, wgpu interop and native Metal (macOS) share the same field controls
+and support Ordered and Normalized mixing. CPU raster with Ordered mixing remains
+the default. The P3 switch selects wide output where supported. The separate
+Shader brush uses encoded sRGB and inverse-square weights. See the
+[Freeform renderer comparison](freeform-comparison.md) for the differences,
+test results and proposed synchronized preview.
 
 ## Coordinates and shape
 

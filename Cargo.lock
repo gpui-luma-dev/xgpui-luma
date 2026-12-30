@@ -7382,9 +7382,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-ios"
-version = "8.0.0"
+version = "8.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7c2d212af441e80c5b95c96fe2706724d7b583cc3dd10f4b28934e84e082ed0f"
+checksum = "c53430b60b458fc2e5470a8f368a6d1ee03683eb34b2958db38f1afe3738c2af"
 dependencies = [
  "anyhow",
  "block2 0.6.2",
@@ -7639,9 +7639,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-macros"
-version = "1.0.8"
+version = "1.0.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "77f808e6a47119429df70865754a1ae8aa53e1e9f6742484f07092de9d7762ab"
+checksum = "ae5a8a34500623e9f66054b2b67c02d2aa16fabaf8724e9f59ec93e597dccaa8"
 dependencies = [
  "heck 0.5.0",
  "proc-macro2",
@@ -7702,9 +7702,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-shader"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8bd7d0dc92bff8449a941f24961882bd16efef1ee17d971900390ac0910e6639"
+checksum = "9aa0b6635748eb762bdbaffb73a51e3f4fafe24e8f9c7961d8ab57940af94e0d"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -7755,9 +7755,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-web"
-version = "9.0.0"
+version = "9.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2374da274713ae1a7fc597a284f4e2e9f09a7a578ec8dd2e42d31233e7b1771f"
+checksum = "af044fed1ed6b20a50362c2408183d60bdbf33ed80551daf1623387d17cf9727"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -7786,9 +7786,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-wgpu"
-version = "9.0.0"
+version = "9.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a5fb8da54d50ed6e6954e06511ff5af0bae9a3a46732fa1c3fc3c5f62b4bd630"
+checksum = "c57d04821ab38fb4ffcf55d7c94790364af0cc7e317df0a1f83619cc51b433ff"
 dependencies = [
  "anyhow",
  "ash",
