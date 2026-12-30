@@ -142,7 +142,7 @@ pub struct MultiMixerDemo {
     sdk_theme: Theme,
     /// The one color every space edits. It can lie outside sRGB.
     color: ColorValue,
-    /// Whether the user asked for Display P3 output; the window may not grant it.
+    /// Whether the user asked for wide-gamut output; the window may not grant it.
     p3: bool,
     /// Whether the window can negotiate wide gamut, as of the last render.
     p3_available: bool,
@@ -319,7 +319,7 @@ impl MultiMixerDemo {
         cx.notify();
     }
 
-    /// Ask the window for Display P3 output (or sRGB again). Turning it off maps the color into sRGB.
+    /// Ask the window for wide-gamut output (or sRGB again). Turning it off maps the color into sRGB.
     fn set_p3(&mut self, on: bool, cx: &mut Context<Self>) {
         let Some(handle) = self.window else {
             return;
