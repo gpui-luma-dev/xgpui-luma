@@ -379,7 +379,7 @@ impl MediaPage {
                 (parameter, field)
             })
             .to_vec();
-        let state_switches = [(Action::Wide, "Wide output", true), (Action::Quality, "Full blur quality", false)]
+        let state_switches = [(Action::Wide, "Wide gamut", true), (Action::Quality, "Full blur quality", false)]
             .map(|(action, label, checked)| {
                 let switch = radix::Switch::new(format!("media-switch-{action:?}"))
                     .look(look.as_ref())

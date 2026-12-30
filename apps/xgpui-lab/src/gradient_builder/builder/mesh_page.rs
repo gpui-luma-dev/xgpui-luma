@@ -546,7 +546,7 @@ mod tests {
                 assert_eq!(
                     lab.output_status(),
                     if requested {
-                        "sRGB (Display P3 unavailable)"
+                        "sRGB (wide gamut unavailable)"
                     } else {
                         "sRGB"
                     }

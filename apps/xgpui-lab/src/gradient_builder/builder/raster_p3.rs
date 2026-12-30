@@ -122,7 +122,7 @@ impl Cache {
         #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         {
             let _ = image;
-            div().child(crate::language::display("sRGB (Display P3 unavailable)")).into_any_element()
+            div().child(crate::language::display("sRGB (wide gamut unavailable)")).into_any_element()
         }
     }
 }

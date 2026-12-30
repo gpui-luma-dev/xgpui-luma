@@ -627,7 +627,7 @@ mod tests {
             click(cx, "freeform-p3-switch");
             view.update(cx, |lab, _| {
                 assert!(lab.freeform_p3);
-                assert_eq!(lab.output_status(), "sRGB (Display P3 unavailable)");
+                assert_eq!(lab.output_status(), "sRGB (wide gamut unavailable)");
             });
             click(cx, "freeform-p3-switch");
             view.update(cx, |lab, _| assert!(!lab.freeform_p3));
