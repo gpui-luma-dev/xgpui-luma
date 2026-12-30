@@ -125,7 +125,7 @@ impl PhotoViewport {
             .collect();
         let wide_switch = xgpui_luma_look_radix::Switch::new("photo-wide")
             .look(look.as_ref())
-            .lab_label("Wide output")
+            .lab_label("Wide gamut")
             .checked(true)
             .on_value_changed(cx, |this: &mut Self, on, cx| {
                 this.wide = on;

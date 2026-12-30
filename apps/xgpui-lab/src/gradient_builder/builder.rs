@@ -360,7 +360,7 @@ impl GradientBuilder {
             .spawn(cx);
         let freeform_p3_switch = radix::Switch::new("freeform-display-p3")
             .look(&look)
-            .lab_label("Display P3")
+            .lab_label("Wide gamut")
             .checked(false)
             .on_value_changed(cx, |this: &mut Self, on, cx| {
                 this.freeform_p3 = on;
@@ -370,14 +370,14 @@ impl GradientBuilder {
             .spawn(cx);
         let mesh_p3_switch = radix::Switch::new("mesh-display-p3")
             .look(&look)
-            .lab_label("Display P3")
+            .lab_label("Wide gamut")
             .checked(false)
             .enabled(MeshOutput::SUPPORTED)
             .on_value_changed(cx, Self::set_mesh_p3)
             .spawn(cx);
         let p3_switch = radix::Switch::new("gradient-preview-color-space")
             .look(&look)
-            .lab_label("Display P3")
+            .lab_label("Wide gamut")
             .checked(false)
             .on_value_changed(cx, |this: &mut Self, on, cx| {
                 this.preview_p3 = on;
@@ -958,7 +958,7 @@ mod tests {
             assert_eq!(builder.raster_output(), OutputSpace::wide(MeshOutput::SUPPORTED));
             // Status bar reports the presented color space and renderer note.
             builder.wide_output_available = false;
-            assert_eq!(builder.output_status(), "sRGB (Display P3 unavailable)");
+            assert_eq!(builder.output_status(), "sRGB (wide gamut unavailable)");
             assert_eq!(builder.renderer_note(), None);
             builder.freeform_p3 = false;
             assert_eq!(builder.output_status(), "sRGB");

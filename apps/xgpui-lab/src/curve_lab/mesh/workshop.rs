@@ -265,7 +265,7 @@ impl Controls {
             .spawn(cx);
         let p3 = radix::Switch::new("lattice-display-p3")
             .look(look)
-            .lab_label("Display P3")
+            .lab_label("Wide gamut")
             .enabled(MeshOutput::SUPPORTED)
             .checked(cfg!(target_os = "macos"))
             .on_value_changed(cx, |_, _, cx| cx.notify())
@@ -900,7 +900,7 @@ impl Render for LatticeWorkshop {
         let bounds = self.bounds.get();
         let gamut = match self.space {
             OutputSpace::DisplayP3 => "Display P3",
-            OutputSpace::Srgb if requested => "sRGB (Display P3 unavailable)",
+            OutputSpace::Srgb if requested => "sRGB (wide gamut unavailable)",
             OutputSpace::Srgb => "sRGB",
         };
         let mut screen = LabScreen::new("gradient-lattice", look.clone())

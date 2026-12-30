@@ -163,7 +163,7 @@ impl GamutPage {
     pub fn new(look: Arc<Look>, p3_error: Option<String>, cx: &mut Context<Self>) -> Self {
         let controls = [
             (Action::Mapping, "Cycle mapping policy"),
-            (Action::Presentation, "Toggle P3 / sRGB"),
+            (Action::Presentation, "Toggle wide gamut / sRGB"),
             (Action::Opacity, "Toggle opacity"),
             (Action::Order, "Reverse surfaces"),
             (Action::Background, "Toggle background"),

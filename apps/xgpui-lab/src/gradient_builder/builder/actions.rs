@@ -584,7 +584,7 @@ impl GradientBuilder {
         };
         match (requested, active) {
             (_, true) => "Display P3",
-            (true, false) => "sRGB (Display P3 unavailable)",
+            (true, false) => "sRGB (wide gamut unavailable)",
             (false, false) => "sRGB",
         }
     }
