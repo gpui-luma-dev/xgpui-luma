@@ -363,33 +363,27 @@ impl<D: ButtonData> StyledButtonTemplate<D> {
         let toggle = matches!(model.role, ButtonFamilyRole::Toggle { .. });
         let square_icon_toggle =
             label.is_none() && toggle && !model.round && look.padding_x <= 0.0 && look.padding_y <= 0.0;
-        let corner_radius = model.radius_override.get().unwrap_or(look.radius);
+        // A round icon button takes its radius from `round_radius`, a circle unless a style says otherwise.
+        // Other round faces are always circles.
+        let half_height = look.height / 2.0;
+        let round_radius = if matches!(model.role, ButtonFamilyRole::Icon) {
+            length(root, "round_radius").min(half_height)
+        } else {
+            half_height
+        };
+        let circle = model.round && round_radius >= half_height;
         let shape = if matches!(model.role, ButtonFamilyRole::Icon) || (toggle && model.round) || square_icon_toggle {
-            if model.round {
-                FaceShape::Round
-            } else {
-                FaceShape::Square
-            }
+            if circle { FaceShape::Round } else { FaceShape::Square }
         } else if model.round {
             FaceShape::Round
         } else {
             FaceShape::Padded
         };
-        let radius = if let Some(radius) = model.radius_override.get() {
-            radius
-        } else if model.round {
-            look.height / 2.0
-        } else {
-            look.radius
-        };
+        let radius = model.radius_override.get().unwrap_or(if model.round { round_radius } else { look.radius });
         let face = Face {
             id: model.id.clone(),
             shape,
-            radius: if shape == FaceShape::Padded || shape == FaceShape::Square {
-                corner_radius
-            } else {
-                radius
-            },
+            radius,
             full_width: trigger.is_some_and(|trigger| trigger.full_width),
             min_height: shape == FaceShape::Padded && label.is_some_and(|label| label.description.is_some()),
             focused: model.state.focused && !model.state.disabled,
@@ -535,6 +529,66 @@ mod style_states_tests {
             };
             let key = template.key(&theme, role, state, name == "selected", 1.0);
             assert_eq!(active(&key), [name], "{name}");
+        }
+    }
+}
+
+/// The shape of a painted icon button: `round_radius` shapes the round one `Button::icon` builds,
+/// `icon_radius` the one with `.round(false)`.
+#[cfg(all(test, feature = "test-support"))]
+mod icon_shape_tests {
+    use gpui::{Context, IntoElement, ParentElement as _, Render, Styled as _, TestAppContext, Window, div, px};
+
+    use super::StyledButtonTemplate;
+    use crate::controls::button::Button;
+    use crate::style::lss::{NoNativeTokens, Source, Theme};
+
+    struct Host(gpui::Entity<Button>);
+
+    impl Render for Host {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div().w(px(100.)).child(self.0.clone())
+        }
+    }
+
+    /// Opaque red, allowing for the color space round trip.
+    fn is_marker(color: gpui::Hsla) -> bool {
+        color.a == 1. && color.s > 0.99 && color.h < 0.001 && (color.l - 0.5).abs() < 0.001
+    }
+
+    #[test]
+    fn a_style_can_square_the_icon_button() {
+        // (app `.lss`, `.round(..)`, painted corner radius of the 36px face)
+        let cases = [
+            ("", true, 18.),
+            ("", false, 999.),
+            ("button { round_radius = exact(8) }", true, 8.),
+            ("button { round_radius = exact(8) }", false, 999.),
+            ("button { icon_radius = exact(4) }", true, 18.),
+            ("button { icon_radius = exact(4) }", false, 4.),
+        ];
+        for (lss, round, expected) in cases {
+            // A fill nothing else paints, to pick the face out of the frame.
+            let marked = format!("button {{ background := #ff0000 }}\n{lss}");
+            let sheet = crate::style::stylesheet().with_source("app", Source::new("app.lss", marked)).unwrap();
+            let theme = Theme::bind(&sheet, std::sync::Arc::new(NoNativeTokens), "light").unwrap();
+
+            let mut app = TestAppContext::single();
+            let (_, cx) = app.add_window_view(|_, cx| {
+                let template = std::sync::Arc::new(StyledButtonTemplate::<()>::new(theme.clone()));
+                Host(Button::icon("save", lucide_svg_static::Icon::Save).round(round).template(template).spawn(cx))
+            });
+            cx.run_until_parked();
+            let radius = cx.update(|window, _| {
+                let scale = window.scale_factor();
+                window
+                    .painted_quads()
+                    .iter()
+                    .find(|quad| quad.background.as_solid().is_some_and(is_marker))
+                    .map(|quad| quad.corner_radii.top_left.as_f32() / scale)
+            });
+            // gpui may clamp a pill radius to half the face, so compare at most that.
+            assert_eq!(radius.map(|r| r.min(18.)), Some(f32::min(expected, 18.)), "{lss:?} round({round})");
         }
     }
 }
