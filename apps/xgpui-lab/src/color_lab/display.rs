@@ -35,7 +35,7 @@ impl Display {
     /// What the swatches show, for captions.
     pub fn label(&self) -> &'static str {
         if self.wide() {
-            "Display P3 output"
+            "Wide-gamut output"
         } else {
             "sRGB preview"
         }

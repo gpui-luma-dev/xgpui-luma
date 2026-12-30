@@ -71,7 +71,7 @@ impl FreeformEngine {
         }
     }
 
-    /// Whether Display P3 output works with this renderer here, as `freeform_p3_active` decides.
+    /// Whether wide-gamut output works with this renderer here, as `freeform_p3_active` decides.
     pub fn wide_supported(self) -> bool {
         match self {
             Self::ShaderBrush => false,
@@ -101,7 +101,7 @@ impl Feature {
             Self::Mixing => "Normalized mixing",
             Self::Hsl => "HSL blending",
             Self::Background => "Background color",
-            Self::WideOutput => "Display P3 output",
+            Self::WideOutput => "Wide gamut",
             Self::Grain => "Grain",
         }
     }

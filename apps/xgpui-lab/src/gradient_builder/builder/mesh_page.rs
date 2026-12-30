@@ -67,7 +67,7 @@ impl Feature {
             Self::Folds => "Bent or folded patches",
             Self::Transparent => "Transparent point colors",
             Self::Grain => "Grain",
-            Self::WideOutput => "Display P3 output",
+            Self::WideOutput => "Wide gamut",
         }
     }
 }

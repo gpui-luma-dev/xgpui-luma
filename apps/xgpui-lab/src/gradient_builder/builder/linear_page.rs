@@ -76,7 +76,7 @@ impl Feature {
             Self::LinearMany => "Linear, 3+ stops",
             Self::Radial => "Radial",
             Self::Conic => "Conic",
-            Self::WideOutput => "Display P3 output",
+            Self::WideOutput => "Wide gamut",
             Self::OffThread => "Work off the UI thread",
         }
     }
