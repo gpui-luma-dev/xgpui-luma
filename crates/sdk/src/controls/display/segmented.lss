@@ -4,14 +4,19 @@
 
 /// A row of mutually exclusive segments.
 segmented {
-  /// The track; its focus border is the edge of a segment with visible focus.
+  /// The track; its focus border is the edge of a segment with visible focus. Flush and without an outline
+  /// by default: `border_width` draws `border` around it, `padding` insets the segments and `gap` parts them.
   part root {
     background   = palette.surface.subtle.background
+    border       = palette.border.default
+    border_width = exact(0)
+    padding      = exact(0)
+    gap          = exact(0)
     radius       = exact(5)
     focus_border = palette.focus.ring
   }
 
-  /// A segment.
+  /// A segment. Unshadowed by default; a `shadow` set here (on `:selected`, say) is drawn under it.
   part item {
     background  = palette.surface.subtle.background
     foreground  = palette.app.foreground
