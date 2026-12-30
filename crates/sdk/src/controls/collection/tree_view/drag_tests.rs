@@ -543,3 +543,85 @@ fn keyboard_reorder_uses_the_tree_drop_policy_and_sibling_anchor() {
     assert_eq!(proposal.location().position, super::super::TreeDropPosition::After);
     assert!(!proposal.is_active());
 }
+
+#[test]
+fn the_drop_into_box_covers_the_whole_folder_row() {
+    let mut app = TestAppContext::single();
+    let (_tree, cx) = app.add_window_view(|window, cx| {
+        window.activate_window();
+        let config = TreeViewDragDrop::new(cx.entity_id(), |_, _, _| {});
+        let builder = TreeViewBuilder::new("box-tree")
+            .items([
+                TreeNode::new("file", "File", ()),
+                TreeNode::new("folder", "Folder", ()).children([TreeNode::new("child", "Child", ())]),
+            ])
+            .drag_drop(config);
+        TreeViewControl::from_builder(builder, cx)
+    });
+    cx.run_until_parked();
+    let file = cx.debug_bounds("box-tree/node/file").unwrap();
+    let folder = cx.debug_bounds("box-tree/node/folder").unwrap();
+    cx.simulate_mouse_down(file.center(), MouseButton::Left, Default::default());
+    cx.simulate_mouse_move(file.center() + point(px(12.), px(0.)), MouseButton::Left, Default::default());
+    cx.simulate_mouse_move(folder.center(), MouseButton::Left, Default::default());
+    cx.run_until_parked();
+
+    let marker = cx.debug_bounds("box-tree-folder-Into-marker").expect("drop box");
+    assert!((marker.top() - folder.top()).abs() < px(1.), "{marker:?} in {folder:?}");
+    assert!((marker.bottom() - folder.bottom()).abs() < px(1.), "{marker:?} in {folder:?}");
+    // The box is painted, not only laid out.
+    cx.update(|window, _| {
+        let scale = window.scale_factor();
+        let color = crate::controls::tree_view::default_tree_view_theme()
+            .resolve_row(Default::default(), true)
+            .chevron_color;
+        assert!(
+            window.painted_quads().iter().any(|quad| {
+                quad.border_color == color && quad.bounds.size.height == marker.size.height.scale(scale)
+            }),
+            "drop box is not painted"
+        );
+    });
+    // The pointer target stays the middle half, so the row's edges still reorder.
+    let zone = cx.debug_bounds("box-tree-folder-Into").unwrap();
+    assert!((zone.size.height - folder.size.height * 0.5).abs() < px(1.), "{zone:?} in {folder:?}");
+}
+
+#[test]
+fn the_reorder_indicator_is_a_line_without_a_fill() {
+    let mut app = TestAppContext::single();
+    let (_tree, cx) = app.add_window_view(|window, cx| {
+        window.activate_window();
+        let config = TreeViewDragDrop::new(cx.entity_id(), |_, _, _| {});
+        let builder = TreeViewBuilder::new("line-tree")
+            .items([TreeNode::new("a", "A", ()), TreeNode::new("b", "B", ())])
+            .drag_drop(config);
+        TreeViewControl::from_builder(builder, cx)
+    });
+    cx.run_until_parked();
+    let a = cx.debug_bounds("line-tree/node/a").unwrap();
+    let b = cx.debug_bounds("line-tree/node/b").unwrap();
+    cx.simulate_mouse_down(a.center(), MouseButton::Left, Default::default());
+    cx.simulate_mouse_move(a.center() + point(px(12.), px(0.)), MouseButton::Left, Default::default());
+    cx.simulate_mouse_move(point(b.center().x, b.bottom() - px(2.)), MouseButton::Left, Default::default());
+    cx.run_until_parked();
+
+    cx.update(|window, _| {
+        let color = crate::controls::tree_view::default_tree_view_theme()
+            .resolve_row(Default::default(), true)
+            .chevron_color;
+        // GPUI paints one bordered shape as several quads, so this looks for what is there.
+        let quads = window.painted_quads();
+        assert!(
+            quads.iter().any(|quad| {
+                let edges = &quad.border_widths;
+                quad.border_color == color && edges.bottom != Default::default() && edges.top == Default::default()
+            }),
+            "insertion line"
+        );
+        let tint = gpui::Background::from(
+            color.opacity(crate::controls::tree_view::default_tree_view_theme().resolve_scale(1.0).drag_opacity),
+        );
+        assert!(!quads.iter().any(|quad| quad.background == tint), "the line has no fill");
+    });
+}

@@ -10,21 +10,30 @@
 mod kit;
 mod pages;
 mod samples;
+mod standard_look;
 
 use std::sync::Arc;
 
-use gpui::{AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div};
+use gpui::{AnyView, AppContext, Context, Entity, IntoElement, ParentElement, Render, Styled, Window, div};
 use crate::theme::Look;
 use crate::language::messages::*;
 use crate::language::MessageFn;
 
 /// Sidebar groups in the same order as the retained galleries in `page`.
 pub(crate) const PAGES: [MessageFn; 3] = [msg_cc_page_buttons, msg_cc_page_sliders, msg_cc_page_switches];
-pub(crate) const LOOK_PAGES: [MessageFn; 4] =
-    [msg_nav_look_buttons, msg_nav_look_choices, msg_nav_look_fields, msg_nav_look_collections];
+pub(crate) const LOOK_PAGES: [MessageFn; 7] = [
+    msg_nav_look_standard,
+    msg_nav_look_buttons,
+    msg_nav_look_choices,
+    msg_nav_look_fields,
+    msg_nav_look_collections,
+    msg_nav_look_tree,
+    msg_nav_look_pager,
+];
 
-/// The destination's page entity: one gallery per page, showing the selected one.
+/// The destination's page entity: one view per page, showing the selected one.
 pub(crate) struct Pages {
+    views: Vec<AnyView>,
     galleries: Vec<Entity<kit::Gallery>>,
     selected: usize,
 }
@@ -49,11 +58,13 @@ pub(crate) fn page(look: Arc<Look>, cx: &mut Context<Page>) -> Page {
         let spec = pages::switch_styles::page(&look, cx);
         kit::Gallery::new(look.clone(), spec)
     });
-    let look_pages: [BuildPage; LOOK_PAGES.len()] = [
+    let look_pages: [BuildPage; LOOK_PAGES.len() - 1] = [
         pages::look_styles::buttons_page,
         pages::look_styles::choices_page,
         pages::look_styles::fields_page,
         pages::look_styles::collections_page,
+        pages::look_styles::tree_page,
+        pages::look_styles::pager_page,
     ];
     let mut galleries = vec![button, slider, switch];
     for build in look_pages {
@@ -62,13 +73,16 @@ pub(crate) fn page(look: Arc<Look>, cx: &mut Context<Page>) -> Page {
             kit::Gallery::new(look.clone(), spec)
         }));
     }
-    Pages { galleries, selected: 0 }
+    let mut views: Vec<AnyView> = galleries.iter().map(|gallery| gallery.clone().into()).collect();
+    // The standard look page is not a gallery of cards; it leads the Look group.
+    views.insert(PAGES.len(), cx.new(|cx| standard_look::StandardLook::new(look.clone(), cx)).into());
+    Pages { views, galleries, selected: 0 }
 }
 
 impl Pages {
     /// Shows page `index`.
     pub(crate) fn select(&mut self, index: usize, cx: &mut Context<Self>) {
-        if index < self.galleries.len() && self.selected != index {
+        if index < self.views.len() && self.selected != index {
             self.selected = index;
             cx.notify();
         }
@@ -84,7 +98,7 @@ impl Pages {
 
 impl Render for Pages {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
-        div().size_full().child(self.galleries[self.selected].clone())
+        div().size_full().child(self.views[self.selected].clone())
     }
 }
 
@@ -108,6 +122,27 @@ mod tests {
             for index in 0..(PAGES.len() + LOOK_PAGES.len()) {
                 pages.update(cx, |pages, cx| pages.select(index, cx));
                 cx.run_until_parked();
+            }
+        }
+    }
+
+    #[test]
+    fn the_tree_view_and_pager_look_pages_draw_their_controls() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| {
+            xgpui_luma::init(cx).unwrap();
+            crate::language::install_messages(cx).unwrap();
+        });
+        let (pages, cx) = app.add_window_view(|_, cx| page(crate::theme::default_look(), cx));
+        cx.simulate_resize(gpui::size(px(1400.), px(1200.)));
+        let first = PAGES.len() + LOOK_PAGES.len() - 2;
+        for (index, selectors) in
+            [(first, &["look-tree/node/budget"][..]), (first + 1, &["pager-page-0", "pager-nav-next-1"][..])]
+        {
+            pages.update(cx, |pages, cx| pages.select(index, cx));
+            cx.run_until_parked();
+            for selector in selectors {
+                assert!(cx.debug_bounds(selector).is_some(), "{selector}");
             }
         }
     }

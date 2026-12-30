@@ -86,7 +86,8 @@ where
 
     /// Color used by the SDK's keyed drop markers and preview outline.
     fn drop_color(&self) -> gpui::Hsla {
-        crate::theme::ThemeTokens::default().palette.app.muted_foreground
+        // The SDK theme's muted icon color, so it follows an installed look's mode.
+        default_tree_view_theme().resolve_row(Default::default(), false).chevron_color
     }
 }
 

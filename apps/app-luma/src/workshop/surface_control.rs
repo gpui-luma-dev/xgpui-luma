@@ -6,7 +6,7 @@
 use std::any::Any;
 use std::sync::Arc;
 
-use gpui::{AnyElement, AnyView, App, Context, SharedString, Subscription, Window};
+use gpui::{AnyElement, AnyView, App, Context, IntoElement, SharedString, Subscription, Window, prelude::*};
 use xgpui_luma::infra::label::UiText;
 use xgpui_luma::infra::state::{CompositeItemState, ItemStateOverride};
 use xgpui_luma::style::lss::Theme;
@@ -221,5 +221,24 @@ mod tests {
             InteractionState { focused: true, pressed: true, ..Default::default() },
             "checked is data, not an interaction state"
         );
+    }
+}
+
+/// Draws a page's own text, which no `.lss` sizes, `scale` times as large (the stage zoom).
+#[derive(IntoElement)]
+pub(super) struct ZoomedText {
+    pub scale: f32,
+    pub child: AnyElement,
+}
+
+impl gpui::RenderOnce for ZoomedText {
+    fn render(self, window: &mut Window, _: &mut App) -> impl IntoElement {
+        // Both: a pane may set a fixed line height, which would not follow the text size.
+        let text_size = window.text_style().font_size.to_pixels(window.rem_size());
+        let line_height = window.line_height();
+        gpui::div()
+            .text_size(text_size * self.scale)
+            .line_height(line_height * self.scale)
+            .child(self.child)
     }
 }

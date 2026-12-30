@@ -31,7 +31,6 @@ use crate::controls::textfield::{TextFieldTemplate, default_textfield_template};
 pub struct SearchSelectorModel {
     pub(crate) icons: crate::theme::stylesheet::IconsStylesheet,
     pub(crate) motion: crate::motion::MotionConfig<SearchSelectorMotion>,
-    pub(crate) geometry: crate::theme::stylesheet::SearchSelectorGeometry,
     pub(crate) id: SharedString,
     pub(crate) items: SelectionItems,
     pub(crate) aria_label: Option<UiText>,
@@ -222,7 +221,6 @@ impl SearchSelectorBuilder {
             model: SearchSelectorModel {
                 motion: Default::default(),
                 icons: crate::theme::stylesheet::CommonStylesheet::sdk_default().icons.clone(),
-                geometry: crate::theme::stylesheet::SearchSelectorGeometry::sdk(),
                 id: id.into(),
                 items: SelectionItems::plain(items),
                 aria_label: None,
@@ -262,7 +260,7 @@ impl SearchSelectorBuilder {
         }
     }
 
-    /// Capture shared affordance geometry; per-size values resolve at render time.
+    /// Geometry and per-size values resolve at render time.
     /// Text-field/popup providers and consumer template modifiers retain their own precedence.
     pub fn stylesheet(mut self, stylesheet: &crate::theme::stylesheet::CommonStylesheet) -> Self {
         let (minimum, maximum) = stylesheet.row_limits.resolve("search_selector");
@@ -577,7 +575,7 @@ mod stylesheet_tests {
     fn search_affordance_reads_search_selector_lss() {
         let builder = SearchSelectorBuilder::new("geometry", []);
         let sdk = |name| crate::style::sdk_number("search_selector", name);
-        let geometry = builder.model.geometry;
+        let geometry = crate::theme::stylesheet::SearchSelectorGeometry::of_menu(&(builder.model.popup_menu)());
         assert_eq!(
             (geometry.search_padding, geometry.search_icon_size, geometry.search_chrome_height),
             (sdk("search_padding"), sdk("search_icon_size"), sdk("search_chrome_height"))

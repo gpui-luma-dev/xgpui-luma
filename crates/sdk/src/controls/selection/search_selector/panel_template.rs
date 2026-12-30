@@ -71,7 +71,12 @@ impl SearchSelectorPanelTemplate for DefaultSearchSelectorPanelTemplate {
             .w_full()
             .when_some(model.search_content, |panel, search| {
                 panel
-                    .child(div().p(px(model.geometry.search_padding)).child(search))
+                    .child(
+                        div()
+                            .debug_selector(|| "search-selector-search".into())
+                            .p(px(model.geometry.search_padding))
+                            .child(search),
+                    )
                     .child(div().h(px(model.geometry.search_separator_height)).bg(style.panel().color("border")))
             })
             .child(model.list_content);

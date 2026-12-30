@@ -115,9 +115,6 @@ impl SearchSelectorControl {
         let motion_enabled = builder.model.motion.enabled();
         let model = builder.model;
         let enabled = model.enabled;
-        let geometry = model.geometry;
-        let padding_reduction = geometry.search_padding_reduction;
-        let height_floor = geometry.search_input_height_floor;
 
         let popup_search_textfield = text_selection::new(format!("{}-popup-search", model.id))
             .placeholder(model.search_placeholder.clone())
@@ -125,7 +122,7 @@ impl SearchSelectorControl {
             .full_width(true)
             .clean_on_escape(model.clean_on_escape)
             .propagate_home_end_to_parent(true)
-            .overrides(search_field_overrides(&model, padding_reduction, height_floor))
+            .overrides(search_field_overrides(&model))
             .template(model.textfield_template.clone());
         let popup_search_textfield = match builder.search_aria_label {
             Some(label) => popup_search_textfield.aria_label(label),
@@ -736,9 +733,9 @@ impl SearchSelectorControl {
         let autocomplete_style = self.model.autocomplete_theme.style().resolve(&[], 1.0);
         let autocomplete = autocomplete_style.root();
         let (status_color, muted_text_color) = (autocomplete.color("status"), autocomplete.color("muted_text"));
-        let geometry = self.model.geometry;
         let direction = ReadingDirection::of(cx);
         let menu = (self.model.popup_menu)().reading_direction(direction);
+        let geometry = crate::theme::stylesheet::SearchSelectorGeometry::of_menu(&menu);
         let mut panel = crate::controls::selector_list::PanelGeometry::of(&menu);
         let placeholder = self.model.placeholder.resolve(cx);
         if self.behavior.state.open && self.model.items.resolve_labels(cx) {
@@ -818,6 +815,9 @@ impl SearchSelectorControl {
         };
 
         let popup_content = if self.model.enabled && self.presence.should_paint() {
+            // The field's size follows the current theme, which may have changed since it was made.
+            let overrides = search_field_overrides(&self.model);
+            self.popup_search_textfield.update(cx, |field, cx| field.set_overrides(overrides, cx));
             let list_id = SharedString::from("search-selector-menu");
             let style = crate::controls::floating_menu::MenuStyle::resolve(&menu);
             panel.item_height = super::super::filtered_list::row_height(&style, &self.model.items, &visible_indices);
@@ -1064,27 +1064,26 @@ impl crate::infra::focus_report::ReportsFocus for SearchSelectorControl {
 }
 
 /// The popup search field's style over its template's: tighter padding, no fill, and a box sized to its line (#433).
-fn search_field_overrides(
-    model: &super::SearchSelectorModel,
-    padding_reduction: f32,
-    height_floor: f32,
-) -> crate::style::lss::Overrides {
+fn search_field_overrides(model: &super::SearchSelectorModel) -> crate::style::lss::Overrides {
     use crate::style::PartRead;
     use crate::style::lss::{Color, Overrides, PartId, Prop};
+    let geometry = crate::theme::stylesheet::SearchSelectorGeometry::of_menu(&(model.popup_menu)());
     let base = model.textfield_template.resolve_style(TextFieldState::default(), model.enabled, &Overrides::new());
     let root = base.root();
     let size = root.typography(14.0, 20.0).size;
-    let padding_y = (root.number("padding_y") - padding_reduction).max(0.0);
-    let height = (size + padding_y * 2.0).max(height_floor);
+    // The field scales override values itself, so it takes them at actual size.
+    let scale = model.textfield_template.style().theme().length_scale();
+    let padding_y = (root.number("padding_y") - geometry.search_padding_reduction).max(0.0);
+    let height = (size + padding_y * 2.0).max(geometry.search_input_height_floor);
     Overrides::new()
         // The popup opens with focus already in the empty field.
         .set(PartId::ROOT, Prop::<f32>::new("focused_placeholder_opacity"), 1.)
-        .set(PartId::ROOT, Prop::<f32>::new("padding_y"), padding_y)
+        .set(PartId::ROOT, Prop::<f32>::new("padding_y"), padding_y / scale)
         .set(
             PartId::ROOT,
             Prop::<Color>::new("background"),
             crate::style::lss_color(gpui::hsla(0.0, 0.0, 0.0, 0.0)),
         )
-        .set(PartId::ROOT, Prop::<f32>::new("line_height"), size)
-        .set(PartId::ROOT, Prop::<f32>::new("height"), height)
+        .set(PartId::ROOT, Prop::<f32>::new("line_height"), size / scale)
+        .set(PartId::ROOT, Prop::<f32>::new("height"), height / scale)
 }

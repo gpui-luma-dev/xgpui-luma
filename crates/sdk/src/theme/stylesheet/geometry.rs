@@ -19,6 +19,16 @@ macro_rules! lss_geometry {
                 Self { $($field: number(stringify!($field)),)+ }
             }
 
+            /// The geometry in the theme `menu` draws from, so it follows that theme's length scale and
+            /// its own `.lss` values.
+            #[allow(dead_code)]
+            pub(crate) fn of_menu(menu: &$crate::style::StyleBinding) -> Self {
+                Self::from_binding(&$crate::style::StyleBinding::new(
+                    $control,
+                    $crate::style::ThemeSource::Fixed(menu.theme()),
+                ))
+            }
+
             /// The SDK's own geometry, read once from its `.lss`.
             pub fn sdk() -> Self {
                 static SDK: std::sync::OnceLock<$name> = std::sync::OnceLock::new();

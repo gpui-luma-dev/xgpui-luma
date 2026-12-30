@@ -34,6 +34,8 @@ const SELECTED: &str = "typography";
 const STATES: [&str; 5] = ["hover", "pressed", "focused", "selected", "disabled"];
 /// Gives the sidebar, which fills its parent, a size on the stage.
 struct SidebarHost {
+    /// The stage zoom, from the theme last bound.
+    scale: f32,
     sidebar: Entity<SidebarControl>,
 }
 
@@ -42,8 +44,8 @@ impl Render for SidebarHost {
         let rail = self.sidebar.read(cx).presentation() == SidebarPresentation::Icons;
         div()
             .debug_selector(|| "workshop-sidebar-viewport".into())
-            .w(gpui::px(if rail { 48. } else { 260. }))
-            .h(gpui::px(280.))
+            .w(gpui::px(self.scale * if rail { 48. } else { 260. }))
+            .h(gpui::px(self.scale * 280.))
             .child(self.sidebar.clone())
     }
 }
@@ -89,7 +91,7 @@ impl SidebarSurface {
             .drag_drop(SidebarDragDrop::new())
             .sidebar(panel)
             .spawn(cx);
-        let host = cx.new(|_| SidebarHost { sidebar: sidebar.clone() });
+        let host = cx.new(|_| SidebarHost { scale: 1., sidebar: sidebar.clone() });
         let target = host.clone();
         let presentation = Choice::new(
             "sidebar-presentation",
@@ -223,6 +225,10 @@ impl SurfaceControl for SidebarSurface {
     fn bind(&self, theme: Theme, pinned: Option<&StateSet>, cx: &mut App) {
         // Design mode pins the picked states on the first row only; the others draw at rest (#397).
         let rows = pinned.map(|states| states.first_item_override(SharedString::from(SELECTED)));
+        self.host.update(cx, |host, cx| {
+            host.scale = theme.length_scale();
+            cx.notify();
+        });
         self.sidebar.update(cx, |sidebar, cx| {
             sidebar.set_panel_template(Arc::new(template(theme)), cx);
             sidebar.set_item_state_override(rows, cx);

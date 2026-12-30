@@ -20,7 +20,7 @@ use xgpui_luma::style::lss::Theme;
 use xgpui_luma::style::{StyleBinding, ThemeSource};
 use xgpui_luma::theme::{InteractionState, ThemeTokens};
 
-use super::surface_control::{OnSurfaceEvent, StateSet, SurfaceControl};
+use super::surface_control::{OnSurfaceEvent, StateSet, SurfaceControl, ZoomedText};
 use super::surface_page::ControlSide;
 use crate::theme::Look;
 
@@ -41,19 +41,24 @@ fn size_config(edge: SlidePanelEdge) -> SlidePanelSizeConfig {
     SlidePanelSizeConfig::new(0., if edge.is_horizontal_main_axis() { 280. } else { 160. }, 720.)
 }
 
-fn content(cx: &App) -> gpui::Div {
+/// The drawer's body, its spacing `scale` times its actual size.
+fn content(scale: f32, cx: &App) -> gpui::Div {
     let right = ReadingDirection::of(cx) == LayoutDirection::RightToLeft
         && !cx.text_system().paragraph_support().supports_bidi();
     div()
         .size_full()
-        .p(px(16.))
+        .p(px(16. * scale))
         .text_color(ThemeTokens::default().palette.surface.panel.foreground)
         .flex()
         .flex_col()
-        .gap(px(12.))
+        .gap(px(12. * scale))
         .text_left()
         .when(right, |body| body.text_right())
-        .child(cx.tr_message(msg_slide_panel_heading()))
+        .child(
+            div()
+                .debug_selector(|| "workshop-slide-heading".into())
+                .child(cx.tr_message(msg_slide_panel_heading())),
+        )
 }
 
 fn binding(control: &'static str, theme: &Theme) -> StyleBinding {
@@ -78,7 +83,8 @@ fn drawer(theme: &Theme, state: &SlidePanelState, frame: (f32, f32), cx: &App) -
     let look =
         xgpui_luma::controls::resizable_panels::resolve_resizable_panels(&panels.style(), InteractionState::default());
     let palette = ThemeTokens::default().palette.surface;
-    let content = content(cx).into_any_element();
+    let scale = theme.length_scale();
+    let content = ZoomedText { scale, child: content(scale, cx).into_any_element() }.into_any_element();
     let handlers =
         SlidePanelOverlayHandlers { key_down: Box::new(|_, _, _| {}), backdrop_mouse_down: Box::new(|_, _, _| {}) };
     let resize = SlidePanelResizeHandlers {
@@ -208,11 +214,12 @@ impl Render for SlidePanelHost {
                 state.open(self.edge, self.trigger.focus_handle(cx));
             }
             state.schedule_animation_frame(window, cx);
+            let frame = (FRAME.0 * theme.length_scale(), FRAME.1 * theme.length_scale());
             return div()
                 .debug_selector(|| "workshop-sdk-slide-panel".into())
-                .w(px(FRAME.0))
-                .h(px(FRAME.1))
-                .child(drawer(theme, state, FRAME, cx));
+                .w(px(frame.0))
+                .h(px(frame.1))
+                .child(drawer(theme, state, frame, cx));
         }
 
         self.state.sync_animation();
@@ -237,7 +244,7 @@ impl Render for SlidePanelHost {
             })
             .child(self.switch.clone())
             .child(self.close.clone());
-        let body = content(cx).child(cx.tr_message(msg_slide_panel_body())).child(actions);
+        let body = content(1., cx).child(cx.tr_message(msg_slide_panel_body())).child(actions);
         let handlers = SlidePanelOverlayHandlers {
             key_down: Box::new(cx.listener(|host, event: &gpui::KeyDownEvent, window, cx| {
                 match event.keystroke.key.as_str() {

@@ -4,6 +4,8 @@ pub(crate) mod buttons;
 pub(crate) mod choices;
 pub(crate) mod collections;
 pub(crate) mod fields;
+pub(crate) mod pager;
+pub(crate) mod tree_view;
 
 use gpui::{AnyElement, App, IntoElement, ParentElement, Styled, div};
 use xgpui_luma_l10n::{L10nExt, Message};

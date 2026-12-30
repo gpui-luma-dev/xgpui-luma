@@ -80,7 +80,7 @@ impl SelectorTheme for PinnedSelectorTheme {
     }
 }
 
-fn selector_template(theme: Theme, pinned: Option<StateSet>) -> Arc<ThemedSelectorTemplate<SelectorItem>> {
+pub(super) fn selector_template(theme: Theme, pinned: Option<StateSet>) -> Arc<ThemedSelectorTemplate<SelectorItem>> {
     let panel = selector_list::selector_items_panel_source(ThemeSource::Fixed(theme.clone()));
     let base = StyledSelectorTheme::new(ThemeSource::Fixed(theme), panel);
     Arc::new(ThemedSelectorTemplate::new(

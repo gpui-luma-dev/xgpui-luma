@@ -55,9 +55,18 @@ const ROW_GAP: f32 = 2.;
 const CARD_WIDTH: f32 = 156.;
 const CARD_HEIGHT: f32 = 92.;
 const CARD_GAP: f32 = 6.;
-const HORIZONTAL: ListBoxFlow =
-    ListBoxFlow::Horizontal { item_width: CARD_WIDTH, item_height: CARD_HEIGHT, gap: CARD_GAP };
-const VERTICAL: ListBoxFlow = ListBoxFlow::VerticalContent { viewport_height: 130., gap: ROW_GAP };
+/// The list's flow, `scale` times its actual size (the stage zoom).
+fn flow_at(horizontal: bool, scale: f32) -> ListBoxFlow {
+    if horizontal {
+        ListBoxFlow::Horizontal {
+            item_width: CARD_WIDTH * scale,
+            item_height: CARD_HEIGHT * scale,
+            gap: CARD_GAP * scale,
+        }
+    } else {
+        ListBoxFlow::VerticalContent { viewport_height: 130. * scale, gap: ROW_GAP * scale }
+    }
+}
 
 fn styled(theme: &Theme) -> StyledListBox {
     StyledListBox::new(StyleBinding::new("listbox", ThemeSource::Fixed(theme.clone())))
@@ -98,11 +107,14 @@ struct PageTemplate {
     themed: ThemedListBoxTemplate,
     first: Option<ElementId>,
     pinned: Option<StateSet>,
+    /// The stage zoom.
+    scale: f32,
 }
 
 impl ListBoxTemplate for PageTemplate {
     fn render(&self, model: &ListBoxRenderModel, cx: &mut App) -> Stateful<Div> {
-        let surface = self.themed.render(model, cx);
+        // The SDK template's surface padding is fixed, so the page zooms it.
+        let surface = self.themed.render(model, cx).p(px(4. * self.scale));
         let Some(states) = &self.pinned else {
             return surface;
         };
@@ -211,6 +223,7 @@ impl Render for ListBoxHost {
             themed: ThemedListBoxTemplate::new(styled(&theme)),
             first: self.list.state.visible_items().next().map(|item| item_id(&item.key)),
             pinned: self.pinned.clone(),
+            scale: theme.length_scale(),
         };
         let style = template.themed.styled();
         let horizontal = self.horizontal.get();
@@ -218,16 +231,18 @@ impl Render for ListBoxHost {
         if !self.enabled || !horizontal {
             parts.drag_drop = None;
         }
-        let (flow, virtualization) = if horizontal {
-            (HORIZONTAL, ListBoxVirtualization::Uniform { overscan: 1 })
+        let scale = theme.length_scale();
+        let flow = flow_at(horizontal, scale);
+        let virtualization = if horizontal {
+            ListBoxVirtualization::Uniform { overscan: 1 }
         } else {
-            (VERTICAL, ListBoxVirtualization::Measured { estimated_height: 48., overscan: 1 })
+            ListBoxVirtualization::Measured { estimated_height: 48. * scale, overscan: 1 }
         };
         let list =
             ListBoxBuilder::from_parts("workshop-sdk-listbox", parts, flow.layout((0., 0.)), |surface, item, _| {
                 surface
-                    .px_2()
-                    .py_1()
+                    .px(px(8. * scale))
+                    .py(px(4. * scale))
                     .when(horizontal, |row| row.flex().items_center())
                     .children(item.label.as_ref().map(|label| style.label(label)))
             })

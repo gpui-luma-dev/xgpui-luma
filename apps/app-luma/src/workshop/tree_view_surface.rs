@@ -29,7 +29,7 @@ use xgpui_luma_l10n::{L10nExt, Localizer};
 const STATES: [&str; 5] = ["hover", "pressed", "focused", "selected", "disabled"];
 
 /// The live tree: folders and files, with ascenders and descenders.
-fn nodes() -> Vec<TreeNode<()>> {
+pub(crate) fn nodes() -> Vec<TreeNode<()>> {
     vec![
         TreeNode::new("projects", "Projects", ())
             .children([
@@ -56,7 +56,7 @@ fn cell_nodes() -> Vec<TreeNode<()>> {
     ]
 }
 
-fn display_label(id: &str, descriptions: bool) -> Label {
+pub(crate) fn display_label(id: &str, descriptions: bool) -> Label {
     use messages::*;
     let (title, description) = match id {
         "projects" => (msg_tree_projects(), msg_tree_projects_description()),
@@ -101,7 +101,7 @@ fn children_of<'a>(
 }
 
 // Work on a snapshot so a failed move leaves every subtree intact.
-fn drop_nodes(proposal: TreeDropProposal<()>, _: &mut Window, cx: &mut App) {
+pub(crate) fn drop_nodes(proposal: TreeDropProposal<()>, _: &mut Window, cx: &mut App) {
     if let Err(error) = proposal.validate(cx) {
         proposal.rejected(error, cx);
         return;

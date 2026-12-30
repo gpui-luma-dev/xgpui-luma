@@ -40,26 +40,36 @@ pub(super) struct TextFieldSurface {
 
 /// The two fields on one stage, each under a small caption naming its text engine.
 struct CompareFields {
+    /// The stage zoom, from the theme last bound.
+    scale: f32,
     sdk: TextField,
     parley: Entity<ParleyTextField>,
 }
 
 impl Render for CompareFields {
-    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let scale = self.scale;
+        // The captions keep the pane's line height at actual size.
+        let line_height = window.line_height() * scale;
         let caption = |text: fn() -> xgpui_luma_l10n::Message<'static>| {
-            div().text_size(px(11.)).text_color(gpui::rgb(0x6b6b6b)).child(crate::language::label(text))
+            div()
+                .text_size(px(11. * scale))
+                .line_height(line_height)
+                .text_color(gpui::rgb(0x6b6b6b))
+                .child(crate::language::label(text))
         };
         div()
+            .debug_selector(|| "workshop-sdk-textfield-compare".into())
             .flex()
             .flex_col()
-            .w(px(290.))
+            .w(px(290. * scale))
             .max_w_full()
-            .gap(px(14.))
+            .gap(px(14. * scale))
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(4.))
+                    .gap(px(4. * scale))
                     .child(caption(crate::language::messages::msg_wss_sdk_textfield))
                     .child(self.sdk.clone()),
             )
@@ -67,7 +77,7 @@ impl Render for CompareFields {
                 div()
                     .flex()
                     .flex_col()
-                    .gap(px(4.))
+                    .gap(px(4. * scale))
                     .child(caption(crate::language::messages::msg_wss_parley_textfield))
                     .child(self.parley.clone()),
             )
@@ -95,7 +105,7 @@ impl TextFieldSurface {
             .placeholder(msg_textfield_prompt())
             .validator(no_digits())
             .spawn(cx);
-        let stage = cx.new(|_| CompareFields { sdk: field.clone(), parley: parley.clone() });
+        let stage = cx.new(|_| CompareFields { scale: 1., sdk: field.clone(), parley: parley.clone() });
         Box::new(Self { field, parley, stage })
     }
 
@@ -276,6 +286,10 @@ impl SurfaceControl for TextFieldSurface {
     }
 
     fn bind(&self, theme: Theme, pinned: Option<&StateSet>, cx: &mut App) {
+        self.stage.update(cx, |stage, cx| {
+            stage.scale = theme.length_scale();
+            cx.notify();
+        });
         let sdk_template = PinnedTextFieldTemplate { base: template(theme.clone()), pinned: pinned.cloned() };
         self.field.update(cx, |field, cx| field.set_template(Arc::new(sdk_template), cx));
         // The Parley field takes the same theme for its text and the same template for its chrome.

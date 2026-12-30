@@ -7,7 +7,7 @@ use gpui::Context;
 use xgpui_luma_l10n::Message;
 
 use crate::custom_controls::kit::{Gallery, PageSpec, Sample};
-use crate::custom_controls::samples::look::{buttons, choices, collections, fields};
+use crate::custom_controls::samples::look::{buttons, choices, collections, fields, pager, tree_view};
 use crate::language::messages::*;
 use crate::theme::Look;
 
@@ -71,6 +71,28 @@ pub(crate) fn collections_page(look: &Arc<Look>, cx: &mut Context<Gallery>) -> P
         msg_cc_page_look_collections,
         msg_cc_look_collections_lede,
         &[collections::listbox, collections::accordion, collections::tooltip, collections::sidebar],
+        look,
+        cx,
+    )
+}
+
+pub(crate) fn tree_page(look: &Arc<Look>, cx: &mut Context<Gallery>) -> PageSpec {
+    spec(
+        "custom-controls-look-tree",
+        msg_cc_page_look_tree,
+        msg_cc_look_tree_lede,
+        &[tree_view::tree_view],
+        look,
+        cx,
+    )
+}
+
+pub(crate) fn pager_page(look: &Arc<Look>, cx: &mut Context<Gallery>) -> PageSpec {
+    spec(
+        "custom-controls-look-pager",
+        msg_cc_page_look_pager,
+        msg_cc_look_pager_lede,
+        &[pager::pager],
         look,
         cx,
     )
