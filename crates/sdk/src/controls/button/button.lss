@@ -15,8 +15,10 @@ button {
   /// Icon size for icon buttons, and for icons beside a label.
   icon_size: length = metrics.control.icon_size
   text_icon_size: length = exact(font_size)
-  /// Corner radius of icon buttons: a pill.
+  /// Corner radius of icon buttons that aren't round (`.round(false)`): a pill.
   icon_radius: length = exact(999)
+  /// Corner radius of round icon buttons, which `Button::icon` builds: a circle. Lower it to square them.
+  round_radius: length = exact(999)
   /// Focus ring geometry (FocusAdorner): gap to the face, stroke width, extra outward offset.
   focus_gap: length = exact(metrics.focus.gap)
   focus_width: length = exact(metrics.focus.width)
