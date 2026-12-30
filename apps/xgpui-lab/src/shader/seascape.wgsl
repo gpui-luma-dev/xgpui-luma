@@ -33,7 +33,13 @@ fn from_euler(ang: vec3<f32>) -> mat3x3<f32> {
         vec3(a3.y*a1.x*a2.x+a1.y*a3.x, a1.x*a3.x-a1.y*a3.y*a2.x, a2.y*a3.y));
 }
 fn sea_hash(p: vec2<f32>) -> f32 {
-    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    // Mix lattice coordinates as integers so GPU sine approximations cannot
+    // change the noise at cell corners. The high 24 bits map exactly to [0, 1).
+    let cell = vec2u(vec2i(p));
+    var h = cell.x * 0x9e3779b9u + cell.y * 0x85ebca6bu;
+    h = (h ^ (h >> 16u)) * 0x7feb352du;
+    h = (h ^ (h >> 15u)) * 0x846ca68bu;
+    return f32((h ^ (h >> 16u)) >> 8u) * (1.0 / 16777216.0);
 }
 fn sea_noise(p: vec2<f32>) -> f32 {
     let i = floor(p);

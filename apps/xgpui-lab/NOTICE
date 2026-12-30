@@ -148,7 +148,8 @@ Creative Commons Attribution-NonCommercial-ShareAlike 3.0 Unported:
 https://creativecommons.org/licenses/by-nc-sa/3.0/
 They are not covered by the application's Apache-2.0 license.
 Changes: GLSL translated to WGSL, explicit host parameters, UV orientation,
-trace state, numerical guards, optional normal detail, loop expansion for shader paint.
+trace state, numerical guards, integer lattice hash, optional normal detail,
+loop expansion for shader paint.
 See licenses/Seascape-CC-BY-NC-SA-3.0.txt for provenance and license links.
 
 WebKit Italy photographic comparison

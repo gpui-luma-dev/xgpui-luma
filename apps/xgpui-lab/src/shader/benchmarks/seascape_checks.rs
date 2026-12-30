@@ -68,7 +68,7 @@ fn render(
         size(DevicePixels(width as i32), DevicePixels(height as i32)),
     )
 }
-/// Procedural sin-hash noise can vary under backend floating-point optimization.
+/// Wave tracing and shading can vary under backend floating-point optimization.
 /// Gate image similarity and retain numerical metrics; don't claim bit-exact parity.
 fn compare(a: &image::RgbaImage, b: &image::RgbaImage, label: &str) -> Result<serde_json::Value> {
     ensure!(a.dimensions() == b.dimensions(), "{label}: extent mismatch");
@@ -236,4 +236,27 @@ pub(crate) fn run(output: &std::path::Path, cancel: &std::sync::atomic::AtomicBo
         "comparisons":comparisons,"similarity_limits":{"mean_absolute_rgb_error":1,"pixels_over_24_fraction":0.005},
         "render_readback_timings":timing,"measurement":"CPU wall time including scene creation, GPU wait/readback at 320x180; not interactive FPS or GPU-only time.","errors":[]}),
     )
+}
+
+#[cfg(all(test, feature = "test-support"))]
+#[::core::prelude::v1::test]
+fn foreground_waves_retain_detail() -> Result<()> {
+    let programs = SeaPrograms::new()?;
+    let mut renderer = gpui_platform::current_headless_renderer()?.context("native headless renderer unavailable")?;
+    // At this pose the sine hash left a smooth patch across the foreground on RADV (#726).
+    let p = SeaInstance { time: 15.03, ..Default::default() };
+    for typed in [true, false] {
+        let image = render(renderer.as_mut(), &programs, p, typed, 1168, 400, false, 1.)?;
+        // Count local contrast instead of depending on exact wave positions across GPUs.
+        let mut edges = 0;
+        for y in 250..350 {
+            for x in 390..780 {
+                if image.get_pixel(x, y)[0].abs_diff(image.get_pixel(x + 1, y)[0]) >= 5 {
+                    edges += 1;
+                }
+            }
+        }
+        ensure!(edges > 390 * 100 / 4, "foreground lacks wave detail ({edges} edges, instanced={typed})");
+    }
+    Ok(())
 }
