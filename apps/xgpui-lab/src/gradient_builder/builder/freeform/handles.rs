@@ -42,7 +42,7 @@ impl GradientBuilder {
         cx.notify();
     }
     pub(in super::super) fn field_handle(&self, extent: Size<Pixels>, cx: &Context<Self>) -> Option<AnyElement> {
-        if self.selected_tab != BuilderTab::Freeform || !self.points_visible() || self.freeform_page.brush() {
+        if self.selected_tab != BuilderTab::Freeform || !self.points_visible() {
             return None;
         }
         let index = self.selected_point?;
