@@ -28,7 +28,8 @@ const POSITIONS: [OverlayWindowPosition; 5] = [
     OverlayWindowPosition::Right,
 ];
 
-fn content(cx: &App) -> gpui::Div {
+/// The heading and body, their spacing `scale` times its actual size.
+fn content(scale: f32, cx: &App) -> gpui::Div {
     // Both messages start in the language's own script. Parley already aligns
     // each paragraph to its reading start. The native backend uses physical edges.
     let right = ReadingDirection::of(cx) == LayoutDirection::RightToLeft
@@ -36,10 +37,15 @@ fn content(cx: &App) -> gpui::Div {
     div()
         .flex()
         .flex_col()
-        .gap(px(12.))
+        .gap(px(12. * scale))
         .text_left()
         .when(right, |body| body.text_right())
-        .child(div().font_weight(gpui::FontWeight::SEMIBOLD).child(cx.tr_message(msg_dialog_heading())))
+        .child(
+            div()
+                .debug_selector(|| "workshop-dialog-heading".into())
+                .font_weight(gpui::FontWeight::SEMIBOLD)
+                .child(cx.tr_message(msg_dialog_heading())),
+        )
         .child(cx.tr_message(msg_dialog_body()))
 }
 
@@ -72,7 +78,8 @@ fn dialog(id: SharedString, theme: &Theme, mode: OverlayWindowMode, window: &mut
     let template = template(theme.clone());
     let resolved = template.resolve_style(mode);
     let look = resolved.root();
-    let content: OverlayWindowElementRenderer = Arc::new(|_, _, cx| content(cx).into_any_element());
+    let scale = theme.length_scale();
+    let content: OverlayWindowElementRenderer = Arc::new(move |_, _, cx| content(scale, cx).into_any_element());
     let model = OverlayWindowRenderModel {
         id: &id,
         mode,
@@ -92,8 +99,8 @@ fn dialog(id: SharedString, theme: &Theme, mode: OverlayWindowMode, window: &mut
         OverlayWindowMode::Modeless => gpui::transparent_black(),
     };
     div()
-        .w(px(FRAME_WIDTH))
-        .h(px(FRAME_HEIGHT))
+        .w(px(FRAME_WIDTH * scale))
+        .h(px(FRAME_HEIGHT * scale))
         .flex()
         .items_center()
         .justify_center()
@@ -160,7 +167,7 @@ impl DialogSurface {
                     })
                     .child(switch.clone())
                     .child(close_button.clone());
-                content(cx).child(actions).into_any_element()
+                content(1., cx).child(actions).into_any_element()
             })
             .spawn(cx);
         let target = dialog.clone();

@@ -230,6 +230,7 @@ impl MenuPanel {
     fn live_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<gpui::Stateful<gpui::Div>> {
         let theme = self.theme.as_ref()?;
         self.blur.get_or_insert_with(|| cx.on_blur(&self.focus, window, |panel, _, cx| panel.clear(cx)));
+        let max_height = px(280. * theme.length_scale());
         let owner = cx.weak_entity();
         let interaction = MenuInteraction::new(
             messages::msg_save_page_menu(),
@@ -260,7 +261,7 @@ impl MenuPanel {
                 Some(&interaction),
                 window.viewport_size().height,
             )
-            .max_h(px(280.))
+            .max_h(max_height)
             .overflow_y_scroll()
             .track_focus(&self.focus)
             .key_context(ControlKeyProfile::Menu.menu_context(cx))
@@ -628,7 +629,7 @@ impl SurfaceControl for ContextMenuSurface {
 
 // --- Popup Menu --------------------------------------------------------------------------------------------
 
-fn popup_template(theme: Theme, pinned: Option<StateSet>) -> Arc<ThemedPopupMenuTemplate> {
+pub(super) fn popup_template(theme: Theme, pinned: Option<StateSet>) -> Arc<ThemedPopupMenuTemplate> {
     Arc::new(ThemedPopupMenuTemplate::new(popup_menu_theme(theme, pinned)))
 }
 

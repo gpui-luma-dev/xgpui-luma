@@ -1,13 +1,17 @@
 //! The SDK toolbar on the design surface page (issue #376), shell only. The toolbar's `.lss`
 //! (`toolbar`) styles its shell, whose one state is `:disabled`; the buttons, toggles, menus and
-//! selectors inside it keep their own `.lss` and stay live, but aren't picked or inspected here (states
-//! that belong to items are #302's to design). A language change updates the live controls in place.
+//! selectors inside it draw from their own `.lss`, in the stage's theme, and stay live, but aren't picked or
+//! inspected here (states that belong to items are #302's to design). A language change updates the live controls in place.
 
 use std::sync::Arc;
 
-use gpui::{AnyElement, AnyView, App, Context, SharedString, Subscription, Window, div, prelude::*};
+use gpui::{AnyElement, AnyView, App, Context, Entity, SharedString, Subscription, Window, div, prelude::*};
 use lucide_svg_static::Icon as LucideIcon;
-use xgpui_luma::controls::button::Button;
+use xgpui_luma::controls::button::{Button, StyledButtonTemplate};
+use xgpui_luma::controls::popup_menu::PopupMenu;
+use xgpui_luma::controls::selector::Selector;
+use xgpui_luma::controls::textfield::TextField;
+use xgpui_luma::controls::toggle::{Toggle, ToggleData};
 use xgpui_luma::prelude::UiText;
 use xgpui_luma_l10n::L10nExt;
 use super::choice_labels::{messages::*};
@@ -26,11 +30,49 @@ use crate::theme::Look;
 
 pub(super) struct ToolbarSurface {
     toolbar: Toolbar,
+    items: ToolbarChildren,
+}
+
+/// The controls hosted in the toolbar, which draw from their own templates.
+#[derive(Default)]
+struct ToolbarChildren {
+    menus: Vec<Entity<PopupMenu>>,
+    selectors: Vec<Entity<Selector>>,
+    toggles: Vec<Toggle>,
+    buttons: Vec<Entity<Button<()>>>,
+    fields: Vec<TextField>,
+}
+
+impl ToolbarChildren {
+    fn bind(&self, theme: &Theme, cx: &mut App) {
+        for menu in &self.menus {
+            let template = super::menu_surface::popup_template(theme.clone(), None);
+            menu.update(cx, |menu, cx| menu.set_template(template, cx));
+        }
+        for selector in &self.selectors {
+            let template = super::selection_surface::selector_template(theme.clone(), None);
+            selector.update(cx, |selector, cx| selector.set_template(template, cx));
+        }
+        for toggle in &self.toggles {
+            let template = Arc::new(StyledButtonTemplate::<ToggleData>::new(theme.clone()));
+            toggle.update(cx, |toggle, cx| toggle.set_template(template, cx));
+        }
+        for button in &self.buttons {
+            let template = Arc::new(StyledButtonTemplate::<()>::new(theme.clone()));
+            button.update(cx, |button, cx| button.set_template(template, cx));
+        }
+        for field in &self.fields {
+            let template = Arc::new(super::textfield_surface::template(theme.clone()));
+            field.update(cx, |field, cx| field.set_template(template, cx));
+        }
+    }
 }
 
 impl ToolbarSurface {
     pub(super) fn make(_: &Arc<Look>, cx: &mut Context<ControlSide>) -> Box<dyn SurfaceControl> {
-        Box::new(Self { toolbar: editing_toolbar(cx) })
+        let mut items = ToolbarChildren::default();
+        let toolbar = editing_toolbar(&mut items, cx);
+        Box::new(Self { toolbar, items })
     }
 }
 
@@ -70,6 +112,7 @@ impl SurfaceControl for ToolbarSurface {
     }
 
     fn bind(&self, theme: Theme, pinned: Option<&StateSet>, cx: &mut App) {
+        self.items.bind(&theme, cx);
         let enabled = pinned.map(|states| !states.has("disabled"));
         let template = toolbar_template_with_theme(Arc::new(PinnedToolbarTheme::new(theme, enabled)));
         self.toolbar.update(cx, |toolbar, cx| toolbar.set_template(template, cx));
@@ -135,10 +178,11 @@ impl SurfaceControl for ToolbarSurface {
 }
 
 /// An editing toolbar built only from SDK builders and their default themes.
-fn editing_toolbar(cx: &mut Context<ControlSide>) -> Toolbar {
+fn editing_toolbar(children: &mut ToolbarChildren, cx: &mut Context<ControlSide>) -> Toolbar {
     ToolbarBuilder::new("workshop-sdk-toolbar")
         .aria_label(msg_toolbar_editor())
         .item(toolbar_menu(
+            children,
             "assistant",
             msg_toolbar_assistant(),
             LucideIcon::WandSparkles,
@@ -151,6 +195,7 @@ fn editing_toolbar(cx: &mut Context<ControlSide>) -> Toolbar {
         ))
         .separator("assistant-separator")
         .item(toolbar_selector(
+            children,
             "style",
             msg_toolbar_style(),
             [
@@ -162,10 +207,11 @@ fn editing_toolbar(cx: &mut Context<ControlSide>) -> Toolbar {
             cx,
         ))
         .separator("style-separator")
-        .item(toolbar_toggle("bold", msg_toolbar_bold(), LucideIcon::Bold, cx))
-        .item(toolbar_toggle("italic", msg_toolbar_italic(), LucideIcon::Italic, cx))
-        .item(toolbar_toggle("underline", msg_toolbar_underline(), LucideIcon::Underline, cx))
+        .item(toolbar_toggle(children, "bold", msg_toolbar_bold(), LucideIcon::Bold, cx))
+        .item(toolbar_toggle(children, "italic", msg_toolbar_italic(), LucideIcon::Italic, cx))
+        .item(toolbar_toggle(children, "underline", msg_toolbar_underline(), LucideIcon::Underline, cx))
         .item(toolbar_label_menu(
+            children,
             "color",
             msg_toolbar_color_sample(),
             msg_toolbar_color(),
@@ -178,6 +224,7 @@ fn editing_toolbar(cx: &mut Context<ControlSide>) -> Toolbar {
         ))
         .separator("format-separator")
         .item(toolbar_menu(
+            children,
             "alignment",
             msg_alignment(),
             LucideIcon::TextAlignStart,
@@ -190,10 +237,11 @@ fn editing_toolbar(cx: &mut Context<ControlSide>) -> Toolbar {
             cx,
         ))
         .separator("insert-separator")
-        .item(toolbar_button("link", msg_toolbar_link(), LucideIcon::Link, cx))
-        .item(toolbar_button("image", msg_toolbar_image(), LucideIcon::Image, cx))
-        .item(toolbar_button("video", msg_toolbar_video(), LucideIcon::Video, cx))
+        .item(toolbar_button(children, "link", msg_toolbar_link(), LucideIcon::Link, cx))
+        .item(toolbar_button(children, "image", msg_toolbar_image(), LucideIcon::Image, cx))
+        .item(toolbar_button(children, "video", msg_toolbar_video(), LucideIcon::Video, cx))
         .item(toolbar_menu(
+            children,
             "more",
             msg_toolbar_more(),
             LucideIcon::Ellipsis,
@@ -205,8 +253,8 @@ fn editing_toolbar(cx: &mut Context<ControlSide>) -> Toolbar {
             cx,
         ))
         .separator("code-separator")
-        .item(toolbar_search(cx))
-        .item(toolbar_button("code", msg_toolbar_code(), LucideIcon::Code, cx))
+        .item(toolbar_search(children, cx))
+        .item(toolbar_button(children, "code", msg_toolbar_code(), LucideIcon::Code, cx))
         .spawn(cx)
 }
 
@@ -225,6 +273,7 @@ fn format_toolbar_event(event: &ToolbarEvent) -> Option<String> {
 }
 
 fn toolbar_menu<T: 'static>(
+    children: &mut ToolbarChildren,
     id: &'static str,
     label: impl Into<UiText>,
     icon: LucideIcon,
@@ -237,10 +286,12 @@ fn toolbar_menu<T: 'static>(
         .icon(icon)
         .items(items)
         .spawn(cx);
+    children.menus.push(menu.clone());
     ToolbarItem::menu_control(id, menu, cx).label(label)
 }
 
 fn toolbar_label_menu<T: 'static>(
+    children: &mut ToolbarChildren,
     id: &'static str,
     label: impl Into<UiText>,
     name: impl Into<UiText>,
@@ -248,10 +299,12 @@ fn toolbar_label_menu<T: 'static>(
     cx: &mut Context<T>,
 ) -> ToolbarItem {
     let menu = xgpui_luma::controls::popup_menu::PopupMenuBuilder::new(id).label(label).items(items).spawn(cx);
+    children.menus.push(menu.clone());
     ToolbarItem::menu_control(id, menu, cx).label(name)
 }
 
 fn toolbar_selector<T: 'static>(
+    children: &mut ToolbarChildren,
     id: &'static str,
     label: impl Into<UiText>,
     items: impl IntoIterator<Item = SelectorItem>,
@@ -264,20 +317,24 @@ fn toolbar_selector<T: 'static>(
         .items(items)
         .selected_id(selected)
         .spawn(cx);
+    children.selectors.push(selector.clone());
     ToolbarItem::selector_control(id, selector, cx).label(label)
 }
 
 fn toolbar_toggle<T: 'static>(
+    children: &mut ToolbarChildren,
     id: &'static str,
     name: impl Into<UiText>,
     icon: LucideIcon,
     cx: &mut Context<T>,
 ) -> ToolbarItem {
     let toggle = xgpui_luma::controls::toggle::new(id).icon(icon).compact().spawn(cx);
+    children.toggles.push(toggle.clone());
     ToolbarItem::toggle_button(id, toggle, cx).label(name)
 }
 
 fn toolbar_button<T: 'static>(
+    children: &mut ToolbarChildren,
     id: &'static str,
     name: impl Into<UiText>,
     icon: LucideIcon,
@@ -288,13 +345,15 @@ fn toolbar_button<T: 'static>(
         .icon(icon)
         .compact()
         .spawn(cx);
+    children.buttons.push(button.clone());
     ToolbarItem::command_button(id, button, cx).label(name)
 }
 
-fn toolbar_search(cx: &mut Context<ControlSide>) -> ToolbarItem {
+fn toolbar_search(children: &mut ToolbarChildren, cx: &mut Context<ControlSide>) -> ToolbarItem {
     let field = xgpui_luma::controls::textfield::TextFieldBuilder::new("search")
         .placeholder(msg_toolbar_search())
         .spawn(cx);
+    children.fields.push(field.clone());
     ToolbarItem::textfield_control("search", field, cx).label(msg_toolbar_search())
 }
 

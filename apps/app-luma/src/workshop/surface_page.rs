@@ -2973,6 +2973,69 @@ mod tests {
         assert!(taller > shorter + px(20.), "grows at once: {shorter:?} → {taller:?}");
     }
 
+    /// Pages that draw their control in a box of their own zoom that box with its contents.
+    #[test]
+    fn fixed_size_pages_zoom_their_box() {
+        let pages = [
+            ("sidebar", "workshop-sidebar-viewport"),
+            ("textfield", "workshop-sdk-textfield-compare"),
+            ("card", "workshop-sdk-card"),
+            ("card", "workshop-card-body"),
+            ("callout", "workshop-sdk-callout"),
+            ("dialog", "workshop-sdk-dialog"),
+            ("slide-panel", "workshop-sdk-slide-panel"),
+            ("slide-panel", "slide-panel-shell"),
+        ];
+        let mut wrong = Vec::new();
+        // The headings stretch with their boxes; their heights show the text zoomed once.
+        let text = [("dialog", "workshop-dialog-heading"), ("slide-panel", "workshop-slide-heading")];
+        for (id, selector) in pages.into_iter().chain(text) {
+            let mut app = TestAppContext::single();
+            let (page, cx) = crate::workshop::tests_support::open_surface(&mut app, id);
+            let side = cx.update(|_, cx| page.read(cx).side());
+            side.update(cx, |side, cx| side.choose_work_mode(WorkMode::Design, cx));
+            cx.run_until_parked();
+            let actual = cx.debug_bounds(selector).expect(selector).size;
+            side.update(cx, |side, cx| side.zoom_to(2., cx));
+            cx.run_until_parked();
+            let zoomed = cx.debug_bounds(selector).expect(selector).size;
+            // Text wraps to whole lines, so allow a few pixels.
+            let doubled = |zoomed: Pixels, actual: Pixels| (zoomed - actual * 2.).abs() <= px(4.);
+            let heading = selector.ends_with("heading");
+            if (!heading && !doubled(zoomed.width, actual.width)) || !doubled(zoomed.height, actual.height) {
+                wrong.push(format!("{selector}: {actual:?} → {zoomed:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    /// Menus, lists and toolbars zoom every part, live and in Design mode.
+    #[test]
+    fn menu_list_and_toolbar_pages_double_at_twice_the_zoom() {
+        let mut wrong = Vec::new();
+        for id in ["floating-menu", "listbox", "toolbar"] {
+            for design in [false, true] {
+                let mut app = TestAppContext::single();
+                let (page, cx) = crate::workshop::tests_support::open_surface(&mut app, id);
+                let side = cx.update(|_, cx| page.read(cx).side());
+                if design {
+                    side.update(cx, |side, cx| side.choose_work_mode(WorkMode::Design, cx));
+                }
+                cx.run_until_parked();
+                let actual = cx.debug_bounds("workshop-surface-control").expect("control").size;
+                side.update(cx, |side, cx| side.zoom_to(2., cx));
+                cx.run_until_parked();
+                let zoomed = cx.debug_bounds("workshop-surface-control").expect("control").size;
+                // Text widths don't scale to the exact pixel.
+                let doubled = |zoomed: Pixels, actual: Pixels| (zoomed - actual * 2.).abs() <= actual * 0.03;
+                if !doubled(zoomed.width, actual.width) || !doubled(zoomed.height, actual.height) {
+                    wrong.push(format!("{id} design={design}: {actual:?} → {zoomed:?}"));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
     #[test]
     fn zoom_labels_drop_trailing_zeros() {
         assert_eq!(zoom_label(1.), "1×");

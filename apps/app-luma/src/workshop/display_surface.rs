@@ -7,7 +7,7 @@ use gpui::{AnyElement, AnyView, App, Context, Entity, SharedString, Subscription
 use lucide_svg_static::Icon as LucideIcon;
 use xgpui_luma::controls::avatar::{Avatar, StyledAvatar};
 use xgpui_luma::controls::callout::{Callout, StyledCallout};
-use xgpui_luma::controls::badge::Badge;
+use xgpui_luma::controls::badge::{Badge, StyledBadge};
 use xgpui_luma::controls::card::{self, Card, StyledCard};
 use xgpui_luma::infra::{label::ReadingDirection, popup_placement::LayoutDirection};
 use xgpui_luma_l10n::L10nExt;
@@ -32,7 +32,9 @@ fn binding(control: &'static str, theme: &Theme) -> StyleBinding {
 fn card(theme: &Theme, title: bool, description: bool, cx: &App) -> AnyElement {
     let direction = ReadingDirection::of(cx);
     let style = StyledCard::new(binding("card", theme).reading_direction(direction));
-    let status = div().debug_selector(|| "workshop-card-status".into()).child(Badge::new(msg_card_status()));
+    let status = div()
+        .debug_selector(|| "workshop-card-status".into())
+        .child(Badge::new(msg_card_status()).styled(StyledBadge::new(binding("badge", theme))));
     let footer = card::footer(&style.resolve(), status);
     let card = Card::new()
         .styled(style)
@@ -46,7 +48,7 @@ fn card(theme: &Theme, title: bool, description: bool, cx: &App) -> AnyElement {
                 .child(cx.tr_message(msg_card_day())),
         );
     // Keep both header fields wrapping in English and Arabic.
-    div().w(px(216.)).child(card.into_element().child(footer)).into_any_element()
+    div().w(px(216. * theme.length_scale())).child(card.into_element().child(footer)).into_any_element()
 }
 
 #[derive(Clone, Copy)]
@@ -99,7 +101,7 @@ fn callout(theme: &Theme, show_icon: bool) -> AnyElement {
     } else {
         message
     };
-    div().w(px(320.)).child(message).into_any_element()
+    div().w(px(320. * theme.length_scale())).child(message).into_any_element()
 }
 
 fn tooltip_target(theme: &Theme, shortcut: bool, cx: &mut Context<DecorationHost>) -> Entity<Button> {
