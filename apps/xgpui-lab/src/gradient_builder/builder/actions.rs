@@ -446,7 +446,7 @@ impl GradientBuilder {
                     &super::super::paint::FieldShape {
                         mixing: self.freeform_mixing,
                         background_weight: self.field_background_weight,
-                        point_transforms: &self.point_transforms,
+                        point_transforms: &self.frame_transforms(),
                         point_spreads: &self.point_spreads,
                         softness_percent: self.softness_percent,
                     },
@@ -513,7 +513,7 @@ impl GradientBuilder {
                 &super::super::paint::FieldShape {
                     mixing: self.freeform_mixing,
                     background_weight: self.field_background_weight,
-                    point_transforms: &self.point_transforms,
+                    point_transforms: &self.frame_transforms(),
                     point_spreads: &self.point_spreads,
                     softness_percent: self.softness_percent,
                 },

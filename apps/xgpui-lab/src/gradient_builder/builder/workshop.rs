@@ -160,7 +160,6 @@ impl GradientBuilder {
             let mut above = false;
             // Keep both the point and its stretch handle available for dragging.
             if self.selected_tab == BuilderTab::Freeform
-                && !self.freeform_page.brush()
                 && let Some(i) = self.selected_point
                 && let Some(bounds) = self.mesh_preview_bounds
             {

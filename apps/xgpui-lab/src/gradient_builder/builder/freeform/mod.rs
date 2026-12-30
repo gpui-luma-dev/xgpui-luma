@@ -33,7 +33,8 @@ impl GradientBuilder {
     pub(super) fn freeform_surface(&mut self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let freeform_p3_active = self.freeform_p3_active();
         if self.freeform_renderer.is_gpu() {
-            Some(self.freeform_gpu_surface(freeform_p3_active, cx))
+            let field = self.freeform_gpu_field(freeform_p3_active);
+            Some(self.freeform_gpu_cache.element(field, freeform_p3_active, self.freeform_renderer, cx))
         } else if freeform_p3_active {
             self.cached_preview_image().map(|image| self.raster_p3_cache.element(image))
         } else {
@@ -41,21 +42,14 @@ impl GradientBuilder {
         }
     }
 
-    fn freeform_gpu_surface(&mut self, wide: bool, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn freeform_gpu_field(&self, wide: bool) -> super::super::color_field::ColorField {
         let output = OutputSpace::wide(wide);
-        let field = super::super::paint::build_color_field(
+        super::super::paint::build_color_field(
             &encode_points(&self.render_points(), output),
             encode(self.render_background(), output),
             self.frame_spread(),
             self.freeform_hsl,
-            &super::super::paint::FieldShape {
-                mixing: self.freeform_mixing,
-                background_weight: self.field_background_weight,
-                point_transforms: &self.point_transforms,
-                point_spreads: &self.point_spreads,
-                softness_percent: self.softness_percent,
-            },
-        );
-        self.freeform_gpu_cache.element(field, wide, self.freeform_renderer, cx)
+            &self.field_shape(&self.frame_transforms()),
+        )
     }
 }

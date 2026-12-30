@@ -9,7 +9,7 @@ use super::*;
 
 use gpui::{AnyElement, Div, Hsla, IntoElement, ParentElement, Styled, Window, div, prelude::*, px};
 use xgpui_luma::controls::switch::Switch;
-use xgpui_shader::{BlendMode, Brush, BrushPoint, Noise, painted};
+use xgpui_shader::{BlendMode, Brush, BrushPoint, Noise, TransformedBrushPoint, painted};
 
 use super::super::color_field::Mixing;
 use super::super::paint::{FieldShape, PaintPoint, rasterize_freeform_preview};
@@ -27,7 +27,7 @@ pub(super) enum FreeformEngine {
     Wgpu,
     /// macOS only.
     Metal,
-    /// xgpui-shader's `Brush::freeform`.
+    /// xgpui-shader's `Brush::freeform_transformed`.
     ShaderBrush,
 }
 
@@ -139,12 +139,8 @@ struct CompareKey {
     spreads: Vec<f32>,
 }
 
-/// A brush point: position and encoded-sRGB RGBA.
-type BrushInput = ([f32; 2], [f32; 4]);
-
-/// The brush for a point set and grain strength, or why it can't be built. Four or more
-/// points make program constants, so it is rebuilt only when they change.
-type BrushCache = (Vec<BrushInput>, f32, Result<Brush, String>);
+/// Include geometry, color, angle, stretch, grain and drag state in the cached brush identity.
+type BrushCache = (Vec<TransformedBrushPoint>, (f32, bool), Result<Brush, String>);
 
 /// The Freeform page's own controls and state.
 pub(super) struct FreeformPage {
@@ -243,9 +239,8 @@ impl GradientBuilder {
         if !engine.available() {
             return;
         }
-        if engine == FreeformEngine::ShaderBrush {
-            self.freeform_page.playback.use_drift(cx);
-        }
+        self.freeform_metrics = Default::default();
+        self.freeform_page.playback.sync_modes(engine == FreeformEngine::ShaderBrush, cx);
         self.freeform_page.engine = engine;
         self.freeform_page
             .compare_switch
@@ -265,11 +260,11 @@ impl GradientBuilder {
             Some(Stats { cpu_ms: self.freeform_metrics.cpu_ms, fps: self.freeform_metrics.fps, raster_ms });
     }
 
-    fn field_shape(&self) -> FieldShape<'_> {
+    pub(super) fn field_shape<'a>(&'a self, transforms: &'a [[f32; 2]]) -> FieldShape<'a> {
         FieldShape {
             mixing: self.freeform_mixing,
             background_weight: self.field_background_weight,
-            point_transforms: &self.point_transforms,
+            point_transforms: transforms,
             point_spreads: &self.point_spreads,
             softness_percent: self.softness_percent,
         }
@@ -290,7 +285,7 @@ impl GradientBuilder {
             hsl: self.freeform_hsl,
             mixing: self.freeform_mixing,
             background_weight: self.field_background_weight,
-            transforms: self.point_transforms.clone(),
+            transforms: self.frame_transforms().into_owned(),
             spreads: self.point_spreads.clone(),
         };
         if self.freeform_page.cpu_image.as_ref().is_none_or(|(old, _, _)| *old != key) {
@@ -301,7 +296,7 @@ impl GradientBuilder {
                 key.background,
                 key.spread,
                 key.hsl,
-                &self.field_shape(),
+                &self.field_shape(&key.transforms),
             )?;
             self.freeform_page.cpu_image = Some((key, image, started.elapsed().as_secs_f32() * 1000.));
         }
@@ -313,31 +308,46 @@ impl GradientBuilder {
         if !self.freeform_page.brush() {
             return None;
         }
-        let points: Vec<BrushInput> = encode_points(&self.render_points(), OutputSpace::Srgb)
+        let transforms = self.frame_transforms();
+        let points: Vec<TransformedBrushPoint> = encode_points(&self.render_points(), OutputSpace::Srgb)
             .iter()
-            .map(|point| {
+            .enumerate()
+            .map(|(index, point)| {
+                let [angle_degrees, stretch] = transforms.get(index).copied().unwrap_or([0., 1.]);
                 let rgb = point.color.to_rgb();
-                ([point.u, point.v], [rgb.r, rgb.g, rgb.b, point.color.a].map(|v| v.clamp(0., 1.)))
+                TransformedBrushPoint {
+                    point: BrushPoint::new(
+                        [point.u, point.v],
+                        [rgb.r, rgb.g, rgb.b, point.color.a].map(|v| v.clamp(0., 1.)),
+                    ),
+                    angle_degrees,
+                    stretch,
+                }
             })
             .collect();
         let grain = self.freeform_page.grain;
+        let dragging = self.active_field_drag.is_some();
+        let settings = (grain, dragging);
         if self
             .freeform_page
             .brush
             .as_ref()
-            .is_none_or(|(old, old_grain, _)| *old != points || *old_grain != grain)
+            .is_none_or(|(old, old_settings, _)| *old != points || *old_settings != settings)
         {
-            let brush =
-                Brush::freeform(points.iter().map(|(position, color)| BrushPoint::new(*position, *color)).collect())
-                    .and_then(|brush| {
-                        if grain > 0. {
-                            brush.with_noise(Noise::dither(grain), BlendMode::Overlay)
-                        } else {
-                            Ok(brush)
-                        }
-                    })
-                    .map_err(|error| error.to_string());
-            self.freeform_page.brush = Some((points, grain, brush));
+            let brush = if dragging {
+                Brush::freeform_interactive(&points)
+            } else {
+                Brush::freeform_transformed(&points)
+            }
+            .and_then(|brush| {
+                if grain > 0. {
+                    brush.with_noise(Noise::dither(grain), BlendMode::Overlay)
+                } else {
+                    Ok(brush)
+                }
+            })
+            .map_err(|error| error.to_string());
+            self.freeform_page.brush = Some((points, settings, brush));
         }
         Some(match &self.freeform_page.brush.as_ref().expect("built above").2 {
             Ok(brush) => painted().size_full().bg_brush(brush.clone()).into_any_element(),
@@ -393,7 +403,7 @@ impl GradientBuilder {
             .child(
                 control_row()
                     .justify_between()
-                    .when(playing, |row| row.child(page.playback.controls(&self.look, page.brush())))
+                    .when(playing, |row| row.child(page.playback.controls(&self.look)))
                     .when(!playing, |row| {
                         row.child(
                             control_row()
@@ -432,7 +442,7 @@ impl GradientBuilder {
             .lede(if playing {
                 "Use + under Variations to save this frame. Stop returns to your original layout."
             } else if page.brush() {
-                "Drag a point to move it or click to edit its color. Shader brush uses inverse-square RGB blending."
+                "Select a point and pull its arrow to rotate and stretch the inverse-square RGB blend."
             } else {
                 "Drag a point to move it. Click to edit its color or pull its arrow to rotate and stretch the blend."
             })
@@ -547,6 +557,75 @@ mod tests {
         });
         cx.run_until_parked();
         (view, cx)
+    }
+
+    #[test]
+    fn freeform_brush_recovers_after_invalid_edits_and_releases_drag_program() {
+        let mut app = TestAppContext::single();
+        let (view, cx) = open_freeform(&mut app, crate::theme::default_look());
+        view.update(cx, |lab, cx| {
+            lab.set_freeform_engine(FreeformEngine::ShaderBrush, cx);
+            lab.point_transforms.fill([0., 1.]);
+            lab.active_field_drag = Some(0);
+            for bad in [[f32::INFINITY, 1.], [0., f32::NAN], [45., 10.]] {
+                lab.point_transforms[0] = bad;
+                assert!(lab.freeform_brush_surface().is_some());
+                let err = lab.freeform_page.brush.as_ref().unwrap().2.as_ref().unwrap_err();
+                assert!(err.contains("freeform"));
+                lab.point_transforms[0] = [90., 1.];
+                assert!(lab.freeform_brush_surface().is_some());
+                let (_, settings, result) = lab.freeform_page.brush.as_ref().unwrap();
+                assert!(settings.1 && result.is_ok());
+            }
+            lab.active_field_drag = None;
+            assert!(lab.freeform_brush_surface().is_some());
+            let (_, settings, result) = lab.freeform_page.brush.as_ref().unwrap();
+            assert!(!settings.1 && result.is_ok());
+        });
+    }
+
+    #[test]
+    fn freeform_drag_keeps_brush_and_gpu_inputs_aligned_across_unit_stretch() {
+        let mut app = TestAppContext::single();
+        let (view, cx) = open_freeform(&mut app, crate::theme::default_look());
+        view.update(cx, |lab, cx| {
+            lab.set_freeform_engine(FreeformEngine::ShaderBrush, cx);
+            lab.selected_point = Some(0);
+            lab.edit_freeform(1, cx); // Remove one of the four default points.
+            for count in [3, 4, 16] {
+                for _ in lab.points.len()..count {
+                    lab.edit_freeform(0, cx);
+                }
+                // Use distinct centers independent of the editor's random placement.
+                for (i, point) in lab.points.iter_mut().enumerate() {
+                    point.u = (i % 4) as f32 / 4. + 0.125;
+                    point.v = (i / 4) as f32 / 4. + 0.125;
+                }
+                lab.point_transforms.fill([0., 1.]);
+                lab.selected_point = Some(count - 1);
+                lab.active_field_drag = Some(count - 1);
+                let mut previous = None;
+                for (step, stretch) in [0.5, 1., 2., 1., 0.5, 1., 9.].into_iter().enumerate() {
+                    lab.point_transforms[count - 1] = [step as f32 * 30., stretch];
+                    assert!(lab.freeform_brush_surface().is_some());
+                    let field = lab.freeform_gpu_field(false);
+                    field.validate().unwrap();
+                    let (inputs, _, result) = lab.freeform_page.brush.as_ref().unwrap();
+                    let brush = result.as_ref().unwrap();
+                    assert_eq!(inputs.len(), count);
+                    assert_eq!(field.points.len(), count);
+                    for (input, point) in inputs.iter().zip(&field.points) {
+                        assert_eq!(input.point.position, point.position);
+                        assert_eq!(input.point.color, point.color);
+                        assert_eq!([input.angle_degrees, input.stretch], [point.angle, point.stretch]);
+                    }
+                    if let Some(prior) = &previous {
+                        assert!(brush.shares_fill_program(prior), "{count} points, step {step}");
+                    }
+                    previous = Some(brush.clone());
+                }
+            }
+        });
     }
 
     #[test]
@@ -673,7 +752,20 @@ mod tests {
         click(cx, "freeform-swatch-1");
         assert!(cx.debug_bounds("freeform-point-picker").is_some());
         assert!(cx.debug_bounds("point-spread-control").is_none());
-        assert!(cx.debug_bounds("freeform-angle-stretch-handle").is_none());
+        let arrow = cx.debug_bounds("freeform-angle-stretch-handle").unwrap().center();
+        assert!(!cx.debug_bounds("freeform-point-picker").unwrap().contains(&arrow));
+        view.update(cx, |lab, cx| {
+            let index = lab.selected_point.unwrap();
+            lab.point_transforms[index] = [90., 3.];
+            cx.notify();
+        });
+        cx.run_until_parked();
+        view.update(cx, |lab, _| {
+            let (inputs, _, brush) = lab.freeform_page.brush.as_ref().unwrap();
+            let input = inputs[lab.selected_point.unwrap()];
+            assert_eq!([input.angle_degrees, input.stretch], [90., 3.]);
+            assert!(brush.is_ok(), "{brush:?}");
+        });
         click(cx, "freeform-preview");
         assert!(cx.debug_bounds("freeform-preview-artwork").is_some());
         assert!(cx.debug_bounds("field-cpu-half").is_none());
@@ -715,7 +807,7 @@ mod tests {
         click(cx, "freeform-variation-5");
         view.update(cx, |lab, _| assert!(lab.freeform_snapshot() == saved));
         click(cx, "freeform-animate");
-        view.update(cx, |lab, cx| lab.freeform_page.playback.motion.select(1, cx));
+        view.update(cx, |lab, cx| lab.freeform_page.playback.motion.select(2, cx));
         cx.run_until_parked();
         assert!(cx.debug_bounds("freeform-travel").is_none());
         view.update(cx, |lab, cx| {
@@ -730,6 +822,26 @@ mod tests {
         });
         cx.run_until_parked();
         assert!(cx.debug_bounds("freeform-travel").is_some());
+        view.update(cx, |lab, cx| lab.freeform_page.playback.motion.select(1, cx));
+        cx.run_until_parked();
+        view.update(cx, |lab, cx| {
+            lab.freeform_page.playback.tick(Instant::now() + std::time::Duration::from_millis(100));
+            let frame = lab.frame_transforms().into_owned();
+            assert_ne!(frame[0], lab.point_transforms[0]);
+            assert_eq!(frame[1..], lab.point_transforms[1..]);
+            assert_eq!(lab.render_points(), lab.points);
+            assert!(lab.freeform_brush_surface().is_some());
+            let input = lab.freeform_page.brush.as_ref().unwrap().0[0];
+            assert_eq!([input.angle_degrees, input.stretch], frame[0]);
+            lab.set_freeform_engine(FreeformEngine::Wgpu, cx);
+            assert_eq!(lab.frame_transforms().as_ref(), frame);
+            let field = lab.freeform_gpu_field(false);
+            assert_eq!([field.points[0].angle, field.points[0].stretch], frame[0]);
+            // Animated interop continually schedules frames. Return to the brush before parking the test executor.
+            lab.set_freeform_engine(FreeformEngine::ShaderBrush, cx);
+            assert_eq!(lab.frame_transforms().as_ref(), frame);
+        });
+        cx.run_until_parked();
         click(cx, "freeform-animate");
         view.update(cx, |lab, _| assert!(lab.freeform_snapshot() == saved));
         click(cx, "freeform-animate");

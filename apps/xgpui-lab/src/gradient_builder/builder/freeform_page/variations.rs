@@ -163,7 +163,7 @@ impl GradientBuilder {
             points: self.frame_points().collect(),
             background: self.background,
             spreads: self.point_spreads.clone(),
-            transforms: self.point_transforms.clone(),
+            transforms: self.frame_transforms().into_owned(),
             spread: self.frame_spread(),
             softness: self.softness_percent,
             hsl: self.freeform_hsl,
@@ -223,7 +223,7 @@ impl GradientBuilder {
 
     pub(in crate::gradient_builder::builder) fn reset_freeform_workshop(&mut self, cx: &mut Context<Self>) {
         self.freeform_page.previous = None;
-        self.freeform_page.playback.reset(cx);
+        self.freeform_page.playback.reset(self.freeform_page.brush(), cx);
         self.load_freeform(FieldSnapshot::default(), cx);
     }
 
