@@ -91,8 +91,12 @@ pub fn segmented_template<T: ControlGroupItemLike + 'static>(styled: StyledSegme
             .collect::<Vec<_>>();
         let track_style = styled.resolve_track();
         let track = track_style.root();
+        let border_width = track.number("border_width");
         horizontal_radio_group(model)
             .items_center()
+            .p(px(track.number("padding")))
+            .gap(px(track.number("gap")))
+            .when(border_width > 0.0, |group| group.border(px(border_width)).border_color(track.color("border")))
             .rounded(px(track.number("radius")))
             .bg(track.color("background"))
             .children(segments)
@@ -136,6 +140,7 @@ fn render_segment<T: ControlGroupItemLike>(
             .border_1()
             .border_color(segment_border(&resolved, state))
             .bg(segment.color("background"))
+            .when_some(segment.box_shadow_opt(), |segment, shadow| segment.shadow(shadow))
             .text_size(px(typography.size))
             .line_height(px(typography.line_height))
             .text_color(segment.color("foreground"))
@@ -255,6 +260,47 @@ mod tests {
         let at_a = quads_filled_with(cx, selected_fill);
         assert_eq!(at_a.len(), 1, "still one segment is selected");
         assert!(at_a[0] < at_b[0], "the selected fill moved from the second segment to the first");
+    }
+
+    /// A track's outline and inset move the segments in from its edge.
+    #[test]
+    fn a_track_border_and_padding_inset_the_segments() {
+        use crate::look::{SdkLook, SdkLookSource};
+        use crate::style::lss::Source;
+        use crate::theme::ThemeMode;
+
+        struct App(&'static str);
+        impl SdkLookSource for App {
+            fn layer(&self, _: ThemeMode) -> Vec<Source> {
+                vec![Source::new("app.lss", self.0)]
+            }
+        }
+
+        let selected_x = |lss: &'static str| {
+            let look = SdkLook::with_source(ThemeMode::Light, std::sync::Arc::new(App(lss))).unwrap();
+            let styled = look.segmented();
+            let fill = styled
+                .resolve_segment(SegmentState { selected: true, ..Default::default() })
+                .part(PartId::new("item"))
+                .color("background");
+            let mut app = TestAppContext::single();
+            let (_, cx) = app.add_window_view(|_, cx| {
+                Host(
+                    radio_group::horizontal("segmented")
+                        .single_required()
+                        .items([ControlGroupItem::new("a").label("Alpha")])
+                        .selected("a")
+                        .template(segmented_template(styled.clone()))
+                        .spawn(cx),
+                )
+            });
+            cx.run_until_parked();
+            quads_filled_with(cx, fill)[0]
+        };
+
+        let flush = selected_x("");
+        let inset = selected_x("segmented { part root { padding = exact(4)  border_width = exact(1) } }");
+        assert_eq!(inset - flush, 5.);
     }
 
     /// The group templates that draw their own items still hand an item to a custom element template, and the

@@ -147,11 +147,13 @@ impl SdkLook {
         Arc::new(ThemedAccordionTemplate::new(self.accordion_theme()))
     }
 
+    /// The pager's theme; its buttons are this look's, in the `pager` variant, so a `button { variant pager }`
+    /// rule styles them apart from other buttons.
     pub fn pager_theme(&self) -> Arc<dyn PagerTheme> {
         let buttons = self.clone();
         Arc::new(StyledPagerTheme::new(
             self.binding("pager"),
-            Arc::new(move |_| Arc::new(buttons.button_template::<()>())),
+            Arc::new(move |_| Arc::new(buttons.button_template::<()>().variant("pager"))),
         ))
     }
 
