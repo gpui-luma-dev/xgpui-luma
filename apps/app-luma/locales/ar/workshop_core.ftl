@@ -61,7 +61,7 @@ wsc-control-search-selector = محدد بالبحث
 wsc-control-popup-selector = محدد
 wsc-control-selection-panel = لوحة التحديد
 wsc-control-split-button = زر مقسوم
-wsc-control-shadow-button = زر بظل
+wsc-control-shadow-button = مظهر الزر
 wsc-sample-coming-soon = المثال قادم قريبًا
 
 # Design surface page
@@ -243,7 +243,7 @@ wsc-shadow-changed = { $field }: { $value }
 wsc-shadow-color = لون الظل: { $rgb } (بصيغة RGB أو rgb(...) أو #hex)
 wsc-shadow-color-empty = تركه فارغًا يستخدم لون الظل المحايد الافتراضي في SDK.
 wsc-shadow-color-invalid = لون غير صالح. استخدم 255, 255, 255 أو rgb(255,255,255) أو #ffffff.
-wsc-shadow-events-intro = اضبط النموذج الأولي المنسوخ أو فعّل زر SDK الخاص به.
+wsc-shadow-events-intro = فعّل الزر أو حرّك شريط التمرير لعرض الأحداث هنا.
 wsc-shadow-clicks = النقرات: { $count }
 wsc-shadow-card-title = النموذج الأولي لزر الظل
 wsc-shadow-card-description = منسوخ من Studio. يتولى التفاعلَ زر SDK حقيقي، ويرسم قالب النموذج المحلي ظله في حالات المرور والضغط والتركيز والتعطيل.

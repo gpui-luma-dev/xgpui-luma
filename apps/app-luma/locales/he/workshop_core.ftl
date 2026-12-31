@@ -61,7 +61,7 @@ wsc-control-search-selector = בורר עם חיפוש
 wsc-control-popup-selector = בורר
 wsc-control-selection-panel = לוח בחירה
 wsc-control-split-button = כפתור מפוצל
-wsc-control-shadow-button = כפתור עם צל
+wsc-control-shadow-button = מראה כפתור
 wsc-sample-coming-soon = דוגמה תתווסף בקרוב
 
 # Design surface page
@@ -242,7 +242,7 @@ wsc-shadow-changed = { $field }: { $value }
 wsc-shadow-color = צבע הצל: { $rgb } (RGB, rgb(...) או #hex)
 wsc-shadow-color-empty = ריק משתמש בצבע הצל הנייטרלי של ברירת המחדל של ה-SDK.
 wsc-shadow-color-invalid = צבע לא תקין. השתמשו ב-255, 255, 255 או ב-rgb(255,255,255) או ב-#ffffff.
-wsc-shadow-events-intro = כוונו את אב הטיפוס שהועתק או הפעילו את כפתור ה-SDK שלו.
+wsc-shadow-events-intro = לחצו על הכפתור או הזיזו את המחוון כדי לראות אירועים כאן.
 wsc-shadow-clicks = לחיצות: { $count }
 wsc-shadow-card-title = אב טיפוס של כפתור עם צל
 wsc-shadow-card-description = הועתק מ-Studio. כפתור SDK אמיתי אחראי על האינטראקציה; תבנית אב הטיפוס המקומית מציירת את הצל שלו במצבי ריחוף, לחיצה, מיקוד והשבתה.

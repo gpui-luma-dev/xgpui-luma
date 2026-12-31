@@ -1,319 +1,352 @@
-//! Shadow projection code copied from Studio; button styling resolves from SDK defaults.
-use std::sync::Arc;
+//! Paint the SDK face. The root owns hit testing and keyboard focus only.
+use super::*;
+use gpui::{App, BoxPainter, BoxShadow, PaintedBox, Painter, PathBuilder, point, rgb};
+use xgpui_shader::{
+    BackdropBlur, Brush, BrushStop, painted, BoxStyles, BorderLoop, Gradient, GradientStop, Paint, WindowPaintExt,
+    instanced::{AnimatedBorder, AnimatedBorderStyle, ShadowPainter, ShadowLayer, ShadowStyle, ShadowStop},
+};
+use xgpui_luma::controls::button::ButtonBuilder;
+use std::time::Duration;
 
-use gpui::{App, BoxShadow, Div, Hsla, SharedString, Stateful, Window, div, point, prelude::*, px};
-use xgpui_luma::controls::button_family::ButtonFamilyRole;
-use xgpui_luma::style::PartRead;
-use xgpui_luma::controls::button::{ButtonRenderModel, ButtonTemplate, button_content_context_from};
-use xgpui_luma::theme::InteractionState;
-use xgpui_luma::theme::ThemeTokens;
-
-const DEFAULT_OFFSET_X: f32 = 0.0;
-const DEFAULT_OFFSET_Y: f32 = 5.0;
-const DEFAULT_BLUR: f32 = 5.0;
-const DEFAULT_SPREAD: f32 = 0.0;
-const DEFAULT_OPACITY: f32 = 0.35;
-const DISABLED_OPACITY: f32 = 0.56;
-
-const PRESSED_OFFSET_FACTOR: f32 = 0.55;
-const PRESSED_OPACITY_FACTOR: f32 = 0.82;
-const HOVER_OFFSET_BONUS: f32 = 1.0;
-const HOVER_OPACITY_BONUS: f32 = 0.03;
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum ButtonVisualState {
-    Default,
-    Hovered,
-    Pressed,
-    Focused,
-    Disabled,
+/// Crisp transitions between colors make backdrop softness visible.
+pub fn spectrum() -> Paint {
+    let stops = [
+        (0., 0x192653),
+        (0.22, 0x2479ac),
+        (0.34, 0x3bd6d6),
+        (0.34, 0x4249ac),
+        (0.48, 0x8f56d6),
+        (0.48, 0xec739c),
+        (0.56, 0xffac71),
+        (0.56, 0x96377a),
+        (0.72, 0x473688),
+        (1., 0x1d7988),
+    ]
+    .into_iter()
+    .map(|(at, c)| GradientStop::new(at, rgba(rgb(c).into())))
+    .collect();
+    Arc::new(Gradient::linear(118., stops).expect("ordered spectrum stops")).into()
 }
-
-impl From<InteractionState> for ButtonVisualState {
-    fn from(state: InteractionState) -> Self {
-        if state.disabled {
-            Self::Disabled
-        } else if state.pressed {
-            Self::Pressed
-        } else if state.hovered {
-            Self::Hovered
-        } else if state.focused {
-            Self::Focused
+pub(super) fn rgba(c: Hsla) -> [f32; 4] {
+    let c: gpui::Rgba = c.into();
+    [c.r, c.g, c.b, c.a].map(|v| v.clamp(0., 1.))
+}
+pub struct Programs {
+    border: AnimatedBorder,
+    shadow: ShadowPainter,
+}
+impl Programs {
+    pub fn new() -> anyhow::Result<Self> {
+        Ok(Self { border: AnimatedBorder::new()?, shadow: ShadowPainter::new()? })
+    }
+}
+impl Layer {
+    pub(super) fn shader_style(&self) -> ShadowStyle {
+        let stops = if self.gradient.kind == Fill::Linear {
+            self.gradient
+                .sorted()
+                .into_iter()
+                .map(|stop| {
+                    let mut color = rgba(stop.rgba());
+                    color[3] *= self.opacity / 100.;
+                    ShadowStop::new(stop.at / 100., color)
+                })
+                .collect()
         } else {
-            Self::Default
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(super) struct ShadowButtonSpec {
-    pub color: Hsla,
-    pub offset_x: f32,
-    pub offset_y: f32,
-    pub blur_radius: f32,
-    pub spread_radius: f32,
-    pub opacity: f32,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(super) struct ShadowButtonControls {
-    pub offset_x: f32,
-    pub offset_y: f32,
-    pub blur_radius: f32,
-    pub spread_radius: f32,
-    pub opacity: f32,
-}
-
-impl Default for ShadowButtonControls {
-    fn default() -> Self {
-        Self {
-            offset_x: DEFAULT_OFFSET_X,
-            offset_y: DEFAULT_OFFSET_Y,
-            blur_radius: DEFAULT_BLUR,
-            spread_radius: DEFAULT_SPREAD,
-            opacity: DEFAULT_OPACITY,
-        }
-    }
-}
-
-impl ShadowButtonControls {
-    pub(super) fn base_spec(self) -> ShadowButtonSpec {
-        ShadowButtonSpec {
-            color: resolved_shadow_color(),
-            offset_x: self.offset_x,
-            offset_y: self.offset_y,
-            blur_radius: self.blur_radius,
-            spread_radius: self.spread_radius,
-            opacity: self.opacity,
-        }
-    }
-}
-
-#[derive(Clone)]
-struct PrototypeShadowButtonTemplate {
-    controls: ShadowButtonControls,
-    color_override: Option<Hsla>,
-}
-
-impl ButtonTemplate<()> for PrototypeShadowButtonTemplate {
-    fn render(&self, model: &ButtonRenderModel<()>, window: &mut Window, cx: &mut App) -> Stateful<Div> {
-        let face = self.resolve_face(model, window);
-        let root = face.root();
-        let icon = matches!(model.role, ButtonFamilyRole::Icon);
-        let typography = root.typography(14.0, 20.0);
-        let (foreground, background) = (root.color("foreground"), root.color("background"));
-        let (gap, height) = (root.number("gap"), root.number("height"));
-        let (padding_x, padding_y) = if icon {
-            (0.0, 0.0)
-        } else {
-            (root.number("padding_x"), root.number("padding_y"))
+            vec![ShadowStop::new(0., rgba(self.rgba()))]
         };
-        let corner = root.number(if icon { "icon_radius" } else { "radius" });
-        let border = root.painted("border").unwrap_or_else(|| gpui::hsla(0.0, 0.0, 0.0, 0.0));
-
-        let mut control = div()
-            .id(format!("{}-control", model.id))
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(px(gap))
-            .bg(background)
-            .text_color(foreground)
-            .text_size(px(typography.size))
-            .line_height(px(typography.line_height))
-            .font_family(root.font_family_name())
-            .font_weight(typography.weight)
-            .h(px(height));
-
-        if border.a > 0.0 {
-            control = control.border_1().border_color(border);
+        ShadowStyle {
+            stops,
+            angle: self.gradient.angle,
+            offset: point(px(self.x), px(self.y)),
+            blur_radius: px(self.blur),
+            spread_radius: px(self.spread),
+            falloff: self.falloff,
+            inset: self.inset,
         }
-
-        if model.round {
-            control = control.w(px(height)).p_0().rounded_full();
-        } else {
-            control = control.px(px(padding_x)).py(px(padding_y)).rounded(px(corner));
+    }
+}
+impl Ink {
+    fn brush(&self) -> Option<Brush> {
+        let stops = self.sorted().into_iter().map(|s| BrushStop::new(s.at / 100., rgba(s.rgba()))).collect();
+        match self.kind {
+            Fill::Linear => Brush::linear(self.angle, stops),
+            Fill::Radial => Brush::radial([self.x / 100., self.y / 100.], [self.radius / 100.; 2], stops),
+            _ => return None,
         }
-
-        let content_model = button_content_context_from(model, &face);
-        control = control.child(div().text_color(foreground).child((model.content)(&content_model, cx)));
-
-        let radius = if let Some(radius_override) = model.radius_override.get() {
-            radius_override
-        } else if model.round {
-            height / 2.0
-        } else {
-            corner
+        .ok()
+    }
+    fn paint(&self) -> Paint {
+        let center = [self.x / 100., self.y / 100.];
+        let stops = self.sorted().into_iter().map(|s| GradientStop::new(s.at / 100., rgba(s.rgba()))).collect();
+        let gradient = match self.kind {
+            Fill::Solid => return self.stops[0].rgba().into(),
+            Fill::Linear => Gradient::linear(self.angle, stops),
+            Fill::Radial => Gradient::radial(center, [self.radius / 100.; 2], stops),
+            Fill::Diamond => Gradient::diamond(center, [self.radius / 100.; 2], self.angle, stops),
+            Fill::Conic => Gradient::conic(center, self.angle, stops),
         };
-
-        let state = ButtonVisualState::from(model.state);
-        let mut base_spec = self.controls.base_spec();
-        if let Some(color) = self.color_override {
-            base_spec.color = color;
+        match gradient {
+            Ok(g) => Arc::new(g).into(),
+            Err(_) => self.stops[0].rgba().into(),
         }
-        let shadow_spec = resolve_shadow_spec(base_spec, state);
-        let shadow_insets = shadow_spec.map(shadow_projection_insets).unwrap_or_default();
+    }
+}
+// The Rust example includes this same painter for custom dashes and rings.
+include!("stroke.rs");
+struct Guide(u32, [f32; 4]);
+impl BoxPainter for Guide {
+    fn paint(&self, a: &PaintedBox, w: &mut Window, _: &mut App) {
+        let [left, top, right, bottom] = self.1.map(px);
+        let b = a.bounds;
+        let bounds = gpui::Bounds::new(
+            b.origin - point(left, top),
+            gpui::size(b.size.width + left + right, b.size.height + top + bottom),
+        );
+        w.paint_quad(gpui::quad(
+            bounds,
+            px(0.),
+            gpui::transparent_black(),
+            px(1.),
+            rgb(self.0),
+            gpui::BorderStyle::Dashed,
+        ));
+    }
+}
+#[derive(Clone, Copy, Default, PartialEq)]
+pub struct Guides {
+    pub face: bool,
+    pub hit: bool,
+    pub extent: bool,
+}
+pub const GUIDE_COLORS: [u32; 3] = [0x00a4cd, 0xeb5942, 0x9961ef];
 
-        let root_insets = shadow_insets;
-
-        let mut surface = div().id(format!("{}-surface", model.id)).relative();
-        if let Some(spec) = shadow_spec {
-            surface = surface.child(render_shadow(&model.id, spec, radius));
+pub struct Preview {
+    pub style: Style,
+    pub state: State,
+    pub guides: Guides,
+    background: Paint,
+    edge: Paint,
+    programmable: Vec<ShadowLayer>,
+    lettering: Option<Brush>,
+    behind: Vec<Painter>,
+    above: Vec<Painter>,
+    shadows: Vec<BoxShadow>,
+}
+pub type Demo = Entity<Button<Arc<Preview>>>;
+impl Preview {
+    pub fn new(style: Style, state: State, guides: Guides, program: &Programs) -> Arc<Self> {
+        let mut above = Vec::new();
+        let mut behind = Vec::new();
+        if style.frost > 0.
+            && let Ok(blur) = BackdropBlur::new(px(style.frost))
+        {
+            behind.push(blur.into());
         }
-        surface = surface.child(control);
-
-        let adorned = div().id(format!("{}-adorned", model.id)).relative().child(surface);
-
-        let mut root = div()
-            .id(model.id.clone())
-            .relative()
-            .pt(px(root_insets.top))
-            .pr(px(root_insets.right))
-            .pb(px(root_insets.bottom))
-            .pl(px(root_insets.left))
-            .child(adorned);
-
-        if model.state.disabled {
-            root = root.opacity(DISABLED_OPACITY);
-        } else {
-            root = root.cursor_pointer();
+        let programmable = style
+            .layers
+            .iter()
+            .filter(|l| l.enabled && style.shader)
+            .filter_map(|l| program.shadow.layer(l.shader_style()).ok())
+            .collect();
+        let shadows = style
+            .layers
+            .iter()
+            .filter(|l| l.enabled && !style.shader)
+            .map(|l| BoxShadow {
+                color: l.rgba(),
+                offset: point(px(l.x), px(l.y)),
+                blur_radius: px(l.blur),
+                spread_radius: px(l.spread),
+                inset: l.inset,
+            })
+            .collect();
+        // Stroke the resolved outline rather than changing layout border widths.
+        if style.border == Border::Dashed {
+            above.push(
+                Stroke {
+                    paint: style.edge.paint(),
+                    width: style.width,
+                    offset: -style.width / 2.,
+                    dash: Some([style.dash, style.gap]),
+                }
+                .into(),
+            );
         }
-
-        let _ = window;
-        root
+        if style.illuminated {
+            let highlight = AnimatedBorderStyle {
+                width: px(style.width),
+                track: [0.; 4],
+                highlights: [0, 1].map(|i| rgba(style.lights.stops[i].rgba())),
+                softness: px(style.softness),
+                trail: style.trail / 100.,
+            };
+            if style.animated {
+                if let Ok(looping) = BorderLoop::new(&program.border, highlight, Duration::from_secs_f32(style.period))
+                {
+                    use xgpui_curve::func::Easing;
+                    let easing = [Easing::Linear, Easing::EASE_IN_OUT, Easing::EASE_IN, Easing::EASE_OUT];
+                    above.push(looping.easing(easing[style.easing].clone()).paused(style.paused).into());
+                }
+            } else if let Ok(frame) = program.border.layer(highlight, 0.) {
+                above.push(frame.into());
+            }
+        }
+        if style.show_ring || state == State::Focus {
+            above.push(
+                Stroke {
+                    width: style.ring_width,
+                    offset: style.ring_gap + style.ring_width / 2.,
+                    paint: style.ring.paint(),
+                    dash: None,
+                }
+                .into(),
+            );
+        }
+        if guides.face {
+            above.push(Stroke { width: 1., offset: -0.5, paint: rgb(GUIDE_COLORS[0]).into(), dash: None }.into());
+        }
+        if guides.extent {
+            above.push(Guide(GUIDE_COLORS[2], style.projection()).into());
+        }
+        Arc::new(Self {
+            edge: style.edge.paint(),
+            programmable,
+            lettering: style.lettering.brush(),
+            behind,
+            background: style.face.paint(),
+            style,
+            state,
+            guides,
+            above,
+            shadows,
+        })
     }
 }
 
-impl PrototypeShadowButtonTemplate {
-    fn resolve_face(
-        &self,
-        model: &ButtonRenderModel<()>,
-        window: &Window,
-    ) -> std::sync::Arc<xgpui_luma::style::lss::Resolved> {
-        xgpui_luma::controls::button::StyledButtonTemplate::<()>::sdk().resolve_model_face(model, window.scale_factor())
-    }
+pub fn builder(id: &str, look: &Look, data: Arc<Preview>, label: language::MessageFn) -> ButtonBuilder<Arc<Preview>> {
+    // Keep the SDK focus reservation. A single contour on the face replaces
+    // the template ring so changing the corner radius also changes the cue.
+    use xgpui_luma::style::lss::{Color, Overrides, PartId, Prop};
+    let clear = xgpui_luma::style::lss_color(gpui::transparent_black());
+    let template = look
+        .button_template::<Arc<Preview>>()
+        .with_overrides(&Overrides::new().set(PartId::ROOT, Prop::<Color>::new("focus_border"), clear))
+        .with_modifier(|face, m| {
+            let d = &m.data;
+            let s = &d.style;
+            let mut above = d.above.clone();
+            if m.state.focused && !m.state.disabled {
+                // Solid experimental rings are also shown when pinned. Real keyboard
+                // focus adds a contrasting dash along that same contour.
+                let paint = if s.ring.stops[0].rgba().l > 0.55 {
+                    gpui::black()
+                } else {
+                    gpui::white()
+                };
+                above.push(
+                    Stroke {
+                        width: 2.,
+                        offset: s.ring_gap + s.ring_width / 2.,
+                        paint: if s.show_ring { paint.into() } else { s.ring.paint() },
+                        dash: Some([4., 3.]),
+                    }
+                    .into(),
+                );
+            }
+            let mut face = face
+                .h(px(s.height))
+                .p_0()
+                .rounded(px(s.radius))
+                .border_0()
+                .bg(gpui::transparent_black())
+                .paint_behind(d.behind.clone())
+                .paint_above(above);
+            if !s.shader && s.smooth() == 0. {
+                face = face.background_paint(d.background.clone()).shadow(d.shadows.clone());
+            }
+            // Keep stroke widths out of the SDK measurement and hit target.
+            if matches!(s.border, Border::Solid | Border::Gradient) {
+                if s.smooth() > 0. {
+                    face = face.child(
+                        painted()
+                            .absolute()
+                            .inset_0()
+                            .rounded(px(s.radius))
+                            .corner_smoothing(s.smooth())
+                            .border(px(s.width))
+                            .border_paint(d.edge.clone()),
+                    );
+                } else {
+                    face = face.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .rounded(px(s.radius))
+                            .border(px(s.width))
+                            .border_paint(d.edge.clone()),
+                    );
+                }
+            }
+            face
+        });
+    Button::new(id.to_owned())
+        .typed(data)
+        .template(Arc::new(template))
+        .without_elevation()
+        .with_template_modifier(|root, m| {
+            let id = m.id.clone();
+            root.debug_selector(move || format!("{id}-hit"))
+                .when(m.data.guides.hit, |v| v.paint_above(vec![Guide(GUIDE_COLORS[1], [0.; 4]).into()]))
+        })
+        .content(move |model, _| {
+            let d = &model.data;
+            let s = &d.style;
+            let mut surface = painted()
+                .flex()
+                .items_center()
+                .justify_center()
+                .h(px(s.height))
+                .px(px(s.padding))
+                .text_color(s.foreground.unwrap_or_else(gpui::white));
+            // Painted owns the exact content box for continuous corners and SDF shadows.
+            if s.shader || s.smooth() > 0. {
+                surface = surface
+                    .rounded(px(s.radius))
+                    .corner_smoothing(s.smooth())
+                    .bg_paint(d.background.clone())
+                    .shadow(d.shadows.clone());
+                for layer in &d.programmable {
+                    surface = surface.shadow_paint(layer.clone());
+                }
+            }
+            if let Some(brush) = &d.lettering {
+                surface = surface.text_brush(brush.clone());
+            }
+            surface.child(language::label(label))
+        })
+        .aria_label(language::text(label))
 }
 
-pub(super) fn prototype_shadow_button_template(
-    controls: ShadowButtonControls,
-    color_override: Option<Hsla>,
-) -> Arc<dyn ButtonTemplate<()>> {
-    Arc::new(PrototypeShadowButtonTemplate { controls, color_override })
-}
-
-pub(super) fn resolve_shadow_spec(base: ShadowButtonSpec, state: ButtonVisualState) -> Option<ShadowButtonSpec> {
-    match state {
-        ButtonVisualState::Disabled => None,
-        ButtonVisualState::Hovered => Some(ShadowButtonSpec {
-            offset_y: base.offset_y + HOVER_OFFSET_BONUS,
-            opacity: (base.opacity + HOVER_OPACITY_BONUS).clamp(0.0, 1.0),
-            ..base
-        }),
-        ButtonVisualState::Pressed => Some(ShadowButtonSpec {
-            offset_y: (base.offset_y * PRESSED_OFFSET_FACTOR).max(1.0),
-            opacity: (base.opacity * PRESSED_OPACITY_FACTOR).clamp(0.0, 1.0),
-            ..base
-        }),
-        ButtonVisualState::Default | ButtonVisualState::Focused => Some(base),
-    }
-}
-
-pub(super) fn resolved_shadow_color() -> Hsla {
-    let background = ThemeTokens::default().palette.surface.panel.background;
-
-    if background.l <= 0.35 {
-        Hsla { h: 0.0, s: 0.0, l: 0.82, a: 1.0 }
-    } else {
-        Hsla { h: 0.0, s: 0.0, l: 0.08, a: 1.0 }
-    }
-}
-
-pub(super) fn default_shadow_color_placeholder(color: Hsla) -> String {
-    let (r, g, b) = rgb_triplet(color);
-    format!("{r}, {g}, {b}")
-}
-
-pub(super) fn format_css_box_shadow(spec: ShadowButtonSpec) -> String {
-    format!(
-        "box-shadow: {} {}px {}px {}px {}px;",
-        format_css_rgba(spec.color, spec.opacity),
-        rounded_px(spec.offset_x),
-        rounded_px(spec.offset_y),
-        rounded_px(spec.blur_radius.max(0.0)),
-        rounded_px(spec.spread_radius),
-    )
-}
-
-pub(super) fn format_rgb_triplet(color: Hsla) -> String {
-    let (r, g, b) = rgb_triplet(color);
-    format!("{r}, {g}, {b}")
-}
-
-fn render_shadow(id: &SharedString, spec: ShadowButtonSpec, radius: f32) -> Stateful<Div> {
-    let insets = shadow_projection_insets(spec);
-
-    div()
-        .id(format!("{}-shadow", id))
-        .absolute()
-        .top(px(-insets.top))
-        .left(px(-insets.left))
-        .right(px(-insets.right))
-        .bottom(px(-insets.bottom))
-        .rounded(px(radius))
-        .bg(spec.color.opacity(0.0))
-        .shadow(shadow_layers(spec))
-}
-
-fn format_css_rgba(color: Hsla, opacity: f32) -> String {
-    let (r, g, b) = rgb_triplet(color);
-    format!("rgba({r}, {g}, {b}, {})", compact_alpha(opacity.clamp(0.0, 1.0)))
-}
-
-fn rounded_px(value: f32) -> i32 {
-    value.round() as i32
-}
-
-fn rgb_triplet(color: Hsla) -> (u8, u8, u8) {
-    let rgb: gpui::Rgba = color.into();
-    ((rgb.r * 255.).round() as u8, (rgb.g * 255.).round() as u8, (rgb.b * 255.).round() as u8)
-}
-
-fn compact_alpha(value: f32) -> String {
-    let formatted = format!("{value:.3}");
-    formatted.trim_end_matches('0').trim_end_matches('.').to_string()
-}
-
-fn shadow_layers(spec: ShadowButtonSpec) -> Vec<BoxShadow> {
-    vec![BoxShadow {
-        color: spec.color.opacity(spec.opacity.clamp(0.0, 1.0)),
-        offset: point(px(spec.offset_x), px(spec.offset_y)),
-        blur_radius: px(spec.blur_radius.max(0.0)),
-        spread_radius: px(spec.spread_radius),
-        inset: false,
-    }]
-}
-
-#[derive(Clone, Copy, Debug)]
-struct ShadowProjectionInsets {
-    top: f32,
-    right: f32,
-    bottom: f32,
-    left: f32,
-}
-
-impl Default for ShadowProjectionInsets {
-    fn default() -> Self {
-        Self { top: 0.0, right: 0.0, bottom: 0.0, left: 0.0 }
-    }
-}
-
-fn shadow_projection_insets(spec: ShadowButtonSpec) -> ShadowProjectionInsets {
-    let reach = (spec.blur_radius.max(0.0) + spec.spread_radius).max(0.0);
-
-    ShadowProjectionInsets {
-        top: (reach - spec.offset_y).ceil().max(0.0),
-        right: (reach + spec.offset_x).ceil().max(0.0),
-        bottom: (reach + spec.offset_y).ceil().max(0.0),
-        left: (reach - spec.offset_x).ceil().max(0.0),
+#[cfg(all(test, feature = "test-support"))]
+#[test]
+fn paint_resources_are_valid_for_every_preset() {
+    let look = crate::theme::default_look();
+    let programs = Programs::new().unwrap();
+    for index in 0..PRESETS.len() {
+        let s = Design::new(index).resolve(&look, State::Default);
+        let preview = Preview::new(s.clone(), State::Default, Guides::default(), &programs);
+        assert_eq!(preview.lettering.is_some(), s.lettering.kind != Fill::Solid);
+        assert_eq!(preview.behind.len(), usize::from(s.frost > 0.));
+        assert_eq!(preview.programmable.len() + preview.shadows.len(), s.layers.len());
+        if s.illuminated {
+            assert!(!preview.above.is_empty());
+        }
+        for layer in s.layers {
+            let settings = layer.shader_style();
+            assert!(settings.stops.windows(2).all(|p| p[0].position <= p[1].position));
+            assert_eq!(settings.inset, layer.inset);
+            programs.shadow.layer(settings).unwrap();
+        }
     }
 }

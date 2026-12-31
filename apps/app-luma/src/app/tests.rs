@@ -50,10 +50,14 @@ fn sections_share_one_sidebar_and_settings_opens_visual_style() {
     cx.update(|_, cx| assert_eq!(view.read(cx).page, Page::Control("button")));
     click(cx, "sidebar-row-shell-controls");
     click(cx, "sidebar-row-shell-custom");
+    click(cx, "sidebar-row-control-shadow-button");
+    cx.update(|_, cx| assert_eq!(view.read(cx).page, Page::Control("shadow-button")));
+    assert!(cx.debug_bounds("workshop-shadow-stage").is_some());
     click(cx, "sidebar-row-custom-1");
     cx.update(|_, cx| assert_eq!(view.read(cx).page, Page::Custom(1)));
     assert!(cx.debug_bounds("sidebar-row-look-0").is_none());
     click(cx, "sidebar-row-shell-custom");
+    assert!(cx.debug_bounds("sidebar-row-control-shadow-button").is_none());
     click(cx, "sidebar-row-shell-look");
     for (index, row) in ["sidebar-row-look-0", "sidebar-row-look-1", "sidebar-row-look-2", "sidebar-row-look-3"]
         .into_iter()

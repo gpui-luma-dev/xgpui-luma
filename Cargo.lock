@@ -235,12 +235,14 @@ dependencies = [
  "tracing",
  "xgpui",
  "xgpui-color",
+ "xgpui-curve",
  "xgpui-gamut",
  "xgpui-luma",
  "xgpui-luma-color",
  "xgpui-luma-l10n",
  "xgpui-parley",
  "xgpui-platform",
+ "xgpui-shader",
  "xgpui-shell",
 ]
 

@@ -61,7 +61,7 @@ wsc-control-search-selector = Search Selector
 wsc-control-popup-selector = Selector
 wsc-control-selection-panel = Selection Panel
 wsc-control-split-button = Split Button
-wsc-control-shadow-button = Shadow Button
+wsc-control-shadow-button = Button Appearance
 wsc-sample-coming-soon = Sample coming soon
 
 # Design surface page
@@ -241,7 +241,7 @@ wsc-shadow-changed = { $field }: { $value }
 wsc-shadow-color = Shadow color: { $rgb } (RGB, rgb(...), or #hex)
 wsc-shadow-color-empty = Empty uses the SDK-default neutral shadow color.
 wsc-shadow-color-invalid = Invalid color. Use 255, 255, 255, rgb(255,255,255), or #ffffff.
-wsc-shadow-events-intro = Tune the copied prototype or activate its SDK button.
+wsc-shadow-events-intro = Activate the button or move a slider to see events here.
 wsc-shadow-clicks = Clicks: { $count }
 wsc-shadow-card-title = Shadow Button Prototype
 wsc-shadow-card-description = Copied from Studio. A real SDK Button owns interaction; the local prototype template projects its shadow for hover, press, focus, and disabled states.

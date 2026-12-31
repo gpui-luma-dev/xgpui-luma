@@ -92,7 +92,7 @@ impl Sample {
     /// Converted pages: their chrome is the app's look and follows its light/dark, and they paint
     /// their own background.
     fn uses_shell_look(&self) -> bool {
-        matches!(self, Self::Surface(_) | Self::Mixer(_))
+        matches!(self, Self::Surface(_) | Self::Mixer(_) | Self::ShadowButton(_))
     }
 }
 
@@ -140,7 +140,7 @@ impl Workshop {
         };
         self.selected = id;
         if !self.samples.contains_key(id) {
-            let looks = catalog::SampleLooks { page: self.page_look.clone(), shell: self.shell_look.clone() };
+            let looks = catalog::SampleLooks { shell: self.shell_look.clone() };
             // A design surface page's own chrome follows the app's light/dark; only its control
             // and State matrix render with the SDK theme.
             if let Some(sample) = sdk_sample::with_sdk_defaults(|| entry.sample.build(&looks, cx)) {

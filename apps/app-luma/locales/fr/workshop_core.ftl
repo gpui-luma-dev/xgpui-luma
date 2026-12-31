@@ -61,7 +61,7 @@ wsc-control-search-selector = Sélecteur avec recherche
 wsc-control-popup-selector = Sélecteur
 wsc-control-selection-panel = Panneau de sélection
 wsc-control-split-button = Bouton divisé
-wsc-control-shadow-button = Bouton à ombre
+wsc-control-shadow-button = Apparence du bouton
 wsc-sample-coming-soon = Exemple à venir
 
 # Design surface page
@@ -241,7 +241,7 @@ wsc-shadow-changed = { $field } : { $value }
 wsc-shadow-color = Couleur de l’ombre : { $rgb } (RGB, rgb(...) ou #hex)
 wsc-shadow-color-empty = Vide : couleur d’ombre neutre par défaut du SDK.
 wsc-shadow-color-invalid = Couleur non valide. Utilisez 255, 255, 255, rgb(255,255,255) ou #ffffff.
-wsc-shadow-events-intro = Ajustez le prototype copié ou activez son bouton SDK.
+wsc-shadow-events-intro = Activez le bouton ou déplacez un curseur pour voir les événements.
 wsc-shadow-clicks = Clics : { $count }
 wsc-shadow-card-title = Prototype de bouton à ombre
 wsc-shadow-card-description = Copié depuis Studio. Un vrai bouton SDK gère l’interaction ; le modèle prototype local projette son ombre pour les états survol, pression, focus et désactivé.
