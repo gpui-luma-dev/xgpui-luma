@@ -25,7 +25,7 @@ xgpui-luma-l10n = { path = "../../crates/l10n", features = ["sdk", "format-numbe
 futures = "0.3"
 xgpui-shell = "0.10.1"
 clap = { version = "4", features = ["derive"] }
-xgpui-canvas = { version = "0.11.0", features = ["gpui"] }
+xgpui-canvas = { version = "0.11.1", features = ["gpui"] }
 log = "0.4"
 naga = { version = "30.0.1", features = ["wgsl-in", "hlsl-out"] }
 gpui-wgpu = { package = "xgpui-wgpu", version = "9.0.1", features = ["test-support"], optional = true }
@@ -37,14 +37,14 @@ skrifa = "0.50.0"
 unicode-segmentation = "1"
 # ICU line breaking (with Thai, Khmer, Lao and Burmese dictionaries) for the L10n QA checks.
 icu_segmenter = { version = "2.3.0", default-features = false, features = ["compiled_data"] }
-xgpui-media = { version = "0.14.0" }
+xgpui-media = { version = "0.14.1" }
 xgpui-svg = { version = "0.10.0" }
 xgpui-curve = { version = "0.10.0", default-features = false, features = ["measure", "fit", "func", "gpui", "mesh", "node", "series", "shape", "spine", "stroke", "svg-path"] }
 tempfile = "3"
 xgpui-color = { workspace = true, features = ["icc"] }
-xgpui-shader = { version = "0.11.1", features = ["portable-shaders"] }
+xgpui-shader = { version = "0.12.0", features = ["portable-shaders"] }
 xgpui-gpu-interop = { version = "0.10.0", features = ["wgpu"] }
-xgpui-gamut = { version = "0.12.0", features = ["instanced"] }
+xgpui-gamut = { version = "0.13.0", features = ["instanced"] }
 anyhow = "1"
 serde_json = "1"
 sha2 = "0.10"
@@ -68,10 +68,10 @@ xgpui-gpu-interop = { version = "0.10.0", features = ["wgpu"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 # Headless capture and the live video source use the same DMA-BUF importer.
 gpui-wgpu = { package = "xgpui-wgpu", version = "9.0.1", features = ["test-support"] }
-xgpui-media = { version = "0.14.0", features = ["wgpu"] }
+xgpui-media = { version = "0.14.1", features = ["wgpu"] }
 ash = { version = "0.38", default-features = false }
 # Gradient and mesh paints use the wgpu backend on Linux.
-xgpui-shader = { version = "0.11.1", features = ["wgpu"] }
+xgpui-shader = { version = "0.12.0", features = ["wgpu"] }
 gpui-linux = { package = "xgpui-linux", version = "9.0.0" }
 
 [target.'cfg(target_os = "macos")'.dependencies]

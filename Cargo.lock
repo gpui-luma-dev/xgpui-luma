@@ -7200,9 +7200,9 @@ checksum = "163b33ed8786455e2fa5d72f554057ce3f3182425434f756cd39c99839d88e23"
 
 [[package]]
 name = "xgpui"
-version = "10.0.0"
+version = "10.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7c922405db52bf9d77e900f37b7b2eeca286feec679e755e23507266f6b78215"
+checksum = "422e9d85a5461692ae2b35071a99f4e05d21db785b321c2aeaa219510778e435"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -7313,9 +7313,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-canvas"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9200e2790b7e681b4566a5b9f1dc005676635bc8dc914fa3d676ebab9523f2fe"
+checksum = "478d79c1fc58c347a6d16becf1062ca67fbe4a2ca311b82fa46c5ddba2606f27"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -7344,9 +7344,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-gamut"
-version = "0.12.0"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "31822faf2ac4f4d5042862148892dca1ef8c97992bad7a40627aeccd9e934e79"
+checksum = "1638f54b4613ab24b001bb6bd802c3a55e0b5254e82642b049106efa111e0d90"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -7651,9 +7651,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-media"
-version = "0.14.0"
+version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "64cd324a0f5f3600d69373b862a51ee235027bbf02835df94c70f768119a00c4"
+checksum = "6f921121b6cd0663441d83b0d0d53994776b5f1f682e93ae1b852a3331da2223"
 dependencies = [
  "anyhow",
  "half",
@@ -7702,9 +7702,9 @@ dependencies = [
 
 [[package]]
 name = "xgpui-shader"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9aa0b6635748eb762bdbaffb73a51e3f4fafe24e8f9c7961d8ab57940af94e0d"
+checksum = "e09c841d1e1500d99280b387c4b33e6f874e9f40b53844f3ae0f5000c33fe6f6"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -7716,6 +7716,7 @@ dependencies = [
  "serde",
  "unicode-bidi",
  "unicode-segmentation",
+ "web-time",
  "windows 0.62.2",
  "xgpui",
  "xgpui-apple",
