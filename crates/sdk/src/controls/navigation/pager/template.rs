@@ -251,6 +251,14 @@ fn page_size_active_descendant(list: &mut gpui::accesskit::Node, active: Option<
     }
 }
 
+fn page_size_trigger(label: Option<SharedString>) -> Stateful<Div> {
+    div()
+        .id("page-size-trigger")
+        .debug_selector(|| "pager-size".to_owned())
+        .role(gpui::Role::ComboBox)
+        .when_some(label, |slot, label| slot.aria_label(label))
+}
+
 fn render_page_size_select(
     model: &PagerRenderModel<'_>,
     look: PartView<'_>,
@@ -266,11 +274,7 @@ fn render_page_size_select(
         .flex_none()
         .w(px(model.page_size_trigger_width()))
         .child(
-            div()
-                .id("page-size-trigger")
-                .debug_selector(|| "pager-size".to_owned())
-                .role(gpui::Role::ComboBox)
-                .when_some(label.clone(), |slot, label| slot.aria_label(label))
+            page_size_trigger(label.clone())
                 .aria_expanded(model.page_size_open)
                 .aria_value(size.clone())
                 .when(!model.enabled, |slot| slot.a11y_synthetic_children(|tree| tree.parent_node().set_disabled()))
@@ -774,6 +778,75 @@ fn render_pager_button(
 #[cfg(test)]
 mod tests {
     use super::{PagerPageItem, numeric_page_items};
+
+    #[test]
+    fn localized_part_names_follow_the_language_even_with_hidden_labels() {
+        use super::*;
+        use crate::controls::pager::{PagerBuilder, PagerIcons};
+        use crate::prelude::UiText;
+        use gpui::{Element, Role, accesskit::Node};
+
+        struct Language(usize);
+        impl gpui::Global for Language {}
+        let text = |names: [&'static str; 2]| UiText::localized(move |cx| names[cx.global::<Language>().0].into());
+        let builder = PagerBuilder::new("internal-id")
+            .aria_label(text(["Pages", "Pages de résultats"]))
+            .navigation(|nav| {
+                nav.first(text(["First", "Première"]))
+                    .previous(text(["Back", "Précédente"]))
+                    .next(text(["Next", "Suivante"]))
+                    .last(text(["Last", "Dernière"]))
+                    .show_labels(false)
+            })
+            .page_size(|size| size.label(text(["Rows", "Lignes"])))
+            .page_size(|size| size.options([10, 25]).value(25));
+        let params = &builder.model.template_parameters;
+        assert!(!params.show_navigation_labels);
+        assert_eq!(builder.model.page_size, 25);
+        assert_eq!(builder.model.page_size_options, [10, 25]);
+        let id = SharedString::from("pager");
+        let model = PagerRenderModel {
+            id: &id,
+            current_page: 0,
+            page_count: 3,
+            page_size: builder.model.page_size,
+            page_size_options: &builder.model.page_size_options,
+            page_size_open: false,
+            page_size_active: None,
+            focus_visible: false,
+            enabled: true,
+            style: super::PagerStyle::MinimalEdge,
+            info_text: None,
+            info_slot: None,
+            template_parameters: params,
+            icons: &PagerIcons::default(),
+        };
+
+        let check = |element: Stateful<Div>, role, expected| {
+            assert_eq!(element.a11y_role(), Some(role));
+            let mut node = Node::new(role);
+            element.write_a11y_info(&mut node);
+            assert_eq!(node.label(), Some(expected));
+        };
+        let app = gpui::TestAppContext::single();
+        for (language, group, names, size) in [
+            (0, "Pages", ["First", "Back", "Next", "Last"], "Rows"),
+            (1, "Pages de résultats", ["Première", "Précédente", "Suivante", "Dernière"], "Lignes"),
+        ] {
+            app.update(|cx| {
+                cx.set_global(Language(language));
+                check(model.navigation_root(div().id("root"), cx), Role::Navigation, group);
+                check(page_size_trigger(model.page_size_label(cx)), Role::ComboBox, size);
+                let labels =
+                    [model.first_label(cx), model.previous_label(cx), model.next_label(cx), model.last_label(cx)];
+                for (label, expected) in labels.into_iter().zip(names) {
+                    check(accessible_button(div().id("nav"), label.unwrap(), false, false), Role::Button, expected);
+                }
+                assert!(model.page_indicator(cx).is_none());
+                assert_eq!(model.target_name(1, cx).as_ref(), "2");
+            });
+        }
+    }
 
     #[test]
     fn accessible_buttons_keep_names_and_distinguish_disabled_from_current() {

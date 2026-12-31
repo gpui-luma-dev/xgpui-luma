@@ -4,12 +4,11 @@ use std::sync::Arc;
 
 use gpui::{App, Context, Entity, IntoElement, SharedString};
 use xgpui_luma::controls::combobox::{
-    ComboBoxBuilder, ComboBoxControl, ComboBoxItemRenderModel, ComboBoxPanelTemplate, ComboBoxTemplate, SelectionItem,
-    TypingPolicy,
+    ComboBoxInputBuilder, ComboBoxClearButtonBuilder, ComboBoxPopupListBuilder, ComboBoxBuilder, ComboBoxControl,
+    ComboBoxItemRenderModel, ComboBoxPanelTemplate, ComboBoxTemplate, SelectionItem,
 };
 use crate::look::{ShadcnLook, resolve_look_from};
 use crate::size::ShadcnSize;
-use xgpui_luma::prelude::UiText;
 
 /// Builder in the guise of a combobox: Shadcn templates plus SDK options, until `.spawn(cx)`.
 pub struct ComboBox {
@@ -175,44 +174,27 @@ impl ComboBox {
         self
     }
 
-    /// Name the editable field independently of its value and placeholder.
-    pub fn aria_label(mut self, label: impl Into<UiText>) -> Self {
-        self.builder = self.builder.aria_label(label);
+    /// Configure the editable field and its accessible name.
+    pub fn input(mut self, configure: impl FnOnce(ComboBoxInputBuilder<'_>) -> ComboBoxInputBuilder<'_>) -> Self {
+        self.builder = self.builder.input(configure);
         self
     }
 
-    /// Name the clear button when it is visible.
-    pub fn clear_aria_label(mut self, label: impl Into<UiText>) -> Self {
-        self.builder = self.builder.clear_aria_label(label);
+    /// Configure the clear button. It is shown by default.
+    pub fn clear_button(
+        mut self,
+        configure: impl FnOnce(ComboBoxClearButtonBuilder<'_>) -> ComboBoxClearButtonBuilder<'_>,
+    ) -> Self {
+        self.builder = self.builder.clear_button(configure);
         self
     }
 
-    /// Localized status for a query with no matching options.
-    pub fn no_matches_text(mut self, message: impl Into<UiText>) -> Self {
-        self.builder = self.builder.no_matches_text(message);
-        self
-    }
-
-    pub fn placeholder(mut self, placeholder: impl Into<UiText>) -> Self {
-        self.builder = self.builder.placeholder(placeholder);
-        self
-    }
-
-    /// Configure popup wheel routing independently.
-    pub fn wheel_scroll_policy(mut self, policy: xgpui_luma::interaction::WheelScrollPolicy) -> Self {
-        self.builder = self.builder.wheel_scroll_policy(policy);
-        self
-    }
-
-    /// Configure popup wheel routing independently.
-    pub fn scroll_boundary_policy(mut self, policy: xgpui_luma::interaction::ScrollBoundaryPolicy) -> Self {
-        self.builder = self.builder.scroll_boundary_policy(policy);
-        self
-    }
-
-    /// Configure popup wheel routing independently.
-    pub fn wheel_focus_scope(mut self, policy: xgpui_luma::interaction::WheelFocusScope) -> Self {
-        self.builder = self.builder.wheel_focus_scope(policy);
+    /// Configure empty results, row limits and scrolling for the popup.
+    pub fn popup_list(
+        mut self,
+        configure: impl FnOnce(ComboBoxPopupListBuilder<'_>) -> ComboBoxPopupListBuilder<'_>,
+    ) -> Self {
+        self.builder = self.builder.popup_list(configure);
         self
     }
 
@@ -233,41 +215,6 @@ impl ComboBox {
 
     pub fn full_width(mut self, full_width: bool) -> Self {
         self.builder = self.builder.full_width(full_width);
-        self
-    }
-
-    pub fn clean_on_escape(mut self, clean_on_escape: bool) -> Self {
-        self.builder = self.builder.clean_on_escape(clean_on_escape);
-        self
-    }
-
-    pub fn typing_policy(mut self, typing_policy: TypingPolicy) -> Self {
-        self.builder = self.builder.typing_policy(typing_policy);
-        self
-    }
-
-    pub fn show_down_arrow(mut self, show_down_arrow: bool) -> Self {
-        self.builder = self.builder.show_down_arrow(show_down_arrow);
-        self
-    }
-
-    pub fn show_clear_button(mut self, show_clear_button: bool) -> Self {
-        self.builder = self.builder.show_clear_button(show_clear_button);
-        self
-    }
-
-    pub fn scrolling(mut self, scrolling: bool) -> Self {
-        self.builder = self.builder.scrolling(scrolling);
-        self
-    }
-
-    pub fn min_visible_rows(mut self, min_visible_rows: usize) -> Self {
-        self.builder = self.builder.min_visible_rows(min_visible_rows);
-        self
-    }
-
-    pub fn max_visible_rows(mut self, max_visible_rows: usize) -> Self {
-        self.builder = self.builder.max_visible_rows(max_visible_rows);
         self
     }
 
@@ -326,7 +273,7 @@ mod tests {
         let look = ShadcnLook::built_in();
         let _builder = ComboBox::new("ok", [SelectionItem::new("a", "A")])
             .look(&look)
-            .typing_policy(TypingPolicy::Strict)
+            .input(|input| input.typing_policy(xgpui_luma::controls::combobox::TypingPolicy::Strict))
             .into_sdk_builder(look);
     }
 }

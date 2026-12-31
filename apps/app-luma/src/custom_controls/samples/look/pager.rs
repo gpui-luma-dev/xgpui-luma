@@ -13,7 +13,7 @@ pub(crate) fn pager(look: &Arc<Look>, _index: usize, cx: &mut Context<Gallery>) 
     let pager = pager::new("look-pager")
         .template_parameters(PagerTemplateParameters::default().aria_label(language::text(msg_pager_navigation)))
         .page_count(12)
-        .page_size(10)
+        .page_size(|size| size.value(10))
         .spawn(cx);
     pager.update(cx, |pager, cx| {
         pager.set_template(look.pager_template(), cx);

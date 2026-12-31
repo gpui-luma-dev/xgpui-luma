@@ -5,6 +5,24 @@
 //!
 //! For new integrations, prefer `panel_template(...)` + `with_item_template(...)`
 //! over the transitional `items_template(...)` hook.
+//!
+//! Configure the field, clear button and results independently. An omitted
+//! clear button configuration keeps the default clear action.
+//!
+//! ```no_run
+//! use xgpui_luma::controls::combobox;
+//! # fn example(cx: &mut gpui::App) {
+//! let search = combobox::new("search", [])
+//!     .input(|input| input.aria_label("Language").placeholder("Type a language"))
+//!     .clear_button(|button| button.aria_label("Clear language"))
+//!     .popup_list(|list| list.no_matches_text("No matches").max_visible_rows(8))
+//!     .spawn(cx);
+//! let simple = combobox::new("simple", [])
+//!     .input(|input| input.placeholder("Type a language"))
+//!     .popup_list(|list| list.no_matches_text("No matches"))
+//!     .spawn(cx);
+//! # }
+//! ```
 
 mod behavior;
 mod control;
@@ -17,7 +35,10 @@ mod text_selection;
 
 pub use behavior::SelectionItem;
 pub use control::{ComboBox, ComboBoxControl, ComboBoxEvent};
-pub use model::{ComboBoxBuilder, ComboBoxModel, TypingPolicy, new};
+pub use model::{
+    ComboBoxInputBuilder, ComboBoxClearButtonBuilder, ComboBoxPopupListBuilder, ComboBoxBuilder, ComboBoxModel,
+    TypingPolicy, new,
+};
 pub use item_template::{
     ComboBoxItemRenderModel, ComboBoxItemTemplate, ComboBoxItemTemplateModifier, make_combobox_item_template,
 };

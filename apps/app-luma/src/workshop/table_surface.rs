@@ -198,9 +198,8 @@ impl TableSurface {
         );
         let builder = table_builder(format!("workshop-sdk-{id}"), ROWS, &descriptions).fill_height();
         let (view, table, paging): (AnyView, _, _) = if paged {
-            let pager = pager::new("workshop-sdk-table-pager")
-                .template_parameters(super::pager_surface::parameters(false))
-                .page_size_options([3, 4, 5]);
+            let pager = super::pager_surface::localized_pager(pager::new("workshop-sdk-table-pager"))
+                .page_size(|size| size.options([3, 4, 5]));
             let paging = table::PagingTableBuilder::new(builder.paged(4), pager)
                 .selection_summary(selection_summary)
                 .spawn(cx);
@@ -393,8 +392,7 @@ mod tests {
 
     #[test]
     fn page_and_selection_messages_follow_numbering_changes_in_place() {
-        let indicator = crate::workshop::pager_surface::parameters(false).page_indicator_formatter.unwrap();
-        let page = indicator(2, 12);
+        let page = crate::workshop::pager_surface::page_position(2, 12);
         let summary = selection_summary(3, 25);
         TestAppContext::single().update(|cx| {
             crate::language::install_messages(cx).unwrap();

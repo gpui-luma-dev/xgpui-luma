@@ -64,7 +64,7 @@ impl DashboardPanel {
             page_size = DEFAULT_PAGE_SIZE;
             pager = shadcn::Pager::new("studio-dashboard-tasks-pager").look(look.as_ref())
                 .style(PagerStyle::MinimalEdge)
-                .page_size(DEFAULT_PAGE_SIZE)
+                .page_size(|size| size.value(DEFAULT_PAGE_SIZE))
                 .into_sdk_builder(cx);
             selection = TableSelectionMode::Single;
             selected_index = 1;

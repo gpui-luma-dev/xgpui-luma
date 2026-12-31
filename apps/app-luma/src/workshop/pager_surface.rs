@@ -10,7 +10,7 @@ use xgpui_luma::controls::button::{ButtonTemplate, StyledButtonTemplate};
 use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupEvent, ControlGroupItem};
 use xgpui_luma::controls::pager::{
     self, Pager, PagerEvent, PagerIcons, PagerRenderModel, PagerStyle, PagerTemplate, PagerTemplateHandlers,
-    PagerTemplateParameters, StyledPagerTheme, ThemedPagerTemplate,
+    PagerBuilder, StyledPagerTheme, ThemedPagerTemplate,
 };
 use xgpui_luma::style::lss::Theme;
 use xgpui_luma::style::{StyleBinding, ThemeSource};
@@ -42,7 +42,7 @@ pub(super) struct PagerSurface {
     style_picker: ControlGroup<ControlGroupItem>,
 }
 
-fn page_position(page: usize, total: usize) -> UiText {
+pub(super) fn page_position(page: usize, total: usize) -> UiText {
     UiText::localized(move |cx| {
         cx.tr_message(messages::msg_pager_position(
             IntegerFormatter::format(page, cx).as_ref(),
@@ -51,28 +51,27 @@ fn page_position(page: usize, total: usize) -> UiText {
     })
 }
 
-pub(super) fn parameters(show_labels: bool) -> PagerTemplateParameters {
+pub(super) fn localized_pager(builder: PagerBuilder) -> PagerBuilder {
     use messages::*;
-    PagerTemplateParameters::default()
+    builder
         .aria_label(msg_pager_navigation())
         .page_indicator(page_position)
-        .page_size_label(msg_pager_size())
-        .first_label(msg_pager_first())
-        .previous_label(msg_pager_previous())
-        .next_label(msg_pager_next())
-        .last_label(msg_pager_last())
-        // Leave room on the stage for all four navigation labels in either language.
-        .numeric_slot_count(if show_labels { 5 } else { 7 })
-        .show_navigation_labels(show_labels)
+        .navigation(|nav| {
+            nav.first(msg_pager_first())
+                .previous(msg_pager_previous())
+                .next(msg_pager_next())
+                .last(msg_pager_last())
+                .numeric_slot_count(7)
+                .show_labels(false)
+        })
+        .page_size(|size| size.label(msg_pager_size()))
 }
 
 impl PagerSurface {
     pub(super) fn make(look: &Arc<Look>, cx: &mut Context<ControlSide>) -> Box<dyn SurfaceControl> {
-        let pager = pager::new("workshop-sdk-pager")
-            .template_parameters(parameters(false))
+        let pager = localized_pager(pager::new("workshop-sdk-pager"))
             .page_count(PAGE_COUNT)
-            .page_size(PAGE_SIZE)
-            .page_size_options(PAGE_SIZE_OPTIONS)
+            .page_size(|size| size.value(PAGE_SIZE).options(PAGE_SIZE_OPTIONS))
             .spawn(cx);
         let target = pager.clone();
         let navigation = Choice::new(
@@ -83,7 +82,16 @@ impl PagerSurface {
             0,
             cx,
             move |_, index, cx| {
-                target.update(cx, |pager, cx| pager.set_template_parameters(parameters(index == 1), cx));
+                target.update(cx, |pager, cx| {
+                    let show = index == 1;
+                    // Leave room for all four labels in either language.
+                    let params = pager
+                        .template_parameters()
+                        .clone()
+                        .show_navigation_labels(show)
+                        .numeric_slot_count(if show { 5 } else { 7 });
+                    pager.set_template_parameters(params, cx);
+                });
                 cx.notify();
             },
         );

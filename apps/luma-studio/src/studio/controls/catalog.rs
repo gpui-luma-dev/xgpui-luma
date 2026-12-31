@@ -180,7 +180,7 @@ pub const CONTROL_CATALOG: &[ControlDocEntry] = &[
         title: "Paging Table",
         description: "Grid table with selected-group drag reordering and an embedded pager toolbar. Page size and pager style stay wired to Table page commands for prev/next navigation.",
         category: ControlCategory::Collection,
-        snippet: "let table = paging_table! {\n    table_theme = look.table_theme();\n    id = \"tasks\";\n    items = rows;\n    page_size = 10;\n    selection = TableSelectionMode::Extended;\n    pager = shadcn::Pager::new(\"pager\").look(look.as_ref()).style(PagerStyle::MinimalEdge).page_size_label(\"Rows per page\").into_sdk_builder(cx);\n    grid_view = { /* columns */ };\n}.selection_summary(|selected, total| format!(\"{selected} of {total} row(s) selected.\")).spawn(cx);\nlet list = table.read(cx).list().clone();\nlist.update(cx, |table, cx| {\n    table.set_row_key(|row| row.id.clone(), cx).expect(\"unique IDs\");\n    table.set_row_reordering(true, cx).expect(\"keyed table\");\n});",
+        snippet: "let table = paging_table! {\n    table_theme = look.table_theme();\n    id = \"tasks\";\n    items = rows;\n    page_size = 10;\n    selection = TableSelectionMode::Extended;\n    pager = shadcn::Pager::new(\"pager\").look(look.as_ref()).style(PagerStyle::MinimalEdge).page_size(|size| size.label(\"Rows per page\")).into_sdk_builder(cx);\n    grid_view = { /* columns */ };\n}.selection_summary(|selected, total| format!(\"{selected} of {total} row(s) selected.\")).spawn(cx);\nlet list = table.read(cx).list().clone();\nlist.update(cx, |table, cx| {\n    table.set_row_key(|row| row.id.clone(), cx).expect(\"unique IDs\");\n    table.set_row_reordering(true, cx).expect(\"keyed table\");\n});",
         section_order: 140,
     },
     ControlDocEntry {
@@ -252,7 +252,7 @@ pub const CONTROL_CATALOG: &[ControlDocEntry] = &[
         title: "ComboBox",
         description: "Editable text field with anchored item popup — strict or permissive typing policies, down-arrow and clear affordances, and second-tier list/panel templates for custom row chrome.",
         category: ControlCategory::Selection,
-        snippet: "shadcn::ComboBox::new(\"state\", items).look(look.as_ref())\n    .typing_policy(TypingPolicy::Strict)\n    .show_down_arrow(true)\n    .spawn(cx);",
+        snippet: "shadcn::ComboBox::new(\"state\", items).look(look.as_ref())\n    .input(|input| input.typing_policy(TypingPolicy::Strict).show_down_arrow(true))\n    .spawn(cx);",
         section_order: 231,
     },
     ControlDocEntry {
