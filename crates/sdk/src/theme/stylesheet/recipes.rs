@@ -245,8 +245,12 @@ max=12",
         let captured = ComboBoxBuilder::new("captured", []).stylesheet(&sheet);
         assert_eq!((captured.model.min_visible_rows, captured.model.max_visible_rows), (0, 12));
         for builder in [
-            ComboBoxBuilder::new("before", []).min_visible_rows(3).max_visible_rows(5).stylesheet(&sheet),
-            ComboBoxBuilder::new("after", []).stylesheet(&sheet).min_visible_rows(3).max_visible_rows(5),
+            ComboBoxBuilder::new("before", [])
+                .popup_list(|list| list.min_visible_rows(3).max_visible_rows(5))
+                .stylesheet(&sheet),
+            ComboBoxBuilder::new("after", [])
+                .stylesheet(&sheet)
+                .popup_list(|list| list.min_visible_rows(3).max_visible_rows(5)),
         ] {
             assert_eq!((builder.model.min_visible_rows, builder.model.max_visible_rows), (3, 5));
         }

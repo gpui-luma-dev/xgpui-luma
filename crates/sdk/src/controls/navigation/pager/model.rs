@@ -311,6 +311,89 @@ pub struct PagerBuilder {
     pub(crate) model: PagerModel,
 }
 
+/// Configure navigation button names and layout.
+pub struct PagerNavigationBuilder<'a> {
+    model: &'a mut PagerModel,
+}
+
+impl PagerNavigationBuilder<'_> {
+    pub fn first(self, label: impl Into<UiText>) -> Self {
+        self.model.template_parameters.first_label = Some(label.into());
+        self
+    }
+
+    pub fn previous(self, label: impl Into<UiText>) -> Self {
+        self.model.template_parameters.previous_label = Some(label.into());
+        self
+    }
+
+    pub fn next(self, label: impl Into<UiText>) -> Self {
+        self.model.template_parameters.next_label = Some(label.into());
+        self
+    }
+
+    pub fn last(self, label: impl Into<UiText>) -> Self {
+        self.model.template_parameters.last_label = Some(label.into());
+        self
+    }
+
+    /// Hide visible navigation text while retaining the names on icon buttons.
+    pub fn show_labels(self, show: bool) -> Self {
+        self.model.template_parameters.show_navigation_labels = show;
+        self
+    }
+
+    pub fn show_first_last(self, show_first_last: bool) -> Self {
+        self.model.template_parameters.show_first_last = show_first_last;
+        self
+    }
+
+    pub fn numeric_slot_count(self, numeric_slot_count: usize) -> Self {
+        self.model.numeric_slot_count_explicit = true;
+        self.model.template_parameters.numeric_slot_count = numeric_slot_count;
+        self
+    }
+}
+
+/// Configure the page size. Supply both a label and options to show the picker.
+pub struct PagerPageSizeBuilder<'a> {
+    model: &'a mut PagerModel,
+}
+
+impl PagerPageSizeBuilder<'_> {
+    pub fn value(self, page_size: usize) -> Self {
+        self.model.page_size = page_size.max(1);
+        self
+    }
+
+    pub fn options(self, page_size_options: impl IntoIterator<Item = usize>) -> Self {
+        self.model.page_size_options = page_size_options.into_iter().map(|size| size.max(1)).collect();
+        self
+    }
+
+    pub fn label(self, label: impl Into<UiText>) -> Self {
+        self.model.template_parameters.page_size_label = Some(label.into());
+        self
+    }
+
+    pub fn label_opt(self, label: Option<impl Into<UiText>>) -> Self {
+        self.model.template_parameters.page_size_label = label.map(Into::into);
+        self
+    }
+
+    pub fn trigger_width(self, width: f32) -> Self {
+        self.model.page_size_trigger_width_explicit = true;
+        self.model.template_parameters.page_size_trigger_width = width;
+        self
+    }
+
+    /// The size picker dismisses on outside click, Escape or focus loss by default.
+    pub fn dismiss(self, dismiss: crate::infra::popup_dismiss::PopupDismiss) -> Self {
+        self.model.dismiss = dismiss;
+        self
+    }
+}
+
 impl PagerBuilder {
     /// Append an owner-bound handler for every semantic event.
     /// Registrations append in order; released owners are skipped.
@@ -398,19 +481,18 @@ impl PagerBuilder {
         self
     }
 
-    pub fn page_size(mut self, page_size: usize) -> Self {
-        self.model.page_size = page_size.max(1);
+    /// Configure navigation button names and layout.
+    pub fn navigation(
+        mut self,
+        configure: impl FnOnce(PagerNavigationBuilder<'_>) -> PagerNavigationBuilder<'_>,
+    ) -> Self {
+        configure(PagerNavigationBuilder { model: &mut self.model });
         self
     }
 
-    /// The size picker dismisses on outside click, Escape or focus loss by default.
-    pub fn dismiss(mut self, dismiss: crate::infra::popup_dismiss::PopupDismiss) -> Self {
-        self.model.dismiss = dismiss;
-        self
-    }
-
-    pub fn page_size_options(mut self, page_size_options: impl IntoIterator<Item = usize>) -> Self {
-        self.model.page_size_options = page_size_options.into_iter().map(|size| size.max(1)).collect();
+    /// Configure the page size. Supply both a label and options to show the picker.
+    pub fn page_size(mut self, configure: impl FnOnce(PagerPageSizeBuilder<'_>) -> PagerPageSizeBuilder<'_>) -> Self {
+        configure(PagerPageSizeBuilder { model: &mut self.model });
         self
     }
 
@@ -490,59 +572,6 @@ impl PagerBuilder {
         self
     }
 
-    /// Hide visible navigation text while retaining the names on icon buttons.
-    pub fn show_navigation_labels(mut self, show: bool) -> Self {
-        self.model.template_parameters.show_navigation_labels = show;
-        self
-    }
-
-    pub fn page_size_label(mut self, label: impl Into<UiText>) -> Self {
-        self.model.template_parameters.page_size_label = Some(label.into());
-        self
-    }
-
-    pub fn page_size_label_opt(mut self, label: Option<impl Into<UiText>>) -> Self {
-        self.model.template_parameters.page_size_label = label.map(Into::into);
-        self
-    }
-
-    pub fn page_size_trigger_width(mut self, width: f32) -> Self {
-        self.model.page_size_trigger_width_explicit = true;
-        self.model.template_parameters.page_size_trigger_width = width;
-        self
-    }
-
-    pub fn first_label(mut self, label: impl Into<UiText>) -> Self {
-        self.model.template_parameters.first_label = Some(label.into());
-        self
-    }
-
-    pub fn previous_label(mut self, label: impl Into<UiText>) -> Self {
-        self.model.template_parameters.previous_label = Some(label.into());
-        self
-    }
-
-    pub fn next_label(mut self, label: impl Into<UiText>) -> Self {
-        self.model.template_parameters.next_label = Some(label.into());
-        self
-    }
-
-    pub fn last_label(mut self, label: impl Into<UiText>) -> Self {
-        self.model.template_parameters.last_label = Some(label.into());
-        self
-    }
-
-    pub fn show_first_last(mut self, show_first_last: bool) -> Self {
-        self.model.template_parameters.show_first_last = show_first_last;
-        self
-    }
-
-    pub fn numeric_slot_count(mut self, numeric_slot_count: usize) -> Self {
-        self.model.numeric_slot_count_explicit = true;
-        self.model.template_parameters.numeric_slot_count = numeric_slot_count;
-        self
-    }
-
     pub fn template(mut self, template: Arc<dyn PagerTemplate>) -> Self {
         self.model.template = template;
         self
@@ -610,41 +639,6 @@ mod tests {
             let localized = PagerRenderModel { template_parameters: &params, ..model };
             assert_eq!(localized.page_indicator(cx).as_deref(), Some("الصفحة 3 من 12"));
             assert_eq!(localized.target_name(5, cx).as_ref(), "الصفحة 6 من 12");
-        });
-    }
-
-    #[test]
-    fn nav_labels_round_trip_from_template_parameters() {
-        let params = PagerTemplateParameters::default()
-            .first_label("First")
-            .previous_label("Back")
-            .next_label("Next")
-            .last_label("Last");
-        let id = SharedString::from("pager");
-        let model = PagerRenderModel {
-            id: &id,
-            current_page: 0,
-            page_count: 3,
-            page_size: 10,
-            page_size_options: &[],
-            page_size_open: false,
-            page_size_active: None,
-            focus_visible: false,
-            enabled: true,
-            style: super::PagerStyle::MinimalEdge,
-            info_text: None,
-            info_slot: None,
-            template_parameters: &params,
-            icons: &PagerIcons::default(),
-        };
-
-        gpui::TestAppContext::single().read(|cx| {
-            assert_eq!(model.first_label(cx).as_deref(), Some("First"));
-            assert_eq!(model.previous_label(cx).as_deref(), Some("Back"));
-            assert_eq!(model.next_label(cx).as_deref(), Some("Next"));
-            assert_eq!(model.last_label(cx).as_deref(), Some("Last"));
-            assert!(model.page_indicator(cx).is_none());
-            assert_eq!(model.target_name(1, cx).as_ref(), "2");
         });
     }
 

@@ -356,6 +356,13 @@ impl Focusable for PagerControl {
     }
 }
 
+impl PagerRenderModel<'_> {
+    pub(super) fn navigation_root(&self, root: gpui::Stateful<gpui::Div>, cx: &gpui::App) -> gpui::Stateful<gpui::Div> {
+        root.role(gpui::Role::Navigation)
+            .when_some(self.template_parameters.aria_label.as_ref(), |root, label| root.aria_label(label.resolve(cx)))
+    }
+}
+
 impl Render for PagerControl {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.focus_subscriptions.ensure(
@@ -380,10 +387,8 @@ impl Render for PagerControl {
         }
         let model = self.render_model(info_text.as_ref(), &icons, window);
         let handlers = self.template_handlers(cx);
-        div()
-            .id(("pager", cx.entity_id()))
-            .role(gpui::Role::Navigation)
-            .when_some(model.template_parameters.aria_label.as_ref(), |root, label| root.aria_label(label.resolve(cx)))
+        model
+            .navigation_root(div().id(("pager", cx.entity_id())), cx)
             .when(!model.enabled, |root| root.a11y_synthetic_children(|tree| tree.parent_node().set_disabled()))
             .when(model.enabled, |root| root.track_focus(&self.focus).on_key_down(cx.listener(Self::handle_key_down)))
             .child(self.model.template.render(&model, handlers, window, cx))

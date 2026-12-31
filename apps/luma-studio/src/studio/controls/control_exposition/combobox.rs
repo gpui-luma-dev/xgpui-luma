@@ -97,12 +97,15 @@ impl ComboBoxControlExposition {
         let entry = *catalog_entry("combobox").expect("combobox catalog entry");
         let preview = shadcn::ComboBox::new("controls-doc-combobox", combobox_demo_items())
             .look(look.as_ref())
-            .placeholder("Strict mode (exact match only)…")
+            .input(|input| {
+                input
+                    .placeholder("Strict mode (exact match only)…")
+                    .clean_on_escape(true)
+                    .typing_policy(TypingPolicy::Strict)
+                    .show_down_arrow(true)
+            })
             .full_width(true)
-            .clean_on_escape(true)
-            .typing_policy(TypingPolicy::Strict)
-            .show_down_arrow(true)
-            .show_clear_button(true)
+            .clear_button(|button| button.visible(true))
             .invalid(false)
             .spawn(cx)
             .help("Type to filter states, or open the list", cx);

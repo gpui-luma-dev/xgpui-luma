@@ -160,6 +160,12 @@ fn accessible_names_follow_language_without_accepting_the_query() {
     assert_eq!(field.label(), Some("بحث"));
     assert_eq!(field.placeholder(), Some("اكتب"));
     assert_eq!(button.label(), Some("مسح"));
+    for name in [None, Some("".into())] {
+        combo.update(cx, |control, cx| control.set_clear_aria_label(name, cx));
+        let (_, unnamed) = inspect(cx);
+        assert_eq!(unnamed.label(), None);
+        assert!(unnamed.supports_action(Action::Click));
+    }
     assert_eq!(field.value(), Some("Al"));
     assert_eq!(field.is_expanded(), Some(true));
     assert!(cx.debug_bounds("autocomplete-empty").is_some());

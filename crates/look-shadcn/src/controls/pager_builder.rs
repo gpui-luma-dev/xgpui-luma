@@ -2,7 +2,8 @@
 
 use gpui::{App, Context, Entity, SharedString};
 use xgpui_luma::controls::pager::{
-    PagerBuilder, PagerControl, PagerIcons, PagerInfoSlot, PagerStyle, PagerTemplateParameters,
+    PagerNavigationBuilder, PagerPageSizeBuilder, PagerBuilder, PagerControl, PagerIcons, PagerInfoSlot, PagerStyle,
+    PagerTemplateParameters,
 };
 
 use xgpui_luma::prelude::UiText;
@@ -87,13 +88,18 @@ impl Pager {
         self
     }
 
-    pub fn page_size(mut self, page_size: usize) -> Self {
-        self.builder = self.builder.page_size(page_size);
+    /// Configure navigation button names and layout.
+    pub fn navigation(
+        mut self,
+        configure: impl FnOnce(PagerNavigationBuilder<'_>) -> PagerNavigationBuilder<'_>,
+    ) -> Self {
+        self.builder = self.builder.navigation(configure);
         self
     }
 
-    pub fn page_size_options(mut self, page_size_options: impl IntoIterator<Item = usize>) -> Self {
-        self.builder = self.builder.page_size_options(page_size_options);
+    /// Configure the page size. Supply both a label and options to show the picker.
+    pub fn page_size(mut self, configure: impl FnOnce(PagerPageSizeBuilder<'_>) -> PagerPageSizeBuilder<'_>) -> Self {
+        self.builder = self.builder.page_size(configure);
         self
     }
 
@@ -147,52 +153,6 @@ impl Pager {
     /// Name the navigation group for assistive technology.
     pub fn aria_label(mut self, label: impl Into<UiText>) -> Self {
         self.builder = self.builder.aria_label(label);
-        self
-    }
-
-    /// Hide visible navigation text while retaining the names on icon buttons.
-    pub fn show_navigation_labels(mut self, show: bool) -> Self {
-        self.builder = self.builder.show_navigation_labels(show);
-        self
-    }
-
-    pub fn page_size_label(mut self, label: impl Into<UiText>) -> Self {
-        self.builder = self.builder.page_size_label(label);
-        self
-    }
-
-    pub fn page_size_trigger_width(mut self, width: f32) -> Self {
-        self.builder = self.builder.page_size_trigger_width(width);
-        self
-    }
-
-    pub fn first_label(mut self, label: impl Into<UiText>) -> Self {
-        self.builder = self.builder.first_label(label);
-        self
-    }
-
-    pub fn previous_label(mut self, label: impl Into<UiText>) -> Self {
-        self.builder = self.builder.previous_label(label);
-        self
-    }
-
-    pub fn next_label(mut self, label: impl Into<UiText>) -> Self {
-        self.builder = self.builder.next_label(label);
-        self
-    }
-
-    pub fn last_label(mut self, label: impl Into<UiText>) -> Self {
-        self.builder = self.builder.last_label(label);
-        self
-    }
-
-    pub fn show_first_last(mut self, show_first_last: bool) -> Self {
-        self.builder = self.builder.show_first_last(show_first_last);
-        self
-    }
-
-    pub fn numeric_slot_count(mut self, numeric_slot_count: usize) -> Self {
-        self.builder = self.builder.numeric_slot_count(numeric_slot_count);
         self
     }
 

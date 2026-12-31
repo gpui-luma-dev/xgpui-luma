@@ -57,12 +57,10 @@ pub(super) fn clear_button<T: 'static>(
     cx: &Context<T>,
     clear: fn(&mut T, &mut Window, &mut Context<T>),
 ) -> ClearButtonAccessibility {
-    let Some(name) = name.map(|text| text.resolve(cx)).filter(|s| !s.is_empty()) else {
-        return Box::new(std::convert::identity);
-    };
+    let name = name.map(|text| text.resolve(cx)).filter(|s| !s.is_empty());
     let owner = cx.weak_entity();
     Box::new(move |button| {
-        let button = button.role(Role::Button).aria_label(name);
+        let button = button.role(Role::Button).when_some(name, |button, name| button.aria_label(name));
         if !enabled {
             return button.a11y_synthetic_children(|tree| {
                 let node = tree.parent_node();

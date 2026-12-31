@@ -38,8 +38,7 @@ fn open_popup_skips_disabled_edges_and_page_targets() {
         let items = std::iter::once(SelectionItem::new("other", "Other"))
             .chain((0..7).map(|i| SelectionItem::new(i.to_string(), format!("Match {i}")).enabled(i == 1 || i == 5)));
         let builder = ComboBoxBuilder::new("navigate", items)
-            .max_visible_rows(2)
-            .min_visible_rows(1)
+            .popup_list(|list| list.max_visible_rows(2).min_visible_rows(1))
             .motion_enabled(false);
         ComboBoxControl::from_builder(builder, cx)
     });
@@ -237,9 +236,8 @@ fn locale_changes_replace_only_committed_titles_and_never_commit_an_edit() {
                 SelectorItem::new("b").label(Label::new(text("Beta", "بيتا")).description("Details")),
             ],
         )
-        .aria_label(text("Quality", "الجودة"))
-        .clear_aria_label(text("Clear", "مسح"))
-        .placeholder(text("Choose", "اختر"))
+        .input(|input| input.aria_label(text("Quality", "الجودة")).placeholder(text("Choose", "اختر")))
+        .clear_button(|button| button.aria_label(text("Clear", "مسح")))
         .motion_enabled(false);
         ComboBoxControl::from_builder(builder, cx)
     });
@@ -272,7 +270,14 @@ fn locale_changes_replace_only_committed_titles_and_never_commit_an_edit() {
     language(true, cx);
     let (field, clear) = inspect(cx);
     assert_eq!(field.placeholder(), Some("اختر"));
+    assert_eq!(field.label(), Some("الجودة"));
     assert_eq!(clear.label(), Some("مسح"));
+    for name in [None, Some("".into())] {
+        combo.update(cx, |control, cx| control.set_clear_aria_label(name, cx));
+        let (_, unnamed) = inspect(cx);
+        assert_eq!(unnamed.label(), None);
+        assert!(unnamed.supports_action(Action::Click));
+    }
     cx.update(|window, app| {
         let control = combo.read(app);
         let field = control.textfield.read(app);
@@ -318,10 +323,15 @@ fn blur_preserves_an_explicit_empty_label_until_the_input_changes() {
     let (selector, cx) = app.add_window_view(|_, cx| {
         let builder =
             ComboBoxBuilder::new("empty", [SelectionItem::new("other", "Other"), SelectionItem::new("blank", "")])
-                .placeholder("Choose");
+                .input(|input| input.placeholder("Choose"))
+                .popup_list(|list| list.no_matches_text("No results").max_visible_rows(8));
+        assert!(builder.model.show_clear_button);
         ComboBoxControl::from_builder(builder, cx)
     });
     selector.update(cx, |selector, cx| {
+        let field = selector.textfield.update(cx, |field, cx| field.accessible_node(cx));
+        assert_eq!(field.placeholder(), Some("Choose"));
+        assert_eq!(field.label(), None);
         selector.handle_text_selection_event(TextSelectionEvent::FocusEnter, cx);
         selector.select_item(1, false, cx);
         selector.handle_text_selection_event(TextSelectionEvent::FocusLeave, cx);

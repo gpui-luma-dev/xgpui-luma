@@ -290,7 +290,7 @@ macro_rules! paging_table {
 
         let pager_builder = $crate::controls::pager::new(format!("{}-pager", $id))
             .style($crate::controls::pager::PagerStyle::MinimalEdge)
-            .page_size($page_size);
+            .page_size(|size| size.value($page_size));
         $( let pager_builder = $pager; )?
 
         $crate::controls::table::PagingTableBuilder::new(
@@ -330,7 +330,7 @@ macro_rules! paging_table {
 
         let pager_builder = $crate::controls::pager::new(format!("{}-pager", $id))
             .style($crate::controls::pager::PagerStyle::MinimalEdge)
-            .page_size($page_size);
+            .page_size(|size| size.value($page_size));
         $( let pager_builder = $pager; )?
 
         $crate::controls::table::PagingTableBuilder::new(

@@ -71,6 +71,113 @@ pub struct ComboBoxBuilder {
     pub(crate) model: ComboBoxModel,
 }
 
+/// Configure the editable field and its accessible name.
+pub struct ComboBoxInputBuilder<'a> {
+    aria_label: &'a mut Option<UiText>,
+    model: &'a mut ComboBoxModel,
+}
+
+impl ComboBoxInputBuilder<'_> {
+    /// Name the editable field independently of its value and placeholder.
+    pub fn aria_label(self, label: impl Into<UiText>) -> Self {
+        *self.aria_label = Some(label.into());
+        self
+    }
+
+    /// Hint for the empty input. Defaults to empty.
+    pub fn placeholder(self, placeholder: impl Into<UiText>) -> Self {
+        self.model.placeholder = placeholder.into();
+        self
+    }
+
+    pub fn clean_on_escape(self, clean_on_escape: bool) -> Self {
+        self.model.clean_on_escape = clean_on_escape;
+        self
+    }
+
+    pub fn typing_policy(self, typing_policy: TypingPolicy) -> Self {
+        self.model.typing_policy = typing_policy;
+        self
+    }
+
+    pub fn show_down_arrow(self, show_down_arrow: bool) -> Self {
+        self.model.show_down_arrow = show_down_arrow;
+        self
+    }
+}
+
+/// Configure the clear button. It is shown by default.
+pub struct ComboBoxClearButtonBuilder<'a> {
+    model: &'a mut ComboBoxModel,
+}
+
+impl ComboBoxClearButtonBuilder<'_> {
+    /// Name the clear button when it is visible.
+    pub fn aria_label(self, label: impl Into<UiText>) -> Self {
+        self.model.clear_aria_label = Some(label.into());
+        self
+    }
+
+    pub fn visible(self, show_clear_button: bool) -> Self {
+        self.model.show_clear_button = show_clear_button;
+        self
+    }
+}
+
+/// Configure empty results, row limits and scrolling for the popup.
+pub struct ComboBoxPopupListBuilder<'a> {
+    model: &'a mut ComboBoxModel,
+}
+
+impl ComboBoxPopupListBuilder<'_> {
+    /// Text shown when the query matches no titles. Defaults to empty.
+    pub fn no_matches_text(self, text: impl Into<UiText>) -> Self {
+        self.model.no_matches_text = text.into();
+        self
+    }
+
+    pub fn min_visible_rows(self, min_visible_rows: usize) -> Self {
+        self.model.min_visible_rows_explicit = true;
+        self.model.min_visible_rows = min_visible_rows.max(1);
+        if self.model.max_visible_rows < self.model.min_visible_rows {
+            self.model.max_visible_rows = self.model.min_visible_rows;
+        }
+        self
+    }
+
+    pub fn max_visible_rows(self, max_visible_rows: usize) -> Self {
+        self.model.max_visible_rows_explicit = true;
+        self.model.max_visible_rows = max_visible_rows.max(1);
+        if self.model.min_visible_rows > self.model.max_visible_rows {
+            self.model.min_visible_rows = self.model.max_visible_rows;
+        }
+        self
+    }
+
+    pub fn scrolling(self, scrolling: bool) -> Self {
+        self.model.scrolling = scrolling;
+        self
+    }
+
+    /// Configure popup wheel independently; wheel input never focuses a row.
+    pub fn wheel_scroll_policy(self, policy: crate::interaction::WheelScrollPolicy) -> Self {
+        self.model.scroll_interaction.wheel = policy;
+        self
+    }
+
+    /// Configure popup boundary independently; wheel input never focuses a row.
+    pub fn scroll_boundary_policy(self, policy: crate::interaction::ScrollBoundaryPolicy) -> Self {
+        self.model.scroll_interaction.boundary = policy;
+        self
+    }
+
+    /// Configure popup focus_scope independently; wheel input never focuses a row.
+    pub fn wheel_focus_scope(self, policy: crate::interaction::WheelFocusScope) -> Self {
+        self.model.scroll_interaction.focus_scope = policy;
+        self
+    }
+}
+
 impl ComboBoxBuilder {
     crate::motion_methods!(ComboBoxMotion, model.motion);
     crate::motion_policy!(model.motion);
@@ -274,45 +381,27 @@ impl ComboBoxBuilder {
         self
     }
 
-    /// Name the editable field independently of its value and placeholder.
-    pub fn aria_label(mut self, label: impl Into<UiText>) -> Self {
-        self.aria_label = Some(label.into());
+    /// Configure the editable field and its accessible name.
+    pub fn input(mut self, configure: impl FnOnce(ComboBoxInputBuilder<'_>) -> ComboBoxInputBuilder<'_>) -> Self {
+        configure(ComboBoxInputBuilder { aria_label: &mut self.aria_label, model: &mut self.model });
         self
     }
 
-    /// Name the clear button when it is visible.
-    pub fn clear_aria_label(mut self, label: impl Into<UiText>) -> Self {
-        self.model.clear_aria_label = Some(label.into());
+    /// Configure the clear button. It is shown by default.
+    pub fn clear_button(
+        mut self,
+        configure: impl FnOnce(ComboBoxClearButtonBuilder<'_>) -> ComboBoxClearButtonBuilder<'_>,
+    ) -> Self {
+        configure(ComboBoxClearButtonBuilder { model: &mut self.model });
         self
     }
 
-    /// Hint for the empty input. Defaults to empty.
-    pub fn placeholder(mut self, placeholder: impl Into<UiText>) -> Self {
-        self.model.placeholder = placeholder.into();
-        self
-    }
-
-    /// Text shown when the query matches no titles. Defaults to empty.
-    pub fn no_matches_text(mut self, text: impl Into<UiText>) -> Self {
-        self.model.no_matches_text = text.into();
-        self
-    }
-
-    /// Configure popup wheel independently; wheel input never focuses a row.
-    pub fn wheel_scroll_policy(mut self, policy: crate::interaction::WheelScrollPolicy) -> Self {
-        self.model.scroll_interaction.wheel = policy;
-        self
-    }
-
-    /// Configure popup boundary independently; wheel input never focuses a row.
-    pub fn scroll_boundary_policy(mut self, policy: crate::interaction::ScrollBoundaryPolicy) -> Self {
-        self.model.scroll_interaction.boundary = policy;
-        self
-    }
-
-    /// Configure popup focus_scope independently; wheel input never focuses a row.
-    pub fn wheel_focus_scope(mut self, policy: crate::interaction::WheelFocusScope) -> Self {
-        self.model.scroll_interaction.focus_scope = policy;
+    /// Configure empty results, row limits and scrolling for the popup.
+    pub fn popup_list(
+        mut self,
+        configure: impl FnOnce(ComboBoxPopupListBuilder<'_>) -> ComboBoxPopupListBuilder<'_>,
+    ) -> Self {
+        configure(ComboBoxPopupListBuilder { model: &mut self.model });
         self
     }
 
@@ -335,49 +424,6 @@ impl ComboBoxBuilder {
 
     pub fn full_width(mut self, full_width: bool) -> Self {
         self.model.full_width = full_width;
-        self
-    }
-
-    pub fn clean_on_escape(mut self, clean_on_escape: bool) -> Self {
-        self.model.clean_on_escape = clean_on_escape;
-        self
-    }
-
-    pub fn typing_policy(mut self, typing_policy: TypingPolicy) -> Self {
-        self.model.typing_policy = typing_policy;
-        self
-    }
-
-    pub fn show_down_arrow(mut self, show_down_arrow: bool) -> Self {
-        self.model.show_down_arrow = show_down_arrow;
-        self
-    }
-
-    pub fn show_clear_button(mut self, show_clear_button: bool) -> Self {
-        self.model.show_clear_button = show_clear_button;
-        self
-    }
-
-    pub fn scrolling(mut self, scrolling: bool) -> Self {
-        self.model.scrolling = scrolling;
-        self
-    }
-
-    pub fn min_visible_rows(mut self, min_visible_rows: usize) -> Self {
-        self.model.min_visible_rows_explicit = true;
-        self.model.min_visible_rows = min_visible_rows.max(1);
-        if self.model.max_visible_rows < self.model.min_visible_rows {
-            self.model.max_visible_rows = self.model.min_visible_rows;
-        }
-        self
-    }
-
-    pub fn max_visible_rows(mut self, max_visible_rows: usize) -> Self {
-        self.model.max_visible_rows_explicit = true;
-        self.model.max_visible_rows = max_visible_rows.max(1);
-        if self.model.min_visible_rows > self.model.max_visible_rows {
-            self.model.min_visible_rows = self.model.max_visible_rows;
-        }
         self
     }
 

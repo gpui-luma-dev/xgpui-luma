@@ -1494,19 +1494,27 @@ pager::new("results")
     .page_count(12)
     .aria_label(msg_pager_navigation())
     .page_indicator(msg_pager_position)
-    .first_label(msg_pager_first())
-    .previous_label(msg_pager_previous())
-    .next_label(msg_pager_next())
-    .last_label(msg_pager_last())
-    .show_navigation_labels(false)
-    .page_size_label(msg_pager_size())
-    .page_size_options([10, 25, 50])
+    .navigation(|nav| nav
+        .first(msg_pager_first())
+        .previous(msg_pager_previous())
+        .next(msg_pager_next())
+        .last(msg_pager_last())
+        .show_labels(false))
+    .page_size(|size| size.label(msg_pager_size()).options([10, 25, 50]).value(25))
     .spawn(cx)
 ```
 
 ```ftl
 pager-position = Page { $current } of { $total }
 ```
+
+To migrate a Pager builder, move the four direction labels into
+`navigation` and drop the `_label` suffix. Move `show_first_last` and
+`numeric_slot_count` there too, and rename `show_navigation_labels` to
+`show_labels`. Replace `.page_size(25)` with `.page_size(|size| size.value(25))`.
+Move `dismiss` and the remaining `page_size_*` setters into that closure,
+dropping the prefix. Repeated calls update only the specified settings.
+Runtime getters, setters and `PagerTemplateParameters` stay unchanged.
 
 The indicator receives one-based display numbers. Page numbers and ellipsis
 buttons use the same message for their accessible target, falling back to the
@@ -1564,7 +1572,7 @@ and keeps the Pager's style, template and accessible names.
 ```rust
 PagingTableBuilder::new(
     files.paged(10),
-    pager.page_size_label(msg_pager_size()).page_size_options([10, 25, 50]),
+    pager.page_size(|size| size.label(msg_pager_size()).options([10, 25, 50])),
 )
 .selection_summary(msg_table_selected)
 .spawn(cx)
@@ -1684,16 +1692,16 @@ ComboBoxBuilder::from_selector_items("quality", [
         .selected(true),
     SelectorItem::new("standard").label(msg_standard()),
 ])
-.aria_label(msg_image_quality())
-.clear_aria_label(msg_clear_selection())
-.placeholder(msg_select_quality())
-.no_matches_text(msg_no_matches())
+.input(|input| input.aria_label(msg_image_quality()).placeholder(msg_select_quality()))
+.clear_button(|button| button.aria_label(msg_clear_selection()))
+.popup_list(|list| list.no_matches_text(msg_no_matches()))
 .spawn(cx)
 ```
 
 The editable field owns focus and the expand and collapse actions. Its
 accessible name stays independent of the typed text and the placeholder.
-Supply `.clear_aria_label()` to expose the visible clear button by name.
+Replace `.clear_aria_label(name)` with `.clear_button(|button| button.aria_label(name))`.
+Omitting the name preserves the button role and the enabled clear action.
 The popup reports the highlighted option separately from the committed
 selection and announces the localized empty state.
 
@@ -1701,8 +1709,11 @@ Down opens the list. While open, Home, End, Page Up and Page Down skip
 disabled results. Escape dismisses the list and preserves the query. When
 closed, these navigation keys leave the popup closed for text editing.
 
-The SDK and both looks accept the optional names. Existing builder calls
-and serialized styles require no migration. Custom templates can apply
+In the SDK and both looks, move the field name, placeholder, typing policy,
+`clean_on_escape` and `show_down_arrow` into `input`. Move `show_clear_button`
+to `clear_button` as `visible`. Move `no_matches_text`, row limits, scrolling
+and wheel policies into `popup_list`. Serialized styles stay unchanged.
+Custom templates can apply
 `(handlers.clear_button_accessibility)(button)` to the clear button.
 Code constructing `ComboBoxTemplateHandlers` directly can use
 `..Default::default()` for the new handler.

@@ -624,10 +624,9 @@ pub(super) struct ComboBoxSurface {
 fn quality_combo(id: impl Into<SharedString>, descriptions: bool) -> combobox::ComboBoxBuilder {
     let [high, standard, original, saver] = selector_items(descriptions);
     combobox::ComboBoxBuilder::from_selector_items(id, [high.selected(true), standard, original, saver])
-        .aria_label(messages::msg_image_quality())
-        .clear_aria_label(messages::msg_clear_selection())
-        .placeholder(messages::msg_select_quality())
-        .no_matches_text(messages::msg_no_matches())
+        .input(|input| input.aria_label(messages::msg_image_quality()).placeholder(messages::msg_select_quality()))
+        .clear_button(|button| button.aria_label(messages::msg_clear_selection()))
+        .popup_list(|list| list.no_matches_text(messages::msg_no_matches()))
 }
 
 impl ComboBoxSurface {
