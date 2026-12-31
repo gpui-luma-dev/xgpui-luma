@@ -292,7 +292,7 @@ impl<K: FieldShape> ColorFieldSurface<K> {
         });
         let mut toggle_group = |option: &str, name: UiText, items: Vec<ControlGroupItem>, selected: &'static str| {
             crate::lab_controls::toggle_group(look.as_ref(), format!("workshop-surface-color-{}-{option}", K::ID))
-                .horizontal()
+                .vertical()
                 .single_required()
                 .aria_label(name)
                 .items(items)
@@ -521,11 +521,7 @@ impl<K: FieldShape> SurfaceControl for ColorFieldSurface<K> {
     fn options(&self) -> Option<AnyElement> {
         let degrees = self.picked.rotation.get();
         Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(10.))
+            super::surface_control::options_column()
                 .child(self.draw_picker.clone())
                 .child(div().flex().items_start().gap(px(2.)).child(self.model_picker.clone()).child("*"))
                 .child(self.thumb_picker.clone())
@@ -535,10 +531,10 @@ impl<K: FieldShape> SurfaceControl for ColorFieldSurface<K> {
                         .items_center()
                         .gap(px(8.))
                         .child(FieldText(msg_field_rotation()))
-                        .child(div().w(px(160.)).px(px(8.)).child(self.rotation_slider.clone()))
                         .child(div().font_family(MONO).child(FieldText(msg_color_degrees(degrees.round()))))
                         .child("*"),
                 )
+                .child(div().w(px(160.)).px(px(8.)).child(self.rotation_slider.clone()))
                 .into_any_element(),
         )
     }

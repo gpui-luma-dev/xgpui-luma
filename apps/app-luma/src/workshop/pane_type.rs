@@ -12,7 +12,7 @@ use crate::theme::{ColorVizLookExt, Look, TextSize};
 /// The monospace family: property names, values, expressions, selectors, file text, the key line.
 pub(super) const MONO: &str = crate::theme::MONO_FAMILY;
 
-/// The pane's text style: the inspector, the key strip and the lower panel.
+/// The pane's text style: the inspector, the key strip and the sidebar.
 pub(super) fn body(look: &Look) -> LumaTextStyle {
     look.typography_scale(TextSize::Xs)
 }

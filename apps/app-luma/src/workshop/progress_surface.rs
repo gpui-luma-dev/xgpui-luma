@@ -61,7 +61,7 @@ impl ProgressSurface {
             .spawn(cx);
         let shape = Rc::new(Cell::new(Shape::Bar));
         let shape_picker = crate::lab_controls::toggle_group(look.as_ref(), "workshop-surface-progress-shape")
-            .horizontal()
+            .vertical()
             .single_required()
             .items(SHAPES.map(|(id, label, _)| ControlGroupItem::new(id).label(label())))
             .selected_ids(["bar"])
@@ -291,11 +291,7 @@ impl SurfaceControl for ProgressSurface {
 
     fn options(&self) -> Option<AnyElement> {
         Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap_3()
+            super::surface_control::options_column()
                 .child(self.shape_picker.clone())
                 .child(self.mode.clone())
                 .when(!self.indeterminate.get(), |options| {

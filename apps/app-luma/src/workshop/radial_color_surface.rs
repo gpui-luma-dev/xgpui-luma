@@ -480,7 +480,7 @@ impl<K: RadialColor> RadialColorSurface<K> {
         let cell_renderer = K::renderer(Channel::Hue, Draw::Raster, K::cell_context(&live[0].context));
         let mut toggle_group = |option: &str, name: UiText, items: Vec<ControlGroupItem>, selected: &'static str| {
             crate::lab_controls::toggle_group(look.as_ref(), format!("workshop-surface-color-{}-{option}", K::ID))
-                .horizontal()
+                .vertical()
                 .single_required()
                 .aria_label(name)
                 .items(items)
@@ -728,11 +728,7 @@ impl<K: RadialColor> SurfaceControl for RadialColorSurface<K> {
     /// Raster · Vector, then Hue · Saturation · Lightness with a `*` to its right (see [`Self::footnote`]).
     fn options(&self) -> Option<AnyElement> {
         Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(10.))
+            super::surface_control::options_column()
                 .child(self.draw_picker.clone())
                 .child(div().flex().items_start().gap(px(2.)).child(self.channel_picker.clone()).child("*"))
                 .child(self.reversal.clone())

@@ -2,7 +2,7 @@
 
 use std::cell::Cell;
 
-use gpui::{AnyElement, App, Context, Entity, EventEmitter, SharedString, Subscription, Window, div, prelude::*};
+use gpui::{AnyElement, App, Context, Entity, EventEmitter, SharedString, Subscription, Window, prelude::*};
 use xgpui_luma::controls::button::{ButtonRenderModel, ButtonTemplate};
 use xgpui_luma::controls::button_family::ButtonFamilyRole;
 use xgpui_luma::prelude::Label;
@@ -134,11 +134,7 @@ impl<C: 'static> ChoiceExamples<C> {
     }
 
     pub fn design_options(&self) -> AnyElement {
-        div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap_3()
+        super::surface_control::options_column()
             .child(self.content.clone())
             .child(self.position.clone())
             .into_any_element()

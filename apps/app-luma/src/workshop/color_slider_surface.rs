@@ -321,7 +321,7 @@ impl ColorSliderSurface {
         let toggle_group =
             |id: String, name: UiText, items: Vec<ControlGroupItem>, selected: &str, cx: &mut Context<ControlSide>| {
                 crate::lab_controls::toggle_group(look.as_ref(), id)
-                    .horizontal()
+                    .vertical()
                     .single_required()
                     .aria_label(name)
                     .items(items)
@@ -661,20 +661,9 @@ impl SurfaceControl for ColorSliderSurface {
     fn options(&self) -> Option<AnyElement> {
         let channel = self.channel_pickers[self.picked.space_index()].clone();
         Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(10.))
-                .child(
-                    div()
-                        .flex()
-                        .items_start()
-                        .gap(px(6.))
-                        .child(div().w(px(150.)).child(self.background.clone()))
-                        .child(channel)
-                        .child("*"),
-                )
+            super::surface_control::options_column()
+                .child(div().w(px(150.)).child(self.background.clone()))
+                .child(div().flex().items_start().gap(px(6.)).child(channel).child("*"))
                 .child(self.reversal.clone())
                 .children(self.layout_pickers.iter().cloned())
                 .into_any_element(),

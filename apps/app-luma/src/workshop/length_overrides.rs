@@ -183,19 +183,21 @@ impl LengthOverrides {
     /// Each length's label, slider and value.
     pub(super) fn view(&self) -> AnyElement {
         let values = &self.values;
-        div()
-            .flex()
-            .flex_wrap()
-            .items_center()
-            .gap(px(18.))
+        super::surface_control::options_column()
             .children(self.options.iter().zip(&self.sliders).enumerate().map(|(index, (option, slider))| {
                 div()
                     .flex()
-                    .items_center()
-                    .gap(px(8.))
-                    .child(language::label(option.label))
+                    .flex_col()
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(px(8.))
+                            .child(language::label(option.label))
+                            .child(div().font_family(MONO).child(LengthText(values.shown(index)))),
+                    )
                     .child(div().w(px(SLIDER_WIDTH)).child(slider.clone()))
-                    .child(div().font_family(MONO).child(LengthText(values.shown(index))))
             }))
             .into_any_element()
     }

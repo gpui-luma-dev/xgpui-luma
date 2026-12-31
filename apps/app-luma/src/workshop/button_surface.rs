@@ -165,10 +165,7 @@ impl SurfaceControl for ButtonSurface {
             &options.icon_position
         };
         Some(
-            div()
-                .flex()
-                .items_center()
-                .gap(gpui::px(16.))
+            super::surface_control::options_column()
                 .child(options.content.clone())
                 .child(position.clone())
                 .into_any_element(),

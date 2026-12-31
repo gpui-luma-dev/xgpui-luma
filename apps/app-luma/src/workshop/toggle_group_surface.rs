@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui::{AnyElement, AnyView, App, Context, SharedString, Subscription, Window, div, prelude::*, px};
+use gpui::{AnyElement, AnyView, App, Context, SharedString, Subscription, Window, div, prelude::*};
 use xgpui_luma::controls::button::{ButtonTemplate, StyledButtonTemplate};
 use xgpui_luma::controls::control_group::{
     self, ControlGroup, ControlGroupEvent, ControlGroupItem, ControlGroupItemLike, ControlGroupItemState,
@@ -310,19 +310,11 @@ impl SurfaceControl for ToggleGroupSurface {
     }
 
     fn options(&self) -> Option<AnyElement> {
-        Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(10.))
-                .child(group_surface::options_row(
-                    &self.pickers,
-                    "workshop-surface-toggle-group-disabled-item",
-                    &self.disabled_item,
-                ))
-                .into_any_element(),
-        )
+        Some(group_surface::options_column(
+            &self.pickers,
+            "workshop-surface-toggle-group-disabled-item",
+            &self.disabled_item,
+        ))
     }
 
     fn design_options(&self) -> Option<AnyElement> {
@@ -387,7 +379,7 @@ mod tests {
         });
         let text_option = "workshop-surface-toggle-group-content-text";
         let icon_option = "workshop-surface-toggle-group-content-icons";
-        assert!(cx.debug_bounds(text_option).unwrap().left() < cx.debug_bounds(icon_option).unwrap().left());
+        assert!(cx.debug_bounds(text_option).unwrap().bottom() <= cx.debug_bounds(icon_option).unwrap().top());
         if icons {
             click(cx, icon_option);
             cx.update(|_, cx| assert_eq!(group.read(cx).items()[0].accessible_name(cx).as_deref(), Some("Left")));
@@ -407,7 +399,7 @@ mod tests {
         cx.update(|_, cx| crate::language::set_language(1, cx));
         cx.run_until_parked();
         assert!(cx.debug_bounds(left).unwrap().left() > cx.debug_bounds(right).unwrap().left());
-        assert!(cx.debug_bounds(text_option).unwrap().left() > cx.debug_bounds(icon_option).unwrap().left());
+        assert!(cx.debug_bounds(text_option).unwrap().bottom() <= cx.debug_bounds(icon_option).unwrap().top());
         cx.update(|window, cx| {
             if icons {
                 let item = &group.read(cx).items()[0];
