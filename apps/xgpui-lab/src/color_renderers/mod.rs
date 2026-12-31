@@ -754,3 +754,9 @@ mod tests {
         });
     }
 }
+
+/// Install a wide fill on the box that resolves layout, opacity and corners.
+pub(crate) fn wide_background(mut view: gpui::Div, paint: gpui::Painter) -> gpui::Div {
+    view.style().box_paint.edit().background = Some(paint);
+    view
+}

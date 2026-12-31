@@ -1,21 +1,19 @@
 //! Paints lab colors at the window's real output. When the window presents wide-gamut
 //! SDR, colors are drawn as linear Display P3 through xgpui-gamut's instanced
 //! `WidePainter`, as the xgpui-gamut labs do; otherwise they are sRGB previews.
+use crate::color_renderers::wide_background;
 use std::sync::Arc;
 
-use gpui::{AnyElement, IntoElement, ParentElement, Pixels, Rgba, Styled, canvas, div, px};
+use gpui::{AnyElement, IntoElement, ParentElement, Pixels, Rgba, Styled, div};
 use xgpui_color::{ColorInterpolation, GamutMapping, LinearRgb, LinearRgba, RgbSpace};
 use xgpui_gamut::{
     WideColor,
     instanced::{WideGradient, WidePainter},
 };
-use xgpui_shader::{Gradient, GradientStop, painted};
+use xgpui_shader::{BoxStyles, Gradient, GradientStop};
 
 /// The most stops the shader gradient takes; denser bars draw one band per sample.
 const MAX_STOPS: usize = 32;
-
-/// Paints one band of a P3 bar.
-type BandPaint = Box<dyn Fn(&WidePainter, &mut gpui::Window, gpui::Bounds<Pixels>) -> anyhow::Result<()>>;
 
 /// Where lab colors go: linear Display P3 on a wide window, or an sRGB preview.
 pub(super) struct Display {
@@ -54,16 +52,7 @@ impl Display {
             return Ok(div().size_full().rounded(radius).bg(rgba).into_any_element());
         };
         let wide = WideColor::linear_p3(p3(color, alpha, policy)?)?;
-        Ok(canvas(
-            |_, _, _| (),
-            move |bounds, _, window, _| {
-                if let Err(error) = painter.paint_color(window, bounds, radius, &wide) {
-                    eprintln!("Color lab P3 fill: {error:#}");
-                }
-            },
-        )
-        .size_full()
-        .into_any_element())
+        Ok(wide_background(div().size_full().rounded(radius), painter.color_background(&wide)).into_any_element())
     }
 
     /// A bar of CPU samples, fitted into the display gamut with `policy`. Up to 32 samples
@@ -80,20 +69,7 @@ impl Display {
             .iter()
             .map(|color| p3(color.rgb(), color.alpha(), policy))
             .collect::<anyhow::Result<Vec<_>>>()?;
-        let band = |paint: BandPaint| {
-            let painter = painter.clone();
-            div().flex_1().min_w_0().h_full().child(
-                canvas(
-                    |_, _, _| (),
-                    move |bounds, _, window, _| {
-                        if let Err(error) = paint(&painter, window, bounds) {
-                            eprintln!("Color lab P3 bar: {error:#}");
-                        }
-                    },
-                )
-                .size_full(),
-            )
-        };
+        let band = |paint| wide_background(div().flex_1().min_w_0().h_full(), paint);
         let bands = if colors.len() <= MAX_STOPS {
             // One linear segment between each pair of neighboring samples, like the sRGB shader gradient.
             colors
@@ -106,9 +82,7 @@ impl Display {
                         ColorInterpolation::LinearRgb,
                         GamutMapping::Clip,
                     )?;
-                    Ok(band(Box::new(move |painter, window, bounds| {
-                        painter.paint_gradient(window, bounds, px(0.), &gradient)
-                    })))
+                    Ok(band(painter.gradient_background(&gradient)))
                 })
                 .collect::<anyhow::Result<Vec<_>>>()?
         } else {
@@ -116,9 +90,7 @@ impl Display {
                 .into_iter()
                 .map(|color| {
                     let wide = WideColor::linear_p3(color)?;
-                    Ok(band(Box::new(move |painter, window, bounds| {
-                        painter.paint_color(window, bounds, px(0.), &wide)
-                    })))
+                    Ok(band(painter.color_background(&wide)))
                 })
                 .collect::<anyhow::Result<Vec<_>>>()?
         };
@@ -136,7 +108,7 @@ pub(super) fn srgb_bar(colors: &[[f32; 4]], height: Pixels) -> anyhow::Result<An
             .map(|(i, color)| GradientStop::new(i as f32 / (colors.len() - 1) as f32, *color))
             .collect();
         let paint = Arc::new(Gradient::linear(90., stops)?);
-        return Ok(painted().w_full().h(height).rounded_md().bg_paint(paint).into_any_element());
+        return Ok(div().w_full().h(height).rounded_md().background_paint(paint).into_any_element());
     }
     // The shader producer accepts at most 32 stops. Preserve every CPU sample
     // at higher resolutions instead of silently truncating the reference.
@@ -176,6 +148,10 @@ mod tests {
         let p3_red = LinearRgb::new(RgbSpace::DisplayP3, [1., 0., 0.]).unwrap();
         // Drawn as P3, the most saturated P3 red is unchanged.
         assert_eq!(p3(p3_red, 1., GamutMapping::Clip).unwrap(), [1., 0., 0., 1.]);
+        for alpha in [0., 0.25, 1.] {
+            assert_eq!(p3(p3_red, alpha, GamutMapping::Clip).unwrap()[3], alpha as f32);
+            assert_eq!(srgb(p3_red, alpha, GamutMapping::Clip).unwrap().a, alpha as f32);
+        }
         // The sRGB preview has to clip it to sRGB red: the difference the wide path shows.
         let preview = srgb(p3_red, 1., GamutMapping::Clip).unwrap();
         assert_eq!([preview.r, preview.g, preview.b], [1., 0., 0.]);

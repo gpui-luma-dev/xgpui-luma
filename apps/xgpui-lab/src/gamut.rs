@@ -364,6 +364,16 @@ mod tests {
                 ] {
                     let bounds = cx.debug_bounds(selector).expect("visible swatch");
                     assert!(bounds.size.width > px(0.) && bounds.size.height == px(64.));
+                    let index = selector.chars().last().unwrap().to_digit(10).unwrap() as usize;
+                    cx.update(|window, cx| {
+                        let expected = page.read(cx).samples.as_ref().unwrap()[index].srgb;
+                        assert!(
+                            window.painted_quads().iter().any(|q| {
+                                q.bounds == bounds.scale(window.scale_factor()) && q.background == expected.into()
+                            }),
+                            "{selector} uses the mapped sRGB sample"
+                        );
+                    });
                 }
             }
         }

@@ -62,7 +62,7 @@ impl MediaPage {
                     .flex_shrink_0()
                     .overflow_hidden()
                     .rounded(px(self.values[4]))
-                    .child(super::advanced::checker());
+                    .map(super::advanced::checker);
                 if let Some(frame) = &frame {
                     let view = xgpui_media::video_frame(frame.clone());
                     let view = match (&adjustments, &blur) {

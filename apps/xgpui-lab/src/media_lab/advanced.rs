@@ -24,7 +24,8 @@ impl MediaPage {
             .flex_shrink_0()
             .overflow_hidden()
             .cursor_crosshair()
-            .child(super::advanced::checker())
+            .rounded(px(self.values[4]))
+            .map(super::advanced::checker)
             .on_prepaint(move |bounds, _, cx| {
                 owner.update(cx, |this, cx| {
                     let resized = this.bounds[index].size != bounds.size;
@@ -165,23 +166,58 @@ fn pixels(width: u32, height: u32) -> Vec<[f32; 4]> {
         .collect()
 }
 
-pub(crate) fn checker() -> impl IntoElement {
-    canvas(
-        |_, _, _| (),
-        |bounds, (), window, _| {
-            let tile = 24.;
-            for y in 0..(f32::from(bounds.size.height) / tile).ceil() as i32 {
-                for x in 0..(f32::from(bounds.size.width) / tile).ceil() as i32 {
-                    let origin = bounds.origin + point(px(x as f32 * tile), px(y as f32 * tile));
-                    let rect = Bounds::new(
-                        origin,
-                        size(px(tile).min(bounds.right() - origin.x), px(tile).min(bounds.bottom() - origin.y)),
-                    );
-                    window.paint_quad(fill(rect, rgb(super::palette::TRANSPARENCY_CHECKER[((x + y) % 2) as usize])));
+struct Checker;
+
+fn checker_pitch(scale: f32) -> f32 {
+    // The native pattern measures its pitch in device pixels.
+    24. * scale
+}
+
+impl BoxPainter for Checker {
+    fn paint(&self, area: &PaintedBox, window: &mut Window, _: &mut App) {
+        let [base, alternate] = super::palette::TRANSPARENCY_CHECKER.map(rgb);
+        let pattern = checkerboard(alternate, checker_pitch(window.scale_factor()));
+        for background in [base.into(), pattern] {
+            window.paint_quad(fill(area.bounds, background).corner_radii(area.corner_radii));
+        }
+    }
+}
+
+pub(super) fn checker<T: Styled>(mut viewport: T) -> T {
+    viewport.style().box_paint.edit().background = Some(Checker.into());
+    viewport
+}
+
+#[cfg(all(test, feature = "test-support"))]
+#[::core::prelude::v1::test]
+fn checker_stays_on_the_rounded_viewport_when_content_moves() {
+    struct Viewport(f32);
+    impl Render for Viewport {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            checker(div().relative().w(px(144.)).h(px(96.)).rounded(px(12.)).overflow_hidden())
+                .child(div().absolute().left(px(self.0)).size(px(30.)).bg(white()))
+        }
+    }
+    let mut app = TestAppContext::single();
+    let (page, cx) = app.add_window_view(|_, _| Viewport(0.));
+    for scale in [1., 2.] {
+        cx.simulate_scale_factor_change(scale);
+        for pan in [0., 37.] {
+            page.update(cx, |view, cx| {
+                view.0 = pan;
+                cx.notify();
+            });
+            cx.update(|window, cx| {
+                window.draw(cx).clear(cx);
+                let quads = window.painted_quads();
+                let [base, alternate] = super::palette::TRANSPARENCY_CHECKER.map(rgb);
+                let colors = [base.into(), checkerboard(alternate, 24. * scale)];
+                for color in colors {
+                    let tile = quads.iter().find(|q| q.background == color).expect("viewport fill");
+                    assert_eq!(tile.bounds, Bounds::new(point(px(0.), px(0.)), size(px(144.), px(96.))).scale(scale));
+                    assert_eq!(tile.corner_radii.top_left, px(12.).scale(scale));
                 }
-            }
-        },
-    )
-    .absolute()
-    .size_full()
+            });
+        }
+    }
 }

@@ -65,9 +65,6 @@ fn core_shader_screens_keep_slot_order_and_fit_both_themes() {
             for width in [1280., 720.] {
                 cx.simulate_resize(size(px(width), px(2200.)));
                 cx.run_until_parked();
-                if tab == "Borders" {
-                    assert!(cx.debug_bounds("borders-animate").is_some());
-                }
                 let bounds = slots.map(|slot| cx.debug_bounds(slot).unwrap_or_else(|| panic!("{tab}: {slot}")));
                 assert!(bounds.windows(2).all(|pair| pair[0].top() < pair[1].top()), "{tab}: fixed slot order");
                 assert!(bounds[2].right() <= px(width), "{tab}: hero fits window");
@@ -283,6 +280,25 @@ fn remaining_shader_screens_render_in_both_themes_and_fit_narrow_windows() {
                 cx.run_until_parked();
                 let bounds = slots.map(|slot| cx.debug_bounds(slot).unwrap_or_else(|| panic!("{tab}: {slot}")));
                 assert!(bounds.windows(2).all(|pair| pair[0].top() < pair[1].top()), "{tab}: slot order");
+                if tab == "Borders" {
+                    let gallery = cx.debug_bounds("border-gallery").unwrap();
+                    let play = cx.debug_bounds("borders-animate").unwrap();
+                    assert!(gallery.bottom() <= play.top(), "playback must clear the timing labels");
+                    for id in [
+                        "borders-animate",
+                        "shadow-2-face",
+                        "border-reference",
+                        "border-hold-face",
+                        "border-reveal-face",
+                        "border-march",
+                        "border-chase",
+                    ] {
+                        assert!(
+                            cx.debug_bounds(id).unwrap_or_else(|| panic!("{id} missing")).right() <= px(width),
+                            "{id} fits in both themes"
+                        );
+                    }
+                }
                 for bounds in bounds {
                     assert!(bounds.right() <= px(width), "{tab}: slot fits {width} px");
                 }
@@ -364,7 +380,7 @@ fn gradient_paints_preserve_one_mesh_across_coverage_changes_and_analytic_edits(
             cx.emit(SwitchEvent::ValueChanged { on: true });
         });
         cx.run_until_parked();
-        for id in ["shader-coverage-0", "shader-coverage-1", "shader-coverage-2"] {
+        for id in ["shader-coverage-0", "shader-coverage-1", "shader-coverage-2", "shader-coverage-3"] {
             assert_eq!(cx.debug_bounds(id).unwrap().size, size(px(200.), px(210.)));
         }
         assert!(Arc::ptr_eq(&page.read_with(cx, |model, _| model.producer().unwrap()), &source));
@@ -514,4 +530,50 @@ fn escape_collapses_wgsl_inside_the_labs_focus_scope() {
     cx.simulate_keystrokes("escape");
     cx.run_until_parked();
     assert!(cx.debug_bounds("shader-wgsl-header").is_some());
+}
+
+#[test]
+fn box_border_visibility_controls_clipping_and_applies_opacity_once() {
+    use gpui::{App, Bounds, Context, IntoElement, Render, Window, div, point, prelude::*, rgb, transparent_black};
+    use xgpui_shader::BoxStyles;
+    struct Probe(bool);
+    impl Render for Probe {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let border = if self.0 { gpui::white() } else { transparent_black() };
+            div()
+                .w(px(120.))
+                .h(px(80.))
+                .rounded(px(16.))
+                .overflow_hidden()
+                .border_8()
+                .border_color(gpui::white())
+                .border_paint(border)
+                .opacity(0.5)
+                .background_paint(rgb(0xff0000))
+                .child(div().absolute().size_full().bg(rgb(0x00ff00)))
+        }
+    }
+    let mut app = TestAppContext::single();
+    let (probe, cx) = app.add_window_view(|_, _| Probe(false));
+    for visible in [false, true] {
+        probe.update(cx, |view, cx| {
+            view.0 = visible;
+            cx.notify();
+        });
+        cx.update(|window, cx: &mut App| {
+            window.draw(cx).clear(cx);
+            let quads = window.painted_quads();
+            let scale = window.scale_factor();
+            let bounds = Bounds::new(point(px(0.), px(0.)), size(px(120.), px(80.)));
+            let child = quads
+                .iter()
+                .find(|q| q.background.as_solid().is_some_and(|c| (c.h - 1. / 3.).abs() < 0.01))
+                .unwrap();
+            assert_eq!(child.content_mask.bounds, bounds.inset(px(if visible { 8. } else { 0. })).scale(scale));
+            assert_eq!(child.background.as_solid().unwrap().a, 0.5);
+            let fill = quads.iter().find(|q| q.background.as_solid().is_some_and(|c| c.s > 0.9 && c.h == 0.)).unwrap();
+            assert_eq!(fill.corner_radii.top_left, px(16.).scale(scale));
+            assert_eq!(fill.background.as_solid().unwrap().a, 0.5);
+        });
+    }
 }

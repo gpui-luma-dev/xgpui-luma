@@ -9,7 +9,7 @@ fn stops(values: &[(f32, [f32; 4])]) -> Vec<BrushStop> {
     values.iter().map(|(offset, color)| BrushStop::new(*offset, *color)).collect()
 }
 
-use xgpui_shader::{BlendMode, Brush, BrushPoint, BrushStop, LayerEffect, Noise, painted};
+use xgpui_shader::{BoxStyles, BlendMode, Brush, BrushPoint, BrushStop, LayerEffect, Noise, painted};
 
 pub fn gallery(lab: &super::ShaderPage, cx: &mut Context<super::ShaderPage>) -> impl IntoElement {
     let look = &lab.look;
@@ -214,14 +214,16 @@ fn backdrop_demo(lab: &super::ShaderPage, _cx: &mut Context<super::ShaderPage>) 
                     .size_full(),
                 )
                 .child(
-                    painted()
+                    div()
                         .absolute()
                         .left(px(96.))
                         .top(px(16.))
                         .w(px(248.))
                         .h(px(112.))
                         .rounded(px(16.))
-                        .backdrop_blur(xgpui_shader::BackdropBlur::new(px(if disabled { 0. } else { 16. })).unwrap())
+                        .when(!disabled, |panel| {
+                            panel.paint_behind(vec![xgpui_shader::BackdropBlur::new(px(16.)).unwrap().into()])
+                        })
                         .bg(gpui::rgba(data::FROST_FILL))
                         .border_1()
                         .border_color(gpui::rgba(data::FROST_BORDER))

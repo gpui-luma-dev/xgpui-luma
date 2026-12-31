@@ -41,7 +41,8 @@ impl MediaPage {
                         .w(px(width))
                         .h(px(72.))
                         .overflow_hidden()
-                        .child(super::advanced::checker())
+                        .rounded(px(6.))
+                        .map(super::advanced::checker)
                         .child(xgpui_media::image_view(image.clone()).size_full().rounded(px(6.)))
                         .child(
                             text(&self.look, TextRole::Value, format!("{:02}", index + 1))

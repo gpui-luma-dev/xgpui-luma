@@ -322,7 +322,7 @@ impl ShaderPage {
             self.core_parameters("Point color",&POINT_COLOR).footer(color),
         )
         .note("Points run left to right, starting at the top. Animate moves point 5. Editing a point pauses motion and restores the mesh colors.")
-        .credits("All three shapes share one 3 × 3 Hermite mesh. Clipping hides the right edge without rescaling the paint. Native coverage shows the same shapes in white.")
+        .credits("All four shapes share one 3 × 3 Hermite mesh. Clipping hides the right edge without rescaling the paint. Native coverage shows the same shapes in white.")
     }
 
     fn core_caption(&self) -> String {
