@@ -1,6 +1,7 @@
 //! Embedded adaptations of xgpui/apps/gamut-lab/{main,color_main}.rs.
 use super::*;
 use super::palette;
+use crate::color_renderers::wide_background;
 use crate::screen::{Hero, LabScreen, TextRole, labeled_control, text};
 use gpui::{AnyElement, IntoElement, rgba, rgb};
 use xgpui_gamut::{
@@ -12,29 +13,16 @@ fn strip(colors: &[[f32; 4]], p3: bool) -> anyhow::Result<AnyElement> {
     // Use direct native shader instances for reference cells. WideColor custom
     // draws allocate one uncommitted Metal command buffer per cell; dense strips
     // can exhaust the queue before the renderer reaches its submission phase.
-    let painter = p3.then(WidePainter::new).transpose()?.map(Arc::new);
+    let painter = p3.then(WidePainter::new).transpose()?;
     let cells = colors
         .iter()
         .map(|&[r, g, b, a]| {
             let cell = div().flex_1().min_w_0().h_full();
-            if p3 {
+            if let Some(painter) = &painter {
                 let [r, g, b] =
                     EncodedRgb::new(RgbSpace::DisplayP3, [r as f64, g as f64, b as f64])?.decode()?.components();
                 let color = WideColor::linear_p3([r as f32, g as f32, b as f32, a])?;
-                let painter = painter.as_ref().unwrap().clone();
-                Ok(cell
-                    .child(
-                        canvas(
-                            |_, _, _| (),
-                            move |bounds, _, window, _| {
-                                if let Err(error) = painter.paint_color(window, bounds, px(0.), &color) {
-                                    tracing::error!("Gamut reference strip: {error:#}");
-                                }
-                            },
-                        )
-                        .size_full(),
-                    )
-                    .into_any_element())
+                Ok(wide_background(cell, painter.color_background(&color)).into_any_element())
             } else {
                 Ok(cell.bg(Rgba { r, g, b, a }).into_any_element())
             }
@@ -174,20 +162,7 @@ impl GamutPage {
                     srgb.model,
                     self.policy,
                 )?;
-                let painter = painter.clone();
-                row = row.child(
-                    div().w_full().h(px(48.0)).child(
-                        canvas(
-                            |_, _, _| (),
-                            move |bounds, _, window, _| {
-                                if let Err(error) = painter.paint_gradient(window, bounds, px(0.0), &gradient) {
-                                    eprintln!("Gamut gradient paint failed: {error:#}");
-                                }
-                            },
-                        )
-                        .size_full(),
-                    ),
-                );
+                row = row.child(wide_background(div().w_full().h(px(48.)), painter.gradient_background(&gradient)));
             } else {
                 row = row.child(strip(if wide { &p3.rgba } else { &srgb.rgba }, wide)?);
             }
@@ -232,22 +207,8 @@ impl GamutPage {
                         policy,
                     )?;
                     let painter = self.painter.as_ref().map_err(|e| anyhow::anyhow!("{e:#}"))?.clone();
-                    let paint_errors = self.paint_errors.clone();
                     view = view
-                        .child(
-                            div().h(px(48.)).child(
-                                canvas(
-                                    |_, _, _| (),
-                                    move |bounds, _, window, _| {
-                                        if let Err(error) = painter.paint_gradient(window, bounds, px(0.), &gradient) {
-                                            paint_errors.borrow_mut().push(format!("P3 mapping: {error:#}"));
-                                            eprintln!("P3 mapping: {error:#}");
-                                        }
-                                    },
-                                )
-                                .size_full(),
-                            ),
-                        )
+                        .child(wide_background(div().h(px(48.)), painter.gradient_background(&gradient)))
                         .child(text(&self.look, TextRole::Label, "CPU P3 reference samples"))
                         .child(strip(&row.rgba, true)?);
                 } else {
@@ -283,7 +244,7 @@ impl GamutPage {
             } else {
                 None
             };
-            let paint_errors = self.paint_errors.clone();
+
             let endpoints = [source, [source[2], source[0], source[1], source[3]]].map(|rgba| {
                 LinearRgba::new(
                     LinearRgb::new(RgbSpace::DisplayP3, [rgba[0] as f64, rgba[1] as f64, rgba[2] as f64]).unwrap(),
@@ -307,32 +268,28 @@ impl GamutPage {
                 .opacity(opacity)
                 .when(!wide, |view| view.bg(rgb(fallback)))
                 .when(wide, |view| {
-                    view.child(
-                        canvas(
-                            |_, _, _| (),
-                            move |bounds, _, window, _| {
-                                if route > 0
-                                    && let Some(painter) = &painter
-                                {
-                                    let result = if route == 2 {
-                                        painter.paint_gradient(window, bounds, px(0.), &gradient)
-                                    } else {
-                                        painter.paint_color(window, bounds, px(0.), &color)
-                                    };
-                                    if let Err(error) = result {
-                                        paint_errors.borrow_mut().push(format!("P3 comparison route: {error:#}"));
-                                        eprintln!("P3 comparison route: {error:#}");
-                                    }
-                                } else {
+                    if let Some(painter) = painter {
+                        let paint = if route == 2 {
+                            painter.gradient_background(&gradient)
+                        } else {
+                            painter.color_background(&color)
+                        };
+                        wide_background(view, paint)
+                    } else {
+                        // Retain the texture producer for comparison with instanced paint.
+                        view.child(
+                            canvas(
+                                |_, _, _| (),
+                                move |bounds, _, window, _| {
                                     window.paint_custom(
                                         CustomGeometry::RoundedRect { bounds, corner_radii: Default::default() },
                                         color.clone(),
                                     );
-                                }
-                            },
+                                },
+                            )
+                            .size_full(),
                         )
-                        .size_full(),
-                    )
+                    }
                 })
                 .into_any_element())
         };

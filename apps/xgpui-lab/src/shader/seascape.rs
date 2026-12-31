@@ -6,7 +6,7 @@ use crate::screen::{ComparePane, Hero, LabScreen, PanelShell, ParametersPanel, p
 use xgpui_shader::{
     shader_paint,
     instanced::{InstanceField, ShaderInstance},
-    painted, WindowShaderExt,
+    BoxStyles, WindowShaderExt,
 };
 
 #[repr(C)]
@@ -288,7 +288,7 @@ impl SeaPane {
         .subtitle("Native WGSL loops · 32-byte instance");
         Ok(if self.compare {
             Hero::viewport_pair(
-                ComparePane::new("Shader paint", painted().size_full().bg_paint(programs.paint(p)?))
+                ComparePane::new("Shader paint", div().size_full().background_paint(programs.paint(p)?))
                     .subtitle("Expanded bounded loops"),
                 native,
             )

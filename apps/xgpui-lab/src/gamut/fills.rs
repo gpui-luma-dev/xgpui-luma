@@ -54,28 +54,16 @@ impl GamutPage {
             Ok(samples) => {
                 let column = |native: bool| {
                     div().flex().flex_col().gap_3().children(samples.iter().enumerate().map(|(index, sample)| {
-                        let color = sample.wide.clone();
                         let swatch = div()
                             .debug_selector(|| format!("gamut-fills-{}-{index}", if native { "p3" } else { "srgb" }))
                             .h(px(64.0))
                             .w_full()
-                            .when(!native || !wide, |swatch| swatch.bg(sample.srgb))
-                            .when(native && wide, |swatch| {
-                                swatch.child(
-                                    canvas(
-                                        |_, _, _| (),
-                                        move |bounds, _, window, _| {
-                                            window.paint_custom(
-                                                CustomGeometry::RoundedRect {
-                                                    bounds,
-                                                    corner_radii: Default::default(),
-                                                },
-                                                color.clone(),
-                                            );
-                                        },
-                                    )
-                                    .size_full(),
-                                )
+                            .map(|swatch| match &self.painter {
+                                Ok(painter) if native && wide => crate::color_renderers::wide_background(
+                                    swatch,
+                                    painter.color_background(&sample.wide),
+                                ),
+                                _ => swatch.bg(sample.srgb),
                             });
                         div()
                             .flex()

@@ -7,7 +7,7 @@ use crate::screen::{ComparePane, Hero, LabScreen, PanelShell, ParametersPanel, p
 use xgpui_shader::{
     shader_paint,
     instanced::{InstanceField, ShaderInstance},
-    painted, WindowShaderExt,
+    BoxStyles, WindowShaderExt,
 };
 
 #[repr(C)]
@@ -224,7 +224,7 @@ impl GridPane {
         let paint = programs.paint(p)?;
         let typed = programs.instanced.clone();
         Ok(Hero::viewport_pair(
-            ComparePane::new("Shader paint", painted().size_full().bg_paint(paint)).subtitle("Declarative paint"),
+            ComparePane::new("Shader paint", div().size_full().background_paint(paint)).subtitle("Declarative paint"),
             ComparePane::new(
                 "Instanced shader",
                 canvas(

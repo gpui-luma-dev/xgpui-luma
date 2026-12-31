@@ -1,5 +1,5 @@
 use super::*;
-use xgpui_shader::{painted, Paint, WindowPaintExt, WindowShaderExt};
+use xgpui_shader::{BoxStyles, Paint, WindowPaintExt, WindowShaderExt};
 use crate::screen::{TextRole, text};
 
 impl Render for ShaderPage {
@@ -82,11 +82,11 @@ impl ShaderPage {
             .overflow_hidden()
             .opacity(if self.half_opacity { 0.5 } else { 1. })
             .child(
-                painted()
+                div()
                     .w_full()
                     .h(px(280.))
                     .rounded_2xl()
-                    .bg_paint(paint)
+                    .background_paint(paint)
                     .when(self.clipped, |view| view.ml(px(-120.))),
             )
             .into_any_element())
@@ -99,18 +99,31 @@ impl ShaderPage {
             self.producer()?.into()
         };
         let mut cards = div().flex().flex_wrap().gap_4();
-        for (index, label) in ["Rounded background", "Dashed border", "Curved path fill"].into_iter().enumerate() {
-            let mut tile = painted().w(px(280.)).h(px(210.)).flex_shrink_0();
+        for (index, label) in ["Rounded background", "Dashed border", "Curved path fill", "Asymmetric border"]
+            .into_iter()
+            .enumerate()
+        {
+            let mut tile = div().w(px(280.)).h(px(210.)).flex_shrink_0();
             match index {
                 0 => {
-                    tile =
-                        tile.rounded_3xl().bg_paint(paint.clone()).flex().items_center().justify_center().child(text(
-                            &self.look,
-                            TextRole::Detail,
-                            "Normal GPUI children",
-                        ))
+                    tile = tile
+                        .rounded_3xl()
+                        .background_paint(paint.clone())
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(text(&self.look, TextRole::Detail, "Normal GPUI children"))
                 }
                 1 => tile = tile.rounded_3xl().border_8().border_dashed().border_paint(paint.clone()),
+                3 => {
+                    tile = tile
+                        .rounded_3xl()
+                        .border_t_2()
+                        .border_r_4()
+                        .border_b_8()
+                        .border_l_1()
+                        .border_paint(paint.clone())
+                }
                 _ => {
                     let paint = paint.clone();
                     tile = tile.child(
@@ -163,11 +176,11 @@ impl ShaderPage {
                 .opacity(if self.half_opacity { 0.5 } else { 1. })
         };
         let wash = viewport().child(
-            painted()
+            div()
                 .w_full()
                 .h_full()
                 .rounded_2xl()
-                .bg_paint(wash)
+                .background_paint(wash)
                 .when(self.clipped, |view| view.ml(px(-120.))),
         );
         let typed = viewport().child(

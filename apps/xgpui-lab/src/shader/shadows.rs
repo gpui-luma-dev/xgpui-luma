@@ -6,15 +6,27 @@ use crate::screen::{ComparePane, Hero, LabScreen, PanelShell, ParametersPanel, T
 use gpui::{prelude::*, *};
 use xgpui_luma::controls::button::StyledButtonTemplate;
 use xgpui_shader::{
-    instanced::{AnimatedBorder, AnimatedBorderStyle, ShadowPainter, ShadowStop, ShadowStyle},
-    painted,
+    instanced::{AnimatedBorder, ShadowPainter, ShadowStop, ShadowStyle},
+    painted, BorderLoop, BoxStyles,
 };
 
+mod motion;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Sweep {
+    Loop { paused: bool },
+    Fixed(f32),
+}
+
+const FIXED_PHASE: f32 = 0.125;
 const BORDER_PERIOD_SECS: f32 = 2.5;
 
-fn animated_border_button_template(look: &Look) -> StyledButtonTemplate<f32> {
-    let border = AnimatedBorder::new().expect("border shader");
-    radix::button_cell_template::<f32>(
+fn animated_border_button_template(
+    look: &Look,
+    border: AnimatedBorder,
+    travel: BorderLoop,
+) -> StyledButtonTemplate<Sweep> {
+    radix::button_cell_template::<Sweep>(
         look,
         radix::ButtonVariant::Outline,
         radix::Paint::accent(),
@@ -25,8 +37,10 @@ fn animated_border_button_template(look: &Look) -> StyledButtonTemplate<f32> {
         // Paint on the face inside Luma's focus ring. Keep the look's interaction fills.
         let idle = !model.state.hovered && !model.state.pressed && !model.state.disabled;
         let face = face.border_0().when(idle, |face| face.bg(rgb(palette::BORDER_SURFACE)));
-        let layer = border.layer(AnimatedBorderStyle::default(), model.data).expect("border frame");
-        face.child(painted().absolute().inset_0().size_full().rounded(px(999.)).animated_border(layer))
+        match model.data {
+            Sweep::Loop { paused } => face.animated_border(travel.clone().paused(paused || model.state.disabled)),
+            Sweep::Fixed(phase) => face.animated_border(border.layer(Default::default(), phase).expect("border frame")),
+        }
     })
 }
 
@@ -150,8 +164,13 @@ pub(super) struct ShadowPane {
     switches: Vec<Switch>,
     pub borders: bool,
     pub animated: bool,
-    generate: Entity<Button<f32>>,
-    last: std::time::Instant,
+    generate: Entity<Button<Sweep>>,
+    hold: Entity<Button>,
+    reveal: Entity<Button<bool>>,
+    held: bool,
+    fixed: Switch,
+    travel: BorderLoop,
+    border: AnimatedBorder,
     buttons: [Entity<Button>; 2],
     sliders: Vec<Slider>,
     last_clicks: usize,
@@ -167,11 +186,62 @@ impl ShadowPane {
                 .on_activate(cx, Self::count_click)
                 .spawn(cx)
         });
+        let border = AnimatedBorder::new().expect("border shader");
+        let travel =
+            BorderLoop::new(&border, Default::default(), std::time::Duration::from_secs_f32(BORDER_PERIOD_SECS))
+                .expect("valid loop");
         let generate = Button::new("shadow-2")
-            .typed(0.0_f32)
-            .template(Arc::new(animated_border_button_template(&light)))
+            .typed(Sweep::Loop { paused: true })
+            .template(Arc::new(animated_border_button_template(&light, border.clone(), travel.clone())))
             .label(crate::language::ui("Generate"))
             .on_activate(cx, Self::count_click)
+            .spawn(cx);
+        let hold = Button::new("border-hold")
+            .template(Arc::new(
+                radix::button_cell_template::<()>(
+                    &light,
+                    radix::ButtonVariant::Outline,
+                    radix::Paint::accent(),
+                    radix::ButtonSize::Three,
+                    radix::Radius::Medium,
+                )
+                .with_modifier(|face, model| {
+                    face.paint_above(vec![motion::Transition::Hover(model.state.hovered || model.state.focused).into()])
+                }),
+            ))
+            .label(crate::language::ui("Hold Generate"))
+            .on_activate(cx, |page: &mut Self, cx| {
+                page.held = !page.held;
+                let label = if page.held { "Release Generate" } else { "Hold Generate" };
+                page.hold.update(cx, |button, cx| button.set_label(crate::language::ui(label), cx));
+                cx.notify();
+            })
+            .spawn(cx);
+        let reveal = Button::new("border-reveal")
+            .typed(false)
+            .template(Arc::new(
+                radix::button_cell_template::<bool>(
+                    &light,
+                    radix::ButtonVariant::Outline,
+                    radix::Paint::accent(),
+                    radix::ButtonSize::Three,
+                    radix::Radius::Medium,
+                )
+                .with_modifier(|face, model| face.paint_above(vec![motion::Transition::Frame(model.data).into()])),
+            ))
+            .label(crate::language::ui("Reveal frame"))
+            .on_activate(cx, |page: &mut Self, cx| {
+                page.reveal.update(cx, |button, cx| {
+                    let expanded = !*button.data();
+                    button.set_data(expanded, cx);
+                    button.set_label(crate::language::ui(if expanded { "Collapse frame" } else { "Reveal frame" }), cx);
+                });
+            })
+            .spawn(cx);
+        let fixed = radix::Switch::new("border-fixed")
+            .look(&look)
+            .lab_label("Fixed frame")
+            .on_value_changed(cx, |_: &mut Self, _, cx| cx.notify())
             .spawn(cx);
         let sliders = [(0., 64., 24.), (-12., 24., 0.), (0.5, 4., 1.), (0., 24., 12.)]
             .into_iter()
@@ -220,7 +290,6 @@ impl ShadowPane {
                 cx,
                 |page: &mut Self, cx| {
                     page.animated = !page.animated;
-                    page.last = Instant::now();
                     cx.notify();
                 },
             ),
@@ -232,7 +301,12 @@ impl ShadowPane {
             borders: false,
             animated: false,
             generate,
-            last: std::time::Instant::now(),
+            hold,
+            reveal,
+            held: false,
+            fixed,
+            travel,
+            border,
             buttons,
             sliders,
             last_clicks: usize::MAX,
@@ -291,16 +365,7 @@ impl crate::mini_app::MiniApp for ShadowPane {
 }
 
 impl Render for ShadowPane {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let now = std::time::Instant::now();
-        if self.borders && self.animated && !cx.reduce_motion() {
-            let turns = (now - self.last).as_secs_f32().min(0.1) / BORDER_PERIOD_SECS;
-            self.generate.update(cx, |button, cx| {
-                button.set_data((*button.data() + turns).fract(), cx);
-            });
-            window.request_animation_frame();
-        }
-        self.last = now;
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if self.last_clicks != self.shadow.clicks {
             self.last_clicks = self.shadow.clicks;
             for button in &self.buttons {
@@ -325,15 +390,16 @@ impl Render for ShadowPane {
             }
         }
         if self.borders {
-            let stage = div()
-                .w_full()
-                .min_h(px(280.))
-                .p_8()
-                .flex()
-                .items_center()
-                .justify_center()
-                .bg(rgb(palette::BORDER_STAGE))
-                .child(self.generate.clone());
+            let fixed = *self.fixed.read(cx).data();
+            let sweep = if fixed {
+                Sweep::Fixed(FIXED_PHASE)
+            } else {
+                Sweep::Loop { paused: !self.animated || self.held }
+            };
+            if *self.generate.read(cx).data() != sweep {
+                self.generate.update(cx, |button, cx| button.set_data(sweep, cx));
+            }
+            let stage = motion::gallery(self, self.animated && !fixed, fixed);
             let motion = PanelShell::new("Motion").child(properties(
                 &self.look,
                 [("Period", format!("{BORDER_PERIOD_SECS} s")), ("Highlights", "Soft blue and orange".into())],
@@ -342,14 +408,21 @@ impl Render for ShadowPane {
                 &self.look,
                 [("Type", "Retained Luma button".into()), ("Clicks", self.shadow.clicks.to_string())],
             ));
-            let status = if self.animated { "Animating" } else { "Paused" };
+            let status = if fixed {
+                "Fixed frame · 0.125 turns"
+            } else if self.animated {
+                "Animating"
+            } else {
+                "Paused"
+            };
             LabScreen::new("shader-borders", self.look.clone()).crumb("xgpui-shader", "Borders").title("Borders")
                 .lede("Explore moving highlights around an ordinary interactive button.")
                 .hero(Hero::stage(ComparePane::new("Animated border", stage)))
-                .caption(format!("{status} · phase {:.2}", self.generate.read(cx).data()))
-                .player(self.transport.bar(self.animated,"Animate border").enabled(!cx.reduce_motion()))
+                .caption(status)
+                .control(self.fixed.clone())
+                .player(self.transport.bar(self.animated && !fixed, "Animate border").dock(true).enabled(!cx.reduce_motion() && !fixed))
                 .panels(motion, interaction)
-                .note("Click near the edge of Generate or press Space while focused. Pause or reduce motion to freeze the highlights.")
+                .note("Click Generate or press Space while focused. Hold Generate pauses only its sweep. Fixed frame compares both sweeps at one eighth of a turn.")
                 .credits("Adapted from xgpui shader-examples/shadows.rs. The fixed light reference surface reveals the border signal in both themes. This page does not measure GPU time.")
         } else {
             let mut screen = LabScreen::new("shader-shadows", self.look.clone())
@@ -419,7 +492,7 @@ mod tests {
         });
         page.update(cx, |page, cx| {
             page.borders = true;
-            page.generate.update(cx, |button, cx| button.set_data(0.25, cx));
+            page.fixed.update(cx, |switch, cx| switch.set_data(true, cx));
             cx.notify();
         });
         cx.run_until_parked();
@@ -435,7 +508,45 @@ mod tests {
         cx.run_until_parked();
         cx.update(|_, cx| {
             assert_eq!(page.read(cx).shadow.clicks, 4);
-            assert_eq!(*page.read(cx).generate.read(cx).data(), 0.25);
+            assert!(matches!(*page.read(cx).generate.read(cx).data(), Sweep::Fixed(FIXED_PHASE)));
         });
+    }
+
+    #[::core::prelude::v1::test]
+    fn hold_pauses_only_generate_and_reduced_motion_stops_playback() {
+        let mut app = TestAppContext::single();
+        app.update(|cx| xgpui_luma::init(cx).unwrap());
+        let (page, cx) = app.add_window_view(|_, cx| ShadowPane::new(crate::theme::default_look(), cx));
+        cx.simulate_resize(size(px(1280.), px(1200.)));
+        page.update(cx, |page, cx| {
+            page.borders = true;
+            page.animated = true;
+            cx.notify();
+        });
+        let draw = |cx: &mut VisualTestContext| cx.update(|w, cx| w.draw(cx).clear(cx));
+        draw(cx);
+        for held in [true, false] {
+            let center = cx.debug_bounds("border-hold-face").unwrap().center();
+            cx.simulate_click(center, Default::default());
+            draw(cx);
+            cx.update(|_, cx| {
+                let pane = page.read(cx);
+                assert!(pane.animated);
+                assert_eq!(*pane.generate.read(cx).data(), Sweep::Loop { paused: held });
+            });
+        }
+        cx.update(|_, cx| cx.set_reduce_motion(true));
+        draw(cx);
+        cx.update(|_, cx| assert!(!page.read(cx).animated));
+        let center = cx.debug_bounds("border-reveal-face").unwrap().center();
+        cx.simulate_click(center, Default::default());
+        draw(cx);
+        cx.update(|_, cx| assert!(*page.read(cx).reveal.read(cx).data()));
+        let generate = page.read_with(cx, |page, _| page.generate.clone());
+        generate.update(cx, |button, cx| button.set_enabled(false, cx));
+        draw(cx);
+        let center = cx.debug_bounds("shadow-2-face").unwrap().center();
+        cx.simulate_click(center, Default::default());
+        cx.update(|_, cx| assert_eq!(page.read(cx).shadow.clicks, 0));
     }
 }
