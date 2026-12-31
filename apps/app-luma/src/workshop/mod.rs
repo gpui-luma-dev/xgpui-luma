@@ -150,27 +150,23 @@ impl Workshop {
         cx.notify();
     }
 
-    /// The shown page's control stage, if it has one.
-    fn stage(&self) -> Option<Entity<surface_page::SurfacePage>> {
-        match self.samples.get(self.selected) {
-            Some(Sample::Surface(page)) => Some(page.clone()),
-            _ => None,
-        }
-    }
-
     pub(crate) fn on_stage(&self) -> bool {
-        self.stage().is_some()
+        matches!(self.samples.get(self.selected), Some(Sample::Surface(_) | Sample::ShadowButton(_)))
     }
 
     pub(crate) fn reset_view(&mut self, cx: &mut Context<Self>) {
-        if let Some(page) = self.stage() {
-            page.update(cx, |page, cx| page.reset_view(cx));
+        match self.samples.get(self.selected) {
+            Some(Sample::Surface(page)) => page.update(cx, |page, cx| page.reset_view(cx)),
+            Some(Sample::ShadowButton(page)) => page.update(cx, |page, cx| page.reset_view(cx)),
+            _ => {}
         }
     }
 
     pub(crate) fn zoom_by(&mut self, factor: f32, cx: &mut Context<Self>) {
-        if let Some(page) = self.stage() {
-            page.update(cx, |page, cx| page.zoom_by(factor, cx));
+        match self.samples.get(self.selected) {
+            Some(Sample::Surface(page)) => page.update(cx, |page, cx| page.zoom_by(factor, cx)),
+            Some(Sample::ShadowButton(page)) => page.update(cx, |page, cx| page.zoom_by(factor, cx)),
+            _ => {}
         }
     }
 

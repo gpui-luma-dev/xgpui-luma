@@ -5,6 +5,7 @@ mod css;
 mod rust;
 mod model;
 mod view;
+mod zoom;
 #[cfg(all(test, feature = "test-support"))]
 mod tests;
 use std::{collections::HashMap, sync::Arc};
@@ -190,6 +191,7 @@ pub(super) struct ShadowButtonSample {
     layer: usize,
     stop: usize,
     stage: usize,
+    zoom: zoom::StageZoom,
     comparison: Comparison,
     show_rust: bool,
     group: usize,
@@ -383,6 +385,7 @@ impl ShadowButtonSample {
                 .without_card()
                 .with_times()
         });
+        let zoom = zoom::StageZoom::new(&look, cx);
         Self {
             look,
             design: Design::new(0),
@@ -394,6 +397,7 @@ impl ShadowButtonSample {
             layer: 0,
             stop: 0,
             stage: 0,
+            zoom,
             comparison: Comparison::Off,
             show_rust: false,
             group: 0,
@@ -616,6 +620,7 @@ impl ShadowButtonSample {
     fn act(&mut self, key: Action, cx: &mut Context<Self>) {
         match key {
             Action::Reset => {
+                self.reset_view(cx);
                 self.guides = Guides::default();
                 self.stage = 0;
                 self.comparison = Comparison::Off;

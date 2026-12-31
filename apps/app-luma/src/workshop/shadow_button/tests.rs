@@ -408,3 +408,66 @@ fn rust_panel_copies_current_edits_and_pinned_state() {
     cx.run_until_parked();
     assert!(cx.debug_bounds("workshop-shadow-rust").is_none());
 }
+
+#[test]
+fn stage_zoom_scales_both_previews_and_preserves_exports() {
+    use gpui::{PinchEvent, ScrollEvent, ScrollDelta, point};
+    let mut app = TestAppContext::single();
+    app.update(|cx| {
+        xgpui_luma::init(cx).unwrap();
+        language::install_messages(cx).unwrap();
+        cx.set_reduce_motion(true);
+    });
+    let (page, cx) = app.add_window_view(|_, cx| ShadowButtonSample::new(crate::theme::default_look(), cx));
+    cx.simulate_resize(gpui::size(px(1300.), px(880.)));
+    page.update(cx, |p, cx| {
+        p.load(9, cx);
+        p.pick(Pick::Compare, 2, cx);
+        p.pick(Pick::State, 1, cx);
+    });
+    cx.run_until_parked();
+    let sizes = |cx: &mut gpui::VisualTestContext| {
+        ["workshop-shadow-demo-face", "appearance-baseline-face"].map(|id| cx.debug_bounds(id).unwrap())
+    };
+    let original = sizes(cx);
+    let source = page.read_with(cx, |p, cx| p.rust_source(cx));
+    let center = original[0].center();
+    cx.simulate_event(PinchEvent { position: center, delta: 1., ..Default::default() });
+    cx.run_until_parked();
+    for (before, after) in original.into_iter().zip(sizes(cx)) {
+        assert_eq!(after.size.height, before.size.height * 2.);
+        assert!((f32::from(after.size.width - before.size.width * 2.)).abs() < 4.);
+        assert!((f32::from(after.center().x - before.center().x)).abs() < 1.);
+    }
+    cx.simulate_click(center, Default::default());
+    cx.run_until_parked();
+    page.read_with(cx, |p, cx| {
+        assert_eq!(p.clicks, 1);
+        assert_eq!(p.zoom.slider.read(cx).value(), 2.);
+        assert_eq!(p.gallery[0].read(cx).data().zoom, 1.);
+        assert_eq!(p.rust_source(cx), source);
+    });
+    let modifiers = cx.update(|_, cx| gpui::Modifiers::secondary_key(cx));
+    cx.simulate_event(ScrollEvent {
+        position: center,
+        modifiers,
+        delta: ScrollDelta::Pixels(point(px(0.), px(100.))),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    assert!(page.read_with(cx, |p, _| p.zoom.scale) > 3.);
+    page.update(cx, |p, cx| p.zoom_by(10., cx));
+    cx.run_until_parked();
+    assert_eq!(sizes(cx)[0].size.height, original[0].size.height * 10.);
+    cx.simulate_event(ScrollEvent {
+        position: center,
+        delta: ScrollDelta::Pixels(point(px(-50.), px(0.))),
+        ..Default::default()
+    });
+    cx.run_until_parked();
+    assert!(page.read_with(cx, |p, _| p.zoom.offset().0) < 0.);
+    page.update(cx, |p, cx| p.reset_view(cx));
+    cx.run_until_parked();
+    assert_eq!(sizes(cx), original);
+    assert_eq!(page.read_with(cx, |p, cx| p.rust_source(cx)), source);
+}

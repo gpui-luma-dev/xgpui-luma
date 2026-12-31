@@ -123,6 +123,7 @@ pub const GUIDE_COLORS: [u32; 3] = [0x00a4cd, 0xeb5942, 0x9961ef];
 
 pub struct Preview {
     pub style: Style,
+    pub zoom: f32,
     pub state: State,
     pub guides: Guides,
     background: Paint,
@@ -136,6 +137,25 @@ pub struct Preview {
 pub type Demo = Entity<Button<Arc<Preview>>>;
 impl Preview {
     pub fn new(style: Style, state: State, guides: Guides, program: &Programs) -> Arc<Self> {
+        Self::zoomed(style, state, guides, program, 1.)
+    }
+    pub fn zoomed(original: Style, state: State, guides: Guides, program: &Programs, zoom: f32) -> Arc<Self> {
+        // Resolve lengths for rendering only. Diagnostics and code export use the unscaled style.
+        let mut style = std::borrow::Cow::Borrowed(&original);
+        if zoom != 1. {
+            let s = style.to_mut();
+            for l in &mut s.layers {
+                l.x *= zoom;
+                l.y *= zoom;
+                l.blur *= zoom;
+                l.spread *= zoom;
+            }
+            for length in [&mut s.width, &mut s.dash, &mut s.gap, &mut s.ring_width, &mut s.ring_gap, &mut s.softness] {
+                *length *= zoom;
+            }
+            // The backdrop shader accepts at most 32 logical pixels.
+            s.frost = (s.frost * zoom).min(32.);
+        }
         let mut above = Vec::new();
         let mut behind = Vec::new();
         if style.frost > 0.
@@ -215,7 +235,8 @@ impl Preview {
             lettering: style.lettering.brush(),
             behind,
             background: style.face.paint(),
-            style,
+            style: original,
+            zoom,
             state,
             guides,
             above,
@@ -246,18 +267,28 @@ pub fn builder(id: &str, look: &Look, data: Arc<Preview>, label: language::Messa
                 };
                 above.push(
                     Stroke {
-                        width: 2.,
-                        offset: s.ring_gap + s.ring_width / 2.,
+                        width: 2. * d.zoom,
+                        offset: (s.ring_gap + s.ring_width / 2.) * d.zoom,
                         paint: if s.show_ring { paint.into() } else { s.ring.paint() },
-                        dash: Some([4., 3.]),
+                        dash: Some([4. * d.zoom, 3. * d.zoom]),
                     }
                     .into(),
                 );
             }
+            let mut face = face;
+            // The SDK face sets these from the active look in logical pixels.
+            let text = face.text_style();
+            if let Some(gpui::AbsoluteLength::Pixels(size)) = &mut text.font_size {
+                *size *= d.zoom;
+            }
+            if let Some(gpui::DefiniteLength::Absolute(gpui::AbsoluteLength::Pixels(height))) = &mut text.line_height {
+                *height *= d.zoom;
+            }
             let mut face = face
-                .h(px(s.height))
+                .flex_shrink_0()
+                .h(px(s.height * d.zoom))
                 .p_0()
-                .rounded(px(s.radius))
+                .rounded(px(s.radius * d.zoom))
                 .border_0()
                 .bg(gpui::transparent_black())
                 .paint_behind(d.behind.clone())
@@ -272,9 +303,9 @@ pub fn builder(id: &str, look: &Look, data: Arc<Preview>, label: language::Messa
                         painted()
                             .absolute()
                             .inset_0()
-                            .rounded(px(s.radius))
+                            .rounded(px(s.radius * d.zoom))
                             .corner_smoothing(s.smooth())
-                            .border(px(s.width))
+                            .border(px(s.width * d.zoom))
                             .border_paint(d.edge.clone()),
                     );
                 } else {
@@ -282,8 +313,8 @@ pub fn builder(id: &str, look: &Look, data: Arc<Preview>, label: language::Messa
                         div()
                             .absolute()
                             .inset_0()
-                            .rounded(px(s.radius))
-                            .border(px(s.width))
+                            .rounded(px(s.radius * d.zoom))
+                            .border(px(s.width * d.zoom))
                             .border_paint(d.edge.clone()),
                     );
                 }
@@ -306,13 +337,13 @@ pub fn builder(id: &str, look: &Look, data: Arc<Preview>, label: language::Messa
                 .flex()
                 .items_center()
                 .justify_center()
-                .h(px(s.height))
-                .px(px(s.padding))
+                .h(px(s.height * d.zoom))
+                .px(px(s.padding * d.zoom))
                 .text_color(s.foreground.unwrap_or_else(gpui::white));
             // Painted owns the exact content box for continuous corners and SDF shadows.
             if s.shader || s.smooth() > 0. {
                 surface = surface
-                    .rounded(px(s.radius))
+                    .rounded(px(s.radius * d.zoom))
                     .corner_smoothing(s.smooth())
                     .bg_paint(d.background.clone())
                     .shadow(d.shadows.clone());

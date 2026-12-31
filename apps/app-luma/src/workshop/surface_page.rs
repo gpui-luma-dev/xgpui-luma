@@ -50,14 +50,14 @@ const MIN_STAGE_HEIGHT: f32 = 160.;
 const MIN_LOWER_HEIGHT: f32 = 240.;
 const STRIP_LABEL_WIDTH: f32 = 96.;
 /// The stage zoom's range and step: actual size up to ten times.
-const ZOOM_RANGE: std::ops::Range<f32> = 1.0..10.0;
-const ZOOM_STEP: f32 = 0.1;
-const ZOOM_SLIDER_WIDTH: f32 = 140.;
+pub(super) const ZOOM_RANGE: std::ops::Range<f32> = 1.0..10.0;
+pub(super) const ZOOM_STEP: f32 = 0.1;
+pub(super) const ZOOM_SLIDER_WIDTH: f32 = 140.;
 /// The stage grid's square at actual size; it scales with the zoom, like the control.
 const STAGE_GRID_SPACING: f32 = 10.;
 /// Ctrl+wheel (Cmd on macOS) zooms the Control stage: each pixel of scroll multiplies the zoom by
 /// e^rate (as the canvas lab does).
-const WHEEL_ZOOM_RATE: f32 = 0.005;
+pub(super) const WHEEL_ZOOM_RATE: f32 = 0.005;
 /// A drag on the Control stage pans only once the pointer has moved this far, so a click on the
 /// control stays a click.
 const PAN_THRESHOLD: f32 = 3.;
@@ -150,7 +150,7 @@ const MIN_STAGE_SIZE: f32 = 24.;
 const HANDLE_SIZE: f32 = 9.;
 
 /// The zoom as the stage toolbar shows it: at most two decimals, no trailing zeros (`1×`, `2.5×`).
-fn zoom_label(zoom: f32) -> String {
+pub(super) fn zoom_label(zoom: f32) -> String {
     let text = format!("{zoom:.2}");
     format!("{}×", text.trim_end_matches('0').trim_end_matches('.'))
 }

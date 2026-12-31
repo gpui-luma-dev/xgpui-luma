@@ -344,7 +344,7 @@ impl ShadowButtonSample {
         }
         body
     }
-    fn stage(&self, narrow: bool, short: bool, state: State, cx: &App) -> Div {
+    fn stage(&self, narrow: bool, short: bool, state: State, cx: &Context<Self>) -> Div {
         let chrome = self.look.chrome();
         let bg = match self.stage {
             1 => rgb(0xf1f3f7).into(),
@@ -352,13 +352,15 @@ impl ShadowButtonSample {
             3 => rgb(0x182543).into(),
             _ => chrome.content_background,
         };
-        let button = |demo: &Demo, title| {
+        let button = |demo: &Demo, title, index| {
             column()
                 .gap_2()
                 .flex_1()
                 .items_center()
                 .justify_center()
-                .child(demo.clone())
+                .h_full()
+                .min_h_0()
+                .child(self.zoom.slot(demo, index))
                 .when(self.comparison != Comparison::Off, |v| {
                     v.child(self.note(title).text_color(if bg.l > 0.5 { gpui::black() } else { gpui::white() }))
                 })
@@ -393,11 +395,11 @@ impl ShadowButtonSample {
             .items_center()
             .justify_center()
             .debug_selector(|| "workshop-shadow-stage".into())
-            .child(centered_ruled_background(24., (0., 0.), Some(bg)))
+            .child(centered_ruled_background(24. * self.zoom.scale, self.zoom.offset(), Some(bg)))
             .when(self.stage == 3, |v| v.child(div().absolute().inset_0().background_paint(self.spectrum.clone())))
-            .when(comparing, |v| v.child(button(&self.baseline, left)))
-            .child(button(&self.demo, right));
-        column().gap_0().child(stage).child(
+            .when(comparing, |v| v.child(button(&self.baseline, left, 1)))
+            .child(button(&self.demo, right, 0));
+        column().gap_0().child(Self::navigable(stage, cx)).child(
             row()
                 .px_4()
                 .py_2()
@@ -409,6 +411,7 @@ impl ShadowButtonSample {
                     cx.tr_message(status()),
                     cx.tr_message(STATE_NAMES[state as usize]())
                 )))
+                .child(self.zoom.toolbar())
                 .child(div().text_color(chrome.muted_text).child(cx.tr_message(msg_wsc_shadow_clicks(self.clicks)))),
         )
     }
@@ -595,8 +598,12 @@ impl Render for ShadowButtonSample {
             (&self.baseline, baseline, baseline_state, Guides::default()),
         ] {
             let current = button.read(cx).data();
-            if current.state != visual || current.style != style || current.guides != guides {
-                let data = Preview::new(style, visual, guides, &self.program);
+            if current.state != visual
+                || current.style != style
+                || current.guides != guides
+                || current.zoom != self.zoom.scale
+            {
+                let data = Preview::zoomed(style, visual, guides, &self.program, self.zoom.scale);
                 button.update(cx, |button, cx| button.set_data(data, cx));
             }
         }
