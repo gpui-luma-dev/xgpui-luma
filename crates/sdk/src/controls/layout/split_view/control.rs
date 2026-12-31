@@ -74,6 +74,8 @@ pub struct SplitView {
     override_extent: bool,
     edge_dwell: Option<gpui::Task<()>>,
     trigger_dwell: Option<gpui::Task<()>>,
+    trigger_hovered: bool,
+    pointer_in_preview: bool,
     dismiss_timer: Option<gpui::Task<()>>,
     escape: Option<gpui::Subscription>,
 }
@@ -113,6 +115,8 @@ impl SplitView {
             override_extent,
             edge_dwell: None,
             trigger_dwell: None,
+            trigger_hovered: false,
+            pointer_in_preview: false,
             dismiss_timer: None,
             escape: None,
         }

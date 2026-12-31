@@ -42,8 +42,13 @@ impl SplitView {
     /// Forward both hover changes from a titlebar button or another external trigger.
     /// Leaving before the styled delay cancels the reveal. Use [Self::preview] for immediate commands.
     pub fn set_preview_trigger_hovered(&mut self, hovered: bool, cx: &mut Context<Self>) {
+        self.trigger_hovered = hovered;
         if !hovered {
             self.trigger_dwell = None;
+            // The split receives pointer movement before the titlebar reports hover exit.
+            if self.previewing && !self.pointer_in_preview && !cx.has_active_drag() {
+                self.leave_preview(cx);
+            }
             return;
         }
         self.dismiss_timer = None;
@@ -67,7 +72,7 @@ impl SplitView {
 
     fn leave_preview(&mut self, cx: &mut Context<Self>) {
         self.edge_dwell = None;
-        if !self.previewing || self.dismiss_timer.is_some() {
+        if self.trigger_hovered || !self.previewing || self.dismiss_timer.is_some() {
             return;
         }
         let delay = self.delay("dismiss_delay", self.model.dismiss_delay);
@@ -114,6 +119,7 @@ impl SplitView {
             return;
         }
         self.previewing = open;
+        self.pointer_in_preview = false;
         self.update_extents_for(!open && self.model.collapsed);
         cx.emit(SplitViewEvent::PreviewChanged { previewing: open });
         cx.notify();
@@ -220,16 +226,16 @@ impl SplitView {
                     let Some(entity) = weak.upgrade() else { return };
                     entity.update(cx, |this, cx| {
                         let inside = bounds.contains(&event.position);
+                        this.pointer_in_preview = this.previewing
+                            && inside
+                            && this.distance_from_edge(bounds, event.position, cx) < this.effective_sidebar_width();
                         if event.pressed_button.is_some() || cx.has_active_drag() || (inside && !hit.is_hovered(window))
                         {
                             this.edge_dwell = None;
                             this.dismiss_timer = None;
                             return;
                         }
-                        if !inside
-                            || this.previewing
-                                && this.distance_from_edge(bounds, event.position, cx) >= this.effective_sidebar_width()
-                        {
+                        if !inside || this.previewing && !this.pointer_in_preview {
                             this.leave_preview(cx);
                         } else if this.previewing {
                             this.dismiss_timer = None;
@@ -264,6 +270,8 @@ impl SplitView {
                     {
                         entity.update(cx, |this, cx| {
                             this.trigger_dwell = None;
+                            this.trigger_hovered = false;
+                            this.pointer_in_preview = false;
                             this.leave_preview(cx);
                         });
                     }
