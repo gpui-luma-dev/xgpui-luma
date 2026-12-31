@@ -322,6 +322,32 @@ mod tests {
     }
 
     #[test]
+    fn delayed_channel_restarts_on_new_targets_and_stops_on_cancel_or_completion() {
+        let second = Duration::from_secs(1);
+        let definition = Transition::timed(second, crate::motion::Easing::Linear).delayed(second);
+        let mut channel = VisualTransition::with_transition(0.0, definition);
+        channel.set_target(1.0);
+        assert!(channel.sample(second / 2));
+        channel.set_target(2.0);
+        assert!(channel.sample(second * 3 / 4));
+        assert_eq!(channel.progress(), 0.0);
+        assert!(channel.sample(second + second / 2));
+        assert_eq!(channel.progress(), 1.0);
+        channel.set_target(3.0);
+        assert!(channel.sample(second / 2));
+        assert_eq!(channel.progress(), 1.0);
+        channel.snap_to(0.0);
+        assert!(!channel.is_animating());
+        assert!(!channel.sample(second * 3));
+        channel.set_target(3.0);
+        assert!(channel.sample(second / 2));
+        assert_eq!(channel.progress(), 0.0);
+        assert!(!channel.sample(second * 2));
+        assert_eq!(channel.progress(), 3.0);
+        assert!(!channel.is_animating());
+    }
+
+    #[test]
     fn transition_initial_state() {
         let transition = VisualTransition::with_transition(
             1.0,

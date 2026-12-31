@@ -52,6 +52,7 @@ pub trait RunningMotion: Debug + Send + Sync {
 pub struct Transition {
     definition: Arc<dyn MotionDefinition>,
     key: Option<ConfigKey>,
+    delay: Duration,
 }
 
 /// Configuration for diagnostics; custom definitions retain their own `Debug`
@@ -79,7 +80,29 @@ impl Default for Transition {
 }
 
 impl Transition {
-    /// Inspect the authored configuration without assuming a duration exists.
+    /// Add a visual hold before playback. Instant transitions stay immediate.
+    /// Repeated holds add up, saturating at `Duration::MAX`.
+    #[must_use]
+    pub fn delayed(&self, delay: Duration) -> Self {
+        let mut result = self.clone();
+        if !matches!(self.description(), TransitionDescription::Instant) {
+            result.delay = self.delay.saturating_add(delay);
+        }
+        result
+    }
+
+    /// Add `index * interval` to the hold for a zero-based item in a sequence.
+    #[must_use]
+    pub fn staggered(&self, index: u32, interval: Duration) -> Self {
+        self.delayed(interval.saturating_mul(index))
+    }
+
+    /// Total visual hold before the underlying trajectory starts.
+    pub fn delay(&self) -> Duration {
+        self.delay
+    }
+
+    /// Inspect the underlying definition. See [Self::delay] for the visual hold.
     pub fn description(&self) -> TransitionDescription {
         match self.key {
             Some(ConfigKey::Timed(duration, _)) if duration.is_zero() => TransitionDescription::Instant,
@@ -92,10 +115,15 @@ impl Transition {
     }
 
     pub(crate) fn same_definition(&self, other: &Self) -> bool {
-        (self.key.is_some() && self.key == other.key) || Arc::ptr_eq(&self.definition, &other.definition)
+        self.delay == other.delay
+            && ((self.key.is_some() && self.key == other.key) || Arc::ptr_eq(&self.definition, &other.definition))
     }
     pub fn timed(duration: Duration, easing: Easing) -> Self {
-        Self { definition: Arc::new(Timed { duration, easing }), key: Some(ConfigKey::Timed(duration, easing)) }
+        Self {
+            delay: Duration::ZERO,
+            definition: Arc::new(Timed { duration, easing }),
+            key: Some(ConfigKey::Timed(duration, easing)),
+        }
     }
 
     /// Unit-mass spring. Non-finite or non-positive parameters settle immediately.
@@ -104,6 +132,7 @@ impl Transition {
             return Self::instant();
         }
         Self {
+            delay: Duration::ZERO,
             definition: Arc::new(Spring { stiffness: stiffness.into(), damping: damping.into() }),
             key: Some(ConfigKey::Spring(stiffness.to_bits(), damping.to_bits())),
         }
@@ -114,15 +143,41 @@ impl Transition {
     }
 
     pub fn custom(definition: impl MotionDefinition + 'static) -> Self {
-        Self { definition: Arc::new(definition), key: None }
+        Self { delay: Duration::ZERO, definition: Arc::new(definition), key: None }
     }
 
     pub fn retarget(&self, current: MotionState, target: f32, elapsed: Duration) -> Box<dyn RunningMotion> {
-        self.definition.retarget(current, target, elapsed)
+        let run = self.definition.retarget(current, target, elapsed.saturating_sub(self.delay));
+        hold(current, self.delay.saturating_sub(elapsed), run)
     }
 
     pub fn start(&self, current: MotionState, target: f32) -> Box<dyn RunningMotion> {
-        self.definition.start(current, target)
+        hold(current, self.delay, self.definition.start(current, target))
+    }
+}
+
+#[derive(Debug)]
+struct HeldRun {
+    initial: MotionState,
+    delay: Duration,
+    run: Box<dyn RunningMotion>,
+}
+
+fn hold(initial: MotionState, delay: Duration, run: Box<dyn RunningMotion>) -> Box<dyn RunningMotion> {
+    if delay.is_zero() {
+        run
+    } else {
+        Box::new(HeldRun { initial, delay, run })
+    }
+}
+
+impl RunningMotion for HeldRun {
+    fn sample(&self, elapsed: Duration) -> MotionSample {
+        match elapsed.checked_sub(self.delay) {
+            Some(active) => self.run.sample(active),
+            // Carry the incoming velocity for a spring or another interruption.
+            None => MotionSample { state: self.initial, complete: false },
+        }
     }
 }
 
@@ -310,6 +365,53 @@ mod tests {
         );
         assert_eq!(Transition::instant().description(), TransitionDescription::Instant);
         assert_eq!(Transition::custom(Custom).description(), TransitionDescription::Custom);
+    }
+
+    #[test]
+    fn stagger_offsets_playback_and_preserves_measurement_deadlines() {
+        let base = Transition::timed(Duration::from_secs(1), Easing::Linear);
+        let step = Duration::from_millis(100);
+        let delayed = base.delayed(step).staggered(2, step);
+        assert_eq!(delayed.delay(), Duration::from_millis(300));
+        assert!(base.same_definition(&base.staggered(0, step)));
+        assert!(!base.same_definition(&delayed));
+        assert!(delayed.same_definition(&base.delayed(delayed.delay())));
+        assert_eq!(delayed.staggered(2, Duration::MAX).delay(), Duration::MAX);
+        let initial = MotionState { value: 1.0, velocity: -2.0 };
+        for elapsed in [0, 100, 300, 800, 1300] {
+            let run = delayed.retarget(initial, 5.0, Duration::from_millis(elapsed));
+            if elapsed < 300 {
+                assert_eq!(
+                    run.sample(Duration::from_millis(299 - elapsed)),
+                    MotionSample { state: initial, complete: false }
+                );
+            }
+            if elapsed < 1300 {
+                let start = run.sample(Duration::from_millis(300u64.saturating_sub(elapsed)));
+                assert_eq!(start.state, MotionState { value: 1.0, velocity: if elapsed == 800 { 8.0 } else { 4.0 } });
+                assert!(!run.sample(Duration::from_millis(1299 - elapsed)).complete);
+            }
+            assert_eq!(run.sample(Duration::from_millis(1300 - elapsed)), settled(5.0));
+        }
+    }
+
+    #[test]
+    fn hold_freezes_spring_state_and_defers_custom_sampling_but_never_reduced_motion() {
+        let delay = Duration::from_secs(1);
+        let initial = MotionState { value: 2.0, velocity: 9.0 };
+        let spring = Transition::spring(300.0, 28.0);
+        let held = spring.delayed(delay).start(initial, 0.0);
+        for time in [Duration::ZERO, delay / 2, delay] {
+            assert_eq!(held.sample(time), MotionSample { state: initial, complete: false });
+        }
+        assert_eq!(held.sample(delay + delay / 4), spring.start(initial, 0.0).sample(delay / 4));
+        let custom = Transition::custom(Custom).delayed(delay).start(initial, 0.0);
+        assert!(!custom.sample(Duration::ZERO).complete);
+        assert_eq!(custom.sample(delay), settled(0.0));
+        for immediate in [Transition::instant().delayed(delay), spring.delayed(delay).enabled(false)] {
+            assert_eq!(immediate.delay(), Duration::ZERO);
+            assert_eq!(immediate.start(initial, 0.0).sample(Duration::ZERO), settled(0.0));
+        }
     }
 
     #[test]
