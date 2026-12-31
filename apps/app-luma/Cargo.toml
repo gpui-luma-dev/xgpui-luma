@@ -23,7 +23,7 @@ smallvec = "1"
 tracing = "0.1"
 lucide-svg-static = { package = "lucide-static-svg", version = "1.45.0" }
 xgpui-color = { workspace = true }
-xgpui-gamut = { version = "0.12.0", features = ["instanced"] }
+xgpui-gamut = { version = "0.13.0", features = ["instanced"] }
 xgpui-luma.workspace = true
 xgpui-luma-color = { workspace = true }
 xgpui-luma-l10n = { path = "../../crates/l10n", features = ["sdk", "format-numbers"] }
