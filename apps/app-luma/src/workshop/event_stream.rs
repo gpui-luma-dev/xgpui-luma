@@ -1,18 +1,26 @@
 use std::sync::Arc;
 use std::time::Instant;
 
-use gpui::{Context, Entity, Render, Window};
-use crate::theme::{Look};
+use gpui::{Context, Entity, Render, ScrollHandle, Window, div, prelude::*, px};
+use xgpui_parley::{TextDirection, typeset::typeset};
+use xgpui_luma_l10n::{L10nExt, Message};
+
+use super::pane_type;
+use crate::theme::{ColorVizLookExt, Look};
 use crate::language::{self, messages::*};
-use xgpui_luma_l10n::Message;
 
 use super::event_log_view::{EventLogView, EventLogViewLookExt, look_event_log_theme};
+
+enum EventOutput {
+    Embedded(Entity<EventLogView>),
+    Inspector { text: String, scroll: ScrollHandle },
+}
 
 pub struct ControlEventStream {
     look: Arc<Look>,
     log_id: &'static str,
     intro: fn() -> Message<'static>,
-    event_log: Entity<EventLogView>,
+    output: EventOutput,
     next_index: usize,
     framed: bool,
     /// Whether each line shows its time since the first event (see [`ControlEventStream::with_times`]).
@@ -31,7 +39,29 @@ impl ControlEventStream {
             .font_family(crate::theme::MONO_FAMILY)
             .spawn(cx);
 
-        Self { look, log_id, intro, event_log, next_index: 1, framed: true, times: false, started: None }
+        Self {
+            look,
+            log_id,
+            intro,
+            output: EventOutput::Embedded(event_log),
+            next_index: 1,
+            framed: true,
+            times: false,
+            started: None,
+        }
+    }
+
+    pub(super) fn inspector(look: Arc<Look>) -> Self {
+        Self {
+            look,
+            log_id: "workshop-surface-events",
+            intro: msg_wsc_events_intro,
+            output: EventOutput::Inspector { text: String::new(), scroll: ScrollHandle::new() },
+            next_index: 1,
+            framed: false,
+            times: true,
+            started: None,
+        }
     }
 
     pub(super) fn without_card(mut self) -> Self {
@@ -46,11 +76,13 @@ impl ControlEventStream {
     }
 
     pub fn sync_look(&mut self, look: Arc<Look>, cx: &mut Context<Self>) {
-        self.look = look.clone();
-        self.event_log.update(cx, |log, cx| {
-            log.set_theme(look_event_log_theme(look), cx);
-            log.set_font_family(crate::theme::MONO_FAMILY, cx);
-        });
+        if let EventOutput::Embedded(log) = &self.output {
+            log.update(cx, |log, cx| {
+                log.set_theme(look_event_log_theme(look.clone()), cx);
+                log.set_font_family(crate::theme::MONO_FAMILY, cx);
+            });
+        }
+        self.look = look;
         cx.notify();
     }
 
@@ -62,7 +94,10 @@ impl ControlEventStream {
     /// Everything logged, for tests.
     #[cfg(all(test, feature = "test-support"))]
     pub(super) fn text(&self, cx: &gpui::App) -> String {
-        self.event_log.read(cx).text().to_string()
+        match &self.output {
+            EventOutput::Embedded(log) => log.read(cx).text().to_string(),
+            EventOutput::Inspector { text, .. } => text.clone(),
+        }
     }
 
     pub fn append_line(&mut self, line: &str, cx: &mut Context<Self>) {
@@ -73,26 +108,74 @@ impl ControlEventStream {
             format!("[{}] {line}", self.next_index)
         };
         self.next_index += 1;
-        self.event_log.update(cx, |log, cx| log.append_line(&line, cx));
+        match &mut self.output {
+            EventOutput::Embedded(log) => log.update(cx, |log, cx| log.append_line(&line, cx)),
+            EventOutput::Inspector { text, scroll } => {
+                // Follow new events only while the reader is at the end.
+                if scroll.max_offset().y + scroll.offset().y <= px(0.5) {
+                    scroll.scroll_to_bottom();
+                }
+                if !text.is_empty() {
+                    text.push('\n');
+                }
+                text.push_str(&line);
+            }
+        }
         cx.notify();
     }
 }
 
 impl Render for ControlEventStream {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl gpui::IntoElement {
-        let layout = if self.framed {
-            super::sample_layout::card
-        } else {
-            super::sample_layout::section
-        };
-        layout(
-            &self.look,
-            self.log_id,
-            language::text(msg_wsc_events_title),
-            language::text(self.intro),
-            1120.,
-            self.event_log.clone(),
-        )
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+        match &self.output {
+            EventOutput::Embedded(event_log) => {
+                let layout = if self.framed {
+                    super::sample_layout::card
+                } else {
+                    super::sample_layout::section
+                };
+                layout(
+                    &self.look,
+                    self.log_id,
+                    language::text(msg_wsc_events_title),
+                    language::text(self.intro),
+                    1120.,
+                    event_log.clone(),
+                )
+            }
+            EventOutput::Inspector { text, scroll } => {
+                let chrome = self.look.chrome();
+                let id = self.log_id;
+                div()
+                    .id(id)
+                    .debug_selector(move || id.into())
+                    .role(gpui::Role::Group)
+                    .aria_label(cx.tr_message(msg_wsc_event_log()))
+                    .size_full()
+                    .overflow_y_scroll()
+                    .track_scroll(scroll)
+                    .px(px(self.look.space(12.)))
+                    .py(px(self.look.space(6.)))
+                    .text_color(chrome.muted_text)
+                    .child(language::label(self.intro))
+                    .child(
+                        div()
+                            .debug_selector(|| "lss-inspector-event-text".into())
+                            .w_full()
+                            .mt(px(self.look.space(6.)))
+                            .font_family(pane_type::MONO)
+                            .when(text.is_empty(), |d| d.child(language::label(msg_wsc_events_placeholder)))
+                            .when(!text.is_empty(), |d| {
+                                d.text_color(chrome.body_text).child(
+                                    typeset(text.to_owned())
+                                        .direction(TextDirection::LeftToRight)
+                                        .selectable("lss-event-text"),
+                                )
+                            }),
+                    )
+                    .into_any_element()
+            }
+        }
     }
 }
 

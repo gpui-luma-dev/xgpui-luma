@@ -4,6 +4,7 @@
 //! key) and what the winning value read. Source shows the file with each rule line marked for the key.
 //! Driven only by `Inspection` and `Explanation` from the style crate. Read-only.
 
+use super::event_stream::ControlEventStream;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, RwLock};
 
@@ -42,6 +43,7 @@ enum View {
     Properties,
     Source,
     Palette,
+    Events,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -157,7 +159,9 @@ pub(super) struct LssInspector {
     grouping: Grouping,
     /// Whether each part shows its box-model diagram (margin › border › padding › content).
     show_box_model: bool,
-    /// Tabs: Properties · Source · Palette.
+    /// The live control shares one log across all of its file inspectors.
+    events: Entity<ControlEventStream>,
+    /// Tabs: Properties · Source · Palette · Events.
     view_tabs: Entity<xgpui_luma::controls::tabs::Tabs>,
     /// Toggle groups: Part (multiple), Show and Group (one each).
     part_tabs: ControlGroup<ControlGroupItem>,
@@ -172,7 +176,13 @@ pub(super) struct LssInspector {
 }
 
 impl LssInspector {
-    pub(super) fn new(look: Arc<Look>, theme: Theme, control: ControlId, cx: &mut Context<Self>) -> Self {
+    pub(super) fn new(
+        look: Arc<Look>,
+        theme: Theme,
+        control: ControlId,
+        events: Entity<ControlEventStream>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let key = StyleKey::new(control);
         let states = theme.stylesheet().axes(control).states;
         let inspection = theme.inspect(&key, None);
@@ -185,6 +195,7 @@ impl LssInspector {
                 TabsItem::new("properties").label(language::text(msg_wsc_tab_properties)),
                 TabsItem::new("source").label(language::text(msg_wsc_tab_source)),
                 TabsItem::new("palette").label(language::text(msg_wsc_tab_palette)),
+                TabsItem::new("events").label(language::text(msg_wsc_events_title)),
             ])
             .aria_label(language::text(msg_wsc_inspector_views))
             .active("properties")
@@ -192,6 +203,7 @@ impl LssInspector {
                 this.view = match id.as_ref() {
                     "source" => View::Source,
                     "palette" => View::Palette,
+                    "events" => View::Events,
                     _ => View::Properties,
                 };
                 cx.notify();
@@ -313,6 +325,7 @@ impl LssInspector {
             filter: Filter::All,
             grouping: Grouping::File,
             show_box_model: false,
+            events,
             view_tabs,
             part_tabs,
             filter_tabs,
@@ -620,6 +633,11 @@ impl LssInspector {
         let id: RowId = (index, row.property);
         let expanded = self.expanded.contains(&id);
         let changed = by_state(row);
+        // Keep state emphasis on the text alone so swatches and line numbers stay accurate.
+        let mut colors = self.row_colors();
+        if !changed && !expanded {
+            colors.text.a *= 0.85;
+        }
         let head = RowHead {
             value: display_value(e.value.as_ref(), row.kind).into(),
             swatch: match &e.value {
@@ -632,7 +650,7 @@ impl LssInspector {
                 .filter(|w| !w.states.is_empty() || !w.scope.is_empty())
                 .map(|w| selector(w).into()),
             line: e.winner.as_ref().map_or_else(SharedString::default, |w| format!(":{}", w.line).into()),
-            colors: self.row_colors(),
+            colors,
         };
         let columns: AnyElement = match self.row_buttons.get(&id) {
             Some(button) => {
@@ -660,10 +678,7 @@ impl LssInspector {
                     .pl(px(ROW_INDENT))
                     .pr(px(self.look.space(12.)))
                     .when(changed, |d| d.child(self.dot()))
-                    // Values a state rule sets for the current key stand out; the rest dim, unless open.
-                    .child(
-                        div().w_full().when(!changed && !expanded, |d| d.opacity(UNSTATED_ROW_OPACITY)).child(columns),
-                    ),
+                    .child(div().w_full().child(columns)),
             )
             .when(expanded, |d| d.child(self.details(row, rules, cx)))
             .into_any_element()
@@ -985,12 +1000,17 @@ impl LssInspector {
         });
     }
 
-    /// Whether a property row is dimmed (its value isn't set by a state rule now), for tests.
+    /// Read the text color actually supplied to a visible property button.
     #[cfg(all(test, feature = "test-support"))]
-    pub(super) fn row_dimmed(&self, part: &str, property: &str) -> Option<bool> {
+    pub(super) fn row_text_alpha(&self, part: &str, property: &'static str) -> Option<f32> {
         let inspection = self.theme.inspect(&self.key, None);
-        let part = inspection.parts.iter().find(|p| p.part.name() == part)?;
-        part.rows.iter().find(|r| r.property == property).map(|r| !by_state(r))
+        let index = inspection.parts.iter().position(|p| p.part.name() == part)?;
+        Some(self.row_heads.rows.read().ok()?.get(&(index, property))?.colors.text.a)
+    }
+
+    #[cfg(all(test, feature = "test-support"))]
+    pub(super) fn show_events(&self, cx: &mut gpui::App) {
+        choose_tab(&self.view_tabs, "events", cx);
     }
 
     /// Show the Palette view, for tests.
@@ -1148,6 +1168,7 @@ impl Render for LssInspector {
                         .child(language::label(msg_wsc_legend_click)),
                 ),
             View::Source => div().flex_1().min_h_0().flex().flex_col().child(self.source(&inspection)),
+            View::Events => div().flex_1().min_h_0().min_w_0().child(self.events.clone()),
             View::Palette => div().flex_1().min_h_0().flex().flex_col().child(self.palette(cx)),
         };
         div()
@@ -1179,9 +1200,6 @@ pub(super) fn choose_tab(tabs: &Entity<xgpui_luma::controls::tabs::Tabs>, id: &s
 /// How far a wrapped detail line (a rule's expression, a reference's location) and each level of
 /// nested references are indented.
 const HANGING_INDENT: f32 = 14.;
-
-/// Rows whose value no state rule sets for the current key are drawn at this opacity.
-const UNSTATED_ROW_OPACITY: f32 = 0.45;
 
 /// Whether a row's value comes from a state rule.
 fn by_state(row: &Row) -> bool {

@@ -96,8 +96,20 @@ fn sidebar_preview_dismisses_on_exit_or_selection_and_can_be_pinned() {
         cx.run_until_parked();
         assert_eq!(cx.debug_bounds("shell-workspace").unwrap(), closed);
         assert!(cx.debug_bounds("sidebar-row-shell-settings").is_some());
+        // Small pointer movements over the titlebar toggle must not dismiss its preview.
+        cx.simulate_mouse_move(toggle + gpui::point(px(1.), px(0.)), None, Default::default());
+        cx.run_until_parked();
+        cx.executor().advance_clock(Duration::from_millis(350));
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("sidebar-row-shell-settings").is_some(), "still hovering the toggle");
         match action {
             "select" => {
+                let row = cx.debug_bounds("sidebar-row-shell-settings").unwrap().center();
+                cx.simulate_mouse_move(row, None, Default::default());
+                cx.run_until_parked();
+                cx.executor().advance_clock(Duration::from_millis(350));
+                cx.run_until_parked();
+                assert!(cx.debug_bounds("sidebar-row-shell-settings").is_some(), "inside preview");
                 click(cx, "sidebar-row-shell-settings");
                 assert!(cx.debug_bounds("sidebar-row-shell-settings").is_none());
             }

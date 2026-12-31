@@ -1,5 +1,5 @@
 //! Design surface page (issues #291, #376): an SDK control and its state matrix, the style key built
-//! from what the control's `.lss` declares, and the control's events, beside the `.lss` inspector in a
+//! from what the control's `.lss` declares, beside the `.lss` inspector and its Events tab in a
 //! resizable split. What differs per control comes from its [`SurfaceControl`]; the page is the same for
 //! every control.
 
@@ -43,7 +43,7 @@ const MIN_SIDE_WIDTH: f32 = 360.;
 /// The inspector starts at a third of the pane (the control side two thirds) and never gets narrower
 /// than this, so its one-line property rows fit.
 const MIN_INSPECTOR_WIDTH: f32 = 340.;
-/// Initial height of the lower panel (states or events) under the stage.
+/// Initial height of the lower panel (states and options) under the stage.
 const LOWER_HEIGHT: f32 = 300.;
 const MIN_STAGE_HEIGHT: f32 = 160.;
 /// The lower panel never gets shorter than this, so the state picker stays on screen.
@@ -335,9 +335,11 @@ impl SurfacePage {
         make_control: MakeSurfaceControl,
         cx: &mut Context<Self>,
     ) -> Self {
-        let inspector = cx.new(|cx| LssInspector::new(look.clone(), theme.clone(), control, cx));
-        let side =
-            cx.new(|cx| ControlSide::new(look.clone(), theme.clone(), control, make_control, inspector.clone(), cx));
+        let events = cx.new(|_| ControlEventStream::inspector(look.clone()));
+        let inspector = cx.new(|cx| LssInspector::new(look.clone(), theme.clone(), control, events.clone(), cx));
+        let side = cx.new(|cx| {
+            ControlSide::new(look.clone(), theme.clone(), control, make_control, inspector.clone(), events.clone(), cx)
+        });
         // Test mode: the key starts as the control is (e.g. a radio group that starts with a choice).
         side.update(cx, |side, cx| {
             let key = side.followed_key(cx);
@@ -354,7 +356,7 @@ impl SurfacePage {
             .map(|(name, control)| {
                 let file: gpui::SharedString =
                     lss_file_name(&theme, control).unwrap_or_else(|| format!("{name}.lss")).into();
-                (file, cx.new(|cx| LssInspector::new(look.clone(), theme.clone(), control, cx)))
+                (file, cx.new(|cx| LssInspector::new(look.clone(), theme.clone(), control, events.clone(), cx)))
             })
             .collect();
         side.update(cx, |side, _| side.composed_inspectors = composed.iter().map(|(_, i)| i.clone()).collect());
@@ -467,7 +469,7 @@ struct KeyState {
     switch: Switch,
 }
 
-/// The control and its state matrix above, the style key and the control's events below, with a
+/// The control and its state matrix above, the style key and control options below, with a
 /// draggable divider between them.
 pub(super) struct ControlSide {
     look: Arc<Look>,
@@ -531,7 +533,7 @@ pub(super) struct ControlSide {
     /// Inspectors for the `.lss` controls the live control composes, kept in step with the page's mode.
     composed_inspectors: Vec<Entity<LssInspector>>,
     events: Entity<ControlEventStream>,
-    /// Stage above, states and events below.
+    /// Stage above, states and options below.
     split: Entity<ResizablePanels>,
 }
 
@@ -542,6 +544,7 @@ impl ControlSide {
         control: ControlId,
         make_control: MakeSurfaceControl,
         inspector: Entity<LssInspector>,
+        events: Entity<ControlEventStream>,
         cx: &mut Context<Self>,
     ) -> Self {
         let config = theme.stylesheet().config().clone();
@@ -716,11 +719,6 @@ impl ControlSide {
             .on_activate(cx, |this: &mut Self, cx| this.apply(StyleKey::new(this.control), cx))
             .spawn(cx)
             .named(language::text(msg_wsc_reset), cx);
-        let events = cx.new(|cx| {
-            ControlEventStream::new(cx, look.clone(), "workshop-surface-events", msg_wsc_events_intro)
-                .without_card()
-                .with_times()
-        });
         let side = cx.weak_entity();
         let stage_slot = cx.new(|_| SideSlot { side: side.clone(), slot: Slot::Stage });
         let lower_slot = cx.new(|_| SideSlot { side, slot: Slot::Lower });
@@ -1511,8 +1509,8 @@ impl ControlSide {
             .into_any_element()
     }
 
-    /// Test mode's lower panel: the key's live states, the control's status and readout, then its events.
-    fn events_panel(&self, cx: &gpui::App) -> AnyElement {
+    /// Test mode's lower panel: the key's live states, the control's status and readout.
+    fn live_panel(&self, cx: &gpui::App) -> AnyElement {
         let chrome = self.look.chrome();
         // A row of the panel: a label in the label column, then its content.
         let labelled_row = |selector: &'static str, label: fn() -> Message<'static>| {
@@ -1541,7 +1539,7 @@ impl ControlSide {
             .map(|s| self.label_of(s.state))
             .collect();
         // "none" draws in the same box as a state, unbordered, so the row keeps its height either way
-        // and the events below never shift.
+        // and the readout below never shifts.
         let tag_box = || {
             div()
                 .flex()
@@ -1602,7 +1600,6 @@ impl ControlSide {
                     .readout(cx)
                     .map(|readout| labelled_row("workshop-surface-readout", msg_wsc_readout).child(readout)),
             )
-            .child(div().px(px(self.look.space(18.))).py(px(self.look.space(10.))).child(self.events.clone()))
             .into_any_element()
     }
 
@@ -1732,7 +1729,7 @@ impl ControlSide {
         (self.theme.mode().to_string(), self.stage_background)
     }
 
-    /// The events panel's log as text, for tests.
+    /// The event log as text, for tests.
     #[cfg(all(test, feature = "test-support"))]
     pub(super) fn events_text(&self, cx: &gpui::App) -> String {
         self.events.read(cx).text(cx)
@@ -1919,7 +1916,7 @@ impl ControlSide {
     }
 
     /// The lower panel for the work mode: the control's options if it has any (both modes), then the
-    /// state picker in Design or the events in Test, then the control's footnote if it has one.
+    /// state picker in Design or live states in Test, then the control's footnote if it has one.
     fn lower_slot(&self, cx: &gpui::App) -> AnyElement {
         let chrome = self.look.chrome();
         div()
@@ -1950,7 +1947,7 @@ impl ControlSide {
             }))
             .child(match self.work_mode {
                 WorkMode::Design => self.states_panel(cx),
-                WorkMode::Test => self.events_panel(cx),
+                WorkMode::Test => self.live_panel(cx),
             })
             .children(self.surface.footnote().map(|note| {
                 div()
@@ -2311,7 +2308,7 @@ mod tests {
             let sizes = side.split.read(cx).panel_sizes_px();
             assert!((sizes[1] - LOWER_HEIGHT).abs() < 2., "lower panel starts at its height: {sizes:?}");
         });
-        assert!(cx.debug_bounds("workshop-surface-live").is_some(), "Test mode: events in the lower panel");
+        assert!(cx.debug_bounds("workshop-surface-live").is_some(), "Test mode: live states in the lower panel");
     }
 
     #[gpui::test]
@@ -2760,6 +2757,42 @@ mod tests {
     }
 
     #[gpui::test]
+    fn events_use_the_inspector_height_and_scroll_without_focus() {
+        let mut app = TestAppContext::single();
+        let (_, pane, cx) = open(&mut app);
+        let inspector = cx.update(|_, cx| pane.read(cx).inspector());
+        let events = cx.update(|_, cx| pane.read(cx).side.read(cx).events.clone());
+        inspector.update(cx, |inspector, cx| inspector.show_events(cx));
+        cx.run_until_parked();
+        let panel = cx.debug_bounds("workshop-surface-events").unwrap();
+        assert_eq!(panel.bottom(), cx.debug_bounds("style-inspector").unwrap().bottom());
+        let text = |cx: &mut VisualTestContext| cx.debug_bounds("lss-inspector-event-text").unwrap();
+        let placeholder_height = text(cx).size.height;
+        events.update(cx, |events, cx| events.append_line(&"Long event description ".repeat(30), cx));
+        cx.run_until_parked();
+        assert!(text(cx).size.height > placeholder_height, "long events wrap within the inspector");
+        events.update(cx, |events, cx| {
+            for n in 0..100 {
+                events.append_line(&format!("Activate {n}"), cx);
+            }
+        });
+        cx.run_until_parked();
+        let tail = text(cx);
+        assert!(tail.top() < panel.top() && tail.bottom() <= panel.bottom());
+        cx.simulate_event(gpui::ScrollEvent {
+            position: panel.center(),
+            delta: gpui::ScrollDelta::Pixels(point(px(0.), px(100.))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        let reading = text(cx).top();
+        assert!(reading > tail.top());
+        events.update(cx, |events, cx| events.append_line("Another event", cx));
+        cx.run_until_parked();
+        assert_eq!(text(cx).top(), reading, "new events should not interrupt reading");
+    }
+
+    #[gpui::test]
     fn test_is_live_and_design_draws_picked_states() {
         let mut app = TestAppContext::single();
         let (_, pane, cx) = open(&mut app);
@@ -2785,6 +2818,16 @@ mod tests {
             text.lines().all(|l| l.split(' ').nth(1).is_some_and(|t| t.ends_with('s'))),
             "every line is timed: {text}"
         );
+
+        let log = "workshop-surface-events";
+        assert!(cx.debug_bounds(log).is_none(), "Properties leaves the log hidden");
+        let inspector = cx.update(|_, cx| pane.read(cx).inspector());
+        inspector.update(cx, |inspector, cx| inspector.show_events(cx));
+        cx.run_until_parked();
+        let bounds = cx.debug_bounds(log).expect("Events shows the log");
+        assert!(cx.debug_bounds("style-inspector").unwrap().contains(&bounds.center()));
+        assert!(cx.debug_bounds("lss-inspector-attributes").is_none());
+        assert_eq!(cx.update(|_, cx| side.read(cx).events_text(cx)), text);
 
         // Design: the picker shows, the checkbox ignores input and the log pauses.
         side.update(cx, |side, cx| side.choose_work_mode(WorkMode::Design, cx));
@@ -2920,17 +2963,17 @@ mod tests {
         let (_, pane, cx) = open(&mut app);
         let side = cx.update(|_, cx| pane.read(cx).side());
         let inspector = cx.update(|_, cx| pane.read(cx).inspector());
-        let dimmed = |part: &str, property: &str, cx: &mut VisualTestContext| {
-            cx.update(|_, cx| inspector.read(cx).row_dimmed(part, property)).expect("row")
+        inspector.update(cx, |inspector, cx| inspector.pick_parts(&["root", "indicator"], cx));
+        cx.run_until_parked();
+        let alpha = |part: &str, property: &'static str, cx: &mut VisualTestContext| {
+            cx.update(|_, cx| inspector.read(cx).row_text_alpha(part, property)).expect("rendered row")
         };
-        // Base key: no state rule sets a value, so the rows are dimmed, but all still listed.
-        assert!(dimmed("indicator", "background", cx));
-        assert!(cx.debug_bounds("style-inspector-row-root-indicator_scale").is_some(), "every row listed");
-        // :checked sets the indicator background by state; a size stays dimmed.
+        let base = alpha("indicator", "background", cx);
+        assert!((0.8..1.0).contains(&base), "base text should remain readable, got {base}");
         side.update(cx, |side, cx| side.toggle_state("checked", cx));
         cx.run_until_parked();
-        assert!(!dimmed("indicator", "background", cx), ":checked sets it");
-        assert!(dimmed("root", "indicator_scale", cx), "no state rule sets it");
+        assert_eq!(alpha("indicator", "background", cx), 1.0, ":checked sets it");
+        assert_eq!(alpha("root", "indicator_scale", cx), base, "no state rule sets it");
     }
 
     #[gpui::test]

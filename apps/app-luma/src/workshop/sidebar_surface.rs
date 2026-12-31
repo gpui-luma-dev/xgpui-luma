@@ -346,6 +346,10 @@ mod tests {
         cx.simulate_keystrokes("down left down down down");
         cx.run_until_parked();
         assert_eq!(selected(cx).as_ref(), "spacing");
+        // The event log no longer drives frames while Properties is selected. Allow the
+        // focus change to lay out the row, then measure the resulting scroll offset.
+        cx.update(|window, cx| window.draw(cx).clear(cx));
+        cx.update(|window, cx| window.draw(cx).clear(cx));
         let last = cx.debug_bounds("sidebar-row-spacing").unwrap();
         assert!(last.bottom() <= cx.debug_bounds("sidebar-row-settings").unwrap().top());
         cx.simulate_keystrokes("home down left enter right right");
