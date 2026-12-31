@@ -61,7 +61,7 @@ wsc-control-search-selector = Auswahlliste mit Suche
 wsc-control-popup-selector = Auswahlliste
 wsc-control-selection-panel = Auswahlbereich
 wsc-control-split-button = Geteilte Schaltfläche
-wsc-control-shadow-button = Schattenschaltfläche
+wsc-control-shadow-button = Schaltflächenstil
 wsc-sample-coming-soon = Beispiel folgt
 
 # Design surface page
@@ -241,7 +241,7 @@ wsc-shadow-changed = { $field }: { $value }
 wsc-shadow-color = Schattenfarbe: { $rgb } (RGB, rgb(...) oder #hex)
 wsc-shadow-color-empty = Leer verwendet die neutrale Standard-Schattenfarbe des SDK.
 wsc-shadow-color-invalid = Ungültige Farbe. Verwende 255, 255, 255, rgb(255,255,255) oder #ffffff.
-wsc-shadow-events-intro = Passe den kopierten Prototyp an oder aktiviere seine SDK-Schaltfläche.
+wsc-shadow-events-intro = Schaltfläche betätigen oder einen Regler bewegen, um Ereignisse zu sehen.
 wsc-shadow-clicks = Klicks: { $count }
 wsc-shadow-card-title = Prototyp einer Schattenschaltfläche
 wsc-shadow-card-description = Aus Studio kopiert. Eine echte SDK-Schaltfläche übernimmt die Interaktion; die lokale Prototypvorlage wirft ihren Schatten bei Überfahren, Drücken, Fokus und Deaktivierung.

@@ -29,17 +29,14 @@ pub(super) fn sidebar(look: &Look, cx: &mut Context<LumaApp>) -> Entity<SidebarC
         }
         SidebarMenuItemBuilder::new(id, text(title)).icon(icon).expanded(id == "shell-controls").sub(sub)
     };
-    let [controls, other, colors] = workshop::navigation();
-    let controls = controls
-        .into_iter()
-        .chain(other)
-        .chain(colors)
-        .map(|(id, title)| (format!("control-{id}"), title, Page::Control(id)))
-        .collect();
+    let [controls, prototypes, colors] = workshop::navigation();
+    let workshop_route = |(id, title)| (format!("control-{id}"), title, Page::Control(id));
+    let controls = controls.into_iter().chain(colors).map(workshop_route).collect();
     let custom = custom_controls::PAGES
         .into_iter()
         .enumerate()
         .map(|(index, title)| (format!("custom-{index}"), title, Page::Custom(index)))
+        .chain(prototypes.into_iter().map(workshop_route))
         .collect();
     let looks = custom_controls::LOOK_PAGES
         .into_iter()

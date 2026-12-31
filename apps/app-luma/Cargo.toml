@@ -28,6 +28,8 @@ xgpui-luma.workspace = true
 xgpui-luma-color = { workspace = true }
 xgpui-luma-l10n = { path = "../../crates/l10n", features = ["sdk", "format-numbers"] }
 xgpui-parley = { version = "0.16.0", features = ["system-fonts"] }
+xgpui-curve = { version = "0.10.0", default-features = false, features = ["func"] }
+xgpui-shader = { version = "0.12.0", features = ["portable-shaders"] }
 xgpui-shell = "0.10.1"
 
 [lints]

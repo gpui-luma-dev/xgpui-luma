@@ -61,7 +61,7 @@ wsc-control-search-selector = 搜索选择器
 wsc-control-popup-selector = 选择器
 wsc-control-selection-panel = 选择面板
 wsc-control-split-button = 拆分按钮
-wsc-control-shadow-button = 阴影按钮
+wsc-control-shadow-button = 按钮外观
 wsc-sample-coming-soon = 示例即将推出
 
 # Design surface page
@@ -241,7 +241,7 @@ wsc-shadow-changed = { $field }：{ $value }
 wsc-shadow-color = 阴影颜色：{ $rgb }（RGB、rgb(...) 或 #hex）
 wsc-shadow-color-empty = 留空则使用 SDK 默认的中性阴影颜色。
 wsc-shadow-color-invalid = 颜色无效。请使用 255, 255, 255、rgb(255,255,255) 或 #ffffff。
-wsc-shadow-events-intro = 调整复制的原型，或激活它的 SDK 按钮。
+wsc-shadow-events-intro = 激活按钮或移动滑块即可在此查看事件。
 wsc-shadow-clicks = 点击次数：{ $count }
 wsc-shadow-card-title = 阴影按钮原型
 wsc-shadow-card-description = 复制自 Studio。交互由真正的 SDK 按钮处理；本地原型模板在悬停、按下、聚焦和禁用状态下投射阴影。

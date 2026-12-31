@@ -92,7 +92,7 @@ impl Sample {
     /// Converted pages: their chrome is the app's look and follows its light/dark, and they paint
     /// their own background.
     fn uses_shell_look(&self) -> bool {
-        matches!(self, Self::Surface(_) | Self::Mixer(_))
+        matches!(self, Self::Surface(_) | Self::Mixer(_) | Self::ShadowButton(_))
     }
 }
 
@@ -140,7 +140,7 @@ impl Workshop {
         };
         self.selected = id;
         if !self.samples.contains_key(id) {
-            let looks = catalog::SampleLooks { page: self.page_look.clone(), shell: self.shell_look.clone() };
+            let looks = catalog::SampleLooks { shell: self.shell_look.clone() };
             // A design surface page's own chrome follows the app's light/dark; only its control
             // and State matrix render with the SDK theme.
             if let Some(sample) = sdk_sample::with_sdk_defaults(|| entry.sample.build(&looks, cx)) {
@@ -150,27 +150,23 @@ impl Workshop {
         cx.notify();
     }
 
-    /// The shown page's control stage, if it has one.
-    fn stage(&self) -> Option<Entity<surface_page::SurfacePage>> {
-        match self.samples.get(self.selected) {
-            Some(Sample::Surface(page)) => Some(page.clone()),
-            _ => None,
-        }
-    }
-
     pub(crate) fn on_stage(&self) -> bool {
-        self.stage().is_some()
+        matches!(self.samples.get(self.selected), Some(Sample::Surface(_) | Sample::ShadowButton(_)))
     }
 
     pub(crate) fn reset_view(&mut self, cx: &mut Context<Self>) {
-        if let Some(page) = self.stage() {
-            page.update(cx, |page, cx| page.reset_view(cx));
+        match self.samples.get(self.selected) {
+            Some(Sample::Surface(page)) => page.update(cx, |page, cx| page.reset_view(cx)),
+            Some(Sample::ShadowButton(page)) => page.update(cx, |page, cx| page.reset_view(cx)),
+            _ => {}
         }
     }
 
     pub(crate) fn zoom_by(&mut self, factor: f32, cx: &mut Context<Self>) {
-        if let Some(page) = self.stage() {
-            page.update(cx, |page, cx| page.zoom_by(factor, cx));
+        match self.samples.get(self.selected) {
+            Some(Sample::Surface(page)) => page.update(cx, |page, cx| page.zoom_by(factor, cx)),
+            Some(Sample::ShadowButton(page)) => page.update(cx, |page, cx| page.zoom_by(factor, cx)),
+            _ => {}
         }
     }
 

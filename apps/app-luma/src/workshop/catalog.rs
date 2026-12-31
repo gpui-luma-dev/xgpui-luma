@@ -18,10 +18,8 @@ use super::{
 use crate::language::messages::*;
 use crate::theme::Look;
 
-/// The looks a sample is built with: design surface pages follow the shell's, the older samples use
-/// the Workshop's light page look.
+/// Workshop pages share the active shell look.
 pub(super) struct SampleLooks {
-    pub(super) page: Arc<Look>,
     pub(super) shell: Arc<Look>,
 }
 
@@ -477,9 +475,9 @@ const SELECTION_ENTRIES: &[ComponentCatalogEntry] = &[
 
 const PROTOTYPES_ENTRIES: &[ComponentCatalogEntry] = &[ComponentCatalogEntry::custom(
     "shadow-button",
-    "Shadow Button",
+    "Button Appearance",
     msg_wsc_control_shadow_button,
-    |looks, cx| Sample::ShadowButton(cx.new(|cx| shadow_button::ShadowButtonSample::new(looks.page.clone(), cx))),
+    |looks, cx| Sample::ShadowButton(cx.new(|cx| shadow_button::ShadowButtonSample::new(looks.shell.clone(), cx))),
 )];
 
 /// The localized name of the page a control titles `english` (see `SurfaceControl::title`).
