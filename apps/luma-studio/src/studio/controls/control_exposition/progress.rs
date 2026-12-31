@@ -1,6 +1,6 @@
 //! Progress control exposition — circular ring and linear bar samples.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use gpui::{App, Context, Entity, Render, SharedString, Window, div, prelude::*, px};
 use xgpui_luma::controls::button::ButtonEventExt;
@@ -32,7 +32,7 @@ pub struct ProgressControlExposition {
 struct ProgressExpositionLeftPane {
     look: Arc<ShadcnLook>,
     entry: ControlDocEntry,
-    linear_progress: Progress,
+    linear_progress: [Progress; 3],
     indeterminate_linear: Progress,
     indeterminate_circular: Progress,
     animate_button: Entity<Button<()>>,
@@ -41,9 +41,11 @@ struct ProgressExpositionLeftPane {
 impl ProgressExpositionLeftPane {
     fn sync_look(&mut self, look: Arc<ShadcnLook>, cx: &mut Context<Self>) {
         self.look = look.clone();
-        self.linear_progress.update(cx, |progress, cx| {
-            progress.set_template(look.linear_progress_template(), cx);
-        });
+        for bar in &self.linear_progress {
+            bar.update(cx, |progress, cx| {
+                progress.set_template(look.linear_progress_template(), cx);
+            });
+        }
         self.indeterminate_linear.update(cx, |progress, cx| {
             progress.set_template(look.linear_progress_template(), cx);
         });
@@ -54,10 +56,12 @@ impl ProgressExpositionLeftPane {
     }
 
     fn toggle_animated_value(&mut self, cx: &mut Context<Self>) {
-        self.linear_progress.update(cx, |progress, cx| {
-            let next = if progress.value() < 50.0 { 88.0 } else { 18.0 };
-            progress.set_value(next, cx);
-        });
+        for bar in &self.linear_progress {
+            bar.update(cx, |progress, cx| {
+                let next = if progress.value() < 50.0 { 88.0 } else { 18.0 };
+                progress.set_value(next, cx);
+            });
+        }
     }
 }
 
@@ -83,7 +87,7 @@ impl Render for ProgressExpositionLeftPane {
                         .flex_col()
                         .items_stretch()
                         .gap(px(8.0))
-                        .child(section_label("Linear", chrome.muted_text))
+                        .child(section_label("Linear · 120 ms stagger", chrome.muted_text))
                         .child(
                             div()
                                 .flex()
@@ -96,7 +100,11 @@ impl Render for ProgressExpositionLeftPane {
                                         .flex_col()
                                         .items_stretch()
                                         .gap(px(14.0))
-                                        .child(div().w(px(LINEAR_DEMO_WIDTH)).child(self.linear_progress.clone()))
+                                        .children(
+                                            self.linear_progress
+                                                .iter()
+                                                .map(|bar| div().w(px(LINEAR_DEMO_WIDTH)).child(bar.clone())),
+                                        )
                                         .child(self.animate_button.clone())
                                         .child(section_label("Indeterminate", chrome.muted_text))
                                         .child(div().w(px(LINEAR_DEMO_WIDTH)).child(self.indeterminate_linear.clone()))
@@ -189,13 +197,17 @@ impl Render for ProgressExpositionLeftPane {
 impl ProgressControlExposition {
     pub fn new(cx: &mut Context<Self>, look: Arc<ShadcnLook>) -> Self {
         let entry = *catalog_entry("progress").expect("progress catalog entry");
-        let linear_progress = shadcn::Progress::linear("controls-doc-progress")
-            .look(look.as_ref())
-            .range(1..100)
-            .value(41)
-            .size(ShadcnSize::Lg)
-            .show_thumb(true)
-            .spawn(cx);
+        let linear_progress =
+            [("controls-doc-progress", 0), ("progress-second", 1), ("progress-third", 2)].map(|(id, index)| {
+                shadcn::Progress::linear(id)
+                    .look(look.as_ref())
+                    .range(1..100)
+                    .value(41)
+                    .size(ShadcnSize::Lg)
+                    .show_thumb(true)
+                    .motion(move |m| m.value = m.value.staggered(index, Duration::from_millis(120)))
+                    .spawn(cx)
+            });
         let indeterminate_linear = shadcn::Progress::linear("controls-doc-progress-indeterminate-linear")
             .look(look.as_ref())
             .size(ShadcnSize::Lg)
@@ -208,12 +220,12 @@ impl ProgressControlExposition {
         let animate_button = shadcn::Button::new("controls-doc-progress-animate")
             .look(look.as_ref())
             .secondary()
-            .label("Animate value")
+            .label("Animate stagger")
             .spawn(cx);
         let left_pane = cx.new(|_| ProgressExpositionLeftPane {
             look: look.clone(),
             entry,
-            linear_progress: linear_progress.clone(),
+            linear_progress,
             indeterminate_linear: indeterminate_linear.clone(),
             indeterminate_circular: indeterminate_circular.clone(),
             animate_button: animate_button.clone(),

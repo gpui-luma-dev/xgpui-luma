@@ -66,6 +66,39 @@ implementation supports under-, critically-, and over-damped motion.
 `VisualTransition::with_transition` accepts a typed transition and arbitrary scalar targets. Runtime helpers are now
 `Clone`, rather than `Copy`, because they hold shared configuration/trajectories.
 
+## Visual delay and stagger
+
+```rust,ignore
+// Derive each item from the same inherited transition.
+.motion(move |m| {
+    m.value = m.value.delayed(Duration::from_millis(50))
+        .staggered(index, Duration::from_millis(120));
+})
+```
+
+The zero-based items above wait 50, 170 and 290 ms. Holds add with saturation.
+`delay()` reports the total hold separately from `description()`. Both participate
+in configuration equality. This is a Rust profile edit and leaves serialized
+profiles and LSS unchanged.
+
+The trajectory is created immediately. During the hold, samples retain the
+incoming position and velocity for interruptions. The velocity represents stored
+momentum, even while the displayed position stays fixed. At the exact boundary
+the trajectory samples time zero. Springs resume with that momentum and timed
+curves supply their own slope. Custom trajectories follow the same clock.
+Instant and disabled transitions skip the hold.
+
+A new target starts a fresh hold from the last sample. Repeating the same target
+does nothing. To replay, snap to the starting value and set the target again.
+Snapping cancels pending playback. Geometry corrections through `retarget` spend
+only the remaining hold and subtract only active time from a timed duration.
+A pending hold stays active on the control's existing frame loop. Late frames
+sample absolute elapsed time, and completion or cancellation ends frame requests.
+No separate wakeup or interaction timer is installed.
+
+In Luma Studio, open Controls → Progress and press **Animate stagger** to compare
+three bars using the same inherited motion with 120 ms between starts.
+
 ## Migrated control roles
 
 All existing target-based motion paths now use the shared transition contract.
@@ -178,7 +211,7 @@ Timed definitions require integer `u32` milliseconds and `linear`, `out_cubic`, 
 over the second, with zero velocity at both endpoints. Spring parameters must be
 positive and finite. Instant definitions have no parameters. Unknown fields, roles, kinds, and invalid parameters fail parsing.
 Custom implementations remain a Rust extension through `Transition::custom`.
-`Transition::description()` reports the full built-in configuration or `Custom`.
+`Transition::description()` reports the underlying built-in configuration or `Custom`.
 
 ### Embedded vanilla baseline
 
