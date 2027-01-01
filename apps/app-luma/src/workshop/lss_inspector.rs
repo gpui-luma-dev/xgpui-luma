@@ -921,12 +921,10 @@ impl LssInspector {
                 .child(language::label(msg_wsc_legend_used))
                 .into_any_element(),
             div().child(cx.tr_message(msg_wsc_legend_read_by(self.control.to_string()))).into_any_element(),
-            div().opacity(0.45).child(language::label(msg_wsc_legend_not_read)).into_any_element(),
         ];
         StyleFileView::new("lss-inspector-palette", self.look.clone(), palette.clone())
             .legend(legend)
             .marks(marks)
-            .unmarked(LineMark { dim: true, ..LineMark::default() })
             .into_any_element()
     }
 

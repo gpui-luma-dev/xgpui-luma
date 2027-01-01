@@ -133,7 +133,6 @@ wsc-legend-wins = تفوز للمفتاح
 wsc-legend-inactive-state = الحالة غير نشطة
 wsc-legend-used = يستخدمها المفتاح
 wsc-legend-read-by = يقرؤها { $control }
-wsc-legend-not-read = غير مقروءة
 wsc-no-style-file = لم يُعثر على ملف أنماط.
 wsc-no-palette-file = لم يُعثر على ملف لوحة الألوان.
 wsc-attributes = السمات

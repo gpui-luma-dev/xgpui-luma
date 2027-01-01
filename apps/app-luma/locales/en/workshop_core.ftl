@@ -131,7 +131,6 @@ wsc-legend-wins = wins for key
 wsc-legend-inactive-state = state not active
 wsc-legend-used = used by key
 wsc-legend-read-by = read by { $control }
-wsc-legend-not-read = not read
 wsc-no-style-file = No style file found.
 wsc-no-palette-file = No palette file found.
 wsc-attributes = Attributes

@@ -131,7 +131,6 @@ wsc-legend-wins = 对当前键生效
 wsc-legend-inactive-state = 状态未激活
 wsc-legend-used = 当前键使用
 wsc-legend-read-by = { $control } 读取
-wsc-legend-not-read = 未读取
 wsc-no-style-file = 未找到样式文件。
 wsc-no-palette-file = 未找到调色板文件。
 wsc-attributes = 特性

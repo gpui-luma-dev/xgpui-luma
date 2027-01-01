@@ -132,7 +132,6 @@ wsc-legend-wins = מנצח עבור המפתח
 wsc-legend-inactive-state = המצב אינו פעיל
 wsc-legend-used = בשימוש המפתח
 wsc-legend-read-by = נקרא על ידי { $control }
-wsc-legend-not-read = לא נקרא
 wsc-no-style-file = לא נמצא קובץ סגנון.
 wsc-no-palette-file = לא נמצא קובץ פלטה.
 wsc-attributes = תכונות
