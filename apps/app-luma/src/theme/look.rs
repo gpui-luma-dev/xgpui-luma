@@ -376,12 +376,6 @@ impl Look {
     pub(crate) fn sidebar_template(&self) -> Arc<dyn xgpui_luma::controls::sidebar::SidebarPanelTemplate> {
         self.sdk().sidebar_template()
     }
-
-    pub(crate) fn resizable_panels_theme(
-        &self,
-    ) -> Arc<dyn xgpui_luma::controls::resizable_panels::ResizablePanelsTheme> {
-        self.sdk().resizable_panels_theme()
-    }
 }
 
 /// `gray[n]`, `accent[n]` and `tone[n]` for app-owned `.lss`, from the SDK palette.
@@ -416,10 +410,6 @@ impl TokenSource for Scales {
 
 /// The app's overrides of the SDK's own `.lss`.
 const APP_LSS: &str = "
-resizable_panels {
-  /// Dividers match the app's other 1 px lines.
-  divider := palette.border.default
-}
 switch {
   /// An off track is a visible, tinted channel in both modes (the SDK's is the input background).
   part track {

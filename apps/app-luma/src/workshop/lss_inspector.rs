@@ -27,8 +27,8 @@ use xgpui_luma::controls::tabs::TabsItem;
 use super::pane_type;
 use crate::theme::{ColorVizLookExt, Look, TypographyExt};
 
-/// Shared geometry for the workspace and both inspector columns.
-pub(super) fn tab_row(look: &Look) -> Div {
+/// The inspector's tab strip.
+fn tab_row(look: &Look) -> Div {
     div()
         .flex_none()
         .min_h(px(48.))
