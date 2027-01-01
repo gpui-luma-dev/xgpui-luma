@@ -70,7 +70,6 @@ wsc-stylesheets = גיליונות סגנון
 wsc-tab-control = פקד
 wsc-tab-matrix = מטריצת מצבים
 wsc-view-tabs = תצוגת הבמה
-wsc-work-mode = מצב עבודה
 wsc-work-test = בדיקה
 wsc-work-design = עיצוב
 wsc-interaction = אינטראקציה

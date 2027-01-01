@@ -16,7 +16,8 @@ use gpui::{
 use xgpui_luma::theme::ThemeMode;
 use xgpui_luma::{GridLayout, GridTrack};
 use xgpui_luma::controls::button::Button;
-use xgpui_luma::controls::toggle::Toggle;
+use xgpui_luma::controls::toggle::{Toggle, ToggleData};
+use xgpui_luma::infra::icon::lucide_icon;
 use xgpui_luma::controls::tabs::{Tabs, TabsBuilder, TabsItem};
 use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupEvent, ControlGroupItem, ControlGroupItemLike};
 use xgpui_luma::controls::slider::{Slider, StyledSliderTheme, ThemedSliderTemplate};
@@ -167,13 +168,45 @@ pub(super) enum WorkMode {
     Design,
 }
 
-impl WorkMode {
-    fn id(self) -> &'static str {
-        match self {
-            WorkMode::Test => "test",
-            WorkMode::Design => "design",
-        }
-    }
+/// The top row's Design button: outlined while testing, filled while designing.
+fn design_toggle(look: &Arc<Look>, cx: &mut Context<ControlSide>) -> Toggle {
+    let frame = look.clone();
+    let template = look.ghost_button_template::<ToggleData>().with_modifier(move |root, model| {
+        let accent = frame.colors().accent;
+        let fill = match (model.data.selected, model.state.hovered || model.state.pressed) {
+            (true, _) => accent.opacity(0.35),
+            (false, true) => accent.opacity(0.15),
+            (false, false) => gpui::transparent_black(),
+        };
+        root.border_1().border_color(frame.chrome().border).bg(fill)
+    });
+    let colors = look.clone();
+    xgpui_luma::controls::toggle::new("workshop-surface-design")
+        .template(Arc::new(template))
+        .compact()
+        .with_data(false)
+        .aria_label(language::text(msg_wsc_work_design))
+        .content(move |face, cx| {
+            let colors = colors.colors();
+            let color = if face.data.selected {
+                face.foreground()
+            } else {
+                colors.muted
+            };
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .px(px(4.))
+                .text_color(color)
+                .child(lucide_icon(lucide_svg_static::Icon::Pencil, color, 13.))
+                .child(cx.tr_message(msg_wsc_work_design()))
+                .into_any_element()
+        })
+        .on_value_changed(cx, |this: &mut ControlSide, on, cx| {
+            this.set_work_mode(if on { WorkMode::Design } else { WorkMode::Test }, cx);
+        })
+        .spawn(cx)
 }
 
 /// The stylesheet modes the light/dark switch moves between.
@@ -380,9 +413,8 @@ impl SurfacePage {
                     .pb(px(look.space(4.)))
                     .child(div().debug_selector(|| "workshop-surface-view-tabs".into()).child(side.stage_tabs.clone()))
                     .when(side.stage == Stage::Control, |row| {
-                        row.child(div().w(px(1.)).h(px(20.)).bg(chrome.border))
-                            .child(side.mode_tabs())
-                            .child(div().flex_1())
+                        row.child(div().flex_1())
+                            .child(side.mode_toggle())
                             .child(side.panels.toggle(PanelId::Design))
                             .child(side.panels.toggle(PanelId::Inspector))
                     }),
@@ -504,7 +536,8 @@ pub(super) struct ControlSide {
     states: Vec<KeyState>,
     /// Test (live, the key follows the control) or Design (the key is picked and the control draws it).
     work_mode: WorkMode,
-    work_mode_tabs: Entity<Tabs>,
+    /// Unlit tests the control live; lit is [`WorkMode::Design`].
+    design_toggle: Toggle,
     /// The interaction states the key uses (e.g. hover, pressed, disabled), picked in `interaction`.
     interaction_states: Vec<StateId>,
     /// Toggle group: none, or any of `interaction_states`.
@@ -617,23 +650,7 @@ impl ControlSide {
                 cx.notify();
             })
             .spawn(cx);
-        let work_mode_tabs = TabsBuilder::new("workshop-surface-work-mode")
-            .template(pane_type::tabs_template(&look))
-            .aria_label(language::text(msg_wsc_work_mode))
-            .items([
-                TabsItem::new(WorkMode::Test.id()).label(language::text(msg_wsc_work_test)),
-                TabsItem::new(WorkMode::Design.id()).label(language::text(msg_wsc_work_design)),
-            ])
-            .active(WorkMode::Test.id())
-            .on_selection_changed(cx, |this: &mut Self, id, _, cx| {
-                let mode = if id.as_ref() == WorkMode::Design.id() {
-                    WorkMode::Design
-                } else {
-                    WorkMode::Test
-                };
-                this.set_work_mode(mode, cx);
-            })
-            .spawn(cx);
+        let design_toggle = design_toggle(&look, cx);
         let key_states: Vec<StateId> = states.iter().map(|s| s.state).collect();
         let mut interaction_states: Vec<StateId> = config
             .exclusive_states()
@@ -741,7 +758,7 @@ impl ControlSide {
             stage_tabs,
             states,
             work_mode: WorkMode::Test,
-            work_mode_tabs,
+            design_toggle,
             interaction_states,
             interaction,
             reset,
@@ -1049,8 +1066,9 @@ impl ControlSide {
             return;
         }
         self.work_mode = mode;
-        if self.work_mode_tabs.read(cx).active_id().map(|s| s.as_ref()) != Some(mode.id()) {
-            self.work_mode_tabs.update(cx, |tabs, cx| tabs.set_active(mode.id(), cx));
+        let design = mode == WorkMode::Design;
+        if *self.design_toggle.read(cx).data() != design {
+            self.design_toggle.update(cx, |toggle, cx| toggle.set_data(design, cx));
         }
         self.surface.set_enabled(mode == WorkMode::Test, cx);
         match mode {
@@ -1072,11 +1090,11 @@ impl ControlSide {
         })
     }
 
-    fn mode_tabs(&self) -> gpui::Div {
+    fn mode_toggle(&self) -> gpui::Div {
         div()
             .debug_selector(|| "workshop-surface-work-mode".into())
             .flex_none()
-            .child(self.work_mode_tabs.clone())
+            .child(self.design_toggle.clone())
     }
 
     fn workspace_toolbar(&self, height: Pixels, cx: &gpui::App) -> AnyElement {
@@ -2240,22 +2258,15 @@ mod tests {
     fn workshop_tabs_render_larger_than_standard_control_labels() {
         let mut app = TestAppContext::single();
         let (_, pane, cx) = open_with_look(&mut app, Arc::new(crate::theme::default_look().studio()));
-        let widths = |cx: &mut VisualTestContext| {
-            ["workshop-surface-work-mode", "workshop-surface-view-tabs"]
-                .map(|id| cx.debug_bounds(id).unwrap().size.width)
-        };
-        let workspace = widths(cx);
+        let width = |cx: &mut VisualTestContext| cx.debug_bounds("workshop-surface-view-tabs").unwrap().size.width;
+        let large = width(cx);
         let side = cx.update(|_, cx| pane.read(cx).side());
         side.update(cx, |side, cx| {
-            for tabs in [&side.work_mode_tabs, &side.stage_tabs] {
-                tabs.update(cx, |tabs, cx| tabs.set_template(side.look.tabs_template(), cx));
-            }
+            side.stage_tabs.update(cx, |tabs, cx| tabs.set_template(side.look.tabs_template(), cx));
         });
         cx.run_until_parked();
-        let standard = widths(cx);
-        for (large, normal) in workspace.into_iter().zip(standard) {
-            assert!(large > normal * 1.1, "tab widths {large:?} vs {normal:?}");
-        }
+        let normal = width(cx);
+        assert!(large > normal * 1.1, "tab widths {large:?} vs {normal:?}");
     }
 
     #[test]
@@ -3153,15 +3164,18 @@ mod tests {
         assert_eq!(cx.update(|_, cx| side.read(cx).events_text(cx)), text);
 
         // Design: the picker shows, the checkbox ignores input and the log pauses.
-        side.update(cx, |side, cx| lss_inspector::choose_tab(&side.work_mode_tabs, "design", cx));
+        let at = cx.debug_bounds("workshop-surface-work-mode").expect("the Design toggle").center();
+        cx.simulate_click(at, gpui::Modifiers::none());
         cx.run_until_parked();
         assert!(cx.debug_bounds("workshop-surface-states").is_some());
         assert!(cx.debug_bounds("workshop-surface-live").is_none());
+        // Reaching for the toggle takes the pointer off the checkbox, which Test still logs.
+        let on_switching = logged(cx);
         let at = cx.debug_bounds(control()).expect("control").center();
         cx.simulate_click(at, gpui::Modifiers::none());
         cx.run_until_parked();
         assert!(cx.update(|_, cx| *checkbox.read(cx).data()), "Design: the click is ignored");
-        assert_eq!(logged(cx), in_test, "Design: no new events");
+        assert_eq!(logged(cx), on_switching, "Design: no new events");
 
         // The interaction items are separate toggles: click to turn on, again to turn off; None clears them.
         let click = |cx: &mut gpui::VisualTestContext, id: &'static str| {
@@ -3189,7 +3203,8 @@ mod tests {
         assert!(pinned.has("pressed") && !pinned.has("hover") && pinned.has("checked"), "{pinned:?}");
 
         // Back to Test drops the picks: the key is the checkbox as it is, drawn live.
-        side.update(cx, |side, cx| lss_inspector::choose_tab(&side.work_mode_tabs, "test", cx));
+        let at = cx.debug_bounds("workshop-surface-work-mode").expect("the Design toggle").center();
+        cx.simulate_click(at, gpui::Modifiers::none());
         cx.run_until_parked();
         assert_eq!(cx.update(|_, cx| side.read(cx).pinned()), None);
         assert!(!cx.update(|_, cx| side.read(cx).state_on("pressed")), "picks dropped");

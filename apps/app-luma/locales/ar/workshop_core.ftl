@@ -70,7 +70,6 @@ wsc-stylesheets = أوراق الأنماط
 wsc-tab-control = عنصر التحكم
 wsc-tab-matrix = مصفوفة الحالات
 wsc-view-tabs = عرض المساحة
-wsc-work-mode = وضع العمل
 wsc-work-test = اختبار
 wsc-work-design = تصميم
 wsc-interaction = التفاعل

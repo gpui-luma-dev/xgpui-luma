@@ -70,7 +70,6 @@ wsc-stylesheets = Style sheets
 wsc-tab-control = Control
 wsc-tab-matrix = State matrix
 wsc-view-tabs = Stage view
-wsc-work-mode = Work mode
 wsc-work-test = Test
 wsc-work-design = Design
 wsc-interaction = Interaction

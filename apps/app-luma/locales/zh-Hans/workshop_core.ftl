@@ -70,7 +70,6 @@ wsc-stylesheets = 样式表
 wsc-tab-control = 控件
 wsc-tab-matrix = 状态矩阵
 wsc-view-tabs = 舞台视图
-wsc-work-mode = 工作模式
 wsc-work-test = 测试
 wsc-work-design = 设计
 wsc-interaction = 交互
