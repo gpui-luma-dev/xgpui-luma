@@ -1,7 +1,7 @@
 //! The Workshop's panels, layered over the worksheet as bwlab's are: each is a card that drags by its
 //! header or grip, comes to the front when pressed, docks at either side (beside the other if both are
 //! there) or floats where it is dropped, collapses to its header, and closes. The Inspector is always the
-//! worksheet's full height, so it moves only sideways, and its side edges resize its width. The arrangement is the app's, so every control's page shows the same one.
+//! worksheet's full height, so it moves only sideways, and the side edges of either panel resize its width. The arrangement is the app's, so every control's page shows the same one.
 //!
 //! [`Layout`] is the arrangement as plain data. [`Panels`] is one page's panels: their header controls
 //! (the app's SDK buttons and toggles), gestures and layers. The page, a [`PanelHost`], supplies each
@@ -31,6 +31,7 @@ use crate::theme::{ColorVizLookExt, Look};
 
 const DESIGN_WIDTH: f32 = 280.;
 const INSPECTOR_WIDTH: f32 = 340.;
+const MIN_DESIGN_WIDTH: f32 = 240.;
 const MIN_INSPECTOR_WIDTH: f32 = 300.;
 /// The space between a panel and the worksheet's edges, and between stacked panels.
 pub(super) const PANEL_MARGIN: f32 = 10.;
@@ -107,6 +108,7 @@ pub(super) struct Layout {
     front: PanelId,
     /// The panel nearest the edge where both are docked on one side.
     outer: PanelId,
+    design_width: Pixels,
     inspector_width: Pixels,
 }
 
@@ -117,6 +119,7 @@ impl Default for Layout {
             inspector: PanelState::docked(Side::Right),
             front: PanelId::Inspector,
             outer: PanelId::Design,
+            design_width: px(DESIGN_WIDTH),
             inspector_width: px(INSPECTOR_WIDTH),
         }
     }
@@ -155,15 +158,18 @@ impl Layout {
 
     pub(super) fn width(&self, id: PanelId) -> Pixels {
         match id {
-            PanelId::Design => px(DESIGN_WIDTH),
+            PanelId::Design => self.design_width,
             PanelId::Inspector => self.inspector_width,
         }
     }
 
-    /// Resize the Inspector, as far as `room` allows.
-    pub(super) fn set_inspector_width(&mut self, width: Pixels, room: Pixels) {
-        let least = px(MIN_INSPECTOR_WIDTH);
-        self.inspector_width = width.min(room).max(least);
+    /// Resize `id`, as far as `room` allows.
+    pub(super) fn set_width(&mut self, id: PanelId, width: Pixels, room: Pixels) {
+        let (held, least) = match id {
+            PanelId::Design => (&mut self.design_width, MIN_DESIGN_WIDTH),
+            PanelId::Inspector => (&mut self.inspector_width, MIN_INSPECTOR_WIDTH),
+        };
+        *held = width.min(room).max(px(least));
     }
 
     pub(super) fn raise(&mut self, id: PanelId) {
@@ -492,9 +498,10 @@ fn grip<M: PanelHost>(id: PanelId, look: &Look, host: WeakEntity<M>, cx: &mut Co
         .named(language::text(msg_wsc_panel_move), cx)
 }
 
-/// An Inspector edge being dragged: which, and the pointer, width and left edge at the press.
+/// A panel's side edge being dragged: which, and the pointer, width and left edge at the press.
 #[derive(Clone, Copy)]
-struct InspectorResize {
+struct EdgeResize {
+    id: PanelId,
     left_edge: bool,
     from: Pixels,
     width: Pixels,
@@ -509,7 +516,7 @@ pub(super) struct Panels {
     drag: Option<(PanelId, Point<Pixels>)>,
     /// Where in the dragged panel it was pressed.
     grab: Point<Pixels>,
-    resize: Option<InspectorResize>,
+    resize: Option<EdgeResize>,
     /// The worksheet at the last paint, to keep a dragged panel on it.
     body: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
@@ -581,7 +588,7 @@ pub(super) fn panel_gestures<M: PanelHost>(root: gpui::Div, cx: &mut Context<M>)
     let host = cx.entity();
     let body = cx.entity();
     root.on_drag_move(cx.listener(|host: &mut M, event: &DragMoveEvent<PanelResize>, _, cx| {
-        drag_inspector_edge(host, event.event.position, cx);
+        drag_panel_edge(host, event.event.position, cx);
     }))
     .on_drag_move(cx.listener(|host: &mut M, event: &DragMoveEvent<PanelDrag>, _, cx| {
         let id = event.drag(cx).0;
@@ -671,8 +678,8 @@ fn panel_card<M: PanelHost>(host: &M, id: PanelId, floating: bool, cx: &mut Cont
     let place = layout.panel(id).place;
     let edges: Vec<_> = [(true, Side::Left), (false, Side::Right)]
         .into_iter()
-        .filter(|&(_, side)| fills && place != Place::Docked(side))
-        .map(|(left_edge, _)| resize_edge(left_edge, cx))
+        .filter(|&(_, side)| !collapsed && place != Place::Docked(side))
+        .map(|(left_edge, _)| resize_edge(id, left_edge, cx))
         .collect();
     div()
         .debug_selector(move || selector.into())
@@ -697,12 +704,13 @@ fn panel_card<M: PanelHost>(host: &M, id: PanelId, floating: bool, cx: &mut Cont
         .children(edges)
 }
 
-/// A strip down one side of the Inspector that drags its width.
-fn resize_edge<M: PanelHost>(left_edge: bool, cx: &mut Context<M>) -> AnyElement {
-    let id = if left_edge {
-        "workshop-surface-resize-left"
-    } else {
-        "workshop-surface-resize-right"
+/// A strip down one side of a panel that drags its width.
+fn resize_edge<M: PanelHost>(panel: PanelId, left_edge: bool, cx: &mut Context<M>) -> AnyElement {
+    let id = match (panel, left_edge) {
+        (PanelId::Design, true) => "workshop-surface-design-resize-left",
+        (PanelId::Design, false) => "workshop-surface-design-resize-right",
+        (PanelId::Inspector, true) => "workshop-surface-inspector-resize-left",
+        (PanelId::Inspector, false) => "workshop-surface-inspector-resize-right",
     };
     div()
         .id(id)
@@ -712,22 +720,23 @@ fn resize_edge<M: PanelHost>(left_edge: bool, cx: &mut Context<M>) -> AnyElement
         .bottom_0()
         .map(|edge| if left_edge { edge.left_0() } else { edge.right_0() })
         .w(px(RESIZE_EDGE))
-        // The property rows under the edge are buttons; the press is the edge's alone.
+        // What lies under the edge may be a button; the press is the edge's alone.
         .occlude()
         .cursor_col_resize()
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(move |host: &mut M, event: &MouseDownEvent, _, cx| {
                 // Occluding the card too, the edge brings the panel forward itself.
-                Layout::change(cx, |layout| layout.raise(PanelId::Inspector));
+                Layout::change(cx, |layout| layout.raise(panel));
                 let panels = host.panels_mut();
-                let (Some(body), Some(card)) = (panels.body.get(), panels.inspector.bounds.get()) else {
+                let (Some(body), Some(card)) = (panels.body.get(), panels.controls(panel).bounds.get()) else {
                     return;
                 };
-                panels.resize = Some(InspectorResize {
+                panels.resize = Some(EdgeResize {
+                    id: panel,
                     left_edge,
                     from: event.position.x,
-                    width: Layout::of(cx).width(PanelId::Inspector),
+                    width: Layout::of(cx).width(panel),
                     left: card.left() - body.left(),
                 });
             }),
@@ -736,12 +745,13 @@ fn resize_edge<M: PanelHost>(left_edge: bool, cx: &mut Context<M>) -> AnyElement
         .into_any_element()
 }
 
-/// Follow a dragged Inspector edge; the other edge stays.
-fn drag_inspector_edge<M: PanelHost>(host: &mut M, pointer: Point<Pixels>, cx: &mut Context<M>) {
+/// Follow a dragged panel edge; the other edge stays.
+fn drag_panel_edge<M: PanelHost>(host: &mut M, pointer: Point<Pixels>, cx: &mut Context<M>) {
     let panels = host.panels();
     let (Some(resize), Some(body)) = (panels.resize, panels.body.get()) else {
         return;
     };
+    let id = resize.id;
     let moved = pointer.x - resize.from;
     let right = resize.left + resize.width;
     // No wider than keeps the panel on the worksheet.
@@ -751,12 +761,12 @@ fn drag_inspector_edge<M: PanelHost>(host: &mut M, pointer: Point<Pixels>, cx: &
         (body.size.width - resize.left, resize.width + moved)
     };
     Layout::change(cx, |layout| {
-        layout.set_inspector_width(wanted, room);
-        if let Place::Float(at) = layout.panel(PanelId::Inspector).place
+        layout.set_width(id, wanted, room);
+        if let Place::Float(at) = layout.panel(id).place
             && resize.left_edge
         {
-            let left = right - layout.width(PanelId::Inspector);
-            layout.panel_mut(PanelId::Inspector).place = Place::Float(point(left, at.y));
+            let left = right - layout.width(id);
+            layout.panel_mut(id).place = Place::Float(point(left, at.y));
         }
     });
     cx.notify();

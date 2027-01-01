@@ -2478,22 +2478,55 @@ mod tests {
         let panel =
             |cx: &mut VisualTestContext| cx.debug_bounds("workshop-surface-inspector-panel").expect("inspector");
         let docked = panel(cx);
-        assert!(cx.debug_bounds("workshop-surface-resize-right").is_none(), "none against the worksheet's side");
-        let edge = cx.debug_bounds("workshop-surface-resize-left").expect("edge").center();
-        drag_to(cx, "workshop-surface-resize-left", edge - point(px(100.), px(0.)));
+        assert!(
+            cx.debug_bounds("workshop-surface-inspector-resize-right").is_none(),
+            "none against the worksheet's side"
+        );
+        let edge = cx.debug_bounds("workshop-surface-inspector-resize-left").expect("edge").center();
+        drag_to(cx, "workshop-surface-inspector-resize-left", edge - point(px(100.), px(0.)));
         let wide = panel(cx);
         assert_eq!((wide.size.width, wide.right()), (docked.size.width + px(100.), docked.right()));
-        let edge = cx.debug_bounds("workshop-surface-resize-left").expect("edge").center();
-        drag_to(cx, "workshop-surface-resize-left", edge + point(px(600.), px(0.)));
+        let edge = cx.debug_bounds("workshop-surface-inspector-resize-left").expect("edge").center();
+        drag_to(cx, "workshop-surface-inspector-resize-left", edge + point(px(600.), px(0.)));
         assert_eq!(panel(cx).size.width, px(300.), "no narrower than its contents need");
 
         // Floating, either edge.
         let grab = cx.debug_bounds("workshop-surface-right-drag").expect("header").center();
         drag_to(cx, "workshop-surface-right-drag", grab - point(px(400.), px(0.)));
         let floating = panel(cx);
-        let edge = cx.debug_bounds("workshop-surface-resize-right").expect("edge").center();
-        drag_to(cx, "workshop-surface-resize-right", edge + point(px(60.), px(0.)));
+        let edge = cx.debug_bounds("workshop-surface-inspector-resize-right").expect("edge").center();
+        drag_to(cx, "workshop-surface-inspector-resize-right", edge + point(px(60.), px(0.)));
         assert_eq!((panel(cx).left(), panel(cx).size.width), (floating.left(), floating.size.width + px(60.)));
+    }
+
+    #[test]
+    fn the_design_panel_resizes_sideways_in_test_and_design() {
+        let mut app = TestAppContext::single();
+        let (_, pane, cx) = open(&mut app);
+        cx.simulate_resize(size(px(1400.), px(900.)));
+        cx.run_until_parked();
+        let panel = |cx: &mut VisualTestContext| cx.debug_bounds("workshop-surface-design-panel").expect("design");
+        let edge = |cx: &mut VisualTestContext| {
+            cx.debug_bounds("workshop-surface-design-resize-right").expect("edge").center()
+        };
+        let docked = panel(cx);
+        assert!(
+            cx.debug_bounds("workshop-surface-design-resize-left").is_none(),
+            "none against the worksheet's side"
+        );
+        let from = edge(cx);
+        drag_to(cx, "workshop-surface-design-resize-right", from + point(px(100.), px(0.)));
+        let wide = panel(cx);
+        assert_eq!((wide.left(), wide.size.width), (docked.left(), docked.size.width + px(100.)));
+
+        // One panel, so Design keeps Test's width.
+        let side = cx.update(|_, cx| pane.read(cx).side());
+        side.update(cx, |side, cx| side.choose_work_mode(WorkMode::Design, cx));
+        cx.run_until_parked();
+        assert_eq!(panel(cx).size.width, wide.size.width);
+        let from = edge(cx);
+        drag_to(cx, "workshop-surface-design-resize-right", from - point(px(600.), px(0.)));
+        assert_eq!(panel(cx).size.width, px(240.), "no narrower than its contents need");
     }
 
     /// The edge lies over the property rows, which are buttons.
