@@ -1,6 +1,7 @@
 //! Control Workshop. Its catalog and sample compositions began as a copy of Luma Studio's and are now the Lab's
 //! own; inspector and documentation hosts intentionally stay out of this application.
 pub(crate) mod catalog;
+mod floating_panel;
 mod accordion_surface;
 mod pager_surface;
 mod popover_surface;
@@ -144,6 +145,8 @@ impl Workshop {
             // A design surface page's own chrome follows the app's light/dark; only its control
             // and State matrix render with the SDK theme.
             if let Some(sample) = sdk_sample::with_sdk_defaults(|| entry.sample.build(&looks, cx)) {
+                // The app's light/dark may have changed before this page existed.
+                sample.sync_look(self.shell_look.clone(), cx);
                 self.samples.insert(id, sample);
             }
         }

@@ -42,13 +42,14 @@ impl Look {
                 .items_center()
                 // A row too narrow for its faces (long translations) continues on the next one.
                 .when(model.layout != ControlGroupLayout::Vertical, |shell| shell.flex_wrap().max_w_full())
-                .when(model.layout == ControlGroupLayout::Vertical, |shell| shell.flex_col())
+                .when(model.layout == ControlGroupLayout::Vertical, |shell| shell.flex_col().items_stretch())
                 .when(reverse_row(model.layout, cx), |shell| shell.flex_row_reverse())
                 .rounded(px(RADIUS))
                 .bg(look.chrome().panel_background)
                 .border(px(1.0))
                 .border_color(gray(6))
-                .children(items.into_elements().map(|item| div().flex_none().child(item)))
+                // Each in a column, so a face in a vertical group can take the frame's width.
+                .children(items.into_elements().map(|item| div().flex_none().flex().flex_col().child(item)))
         });
         Arc::new(move |model, handlers, window, cx| template(model, handlers, window, cx).flex().items_start())
     }
@@ -170,6 +171,7 @@ impl ButtonTemplate<ToggleData> for JoinedToggleTemplate {
                     .min_w(px(height))
                     .px(text_padding)
                     .text_color(foreground)
+                    .when(vertical, |face| face.w_full().justify_center())
                     .when(first && !vertical, |face| face.rounded_tl(radius).rounded_bl(radius))
                     .when(last && !vertical, |face| face.rounded_tr(radius).rounded_br(radius))
                     .when(first && vertical, |face| face.rounded_tl(radius).rounded_tr(radius))
@@ -178,6 +180,8 @@ impl ButtonTemplate<ToggleData> for JoinedToggleTemplate {
                     .when(separator && vertical, |face| face.border_b_1().border_color(border))
             })
             .render(&model, window, cx)
+            // The SDK wraps each item in a row; growing takes that row's width.
+            .when(vertical, |root| root.flex_grow(1.))
             // Draw above neighboring faces without changing item or group bounds.
             .child(gpui::deferred(outline))
             .debug_selector({

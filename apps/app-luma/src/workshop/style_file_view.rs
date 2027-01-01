@@ -27,12 +27,11 @@ pub(crate) struct StyleFileView {
     file: Source,
     legend: Vec<AnyElement>,
     marks: HashMap<u32, LineMark>,
-    unmarked: LineMark,
 }
 
 impl StyleFileView {
     pub(crate) fn new(id: &'static str, look: Arc<Look>, file: Source) -> Self {
-        Self { id, look, file, legend: Vec::new(), marks: HashMap::new(), unmarked: LineMark::default() }
+        Self { id, look, file, legend: Vec::new(), marks: HashMap::new() }
     }
 
     /// Shown at the end of the header, after the file's name.
@@ -46,17 +45,11 @@ impl StyleFileView {
         self.marks = marks;
         self
     }
-
-    /// How to draw the lines `marks` leaves out.
-    pub(crate) fn unmarked(mut self, unmarked: LineMark) -> Self {
-        self.unmarked = unmarked;
-        self
-    }
 }
 
 impl RenderOnce for StyleFileView {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
-        let Self { id, look, file, legend, marks, unmarked } = self;
+        let Self { id, look, file, legend, marks } = self;
         let look = &*look;
         let chrome = look.chrome();
         div()
@@ -90,7 +83,7 @@ impl RenderOnce for StyleFileView {
                     .overflow_y_scroll()
                     .py(px(look.space(6.)))
                     .font_family(pane_type::MONO)
-                    .child(numbered_lines(look, id, &file, &marks, unmarked)),
+                    .child(numbered_lines(look, id, &file, &marks)),
             )
     }
 }
@@ -98,18 +91,12 @@ impl RenderOnce for StyleFileView {
 /// The numbered lines of a style file. The text is one selectable Parley paragraph, so a drag selects
 /// across lines and copy keeps the line breaks; the numbers, swatches and highlight bars are rows of the
 /// same height behind and beside it, so they stay out of the copied text.
-fn numbered_lines(
-    look: &Look,
-    id: &'static str,
-    file: &Source,
-    marks: &HashMap<u32, LineMark>,
-    unmarked: LineMark,
-) -> AnyElement {
+fn numbered_lines(look: &Look, id: &'static str, file: &Source, marks: &HashMap<u32, LineMark>) -> AnyElement {
     const GUTTER: f32 = 46.;
     let chrome = look.chrome();
     let accent_soft = look.accent(4);
     let line_height = px(pane_type::body(look).line_height);
-    let mark_of = |number: u32| marks.get(&number).copied().unwrap_or(unmarked);
+    let mark_of = |number: u32| marks.get(&number).copied().unwrap_or_default();
 
     let mut highlights: Vec<(std::ops::Range<usize>, HighlightStyle)> = Vec::new();
     let mut start = 0;

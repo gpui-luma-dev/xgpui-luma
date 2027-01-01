@@ -466,6 +466,13 @@ mod tests {
         cx.update(|_, cx| assert_eq!(group.read(cx).selected_ids().len(), 2));
         assert!(cx.update(|_, cx| side.read(cx).state_on("focused")));
 
+        // A vertical picker's faces fill its frame, whatever their labels' lengths.
+        let [single, multiple] = ["single", "multiple"].map(|id| {
+            let selector = format!("workshop-surface-toggle-group-mode-{id}");
+            cx.debug_bounds(Box::leak(selector.into_boxed_str())).expect("a mode option")
+        });
+        assert_eq!((single.left(), single.size.width), (multiple.left(), multiple.size.width));
+
         // Options: single keeps one on, vertical stacks, icons replace labels, one item can be disabled.
         click(cx, "workshop-surface-toggle-group-mode-single");
         cx.update(|_, cx| assert_eq!(group.read(cx).selected_ids().len(), 1, "single keeps one on"));

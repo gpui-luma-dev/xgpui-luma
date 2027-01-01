@@ -27,8 +27,8 @@ use xgpui_luma::controls::tabs::TabsItem;
 use super::pane_type;
 use crate::theme::{ColorVizLookExt, Look, TypographyExt};
 
-/// Shared geometry for the workspace and both inspector columns.
-pub(super) fn tab_row(look: &Look) -> Div {
+/// The inspector's tab strip.
+fn tab_row(look: &Look) -> Div {
     div()
         .flex_none()
         .min_h(px(48.))
@@ -921,12 +921,10 @@ impl LssInspector {
                 .child(language::label(msg_wsc_legend_used))
                 .into_any_element(),
             div().child(cx.tr_message(msg_wsc_legend_read_by(self.control.to_string()))).into_any_element(),
-            div().opacity(0.45).child(language::label(msg_wsc_legend_not_read)).into_any_element(),
         ];
         StyleFileView::new("lss-inspector-palette", self.look.clone(), palette.clone())
             .legend(legend)
             .marks(marks)
-            .unmarked(LineMark { dim: true, ..LineMark::default() })
             .into_any_element()
     }
 

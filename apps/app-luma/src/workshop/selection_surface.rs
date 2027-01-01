@@ -1780,9 +1780,9 @@ mod tests {
             .root()
             .color("focus_border")
         };
-        // Only the stage: the toolbar's switch and zoom slider are edged in the same accent as the ring.
+        // Only around the control: the toolbar and panels are edged in the same accent as the ring.
         let ring_painted = |cx: &mut gpui::VisualTestContext| {
-            let stage = cx.debug_bounds("workshop-surface-stage").expect("the stage");
+            let stage = cx.debug_bounds("workshop-surface-control").expect("the control").dilate(px(8.));
             cx.update(|window, _| {
                 let stage = stage.scale(window.scale_factor());
                 window
@@ -1791,6 +1791,8 @@ mod tests {
                     .any(|quad| quad.border_color == ring && stage.intersects(&quad.bounds))
             })
         };
+        // The ring color above is the light theme's.
+        side.update(cx, |side, cx| side.choose_mode("light", cx));
         side.update(cx, |side, cx| side.choose_work_mode(WorkMode::Design, cx));
         cx.run_until_parked();
         assert!(!ring_painted(cx), "no ring with nothing pinned");
