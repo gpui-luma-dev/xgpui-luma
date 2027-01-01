@@ -222,7 +222,7 @@ impl LssInspector {
         let palette = theme.stylesheet().sources().find(|(_, s)| s.name.contains("palette")).map(|(_, s)| s.clone());
 
         let view_tabs = xgpui_luma::controls::tabs::TabsBuilder::new("lss-inspector-view")
-            .template(look.tabs_template())
+            .template(pane_type::tabs_template(&look))
             .items([
                 TabsItem::new("properties").label(language::text(msg_wsc_tab_properties)),
                 TabsItem::new("source").label(language::text(msg_wsc_tab_source)),

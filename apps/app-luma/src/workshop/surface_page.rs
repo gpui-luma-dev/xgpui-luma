@@ -15,6 +15,9 @@ use gpui::{
 };
 use xgpui_luma::{GridLayout, GridTrack};
 use xgpui_luma::controls::button::Button;
+use xgpui_luma::controls::toggle::{self, Toggle, ToggleData};
+use xgpui_luma::controls::tooltip::Tooltip;
+use xgpui_luma::infra::attachments::TooltipEntityExt;
 use xgpui_luma::controls::tabs::{Tabs, TabsBuilder, TabsItem};
 use xgpui_luma::controls::control_group::{ControlGroup, ControlGroupEvent, ControlGroupItem, ControlGroupItemLike};
 use xgpui_luma::controls::resizable_panels::{ResizablePanelSpec, ResizablePanels, ResizablePanelsOrientation};
@@ -22,7 +25,7 @@ use xgpui_luma::controls::slider::{Slider, StyledSliderTheme, ThemedSliderTempla
 use xgpui_luma::style::{StyleBinding, ThemeSource};
 use xgpui_luma::controls::button::ButtonContentContext;
 use gpui::SharedString;
-use xgpui_luma::controls::switch::{StyledSwitchTemplate, Switch, SwitchData, SwitchEvent};
+use xgpui_luma::controls::switch::{StyledSwitchTemplate, Switch, SwitchData};
 use xgpui_luma_l10n::Message;
 use xgpui_luma::infra::popup_placement::LayoutDirection;
 use xgpui_luma::prelude::HasPresenter;
@@ -264,6 +267,7 @@ pub(super) struct SurfacePage {
     /// The page title, from the control (see [`SurfaceControl::title`]).
     title: &'static str,
     side: Entity<ControlSide>,
+    right_panel: Toggle,
     inspector: Entity<LssInspector>,
     split: Entity<ResizablePanels>,
 }
@@ -293,7 +297,7 @@ impl InspectorColumn {
         let tabs = (!composed.is_empty()).then(|| {
             let ids = files.clone();
             TabsBuilder::new("workshop-surface-stylesheets")
-                .template(look.tabs_template())
+                .template(pane_type::tabs_template(look))
                 .items(files.iter().map(|file| {
                     // Keep the source path as the ID. Three full paths obscure SearchSelector's inspector.
                     let name = file.rsplit('/').next().unwrap_or(file).trim_end_matches(".lss");
@@ -323,6 +327,70 @@ impl Render for InspectorColumn {
             }))
             .child(div().flex_1().min_h_0().children(self.inspectors.get(self.active).cloned()))
     }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum PanelSide {
+    Left,
+    Right,
+}
+
+// Each split owns its toggle so either can be removed without disturbing the other.
+fn panel_toggle<M: 'static>(side: PanelSide, look: &Look, cx: &mut Context<M>) -> Toggle {
+    let (id, label): (_, fn() -> Message<'static>) = match side {
+        PanelSide::Left => ("workshop-surface-left-panel", msg_wsc_left_panel),
+        PanelSide::Right => ("workshop-surface-right-panel", msg_wsc_right_panel),
+    };
+    let tint = look.clone();
+    let template = look.ghost_button_template::<ToggleData>().with_modifier(move |root, model| {
+        let colors = tint.colors();
+        let fill = if model.state.pressed {
+            colors.accent.opacity(0.28)
+        } else if model.state.hovered {
+            colors.accent.opacity(0.2)
+        } else if model.data.selected {
+            colors.accent.opacity(0.13)
+        } else {
+            gpui::transparent_black()
+        };
+        root.debug_selector(move || id.into()).bg(fill)
+    });
+    let icon_look = look.clone();
+    toggle::new(id)
+        .template(Arc::new(template))
+        .compact()
+        .with_data(true)
+        .aria_label(language::text(label))
+        .content(move |face, _| {
+            let colors = icon_look.colors();
+            let color = if face.data.selected {
+                colors.accent
+            } else {
+                colors.muted
+            };
+            // The filled strip marks the physical side, including in right-to-left locales.
+            div().relative().w(px(19.)).h(px(15.)).rounded(px(3.)).border_1().border_color(color).child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .w(px(5.))
+                    .map(|strip| match side {
+                        PanelSide::Left => strip.left_0(),
+                        PanelSide::Right => strip.right_0(),
+                    })
+                    .when(face.data.selected, |strip| strip.bg(color))
+                    .when(!face.data.selected, |strip| {
+                        strip.border_color(color).map(|strip| match side {
+                            PanelSide::Left => strip.border_r_1(),
+                            PanelSide::Right => strip.border_l_1(),
+                        })
+                    }),
+            )
+        })
+        .on_value_changed(cx, |_, _, cx| cx.notify())
+        .spawn(cx)
+        .tooltip(Tooltip::new(label()).theme(look.tooltip_theme()), cx)
 }
 
 impl SurfacePage {
@@ -362,14 +430,7 @@ impl SurfacePage {
         side.update(cx, |side, _| side.composed_inspectors = composed.iter().map(|(_, i)| i.clone()).collect());
         let primary: gpui::SharedString = lss_file_name(&theme, control).unwrap_or_default().into();
         let column = cx.new(|cx| InspectorColumn::new(&look, (primary, inspector.clone()), composed, cx));
-        let panels_switch = side.read(cx).panels_switch.clone();
-        cx.subscribe(&panels_switch, |page, _, event: &SwitchEvent, cx| {
-            if let SwitchEvent::ValueChanged { .. } = event {
-                cx.notify();
-                page.side.update(cx, |_, cx| cx.notify());
-            }
-        })
-        .detach();
+        let right_panel = panel_toggle(PanelSide::Right, &look, cx);
         let side_view = side.clone();
         let split = xgpui_luma::controls::resizable_panels::ResizablePanelsBuilder::new("workshop-surface-split")
             .theme(look.resizable_panels_theme())
@@ -384,7 +445,7 @@ impl SurfacePage {
             )
             .panel(ResizablePanelSpec::new_render(move || column.clone()).weight(1.).min(px(MIN_INSPECTOR_WIDTH)))
             .spawn(cx);
-        Self { look, theme, control, title, side, inspector, split }
+        Self { look, theme, control, title, side, right_panel, inspector, split }
     }
 
     pub(super) fn sync_look(&mut self, look: Arc<Look>, cx: &mut Context<Self>) {
@@ -428,9 +489,12 @@ impl SurfacePage {
             )
             .child(
                 div()
-                    .debug_selector(|| "workshop-surface-panels".into())
                     .flex_none()
-                    .child(self.side.read(cx).panels_switch.clone()),
+                    .flex()
+                    .items_center()
+                    .gap(px(look.space(6.)))
+                    .child(self.side.read(cx).left_panel.clone())
+                    .child(self.right_panel.clone()),
             )
             .into_any_element()
     }
@@ -466,8 +530,8 @@ impl SurfacePage {
 impl Render for SurfacePage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let chrome = self.look.chrome();
-        // Keep both splits at their last measured widths while the stage fills the pane.
-        let workspace = if *self.side.read(cx).panels_switch.read(cx).data() {
+        // Retain the outer split while the inspector is hidden so it remembers its width.
+        let workspace = if *self.right_panel.read(cx).data() {
             self.split.clone().into_any_element()
         } else {
             self.side.clone().into_any_element()
@@ -522,7 +586,7 @@ pub(super) struct ControlSide {
     /// control on a plain background.
     show_guides: bool,
     guides_switch: Switch,
-    panels_switch: Switch,
+    left_panel: Toggle,
     /// How far the control (and the grid with it) is moved from the Control stage's center.
     pan: Point<Pixels>,
     /// The drag on the Control stage in progress, if any.
@@ -598,7 +662,7 @@ impl ControlSide {
             .detach();
 
         let stage_tabs = TabsBuilder::new("workshop-surface-stage")
-            .template(look.tabs_template())
+            .template(pane_type::tabs_template(&look))
             .items([
                 TabsItem::new("control").label(language::text(msg_wsc_tab_control)),
                 TabsItem::new("matrix").label(language::text(msg_wsc_tab_matrix)),
@@ -654,12 +718,7 @@ impl ControlSide {
             .value(ZOOM_RANGE.start)
             .on_value_changed(cx, |this: &mut Self, _, zoom, cx| this.set_zoom(zoom, cx))
             .spawn(cx);
-        let panels_switch = xgpui_luma::controls::switch::new("workshop-surface-panels")
-            .template(look.switch_template())
-            .content(|_, _| div().child(language::label(msg_wsc_panels)))
-            .aria_label(language::text(msg_wsc_panels))
-            .with_data(true)
-            .spawn(cx);
+        let left_panel = panel_toggle(PanelSide::Left, &look, cx);
         let guides_switch = xgpui_luma::controls::switch::new("workshop-surface-guides")
             .template(Arc::new(StyledSwitchTemplate::new(theme.clone())))
             .content(|_, _| div().child(language::label(msg_wsc_guides)))
@@ -671,7 +730,7 @@ impl ControlSide {
             })
             .spawn(cx);
         let work_mode_tabs = TabsBuilder::new("workshop-surface-work-mode")
-            .template(look.tabs_template())
+            .template(pane_type::tabs_template(&look))
             .aria_label(language::text(msg_wsc_work_mode))
             .items([
                 TabsItem::new(WorkMode::Test.id()).label(language::text(msg_wsc_work_test)),
@@ -787,7 +846,7 @@ impl ControlSide {
             zoom_slider,
             show_guides: true,
             guides_switch,
-            panels_switch,
+            left_panel,
             pan: Point::default(),
             pan_drag: None,
             resized: (None, None),
@@ -1134,7 +1193,7 @@ impl ControlSide {
         lss_inspector::tab_row(&self.look)
             .debug_selector(|| "workshop-surface-tab-row".into())
             .flex_wrap()
-            .when(!*self.panels_switch.read(cx).data(), |row| row.child(self.mode_tabs()))
+            .when(!*self.left_panel.read(cx).data(), |row| row.child(self.mode_tabs()))
             .child(
                 div()
                     .debug_selector(|| "workshop-surface-view-tabs".into())
@@ -2044,7 +2103,7 @@ impl ControlSide {
 
 impl Render for ControlSide {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let content = if *self.panels_switch.read(cx).data() {
+        let content = if *self.left_panel.read(cx).data() {
             self.split.clone().into_any_element()
         } else {
             self.stage_slot(window, cx)
@@ -2135,13 +2194,20 @@ mod tests {
     use crate::workshop::{Sample, Workshop};
 
     fn open(app: &mut TestAppContext) -> (Entity<Workshop>, Entity<SurfacePage>, &mut VisualTestContext) {
+        open_with_look(app, crate::theme::default_look())
+    }
+
+    fn open_with_look(
+        app: &mut TestAppContext,
+        look: Arc<Look>,
+    ) -> (Entity<Workshop>, Entity<SurfacePage>, &mut VisualTestContext) {
         app.update(|cx| {
             xgpui_luma::init(cx).unwrap();
             xgpui_luma::key_handling::bind_default_control_keys(cx);
         });
         let (workshop, cx) = app.add_window_view(|window, cx| {
             window.activate_window();
-            Workshop::new(crate::theme::default_look(), cx)
+            Workshop::new(look, cx)
         });
         workshop.update(cx, |v, cx| v.select("checkbox", cx));
         cx.run_until_parked();
@@ -2303,6 +2369,28 @@ mod tests {
     }
 
     #[test]
+    fn workshop_tabs_render_larger_than_standard_control_labels() {
+        let mut app = TestAppContext::single();
+        let (_, pane, cx) = open_with_look(&mut app, Arc::new(crate::theme::default_look().studio()));
+        let widths = |cx: &mut VisualTestContext| {
+            ["workshop-surface-work-mode", "workshop-surface-view-tabs"]
+                .map(|id| cx.debug_bounds(id).unwrap().size.width)
+        };
+        let workspace = widths(cx);
+        let side = cx.update(|_, cx| pane.read(cx).side());
+        side.update(cx, |side, cx| {
+            for tabs in [&side.work_mode_tabs, &side.stage_tabs] {
+                tabs.update(cx, |tabs, cx| tabs.set_template(side.look.tabs_template(), cx));
+            }
+        });
+        cx.run_until_parked();
+        let standard = widths(cx);
+        for (large, normal) in workspace.into_iter().zip(standard) {
+            assert!(large > normal * 1.1, "tab widths {large:?} vs {normal:?}");
+        }
+    }
+
+    #[test]
     fn checkbox_pane_shows_control_key_events_and_inspector() {
         let mut app = TestAppContext::single();
         let (_, pane, cx) = open(&mut app);
@@ -2404,7 +2492,7 @@ mod tests {
     }
 
     #[test]
-    fn panels_switch_refits_the_floating_stage_and_restores_both_panels() {
+    fn panel_toggles_independently_refit_the_stage_and_restore_the_layout() {
         let mut app = TestAppContext::single();
         let (_, pane, cx) = open(&mut app);
         let side = cx.update(|_, cx| pane.read(cx).side());
@@ -2413,9 +2501,11 @@ mod tests {
             side.choose_interaction("hover", cx);
         });
         cx.run_until_parked();
-        let toggle = |cx: &mut VisualTestContext| {
+        let left = "workshop-surface-left-panel";
+        let right = "workshop-surface-right-panel";
+        let toggle = |cx: &mut VisualTestContext, id: &'static str| {
             let header = cx.debug_bounds("workshop-surface-title").unwrap();
-            let switch = cx.debug_bounds("workshop-surface-panels").unwrap();
+            let switch = cx.debug_bounds(id).unwrap();
             assert!(switch.top() >= header.top() && switch.bottom() <= header.bottom());
             assert!(switch.left() > header.center().x && switch.right() <= header.right());
             cx.simulate_click(switch.center(), gpui::Modifiers::none());
@@ -2438,7 +2528,12 @@ mod tests {
             stage
         };
         let before = stage(cx);
-        toggle(cx);
+        assert!(cx.debug_bounds(left).unwrap().right() < cx.debug_bounds(right).unwrap().left());
+        toggle(cx, left);
+        assert!(cx.debug_bounds("workshop-surface-sidebar").is_none());
+        assert!(cx.debug_bounds("style-inspector").is_some());
+        assert!(stage(cx).size.width > before.size.width);
+        toggle(cx, right);
         assert!(cx.debug_bounds("workshop-surface-sidebar").is_none());
         assert!(cx.debug_bounds("workshop-surface-work-mode").is_some());
         assert!(cx.debug_bounds("style-inspector").is_none());
@@ -2450,7 +2545,11 @@ mod tests {
             cx.notify();
         });
         cx.run_until_parked();
-        toggle(cx);
+        toggle(cx, left);
+        assert!(cx.debug_bounds("workshop-surface-sidebar").is_some());
+        assert!(cx.debug_bounds("style-inspector").is_none());
+        assert!(stage(cx).size.width > before.size.width);
+        toggle(cx, right);
         assert_eq!(stage(cx), before);
         let control = cx.debug_bounds("workshop-surface-control").unwrap();
         assert!((control.right() - before.right()).abs() <= px(1.));
