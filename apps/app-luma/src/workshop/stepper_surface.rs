@@ -354,11 +354,7 @@ impl SurfaceControl for StepperSurface {
 
     fn options(&self) -> Option<AnyElement> {
         Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap_3()
+            super::surface_control::options_column()
                 .child(self.orientation.clone())
                 .child(self.next.clone())
                 .child(self.reset.clone())
@@ -373,11 +369,7 @@ impl SurfaceControl for StepperSurface {
             &self.first_position
         };
         Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap_3()
+            super::surface_control::options_column()
                 .child(self.content.clone())
                 .child(position.clone())
                 .into_any_element(),

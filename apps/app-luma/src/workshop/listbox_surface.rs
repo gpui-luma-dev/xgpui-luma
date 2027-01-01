@@ -330,11 +330,7 @@ impl SurfaceControl for ListBoxSurface {
 
     fn design_options(&self) -> Option<AnyElement> {
         Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap_3()
+            super::surface_control::options_column()
                 .child(self.orientation.clone())
                 .child(self.content.clone())
                 .into_any_element(),

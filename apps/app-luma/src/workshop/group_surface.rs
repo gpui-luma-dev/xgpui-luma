@@ -3,7 +3,7 @@
 //! group's own (`disabled`, keyboard focus); hover, press and selection belong to items and are tried live.
 
 use crate::language::MessageFn;
-use gpui::{AnyElement, App, Context, SharedString, Window, div, prelude::*, px};
+use gpui::{AnyElement, App, Context, SharedString, Window, div, prelude::*};
 use lucide_svg_static::Icon;
 use xgpui_luma::controls::control_group::{
     ControlFocusState, ControlGroup, ControlGroupEvent, ControlGroupFocusStrategy, ControlGroupItem,
@@ -111,7 +111,7 @@ pub(super) fn picker(
     pick: impl Fn(&str, &mut App) + 'static,
 ) -> ControlGroup<ControlGroupItem> {
     let picker = crate::lab_controls::toggle_group(look, id)
-        .horizontal()
+        .vertical()
         .single_required()
         .items(choices.iter().map(|(id, label)| ControlGroupItem::new(*id).label(label())))
         .selected_ids([selected])
@@ -146,17 +146,13 @@ pub(super) fn disabled_item_switch(
         .spawn(cx)
 }
 
-/// The options in a row; `id` marks the switch.
-pub(super) fn options_row(
+/// The options in a column; `id` marks the switch.
+pub(super) fn options_column(
     pickers: &[ControlGroup<ControlGroupItem>],
     id: &'static str,
     disabled_item: &Switch,
 ) -> AnyElement {
-    div()
-        .flex()
-        .flex_wrap()
-        .items_center()
-        .gap(px(10.))
+    super::surface_control::options_column()
         .children(pickers.iter().cloned())
         .child(div().debug_selector(move || id.into()).child(disabled_item.clone()))
         .into_any_element()

@@ -15,6 +15,11 @@ use xgpui_luma::theme::InteractionState;
 use super::surface_page::ControlSide;
 use crate::theme::Look;
 
+/// Keep each option on its own line at every sidebar width.
+pub(super) fn options_column() -> gpui::Div {
+    gpui::div().flex().flex_col().items_start().gap_3()
+}
+
 /// A set of `.lss` states by name, e.g. `{checked, hover}`: what the page picks in Design mode and
 /// draws in each State matrix cell. Names are the stylesheet config's.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -164,7 +169,7 @@ pub(super) trait SurfaceControl {
     fn set_stage_size(&self, _width: f32, _height: f32, _cx: &mut App) {}
 
     /// The live control's own status text (e.g. an autocomplete's search status), shown in Test mode's
-    /// lower panel rather than on the stage. Most controls have none.
+    /// sidebar rather than on the stage. Most controls have none.
     fn status(&self) -> Option<SharedString> {
         None
     }
@@ -175,25 +180,25 @@ pub(super) trait SurfaceControl {
     }
 
     /// The live control's value as a person reads it (e.g. a color ring's swatch and HSL), shown in Test mode's
-    /// lower panel beside its status. Most controls have none.
+    /// sidebar beside its status. Most controls have none.
     fn readout(&self, _cx: &App) -> Option<AnyElement> {
         None
     }
 
     /// Settings of the live control that aren't `.lss` states (e.g. a toolbar's focus strategy), in the
-    /// page's look, shown on the page's lower panel. Most controls have none.
+    /// page's look, shown on the page's sidebar. Most controls have none.
     fn options(&self) -> Option<AnyElement> {
         None
     }
 
-    /// Instance overrides of the control's `.lss` values (e.g. a band's thickness), shown in Design mode's lower
-    /// panel. They change the live control and the State matrix, not the `.lss` the inspector shows. Most
+    /// Instance overrides of the control's `.lss` values (e.g. a band's thickness), shown in Design mode's
+    /// sidebar. They change the live control and the State matrix, not the `.lss` the inspector shows. Most
     /// controls have none.
     fn design_options(&self) -> Option<AnyElement> {
         None
     }
 
-    /// A note at the bottom of the page's lower panel, e.g. what an option's `*` marks. Most controls have none.
+    /// A note at the bottom of the page's sidebar, e.g. what an option's `*` marks. Most controls have none.
     fn footnote(&self) -> Option<UiText> {
         None
     }

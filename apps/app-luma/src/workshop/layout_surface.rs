@@ -665,11 +665,7 @@ impl SurfaceControl for SplitViewSurface {
 
     fn options(&self) -> Option<AnyElement> {
         Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(16.))
+            super::surface_control::options_column()
                 .child(self.position.clone())
                 .child(self.preview.clone())
                 .child(self.toggle.clone())

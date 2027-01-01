@@ -154,7 +154,7 @@ impl SliderSurface {
             },
         );
         let shape_picker = crate::lab_controls::toggle_group(look.as_ref(), "workshop-surface-slider-shape")
-            .horizontal()
+            .vertical()
             .single_required()
             .items(Shape::ALL.map(|shape| ControlGroupItem::new(shape.id()).label(shape.label()())))
             .selected_ids([Shape::Linear.id()])
@@ -385,11 +385,7 @@ impl SurfaceControl for SliderSurface {
 
     fn options(&self) -> Option<AnyElement> {
         Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap_3()
+            super::surface_control::options_column()
                 .child(self.shape_picker.clone())
                 .child(self.reversal.clone())
                 .into_any_element(),

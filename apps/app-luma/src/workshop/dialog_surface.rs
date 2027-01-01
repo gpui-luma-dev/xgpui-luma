@@ -214,7 +214,7 @@ impl DialogSurface {
             mode: OverlayWindowMode::Modeless,
         });
         let variant_picker = crate::lab_controls::toggle_group(look.as_ref(), "workshop-surface-dialog-variant")
-            .horizontal()
+            .vertical()
             .single_required()
             .items([
                 ControlGroupItem::new(MODELESS).label(crate::language::messages::msg_wss_modeless()),
@@ -315,11 +315,7 @@ impl SurfaceControl for DialogSurface {
 
     fn options(&self) -> Option<AnyElement> {
         Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(16.))
+            super::surface_control::options_column()
                 .child(self.variant_picker.clone())
                 .child(self.position.clone())
                 .into_any_element(),

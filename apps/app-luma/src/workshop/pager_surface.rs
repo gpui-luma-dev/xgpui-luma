@@ -105,7 +105,7 @@ impl PagerSurface {
         let current = pager.read(cx).style();
         let selected = STYLES.iter().find(|(_, _, style)| *style == current).map_or("edge", |(id, _, _)| *id);
         let style_picker = crate::lab_controls::toggle_group(look.as_ref(), "workshop-surface-pager-style")
-            .horizontal()
+            .vertical()
             .single_required()
             .items(STYLES.map(|(id, label, _)| ControlGroupItem::new(id).label(label())))
             .selected_ids([selected])

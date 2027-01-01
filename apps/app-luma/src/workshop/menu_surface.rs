@@ -496,16 +496,11 @@ impl MenuOptions {
 
     pub(super) fn design_options(&self, chevron: Option<Choice>) -> Option<AnyElement> {
         Some(
-            div()
-                .flex()
-                .flex_1()
-                .min_w(px(0.))
-                .flex_col()
-                .gap_2()
-                .child(div().flex().flex_wrap().items_center().gap_3().child(self.content.clone()).children(chevron))
-                .child(
-                    div().flex().flex_wrap().items_center().gap_3().child(self.icon.clone()).child(self.arrow.clone()),
-                )
+            super::surface_control::options_column()
+                .child(self.content.clone())
+                .children(chevron)
+                .child(self.icon.clone())
+                .child(self.arrow.clone())
                 .into_any_element(),
         )
     }

@@ -287,10 +287,7 @@ impl SurfaceControl for TableSurface {
 
     fn design_options(&self) -> Option<AnyElement> {
         Some(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(16.))
+            super::surface_control::options_column()
                 .child(self.content.clone())
                 .when_some(self.paging.as_ref(), |options, paging| options.child(paging.summary.clone()))
                 .into_any_element(),

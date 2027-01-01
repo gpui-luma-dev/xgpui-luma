@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui::{AnyElement, AnyView, App, Context, SharedString, Subscription, Window, div, prelude::*, px};
+use gpui::{AnyElement, AnyView, App, Context, SharedString, Subscription, Window};
 use xgpui_luma::controls::control_group::{
     ControlGroup, ControlGroupItem, ControlGroupItemRenderModel, ControlGroupItemState, ControlGroupItemTemplate,
     ControlGroupTemplate, make_control_group_item_template,
@@ -205,19 +205,11 @@ impl SurfaceControl for SegmentedSurface {
     }
 
     fn options(&self) -> Option<AnyElement> {
-        Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap(px(10.))
-                .child(group_surface::options_row(
-                    &self.pickers,
-                    "workshop-surface-segmented-disabled-item",
-                    &self.disabled_item,
-                ))
-                .into_any_element(),
-        )
+        Some(group_surface::options_column(
+            &self.pickers,
+            "workshop-surface-segmented-disabled-item",
+            &self.disabled_item,
+        ))
     }
 
     #[cfg(all(test, feature = "test-support"))]

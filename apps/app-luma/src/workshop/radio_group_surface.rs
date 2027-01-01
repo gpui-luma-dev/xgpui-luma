@@ -141,10 +141,7 @@ impl SurfaceControl for RadioGroupSurface {
 
     fn design_options(&self) -> Option<AnyElement> {
         Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .gap(px(10.))
+            super::surface_control::options_column()
                 .child(self.content.clone())
                 .child(self.position.clone())
                 .into_any_element(),

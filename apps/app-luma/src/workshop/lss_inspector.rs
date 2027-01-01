@@ -27,9 +27,41 @@ use xgpui_luma::controls::tabs::TabsItem;
 use super::pane_type;
 use crate::theme::{ColorVizLookExt, Look, TypographyExt};
 
-/// Height of a work pane's tab rows (tabs sit on the row's bottom border); the control side's stage
-/// tabs and the inspector's view tabs share it so the two rows line up.
-pub(super) const TAB_ROW_HEIGHT: f32 = 48.;
+/// Shared geometry for the workspace and both inspector columns.
+pub(super) fn tab_row(look: &Look) -> Div {
+    div()
+        .flex_none()
+        .min_h(px(48.))
+        .flex()
+        .items_end()
+        .gap(px(look.space(8.)))
+        .px(px(look.space(12.)))
+        .border_b_1()
+        .border_color(look.chrome().border)
+}
+
+pub(super) fn property_section(look: &Look) -> Div {
+    div()
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap(px(look.space(8.)))
+        .px(px(look.space(12.)))
+        .py(px(look.space(8.)))
+        .border_b_1()
+        .border_color(look.chrome().border)
+}
+
+pub(super) fn property_row() -> Div {
+    div()
+        .w_full()
+        .min_h(px(ROW_HEIGHT))
+        .flex()
+        .items_center()
+        .gap(px(COLUMN_GAP))
+        .font_family(pane_type::MONO)
+}
+
 const ROW_INDENT: f32 = 22.;
 /// Property rows: the name fills the line; the value (at most this wide) and the rule line sit at the end.
 const VALUE_MAX_WIDTH: f32 = 140.;
@@ -190,7 +222,7 @@ impl LssInspector {
         let palette = theme.stylesheet().sources().find(|(_, s)| s.name.contains("palette")).map(|(_, s)| s.clone());
 
         let view_tabs = xgpui_luma::controls::tabs::TabsBuilder::new("lss-inspector-view")
-            .template(look.tabs_template())
+            .template(pane_type::tabs_template(&look))
             .items([
                 TabsItem::new("properties").label(language::text(msg_wsc_tab_properties)),
                 TabsItem::new("source").label(language::text(msg_wsc_tab_source)),
@@ -1062,16 +1094,8 @@ impl Render for LssInspector {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let chrome = self.look.chrome();
         let inspection = self.theme.inspect(&self.key, None);
-        let toolbar = div()
+        let toolbar = tab_row(&self.look)
             .debug_selector(|| "lss-inspector-tab-row".into())
-            .flex_none()
-            .h(px(TAB_ROW_HEIGHT))
-            .flex()
-            .items_end()
-            .gap(px(self.look.space(8.)))
-            .px(px(self.look.space(12.)))
-            .border_b_1()
-            .border_color(chrome.border)
             .child(self.view_tabs.clone())
             .child(div().flex_1())
             .children(
@@ -1084,15 +1108,7 @@ impl Render for LssInspector {
                 .flex()
                 .flex_col()
                 .child(
-                    div()
-                        .flex_none()
-                        .flex()
-                        .flex_col()
-                        .gap(px(self.look.space(8.)))
-                        .px(px(self.look.space(12.)))
-                        .py(px(self.look.space(8.)))
-                        .border_b_1()
-                        .border_color(chrome.border)
+                    property_section(&self.look)
                         .child(
                             div()
                                 .debug_selector(|| "lss-inspector-attributes".into())
@@ -1311,14 +1327,7 @@ fn list_button<E: IntoElement + 'static>(
 /// when a state or scope set it, and the rule's line. The kind shows in the value (`36px`, a swatch),
 /// and the expression opens under the row.
 fn row_columns(property: &'static str, head: Option<&RowHead>) -> Div {
-    let row = div()
-        .w_full()
-        .h(px(ROW_HEIGHT))
-        .flex()
-        .items_center()
-        .gap(px(COLUMN_GAP))
-        .font_family(pane_type::MONO)
-        .whitespace_nowrap();
+    let row = property_row().h(px(ROW_HEIGHT)).whitespace_nowrap();
     let name = div().debug_selector(move || format!("lss-inspector-name-{property}")).flex_1().min_w_0().truncate();
     let Some(head) = head else {
         return row.child(name.child(property));

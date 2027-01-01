@@ -195,22 +195,11 @@ impl SelectorOptions {
 
     fn design_options(&self, clear: Option<Choice>) -> Option<AnyElement> {
         Some(
-            div()
-                .flex()
-                .flex_1()
-                .min_w(px(0.))
-                .flex_col()
-                .gap_2()
-                .child(div().flex().flex_wrap().items_center().gap_3().child(self.content.clone()).children(clear))
-                .child(
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .items_center()
-                        .gap_3()
-                        .child(self.icon.clone())
-                        .child(self.checkmark.clone()),
-                )
+            super::surface_control::options_column()
+                .child(self.content.clone())
+                .children(clear)
+                .child(self.icon.clone())
+                .child(self.checkmark.clone())
                 .into_any_element(),
         )
     }
@@ -441,7 +430,7 @@ impl SurfaceControl for SplitButtonSurface {
 // --- Autocomplete ------------------------------------------------------------------------------------------
 
 /// The SDK autocomplete template without its status line: the line (search status, matches, last event)
-/// is left out of the drawing and kept in `status` for the page's lower panel.
+/// is left out of the drawing and kept in `status` for the page's sidebar.
 struct StatusAside {
     base: Arc<dyn autocomplete::AutocompleteTemplate>,
     status: Arc<Mutex<SharedString>>,
@@ -479,7 +468,7 @@ pub(super) struct AutocompleteSurface {
     content: Choice,
     clear: Choice,
     cells: Cells,
-    /// The status text the control would draw above itself, shown on the lower panel instead.
+    /// The status text the control would draw above itself, shown on the sidebar instead.
     status: Arc<Mutex<SharedString>>,
 }
 
@@ -539,11 +528,7 @@ impl SurfaceControl for AutocompleteSurface {
 
     fn design_options(&self) -> Option<AnyElement> {
         Some(
-            div()
-                .flex()
-                .flex_wrap()
-                .items_center()
-                .gap_3()
+            super::surface_control::options_column()
                 .child(self.content.clone())
                 .child(self.clear.clone())
                 .into_any_element(),

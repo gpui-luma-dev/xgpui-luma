@@ -325,10 +325,7 @@ impl SurfaceControl for DecorationSurface {
     fn design_options(&self) -> Option<AnyElement> {
         let options = self.options.as_ref()?;
         Some(
-            div()
-                .flex()
-                .items_center()
-                .gap(px(16.))
+            super::surface_control::options_column()
                 .child(options.content.clone())
                 .children(options.position.clone())
                 .into_any_element(),
